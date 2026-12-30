@@ -84,10 +84,6 @@ function drawer(m: { el: HTMLDivElement }): HTMLElement {
   if (!hit) throw new Error('明细抽屉未打开')
   return hit
 }
-function blockCards(root: HTMLElement): HTMLElement[] {
-  // 底部唯一审批节点卡 (计划档 settle-single-flow §3) 带 .afl, 不算供应商块
-  return [...root.querySelectorAll<HTMLElement>('div.card')].filter((c) => !c.querySelector('.afl'))
-}
 async function openColPopover(m: { el: HTMLDivElement }, colKey: string): Promise<HTMLElement> {
   const trigger = m.el.querySelector<HTMLElement>(`[data-col-key="${colKey}"]`)
   if (!trigger) throw new Error(`找不到列头触发器「${colKey}」`)
@@ -146,7 +142,7 @@ function rowOf(m: { el: HTMLDivElement }, text: string): Element | undefined {
 function countOf(text: string, s: string): number {
   return text.split(s).length - 1
 }
-function setInput(el: HTMLTextAreaElement, value: string): void {
+function setInput(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   el.value = value
   el.dispatchEvent(new Event('input'))
 }
@@ -272,7 +268,7 @@ describe('W3 点明细开整批抽屉', () => {
     teardown(m2)
   })
 
-  it('批行: 标题带批次键, 3 块, 页脚右「关闭」「驳回」「商务通过」, 左「3 家」', async () => {
+  it('批行: 顶栏带批次键, 统一 9 列明细表含 3 家供应商, 底栏出「驳回」「商务通过」', async () => {
     setSession(ADMIN)
     try {
       sessionStorage.clear()
@@ -280,11 +276,11 @@ describe('W3 点明细开整批抽屉', () => {
       const m = await mountPanel()
       await click(m, '明细')
       const d = drawer(m)
-      expect(d.textContent).toContain('结算申请 BT-202611-001')
-      expect(blockCards(d)).toHaveLength(3)
+      expect(d.textContent).toContain('BT-202611-001')
+      expect(d.querySelectorAll('table.sd-tbl tbody tr')).toHaveLength(3)
       expect(d.textContent).toContain('3 家')
       const btns = [...d.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '').filter(Boolean)
-      for (const want of ['关闭', '驳回', '商务通过']) expect(btns).toContain(want)
+      for (const want of ['驳回', '商务通过']) expect(btns).toContain(want)
       expect(btns).not.toContain('撤回')
       teardown(m)
     } finally {
@@ -292,16 +288,16 @@ describe('W3 点明细开整批抽屉', () => {
     }
   })
 
-  it('单张行: 抽屉 1 块且页脚不写「家」字', async () => {
+  it('单张行: 统一 9 列色块结构含 1 家供应商, 规模胶囊标 1 家', async () => {
     seed([mk({ id: 'SA-2611-090', state: '待商务审批' })])
     const m = await mountPanel()
     await click(m, '明细')
     const d = drawer(m)
-    expect(d.textContent).toContain('结算申请 SA-2611-090')
-    expect(blockCards(d)).toHaveLength(1)
-    expect(d.textContent).not.toMatch(/\d+\s*家/)
+    expect(d.textContent).toContain('SA-2611-090')
+    expect(d.querySelectorAll('table.sd-tbl tbody tr')).toHaveLength(1)
+    expect(d.textContent).toContain('1 家 · 1 项')
     const btns = [...d.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '').filter(Boolean)
-    for (const want of ['关闭', '驳回', '商务通过']) expect(btns).toContain(want)
+    for (const want of ['驳回', '商务通过']) expect(btns).toContain(want)
     teardown(m)
   })
 })
@@ -378,34 +374,25 @@ describe('结算申请删除入口与确认弹窗', () => {
   })
 })
 
-describe('W5 多家批驳回落回 + 意见抽屉列受影响供应商', () => {
-  it('列名单 / 意见必填 / 确认后整批回已回退且抽屉内各块状态同步', async () => {
+describe('W5 多家批内联驳回落回', () => {
+  it('空意见内联拦截 / 填写后整批回已回退且弹窗状态同步', async () => {
     setSession(ADMIN)
     try {
       seed(batch3())
       const m = await mountPanel()
       await click(m, '明细')
-      await clickIn(drawer(m), '驳回')
-      const rej = topOverlay(m)
-      const names = ['成都云标数据服务有限公司', '西安数联标注科技有限公司', '马尼拉 BPO 有限公司']
-      expect(rej.textContent).toContain('受影响供应商')
-      for (const n of names) expect(rej.textContent).toContain(n)
-      // 空意见必填
-      await clickIn(rej, '驳回')
-      expect(topOverlay(m).textContent).toContain('驳回意见为必填')
+      const d = drawer(m)
+      await clickIn(d, '驳回')
+      expect(d.textContent).toContain('请填写驳回原因（必填）')
       expect(SETTLE_APPLIES.every((a) => a.state === '待商务审批')).toBe(true)
-      setInput(rej.querySelector('textarea') as HTMLTextAreaElement, '数量不符')
+      setInput(d.querySelector('input[type="text"]') as HTMLInputElement, '数量不符')
       await tick()
-      await clickIn(topOverlay(m), '驳回')
+      await clickIn(d, '驳回')
       await tick()
       expect(SETTLE_APPLIES.map((a) => a.state)).toEqual(['已回退', '已回退', '已回退'])
       expect(SETTLE_APPLIES.map((a) => a.ver)).toEqual([2, 2, 2])
       expect(SETTLE_APPLIES.every((a) => a.note === '数量不符')).toBe(true)
-      // 抽屉保持打开, 各块同步已回退
-      const d = drawer(m)
-      const cards = blockCards(d)
-      expect(cards).toHaveLength(3)
-      expect(cards.every((c) => c.textContent?.includes('已回退'))).toBe(true)
+      expect(drawer(m).textContent).toContain('已回退到发起人。意见：数量不符')
       teardown(m)
     } finally {
       setSession(SESSION)
@@ -413,7 +400,7 @@ describe('W5 多家批驳回落回 + 意见抽屉列受影响供应商', () => {
   })
 })
 
-describe('W7 待供应商确认批: 管理员确认无误逐家代确认', () => {
+describe('W7 待供应商确认批: 管理员内联确认无误逐家代确认', () => {
   it('两家批 A 已确认 B 未确认: 只对 B 留确认痕, 整批进待总经办审批', async () => {
     setSession(ADMIN)
     try {
@@ -424,12 +411,6 @@ describe('W7 待供应商确认批: 管理员确认无误逐家代确认', () =>
       const m = await mountPanel()
       await click(m, '明细')
       await clickIn(drawer(m), '确认无误')
-      const box = topOverlay(m)
-      expect(box.textContent).toContain('申请批次 BT-202612-001（2 家）')
-      expect(box.textContent).toContain('西安数联标注科技有限公司')
-      expect(box.textContent).not.toContain('成都云标数据服务有限公司')
-      expect(box.textContent).not.toContain('通过后转到')
-      await clickIn(box, '确认无误')
       await tick()
       const a = SETTLE_APPLIES.find((x) => x.id === 'SA-2612-101')!
       const b = SETTLE_APPLIES.find((x) => x.id === 'SA-2612-102')!
@@ -452,10 +433,6 @@ describe('W7 待供应商确认批: 管理员确认无误逐家代确认', () =>
       const m = await mountPanel()
       await click(m, '明细')
       await clickIn(drawer(m), '确认无误')
-      const box = topOverlay(m)
-      expect(box.textContent).toContain('成都云标数据服务有限公司')
-      expect(box.textContent).toContain('西安数联标注科技有限公司')
-      await clickIn(box, '确认无误')
       await tick()
       const rows = SETTLE_APPLIES.filter((x) => x.batch === 'BT-202612-002')
       expect(rows.every((x) => x.state === '待总经办审批')).toBe(true)
@@ -683,7 +660,7 @@ describe('按发起人隔离: 双/三标签 + 横幅 + 全状态 (按记录计)'
     ])
     const m = await mountPanel()
     await click(m, 'SA-2612-701')
-    expect(m.el.textContent).toContain('结算申请 SA-2612-701')
+    expect(m.el.textContent).toContain('SA-2612-701')
     teardown(m)
   })
 
@@ -983,10 +960,10 @@ describe('批量操作条 (状态驱动提交/删除)', () => {
     seed([...batch3({ state: '草稿', steps: [], supAccount: true }), secondBatchDraft()])
     const m = await mountPanel()
     await selectAll(m)
-    expect(bar(m).textContent).toContain('已选 2 批 · 4 张申请 · 合计 ¥320.00')
+    expect(bar(m).textContent).toContain('已选 2 项')
+    expect(bar(m).textContent).toContain('4 张申请 · 合计 ¥320.00')
     expect(button(bar(m), '批量提交').disabled).toBe(false)
     expect(button(bar(m), '批量删除').disabled).toBe(false)
-    expect(m.el.textContent).not.toContain('已选 2 项')
     await clickIn(bar(m), '批量提交')
     const modal = topOverlay(m)
     expect(modal.textContent).toContain('批量提交草稿')

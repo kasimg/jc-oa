@@ -7,6 +7,8 @@ import { computed, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useDetailHeader, useDetailRail, type DetailHeaderBadge } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import Banner from '@/components/Banner.vue'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvRow } from '@/components/KvGrid.vue'
@@ -176,11 +178,55 @@ const ratingRows = computed<KvRow[]>(() => {
     { k: '综合分', v: d.ratingAvg === null ? '—' : d.ratingAvg.toFixed(1) },
   ]
 })
+const activeSection = shallowRef<'overview' | 'timeline' | 'comments'>('overview')
+
+const hasDetailHeader = useDetailHeader(computed(() => {
+  const d = detail.value
+  if (!d) return { title: '需求详情', backTo: '/demand' }
+  const badges: DetailHeaderBadge[] = [
+    { label: d.statusText, tone: demandStatusTone(d.status) },
+    { label: `优先级 ${d.priorityText}`, tone: demandPriorityTone(d.priority) },
+  ]
+  if (d.overdueVerify) badges.push({ label: '逾期未验收', tone: 'warn' })
+  if (d.proxy) badges.push({ label: '代录', tone: 'plain' })
+  return { title: d.title, backTo: '/demand', badges }
+}))
+
+useDetailRail(computed(() => ({
+  items: [
+    { name: 'overview', title: '基础信息与描述', shortLabel: '概览' },
+    { name: 'timeline', title: '处理时间线', shortLabel: '时间线' },
+    { name: 'comments', title: '附件与留言', shortLabel: '留言' },
+  ],
+  activeKey: activeSection.value,
+  onSelect: (k: string) => {
+    activeSection.value = (k === 'timeline' || k === 'comments') ? k : 'overview'
+  },
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = actionButtons.value.map((a) => ({
+    id: `demand-act-${a.k}`,
+    label: a.t,
+    primary: a.cls === 'primary',
+    secondary: a.cls === 'danger' || a.k === 'reassign' || a.k === 'return',
+    onClick: () => onHeaderAct(a.k),
+  }))
+  items.push({
+    id: 'demand-detail-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: loading.value,
+    onClick: () => { void reload() },
+  })
+  return items
+}))
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <PageHeader
+      v-if="!hasDetailHeader"
       :title="detail?.title || '需求详情'"
       back="/demand"
       back-text="返回需求列表"
@@ -253,15 +299,25 @@ const ratingRows = computed<KvRow[]>(() => {
       v-else
       class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3"
     >
-      <div class="flex flex-col gap-4 lg:col-span-2">
-        <div class="card card-pad">
+      <div
+        v-show="!hasDetailHeader || activeSection === 'overview' || activeSection === 'timeline'"
+        class="flex flex-col gap-4"
+        :class="hasDetailHeader ? 'lg:col-span-3' : 'lg:col-span-2'"
+      >
+        <div
+          v-show="!hasDetailHeader || activeSection === 'overview'"
+          class="card card-pad"
+        >
           <div class="mb-3 text-[13.5px] font-bold text-ink">
             基础信息
           </div>
           <KvGrid :rows="infoRows" />
         </div>
 
-        <div class="card card-pad">
+        <div
+          v-show="!hasDetailHeader || activeSection === 'overview'"
+          class="card card-pad"
+        >
           <div class="mb-3 text-[13.5px] font-bold text-ink">
             描述
           </div>
@@ -272,6 +328,7 @@ const ratingRows = computed<KvRow[]>(() => {
 
         <div
           v-if="detail.handleNote"
+          v-show="!hasDetailHeader || activeSection === 'overview'"
           class="card card-pad"
         >
           <div class="mb-2 text-[13.5px] font-bold text-ink">
@@ -284,6 +341,7 @@ const ratingRows = computed<KvRow[]>(() => {
 
         <div
           v-if="detail.acceptNote"
+          v-show="!hasDetailHeader || activeSection === 'overview'"
           class="card card-pad"
         >
           <div class="mb-2 text-[13.5px] font-bold text-ink">
@@ -296,6 +354,7 @@ const ratingRows = computed<KvRow[]>(() => {
 
         <div
           v-if="detail.closeReason"
+          v-show="!hasDetailHeader || activeSection === 'overview'"
           class="card card-pad"
         >
           <div class="mb-2 text-[13.5px] font-bold text-ink">
@@ -306,7 +365,10 @@ const ratingRows = computed<KvRow[]>(() => {
           </p>
         </div>
 
-        <div class="card card-pad">
+        <div
+          v-show="!hasDetailHeader || activeSection === 'timeline'"
+          class="card card-pad"
+        >
           <div class="text-[13.5px] font-bold text-ink">
             处理时间线
           </div>
@@ -342,7 +404,11 @@ const ratingRows = computed<KvRow[]>(() => {
         </div>
       </div>
 
-      <div class="flex flex-col gap-4">
+      <div
+        v-show="!hasDetailHeader || activeSection === 'comments'"
+        class="flex flex-col gap-4"
+        :class="hasDetailHeader ? 'lg:col-span-3' : ''"
+      >
         <div class="card card-pad">
           <div class="mb-3 text-[13.5px] font-bold text-ink">
             附件

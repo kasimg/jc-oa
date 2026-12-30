@@ -10,11 +10,14 @@ import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import ApprovalApplyModal from '@/components/ApprovalApplyModal.vue'
 import FlowRecPanel from '@/components/FlowRecPanel.vue'
 import ApprovalDetailDrawer from '@/components/ApprovalDetailDrawer.vue'
 import ApprovalFlowDesigner from '@/components/ApprovalFlowDesigner.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   APPROVAL_HANDLED, APPROVAL_MINE, APPROVAL_STATES, APPROVAL_TODO,
   approvalActionLabel, approvalStatusLabel, dateRangeText, ensureApprovalBoot,
@@ -297,11 +300,116 @@ const flowRecRef = shallowRef<FlowRecHandle | null>(null)
 
 interface DesignerHandle { openCreateFlow: () => void; listMode: boolean }
 const designerRef = shallowRef<DesignerHandle | null>(null)
+
+const lastDocScope = shallowRef<'todo' | 'mine' | 'handled'>('todo')
+watch(tab, (next) => {
+  if (next === 'todo' || next === 'mine' || next === 'handled') lastDocScope.value = next
+})
+
+const hasSubTabsRail = useSubTabs(computed(() => [
+  {
+    name: 'approval:docs',
+    title: '审批单据',
+    shortLabel: '单据',
+    active: tab.value === 'todo' || tab.value === 'mine' || tab.value === 'handled',
+    onSelect: () => switchTab(lastDocScope.value),
+  },
+  {
+    name: 'approval:design',
+    title: '流程设计',
+    shortLabel: '流程',
+    active: tab.value === 'design',
+    onSelect: () => switchTab('design'),
+  },
+  {
+    name: 'approval:flowrec',
+    title: '审批记录',
+    shortLabel: '记录',
+    active: tab.value === 'flowrec',
+    onSelect: () => switchTab('flowrec'),
+  },
+]))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value === 'design' || tab.value === 'flowrec') return null
+  const scopes = [
+    { key: 'todo', label: '待我审批', shortLabel: '待办' },
+    { key: 'mine', label: '我发起的', shortLabel: '我发' },
+    { key: 'handled', label: '已处理', shortLabel: '已办' },
+  ]
+  const onSelectScope = (key: string) => {
+    if (key === 'todo' || key === 'mine' || key === 'handled') switchTab(key)
+  }
+  if (tab.value === 'todo') {
+    return {
+      scopes,
+      activeScope: 'todo',
+      onSelectScope,
+      searchEnabled: true,
+      search: todoKw.value,
+      searchPlaceholder: '搜索单号 / 事由 / 发起人…',
+      onUpdateSearch: (v: string) => { todoKw.value = v },
+      cols: todoState.visibleCols.value,
+      colFilters: todoState.colFilters.value,
+      conflictCols: todoState.conflictCols.value,
+      facetLoader: todoState.facetLoader,
+      onUpdateColFilters: (next) => { todoState.colFilters.value = next },
+      onClearAll: resetTodo,
+    }
+  }
+  if (tab.value === 'mine') {
+    return {
+      scopes,
+      activeScope: 'mine',
+      onSelectScope,
+      searchEnabled: true,
+      search: mineKw.value,
+      searchPlaceholder: '搜索单号 / 事由 / 发起人…',
+      onUpdateSearch: (v: string) => { mineKw.value = v },
+      cols: mineState.visibleCols.value,
+      colFilters: mineState.colFilters.value,
+      conflictCols: mineState.conflictCols.value,
+      facetLoader: mineState.facetLoader,
+      onUpdateColFilters: (next) => { mineState.colFilters.value = next },
+      onClearAll: resetMine,
+    }
+  }
+  return {
+    scopes,
+    activeScope: 'handled',
+    onSelectScope,
+    searchEnabled: true,
+    search: handledKw.value,
+    searchPlaceholder: '搜索单号 / 事由 / 发起人…',
+    onUpdateSearch: (v: string) => { handledKw.value = v },
+    cols: handledState.visibleCols.value,
+    colFilters: handledState.colFilters.value,
+    conflictCols: handledState.conflictCols.value,
+    facetLoader: handledState.facetLoader,
+    onUpdateColFilters: (next) => { handledState.colFilters.value = next },
+    onClearAll: resetHandled,
+  }
+}))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (tab.value === 'flowrec') {
+    items.push({ id: 'approval-export', label: '导出', icon: Download, onClick: () => { flowRecRef.value?.exportRecs() } })
+  }
+  if (tab.value === 'design' && designerRef.value?.listMode) {
+    items.push({ id: 'approval-new-flow', label: '新建流程', icon: Plus, primary: true, onClick: () => { designerRef.value?.openCreateFlow() } })
+  }
+  items.push({ id: 'approval-apply', label: '发起审批', icon: Plus, primary: true, onClick: () => { applyOpen.value = true } })
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="审批中心">
+    <PageHeader
+      v-if="!hasSubTabsRail"
+      title="审批中心"
+    >
       <template
         v-if="tab === 'flowrec' || (tab === 'design' && designerRef?.listMode)"
         #tab-actions
@@ -329,7 +437,9 @@ const designerRef = shallowRef<DesignerHandle | null>(null)
       </button>
     </PageHeader>
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -347,6 +457,7 @@ const designerRef = shallowRef<DesignerHandle | null>(null)
           v-model:sort="todoState.sort.value"
           v-model:page="todoState.page.value"
           v-model:page-size="todoState.pageSize.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜索单号 / 事由 / 发起人…"
@@ -365,12 +476,36 @@ const designerRef = shallowRef<DesignerHandle | null>(null)
       </template>
 
       <template v-else-if="tab === 'mine'">
+        <div
+          v-if="hasFilterRail && adminSession"
+          class="mb-2 flex items-center"
+        >
+          <div
+            class="inline-flex h-9 items-center rounded-[9px] bg-panel-2 p-[3px]"
+            role="tablist"
+            aria-label="审批范围"
+          >
+            <button
+              v-for="opt in MINE_SCOPE_OPTIONS"
+              :key="opt.value"
+              type="button"
+              role="tab"
+              :aria-selected="mineScope === opt.value"
+              class="cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] transition-colors"
+              :class="mineScope === opt.value ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
+              @click="mineScope = opt.value"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
         <ListPane
           v-model:search="mineKw"
           v-model:col-filters="mineState.colFilters.value"
           v-model:sort="mineState.sort.value"
           v-model:page="mineState.page.value"
           v-model:page-size="mineState.pageSize.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜索单号 / 事由 / 发起人…"
@@ -419,6 +554,7 @@ const designerRef = shallowRef<DesignerHandle | null>(null)
           v-model:sort="handledState.sort.value"
           v-model:page="handledState.page.value"
           v-model:page-size="handledState.pageSize.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜索单号 / 事由 / 发起人…"
@@ -444,7 +580,7 @@ const designerRef = shallowRef<DesignerHandle | null>(null)
         v-if="tab === 'flowrec'"
         ref="flowRecRef"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <ApprovalApplyModal
       v-model:open="applyOpen"

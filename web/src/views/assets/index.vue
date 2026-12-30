@@ -9,8 +9,11 @@
 // 流转收口 (2026-10-20): 流转登记一律走申请单 (V168 起五单走审批中心回写); 手工受限入口
 // 只剩「登记修复」(asset.repairClose) 与「手动分配」(asset.issue, 闲置且不在借才可分)。
 import { computed, ref, shallowRef } from 'vue'
-import { AlertTriangle, Download, Pencil, Plus, Upload, X } from 'lucide-vue-next'
+import { AlertTriangle, ArrowLeftRight, BarChart3, Download, Package, Pencil, Plus, Upload, Wrench, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { ensureOrgBoot } from '@/data/org'
@@ -25,7 +28,7 @@ import Banner from '@/components/Banner.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import Drawer from '@/components/Drawer.vue'
 import {
   ASSET_BADGE,
@@ -252,59 +255,100 @@ async function exportLedger(): Promise<void> {
   toast(`已导出 ${ASSET_ITEMS.length} 件`)
 }
 
+const TAB_RAIL_META: Record<AssetTabKey, { shortLabel: string; icon: typeof Package }> = {
+  ledger: { shortLabel: '台账', icon: Package },
+  flow: { shortLabel: '流转', icon: ArrowLeftRight },
+  repair: { shortLabel: '维修', icon: Wrench },
+  board: { shortLabel: '看板', icon: BarChart3 },
+}
+
+const hasSubTabsRail = useSubTabs(computed(() => tabs.value.map((t) => ({
+  name: `assets:${t.key}`,
+  title: t.label,
+  shortLabel: TAB_RAIL_META[t.key].shortLabel,
+  icon: TAB_RAIL_META[t.key].icon,
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  tab.value === 'ledger'
+    ? {
+        searchEnabled: true,
+        search: q.value,
+        searchPlaceholder: '搜索资产编号 / 名称 / 持有人…',
+        onUpdateSearch: (v) => { q.value = v },
+        cols: ledgerCols,
+        colFilters: colFilters.value,
+        conflictCols: conflictCols.value,
+        facetLoader,
+        priorityCols: ['status', 'cat', 'org', 'holder', 'dept', 'loan'],
+        onUpdateColFilters: (next) => { colFilters.value = next },
+        onClearAll: clearFilters,
+      }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (tab.value === 'repair') {
+    items.push({
+      id: 'repair-apply',
+      label: '维修申请',
+      icon: Wrench,
+      primary: true,
+      onClick: () => { repairApplyOpen.value = true },
+    })
+  }
+  if (canEdit.value) {
+    items.push(
+      {
+        id: 'create',
+        label: '资产建档',
+        icon: Plus,
+        primary: tab.value !== 'repair',
+        onClick: openCreate,
+      },
+      {
+        id: 'import',
+        label: '批量导入',
+        icon: Upload,
+        secondary: true,
+        onClick: openImport,
+      },
+      {
+        id: 'warn',
+        label: '库存预警设置',
+        icon: AlertTriangle,
+        secondary: true,
+        onClick: () => { warnOpen.value = true },
+      },
+    )
+  }
+  items.push({
+    id: 'export',
+    label: '导出台账',
+    icon: Download,
+    secondary: canEdit.value,
+    onClick: () => { void exportLedger() },
+  })
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="固定资产">
-      <!-- 签级动作 (刀4: 维修签卡头「维修申请」退役进页头, 预选维修型的 ApprovalApplyModal
-           开关留本页 repairApplyOpen, 恒显示无准入门 —— 原签内 emit('apply') 链随卡头一并退役) -->
-      <template #tab-actions>
-        <button
-          v-if="tab === 'repair'"
-          class="btn primary"
-          @click="repairApplyOpen = true"
-        >
-          维修申请
-        </button>
-      </template>
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀4: ToolRow 退役, 前三钮同闸 asset.edit 原样, 导出台账无闸) -->
-      <button
-        v-if="canEdit"
-        class="btn primary"
-        @click="openCreate"
-      >
-        <Plus class="h-4 w-4" /> 资产建档
-      </button>
-      <button
-        v-if="canEdit"
-        class="btn"
-        @click="openImport"
-      >
-        <Upload class="h-4 w-4" /> 批量导入
-      </button>
-      <button
-        v-if="canEdit"
-        class="btn"
-        @click="warnOpen = true"
-      >
-        <AlertTriangle class="h-4 w-4" /> 库存预警设置
-      </button>
-      <button
-        class="btn"
-        @click="exportLedger"
-      >
-        <Download class="h-4 w-4" /> 导出台账
-      </button>
-    </PageHeader>
+    <PageHeader title="固定资产" />
 
     <DataLoadBanner
       tag="asset"
       :retry="() => void ensureAssetBoot()"
     />
 
-    <!-- 离职仍持有人告警条 (F123, SRC :386-391): 横幅展示件 Banner, 位置 = PageTabs 默认槽第一子 -->
-    <PageTabs
+    <!-- 离职仍持有人告警条 (F123, SRC :386-391): 横幅展示件 Banner -->
+    <OptionalPageTabs
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
       :tabs="tabs"
       :active="tab"
       bounded
@@ -321,6 +365,22 @@ async function exportLedger(): Promise<void> {
         v-if="tab === 'ledger'"
         class="flex min-h-0 flex-1 flex-col gap-4"
       >
+        <div
+          v-if="jumpKey && hasFilterRail"
+          class="flex items-center"
+        >
+          <span class="inline-flex items-center gap-1.5 rounded-[8px] border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent">
+            看板：{{ BOARD_JUMP[jumpKey].label }}
+            <button
+              type="button"
+              class="grid h-4 w-4 place-items-center rounded hover:bg-bg/70"
+              aria-label="清除看板筛选"
+              @click="jumpKey = null"
+            >
+              <X class="h-3 w-3" />
+            </button>
+          </span>
+        </div>
         <ListPane
           v-model:search="q"
           v-model:col-filters="colFilters"
@@ -328,7 +388,8 @@ async function exportLedger(): Promise<void> {
           v-model:page="page"
           v-model:page-size="pageSize"
           header-filter
-          search-enabled
+          :search-enabled="!hasFilterRail"
+          :hide-top-bar="hasFilterRail"
           search-placeholder="搜索资产编号 / 名称 / 持有人…"
           :cols="ledgerCols"
           :rows="rows"
@@ -342,7 +403,7 @@ async function exportLedger(): Promise<void> {
           @act="onLedgerAct"
         >
           <template
-            v-if="jumpKey"
+            v-if="jumpKey && !hasFilterRail"
             #top-left
           >
             <span class="inline-flex items-center gap-1.5 rounded-[8px] border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent">
@@ -422,7 +483,7 @@ async function exportLedger(): Promise<void> {
         v-if="tab === 'board'"
         @jump="applyJump"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- ═══ 详情抽屉 (壳收编通用 Drawer, Z3): 宽 600 / 层级走壳件缺省档 (壳件档位单源, 消费方不写裸 z-*) / 面板级滚动随壳原样 / 无副标题 —— 标题下操作按钮行走默认插槽原位 -->
     <Drawer

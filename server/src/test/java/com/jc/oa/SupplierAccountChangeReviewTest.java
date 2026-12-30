@@ -34,9 +34,9 @@ class SupplierAccountChangeReviewTest extends SupplierTestSupport {
                 String.class, bankId)).isEqualTo("622592070000");
         assertThat(jdbc.queryForObject("select is_default from sup_bank_account where id = ?",
                 Boolean.class, bankId)).isFalse();
-        assertThat(jdbc.queryForObject("select data->'extraAccounts'->0->>'acct' from sys_field_data "
-                + "where biz_object = 'supplier' and biz_id = 9207 and deleted = false",
-                String.class)).isEqualTo("622592070001");
+        assertThat(jdbc.queryForObject("select is_default from sup_bank_account "
+                + "where supplier_id = 9207 and account_no_enc = '622592070001' and deleted = false",
+                Boolean.class)).isTrue();
     }
 
     @Test

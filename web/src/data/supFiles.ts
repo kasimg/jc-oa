@@ -60,7 +60,7 @@ export interface SupSection {
 export const SUP_SECTIONS: SupSection[] = [
   {
     title: '主体与合作', note: '团队基本情况与合作属性',
-    keys: ['name', 'type', 'cat', 'agreementNo', 'agreementSignedOn', 'overseas', 'firstCoop', 'lastRevenue', 'revShare', 'people'],
+    keys: ['name', 'type', 'cat', 'overseas', 'firstCoop', 'lastRevenue', 'revShare', 'people'],
   },
   {
     title: '营业执照', note: '仅企业团队需要；识别可自动填表，结果只作建议',

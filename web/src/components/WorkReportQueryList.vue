@@ -6,6 +6,7 @@ import { Paperclip } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import WorkReportDetailDrawer from '@/components/WorkReportDetailDrawer.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   ALL_REPORTS, DEPT_REPORTS, REPORT_VIEWS, loadReportPage, queryReportFacets,
@@ -76,6 +77,19 @@ function onResetAll(): void {
   resetAll()
 }
 
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '提交人 / 今日工作 / 明日计划',
+  onUpdateSearch: (v: string) => { keyword.value = v; page.value = 1 },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: onResetAll,
+})))
+
 defineExpose({ reload })
 </script>
 
@@ -88,6 +102,7 @@ defineExpose({ reload })
       v-model:col-filters="colFilters"
       v-model:sort="sort"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="提交人 / 今日工作 / 明日计划"
       :cols="visibleCols"

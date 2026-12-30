@@ -3,13 +3,16 @@
 // 一级菜单 + 基地切换器 + 实时基地人员花名册（绑定组织节点及下级部门在职人员，不含逐人工资）。
 // 严守数据刷新第三定律 (useKeepAliveRefresh) 与 fail-closed 基地访问范围/权限点隔离。
 import { computed, shallowRef, watch } from 'vue'
-import { Building2, RefreshCw, ShieldAlert, Users } from 'lucide-vue-next'
+import { Building2, CalendarCheck2, FileSpreadsheet, ListTodo, Receipt, RefreshCw, ShieldAlert, Users, Wallet } from 'lucide-vue-next'
 import BaseExpensePanel from '@/components/BaseExpensePanel.vue'
 import BaseInternalSettlePanel from '@/components/BaseInternalSettlePanel.vue'
 import BaseOperatingLedgerPanel from '@/components/BaseOperatingLedgerPanel.vue'
 import BaseOperatingTaskPanel from '@/components/BaseOperatingTaskPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
@@ -17,6 +20,7 @@ import type { OaCol } from '@/components/OaTable.vue'
 import BaseAttendanceTab from './BaseAttendanceTab.vue'
 import BasePayrollTab from './BasePayrollTab.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   BASE_OPERATING_BOOT_TAG,
   OPERATING_BASES,
@@ -121,6 +125,8 @@ const rosterCols: OaCol<OperatingRosterRow>[] = [
   },
 ]
 
+const rosterFilter = useTableHeaderFilter<OperatingRosterRow>(() => rosterBase.value, () => rosterCols)
+
 async function reloadRoster(): Promise<void> {
   if (!selectedBaseId.value || !canViewRoster.value) {
     OPERATING_ROSTER.splice(0, OPERATING_ROSTER.length)
@@ -159,8 +165,59 @@ function onSelectTab(nextTab: string): void {
 
 function clearFilters(): void {
   keyword.value = ''
+  rosterFilter.clearColFilters()
   page.value = 1
 }
+
+const TAB_RAIL_META: Record<string, { shortLabel: string; icon: typeof Users }> = {
+  roster: { shortLabel: '花名册', icon: Users },
+  attendance: { shortLabel: '考勤', icon: CalendarCheck2 },
+  tasks: { shortLabel: '任务', icon: ListTodo },
+  internalSettle: { shortLabel: '内结', icon: FileSpreadsheet },
+  payroll: { shortLabel: '薪酬', icon: Wallet },
+  expense: { shortLabel: '支出', icon: Receipt },
+  ledger: { shortLabel: '台账', icon: Building2 },
+}
+
+const hasSubTabsRail = useSubTabs(computed(() => TABS.value.map((t) => ({
+  name: `base-operating:${t.key}`,
+  title: t.label,
+  shortLabel: TAB_RAIL_META[t.key]?.shortLabel ?? t.label.slice(0, 4),
+  icon: TAB_RAIL_META[t.key]?.icon,
+  active: activeTab.value === t.key,
+  onSelect: () => onSelectTab(t.key),
+}))))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  activeTab.value === 'roster' && canViewRoster.value
+    ? {
+      searchEnabled: true,
+      search: keyword.value,
+      searchPlaceholder: '搜工号 / 姓名 / 部门 / 岗位…',
+      onUpdateSearch: (v) => { keyword.value = v; page.value = 1 },
+      cols: rosterCols,
+      colFilters: rosterFilter.colFilters.value,
+      conflictCols: rosterFilter.conflictCols.value,
+      facetLoader: rosterFilter.facetLoader,
+      priorityCols: ['deptName', 'workStatus', 'hasAccount'],
+      onUpdateColFilters: (next) => { rosterFilter.colFilters.value = next; page.value = 1 },
+      onClearAll: clearFilters,
+    }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => (
+  hasAnyOperatingPoint.value
+    ? [{
+      id: 'base-operating-refresh',
+      label: '刷新',
+      icon: RefreshCw,
+      disabled: busy.value,
+      loading: busy.value,
+      onClick: () => { void reload() },
+    }]
+    : []
+)))
 
 useKeepAliveRefresh(() => {
   void reload()
@@ -232,8 +289,10 @@ useKeepAliveRefresh(() => {
       </p>
     </div>
 
-    <PageTabs
+    <OptionalPageTabs
       v-else-if="TABS.length"
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
       :tabs="TABS"
       :active="activeTab"
       bounded
@@ -253,6 +312,8 @@ useKeepAliveRefresh(() => {
         v-model:search="keyword"
         v-model:page="page"
         v-model:page-size="pageSize"
+        v-model:col-filters="rosterFilter.colFilters.value"
+        :hide-top-bar="hasFilterRail"
         header-filter
         search-enabled
         search-placeholder="搜工号 / 姓名 / 部门 / 岗位…"
@@ -293,7 +354,7 @@ useKeepAliveRefresh(() => {
         v-if="activeTab === 'ledger' && canViewLedger"
         :base-id="selectedBaseId"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <div
       v-else

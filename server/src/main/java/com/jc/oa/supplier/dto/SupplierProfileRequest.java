@@ -49,15 +49,21 @@ public record SupplierProfileRequest(
         List<FileItem> taxFiles,
         List<FileItem> otherFiles,
         /** 存量在途变更单 payload 的历史键 (V61 前 legalId 组): 仅保位让反序列化不炸, confirm 时归正面 */
-        List<FileItem> legalIdFiles) {
+        List<FileItem> legalIdFiles,
+        List<Agreement> agreements) {
 
     /** 联系人行 (role: 主对接人/备用对接人/普通; main 与 role 冗余, 后端以 role 归一) */
     public record Contact(String name, String title, String phone, String email,
             String wechat, String role, Boolean main) {
     }
 
-    /** 收款账户行 (def = 默认账户) */
-    public record Account(String bank, String bankNo, String acct, String holder, Boolean def) {
+    /** 收款账户行 (id = 稳定库主键, 新增可空; def = 默认账户; remark = 选填备注/用途) */
+    public record Account(Long id, String bank, String bankNo, String acct, String holder,
+            Boolean def, String remark) {
+    }
+
+    /** 框架协议行。清单整体提交，新增不带 id。 */
+    public record Agreement(Long id, String agreementNo, String signedOn, String remark, Boolean def) {
     }
 
     /** 材料文件行 (size 为 KB; path = /file/upload 落盘相对路径, 真上传; 空 = 历史行无实体件) */

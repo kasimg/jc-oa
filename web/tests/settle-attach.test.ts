@@ -195,9 +195,10 @@ describe('发起弹窗附件区', () => {
     await m.open()
     expect(m.text()).toContain('附件（整批共用，可空，至多 5 个，单个不超过 30MB）')
     expect(m.text()).toContain('pdf / 图片 / Word / Excel / PPT 可在线预览，其它格式下载查看')
-    // 补充说明之后、页脚之前: textarea 在附件区前
-    const ta = m.el.querySelector('textarea')!
-    expect(ta.compareDocumentPosition(m.attachRoot()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 附件区收在表下独立卡片，位于固定底栏补充说明内联输入框之前
+    const noteInput = m.el.querySelector<HTMLInputElement>('input[placeholder*="补充说明"]')!
+    expect(noteInput).toBeTruthy()
+    expect(m.attachRoot().compareDocumentPosition(noteInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await m.upload([1, 2, 3, 4, 5].map((i) => new File(['x'], `f${i}.pdf`, { type: 'application/pdf' })))
     expect(m.attachNames()).toHaveLength(5)
     expect(m.attachButton().disabled).toBe(true)
@@ -371,12 +372,12 @@ describe('详情抽屉附件块', () => {
     m.el.remove()
   })
 
-  it('无附件: 不渲染附件块 (既有 kv / 明细 / 审批节点仍在)', async () => {
+  it('无附件: 不渲染附件块 (既有明细表 / 合计行 / 审批条仍在)', async () => {
     const m = await mountDetail(mkReturned({ attachments: [] }))
     expect(m.el.textContent).not.toContain('附件（')
-    expect(m.el.textContent).toContain('申请信息')
-    expect(m.el.textContent).toContain('结算明细')
-    expect(m.el.textContent).toContain('审批节点')
+    expect(m.el.textContent).toContain('供应商（分组）')
+    expect(m.el.textContent).toContain('申请合计')
+    expect(m.el.textContent).toContain('展开完整轨迹')
     m.app.unmount()
     m.el.remove()
   })

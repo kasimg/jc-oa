@@ -1,2 +1,0 @@
-# 跨域 SQL 闸基线 (check-cross-domain-sql.sh): W <文件> <表> = 跨域写契约存量 / R <文件> <表> = 跨域读投影登记
-# 只减不增; 收编后 bash .agents/scripts/check-cross-domain-sql.sh --update 重生成 (特批名单行不进基线)

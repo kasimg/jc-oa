@@ -120,7 +120,7 @@ describe('/ap 打款汇总表 · 应付排期表 (apScheduleCsv, 页头与表内
     const csv = apScheduleCsv(rows)
     expect(head(csv)).toBe(HEAD)
     expect(csv).toContain('SB-EXP-001（补结算）')
-    expect(csv).toContain('"导出测供应商\n6222****0001\n工行镇江支行"')
+    expect(csv).toContain('"—\n6222****0001\n工行镇江支行\n—"')
   })
   it('月中 / 月末被隐藏 → 两列整列剔除, 其余列不动', () => {
     const rows = withBills([hide(mkBill({}), 'mid', 'end')], () => apScheduleRows().filter((r) => r.id === 'SB-EXP-001'))

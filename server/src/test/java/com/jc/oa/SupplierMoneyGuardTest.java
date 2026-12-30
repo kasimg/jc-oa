@@ -96,8 +96,8 @@ class SupplierMoneyGuardTest extends SettleTestSupport {
                 account("6225000000000011", "账户丙", true)));
         String toggled = post("/api/supplier/save", toggle);
         assertThat(code(toggled)).as(toggled).isEqualTo("OK");
-        assertThat(jdbc.queryForObject("select is_default from sup_bank_account where supplier_id = 9105",
-                Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject("select is_default from sup_bank_account where id = ?",
+                Boolean.class, bankId)).isFalse();
 
         // 核心身份篡改（开户行 / 联行号 / 户名）：拦截
         assertCoreChangeBlocked("农业银行", "000000000000", "6225000000000010", "账户丙");
@@ -152,9 +152,9 @@ class SupplierMoneyGuardTest extends SettleTestSupport {
         insertSupUnique(9106, "账户丁", "联系人己", "6225000000000020");
         jdbc.update("update sup_bank_account set branch_no = '000000000000' where supplier_id = 9106");
         jdbc.update("""
-                insert into sys_field_data (biz_object, biz_id, data)
-                values ('supplier', 9106,
-                    '{"extraAccounts":[{"bank":"建设银行","bankNo":"123456789012","acct":"6225000000000021","holder":"账户丁","def":false}]}'::jsonb)
+                insert into sup_bank_account (supplier_id, bank_name, branch_no, account_no_enc,
+                    account_name, is_default, deleted)
+                values (9106, '建设银行', '123456789012', '6225000000000021', '账户丁', false, false)
                 """);
         insertBillRow("SB-G-06", 9106, "账户丁", 0L, "6225****0021", 2);
 
@@ -182,9 +182,9 @@ class SupplierMoneyGuardTest extends SettleTestSupport {
         insertSupUnique(9111, "账户子", "联系人丑", "6225000000000060");
         jdbc.update("update sup_bank_account set branch_no = '000000000000' where supplier_id = 9111");
         jdbc.update("""
-                insert into sys_field_data (biz_object, biz_id, data)
-                values ('supplier', 9111,
-                    '{"extraAccounts":[{"bank":"建设银行","bankNo":"123456789012","acct":"6225****0061","holder":"账户子","def":false}]}'::jsonb)
+                insert into sup_bank_account (supplier_id, bank_name, branch_no, account_no_enc,
+                    account_name, is_default, deleted)
+                values (9111, '建设银行', '123456789012', '6225****0061', '账户子', false, false)
                 """);
         insertBillRow("SB-G-11", 9111, "账户子", 0L, "****0061", 2);
         Map<String, Object> keep = saveBody("S-9111", "账户子", null);

@@ -13,6 +13,8 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Tabs from '@/components/Tabs.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import ArManualModal from '@/components/ArManualModal.vue'
 import ArInvoiceModal from '@/components/ArInvoiceModal.vue'
@@ -192,19 +194,6 @@ function clearFilters(): void {
   clearArColFilters()
 }
 
-function toggleQuickState(s: string): void {
-  const cur = arColFilters.value.state?.values ?? []
-  const next = { ...arColFilters.value }
-  if (cur.length === 1 && cur[0] === s) delete next.state
-  else next.state = { values: [s] }
-  arColFilters.value = next
-}
-
-function isQuickStateActive(s: string): boolean {
-  const cur = arColFilters.value.state?.values ?? []
-  return cur.length === 1 && cur[0] === s
-}
-
 /** 行尾「发票」直接下载关联发票 (mock, 无弹窗) */
 function downloadInvoice(r: Receivable): void {
   toast(`发票已下载: ${r.invoice}`)
@@ -243,40 +232,58 @@ function reloadAr(): void {
 }
 // KeepAlive 刀1: 重拉挪 activated(每次露面重算 tick+滚动随签存/恢复), 首启不双请求
 useKeepAliveRefresh(reloadAr)
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value !== 'ledger') return []
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['ar.entry'])) {
+    items.push({ id: 'ar-manual', label: 'AR 手动录入', icon: Plus, onClick: () => { manualOpen.value = true } })
+  }
+  if (auth.hasPoint(PT['ar.receipt'])) {
+    items.push({ id: 'ar-batch', label: '批量确认收款', icon: Check, onClick: () => { batchOpen.value = true } })
+  }
+  if (auth.hasPoint(PT['ar.invoice'])) {
+    items.push({ id: 'ar-invoice', label: '开票并生成待收款', icon: Wallet, primary: true, onClick: () => { launchOpen.value = true } })
+  }
+  return items
+}))
+
+useFilterRail(computed(() => {
+  if (tab.value !== 'ledger') return null
+  const cur = arColFilters.value.state?.values ?? []
+  const activeScope = cur.length === 1 ? cur[0]! : ''
+  return {
+    scopes: [
+      { key: '', label: '全部状态', shortLabel: '全部' },
+      ...STATE_ORDER.map((s) => ({ key: s, label: s, shortLabel: s })),
+    ],
+    activeScope,
+    onSelectScope: (s: string) => {
+      const next = { ...arColFilters.value }
+      if (!s) delete next.state
+      else next.state = { values: [s] }
+      arColFilters.value = next
+    },
+    searchEnabled: true,
+    search: kw.value,
+    searchPlaceholder: '搜索收款单号 / 客户 / 项目 / 发票…',
+    onUpdateSearch: (v: string) => { kw.value = v },
+    cols: arCols,
+    priorityCols: ['state', 'cust', 'proj', 'due', 'amount', 'invoice', 'id'],
+    colFilters: arColFilters.value,
+    conflictCols: arConflictCols.value,
+    facetLoader: arFacetLoader,
+    onUpdateColFilters: (next) => { arColFilters.value = next },
+    onClearAll: clearFilters,
+  }
+}))
 </script>
 
 <template>
   <!-- 刀3批4 视口帽: 页根 page-bounded 收缩链, 台账卡 flex-1 内滚, 上方警示/筛选钉住 -->
   <div class="page-bounded">
     <!-- 页头在上 (2026-11-05 修序): 标题固定不随签换字, 页签挪标题下方与全站骨架对齐 -->
-    <PageHeader
-      title="收款管理 AR"
-    >
-      <!-- 页面级动作钉默认槽最右 (刀6: ToolRow 退役); 两钮仅台账签出, v-if 原意随槽内 template -->
-      <template v-if="tab === 'ledger'">
-        <button
-          v-if="auth.hasPoint(PT['ar.entry'])"
-          class="btn"
-          @click="manualOpen = true"
-        >
-          <Plus class="h-[15px] w-[15px]" /> AR 手动录入
-        </button>
-        <button
-          v-if="auth.hasPoint(PT['ar.receipt'])"
-          class="btn"
-          @click="batchOpen = true"
-        >
-          <Check class="h-[15px] w-[15px]" /> 批量确认收款
-        </button>
-        <button
-          v-if="auth.hasPoint(PT['ar.invoice'])"
-          class="btn primary"
-          @click="launchOpen = true"
-        >
-          <Wallet class="h-[15px] w-[15px]" /> 开票并生成待收款
-        </button>
-      </template>
-    </PageHeader>
+    <PageHeader title="收款管理 AR" />
 
     <DataLoadBanner
       tag="ar"
@@ -314,6 +321,7 @@ useKeepAliveRefresh(reloadAr)
             v-model:page="arPage"
             v-model:page-size="arPageSize"
             header-filter
+            hide-top-bar
             search-enabled
             search-placeholder="搜索收款单号 / 客户 / 项目 / 发票…"
             :cols="arCols"
@@ -325,27 +333,6 @@ useKeepAliveRefresh(reloadAr)
             empty-text="没有匹配的收款记录"
             @reset="clearFilters"
           >
-            <template #top-left>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <template
-                  v-for="(s, i) in STATE_ORDER"
-                  :key="s"
-                >
-                  <span
-                    v-if="i"
-                    class="text-ink-3"
-                  >—</span>
-                  <button
-                    type="button"
-                    class="tag-chip cursor-pointer font-semibold transition-colors"
-                    :class="isQuickStateActive(s) ? 'border-accent bg-accent-soft text-accent' : 'hover:border-line-2'"
-                    @click="toggleQuickState(s)"
-                  >
-                    {{ s }}
-                  </button>
-                </template>
-              </div>
-            </template>
             <template #cell-proj="{ row }">
               <!-- 名称不做单独链接: 行无独立详情目标, 纯文本列 (样式漏网清剿刀A rowclick-policy) -->
               <span class="text-ink-2">{{ projLabel(row.proj) }}</span>

@@ -12,6 +12,8 @@ import { approverText, money } from '@/utils/format'
 import {
   PAY_GROUPS,
   billUnpaid,
+  diffHolderWarningText,
+  isDiffAccountHolder,
 } from '@/biz/settle';
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
@@ -49,7 +51,10 @@ const items = computed<Array<[string, string]>>(() => {
       ['已付 / 待付', `${money(bill.value?.paidAmount ?? 0)} / ${money(billUnpaid({ amount: r.amount, paidAmount: bill.value?.paidAmount }))} 元`],
       ['拆批（月中 / 月末）', `${money(r.mid)} / ${money(r.end)}`],
       ['材料', `盖章 ${r.stampCount} 份 · 发票 ${r.invCount} 份`],
-      ['收款账户', `${bill.value?.acct || '—'} ${bill.value?.bank || ''}`.trim()],
+      ['收款银行', bill.value?.bank || '—'],
+      ['银行行号', bill.value?.bankNo || '—'],
+      ['收款账号', bill.value?.acct || '—'],
+      ['开户名', bill.value?.holder || '—'],
       ['网银打款备注', r.payNote || '未定档'],
     ]
   }
@@ -105,6 +110,13 @@ const link = computed(() => {
     </template>
 
     <div class="max-h-full space-y-4 overflow-y-auto">
+      <div
+        v-if="row.kind === PAY_KINDS.settle && isDiffAccountHolder(bill)"
+        class="flex items-start gap-2 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-down"
+      >
+        <AlertTriangle class="mt-[2px] h-[14px] w-[14px] shrink-0" />
+        <span><b>异名收款账户：</b>{{ diffHolderWarningText(bill) }}</span>
+      </div>
       <div class="overflow-hidden rounded-[10px] bg-panel-2">
         <div
           v-for="it in items"

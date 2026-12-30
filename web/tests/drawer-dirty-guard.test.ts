@@ -13,8 +13,10 @@ const listFiles = (dir: string): string[] =>
     e.isDirectory() ? listFiles(`${dir}/${e.name}`) : (e.name.endsWith('.vue') ? [`${dir}/${e.name}`] : []),
   )
 
+const SHELL_WRAPPERS = new Set(['src/components/SettleWideModal.vue'])
+
 const DRAWER_FILES = (): string[] =>
-  [...listFiles('src')].filter((f) => /<Drawer[\s/>]/.test(readFileSync(join(WEB, f), 'utf8')))
+  [...listFiles('src')].filter((f) => !SHELL_WRAPPERS.has(f) && /<(?:Drawer|SettleWideModal)[\s/>]/.test(readFileSync(join(WEB, f), 'utf8')))
 
 /** 只读详情 / 即时动作类抽屉: 无未保存表单模型, 点遮罩/× 直接关 (dirty 缺省 false) — 只减不增 */
 const READONLY = [
@@ -40,7 +42,6 @@ const READONLY = [
   'src/components/RecruitmentCandidateDrawer.vue', // 候选人详情只读
   'src/components/RecruitmentTalentpoolDrawer.vue', // 人才库详情只读
   'src/components/ReimDetailDrawer.vue', // 报销详情只读
-  'src/components/SettleDetailModal.vue', // 结算申请详情只读
   'src/components/SysJobRunsDrawer.vue', // 调度运行历史只读
   'src/components/WorkReportDetailDrawer.vue', // 汇报详情只读 (2026-12-24 自 WorkReportList 拆出)
   'src/components/WorkReportWhitelistModal.vue', // 白名单管理即时动作 (搜索/备注不进提交载荷, 无草稿表单)
@@ -51,6 +52,7 @@ const READONLY = [
   'src/views/reconcileexceptions/index.vue', // 对账异常中心详情只读 (填写说明/财务确认另开弹窗)
   'src/views/pricinghistory/index.vue', // 历史计价台账详情只读 (无表单模型)
   'src/views/base-operating/BasePayrollPerfBreakdownDrawer.vue', // 基地项目绩效核对依据详情只读 (无表单模型)
+  'src/views/base-operating/BaseAttendanceMonthlyDetailDrawer.vue', // 基地考勤单人月报明细只读 (无表单模型)
   'src/views/base-daily/BaseDailyDetailDrawer.vue', // 任务量填报本人明细与量结快照只读 (无表单模型)
   'src/views/operating/DrillDrawer.vue', // 经营看板金额下钻只读 (无表单模型)
 ]
@@ -105,5 +107,12 @@ describe('抽屉遮罩判脏接线守卫 (表单抽屉一律接 useFormDirty + :
     expect(inspect('src/components/FooDemo.tsx.test', "import { useFormDirty } from '@/composables/useFormDirty'\n<Drawer :dirty=\"isDirty\">x</Drawer>")).toBe(true)
     expect(inspect('src/components/FooDemo.tsx.test', "import { useFormDirty } from '@/composables/useFormDirty'\nif (isDirty()) {}\n<Drawer :before-close=\"onClose\">x</Drawer>")).toBe(true)
     expect(inspect('src/views/assets/index.vue', '<Drawer :open="true">只读</Drawer>')).toBe(true)
+  })
+
+  it('二级共享壳 SettleWideModal 透传 :dirty 与 :before-close 到 Drawer', () => {
+    const src = readFileSync(join(WEB, 'src/components/SettleWideModal.vue'), 'utf8')
+    expect(src).toContain('<Drawer')
+    expect(src).toContain(':dirty="dirty"')
+    expect(src).toContain(':before-close="beforeClose"')
   })
 })

@@ -37,6 +37,7 @@ export function useSettleCustomerApproval(opts: {
   const approvalOpen = shallowRef(false)
   const passId = shallowRef('')
   const passErr = shallowRef('')
+  const passNote = shallowRef('')
   const rejectId = shallowRef('')
   const rejectNote = shallowRef('')
   const rejectMsg = shallowRef('')
@@ -52,6 +53,7 @@ export function useSettleCustomerApproval(opts: {
     saving.value = false
     passId.value = ''
     passErr.value = ''
+    passNote.value = ''
     rejectId.value = ''
     rejectNote.value = ''
     rejectMsg.value = ''
@@ -60,18 +62,27 @@ export function useSettleCustomerApproval(opts: {
     initRow.value = null
   }
 
-  function startPass(): void {
-    if (!saving.value) {
-      passId.value = applyRow.value?.id ?? ''
+  function startPass(note = ''): void {
+    if (saving.value || !applyRow.value) return
+    passNote.value = note
+    if (applyRow.value.state === APPLY_STATES.fin) {
+      passId.value = applyRow.value.id
       passErr.value = ''
+      return
     }
+    void executePass(applyRow.value, note)
   }
 
-  function startReject(): void {
-    if (saving.value) return
-    rejectId.value = applyRow.value?.id ?? ''
-    rejectNote.value = ''
-    rejectMsg.value = ''
+  function startReject(note = ''): void {
+    if (saving.value || !applyRow.value) return
+    const clean = note.trim()
+    if (applyRow.value.state === APPLY_STATES.done || !clean) {
+      rejectId.value = applyRow.value.id
+      rejectNote.value = clean
+      rejectMsg.value = ''
+      return
+    }
+    void executeReject(applyRow.value, clean)
   }
 
   function askWithdraw(): void {
@@ -118,9 +129,7 @@ export function useSettleCustomerApproval(opts: {
     }
   }
 
-  function confirmPass(): Promise<void> {
-    const raw = passTarget.value
-    if (!raw) return Promise.resolve()
+  function executePass(raw: SettleApply, note: string): Promise<void> {
     const bad = checkSettleAction(raw, 'pass')
     if (bad) {
       passErr.value = bad
@@ -131,20 +140,30 @@ export function useSettleCustomerApproval(opts: {
     // 待供应商确认: 管理员逐家代确认未确认行; 其它节点只对锚行调一次
     const targets = raw.state === APPLY_STATES.sup ? applyRows.value.filter((r) => !r.supplierConfirmed) : [raw]
     return actWrite(async () => {
-      for (const r of targets) await passApply(r)
+      for (const r of targets) await passApply(r, '', note)
     }, '已通过', (m) => { passErr.value = m })
   }
 
-  function confirmReject(): Promise<void> {
-    const raw = rejectTarget.value
+  function confirmPass(): Promise<void> {
+    const raw = passTarget.value
     if (!raw) return Promise.resolve()
-    const bad = checkSettleAction(raw, 'reject', { note: rejectNote.value })
+    return executePass(raw, passNote.value)
+  }
+
+  function executeReject(raw: SettleApply, note: string): Promise<void> {
+    const bad = checkSettleAction(raw, 'reject', { note })
     if (bad) {
       rejectMsg.value = bad
       toast(bad, 'err')
       return Promise.resolve()
     }
-    return actWrite(() => rejectApply(raw, rejectNote.value.trim()), '已驳回，退回发起人', (m) => { rejectMsg.value = m })
+    return actWrite(() => rejectApply(raw, note), '已驳回，退回发起人', (m) => { rejectMsg.value = m })
+  }
+
+  function confirmReject(): Promise<void> {
+    const raw = rejectTarget.value
+    if (!raw) return Promise.resolve()
+    return executeReject(raw, rejectNote.value.trim())
   }
 
   function confirmWithdraw(): Promise<void> {

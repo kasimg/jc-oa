@@ -170,24 +170,24 @@ function subRowsOf(root: HTMLElement): HTMLTableRowElement[] {
   return [...root.querySelectorAll<HTMLTableRowElement>('tbody tr.oa-subrow')]
 }
 
-function heads(root: HTMLElement): string[] {
-  return [...root.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim())
-}
-
-function cellOf(root: HTMLElement, row: HTMLTableRowElement, title: string): string {
-  const idx = heads(root).indexOf(title)
-  if (idx < 0) throw new Error(`表头无「${title}」`)
+function cellOf(scope: HTMLElement, row: HTMLTableRowElement, title: string): string {
+  const tbl = row.closest('table') ?? scope
+  const ths = [...tbl.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim())
+  const idx = ths.indexOf(title)
+  if (idx < 0) throw new Error(`表头无「${title}」: ${ths.join(' / ')}`)
   return (row.querySelectorAll('td')[idx]?.textContent ?? '').trim()
 }
 
 function buttonOf(scope: HTMLElement, text: string): HTMLButtonElement {
-  const hit = [...scope.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => (b.textContent ?? '').trim() === text)
+  const all = [...scope.querySelectorAll<HTMLElement>('button, [role="button"]')]
+  const hit = all.find((b) => (b.textContent ?? '').trim() === text)
+    ?? all.find((b) => b.tagName === 'BUTTON' && (b.textContent ?? '').includes(text))
+    ?? all.find((b) => (b.textContent ?? '').includes(text))
   if (!hit) {
-    throw new Error(`找不到按钮「${text}」; 实有: ${[...scope.querySelectorAll<HTMLButtonElement>('button')]
+    throw new Error(`找不到按钮「${text}」; 实有: ${all
       .map((b) => (b.textContent ?? '').trim()).filter(Boolean).join(' / ')}`)
   }
-  return hit
+  return hit as HTMLButtonElement
 }
 
 async function openMonth(host: Host): Promise<HTMLElement> {
@@ -257,31 +257,31 @@ describe('月度双侧对账与执行明细展示', () => {
     expect(detail.textContent).toContain('待结算（审批中）：800.00 元')
     expect(detail.textContent).toContain('差额：+2,500.00 元')
     expect(tablesOf(detail).filter((r) => r.classList.contains('oa-customer-row'))).toHaveLength(2)
-    expect(subRowsOf(detail)).toHaveLength(0)
-
-    buttonOf(detail, '展开执行明细').click()
-    await tick()
+    // 工单 03: 客/执分表后有申请月执行对照表默认展开, 同计价行两行只挂一次执行成本 (不是 4 条)
     const subs = subRowsOf(detail)
-    // 同客户计价行两行只挂一次执行成本 (不是 4 条)
     expect(subs).toHaveLength(2)
-    expect(cellOf(detail, subs[0]!, '供应商 / 申请单号')).toContain('甲供应商')
-    expect(cellOf(detail, subs[0]!, '供应商 / 申请单号')).toContain('SA-2612-101')
-    expect(cellOf(detail, subs[0]!, '数量')).toBe('300')
-    expect(cellOf(detail, subs[0]!, '单价')).toBe('10')
+    expect(cellOf(detail, subs[0]!, '数据类型 / 单位 · 供应商')).toContain('甲供应商')
+    expect(cellOf(detail, subs[0]!, '数据类型 / 单位 · 供应商')).toContain('SA-2612-101')
+    expect(cellOf(detail, subs[0]!, '执行数量')).toBe('300')
+    expect(cellOf(detail, subs[0]!, '执行结算单价')).toBe('10')
     expect(cellOf(detail, subs[0]!, '系数（%）')).toBe('80')
     expect(cellOf(detail, subs[0]!, '奖惩金额')).toBe('100.00')
-    expect(cellOf(detail, subs[0]!, '供应商金额')).toBe('2,500.00')
-    expect(cellOf(detail, subs[1]!, '供应商 / 申请单号')).toContain('乙供应商')
-    expect(cellOf(detail, subs[1]!, '供应商 / 申请单号')).toContain('SA-2612-102')
-    expect(cellOf(detail, subs[1]!, '数量')).toBe('500')
-    expect(cellOf(detail, subs[1]!, '单价')).toBe('8')
+    expect(cellOf(detail, subs[0]!, '供应商小计')).toBe('2,500.00')
+    expect(cellOf(detail, subs[1]!, '数据类型 / 单位 · 供应商')).toContain('乙供应商')
+    expect(cellOf(detail, subs[1]!, '数据类型 / 单位 · 供应商')).toContain('SA-2612-102')
+    expect(cellOf(detail, subs[1]!, '执行数量')).toBe('500')
+    expect(cellOf(detail, subs[1]!, '执行结算单价')).toBe('8')
     expect(cellOf(detail, subs[1]!, '系数（%）')).toBe('100')
     expect(cellOf(detail, subs[1]!, '奖惩金额')).toBe('0.00')
-    expect(cellOf(detail, subs[1]!, '供应商金额')).toBe('4,000.00')
+    expect(cellOf(detail, subs[1]!, '供应商小计')).toBe('4,000.00')
 
-    buttonOf(detail, '收起执行明细').click()
+    buttonOf(detail, '收起明细').click()
     await tick()
     expect(subRowsOf(detail)).toHaveLength(0)
+
+    buttonOf(detail, '展开明细').click()
+    await tick()
+    expect(subRowsOf(detail)).toHaveLength(2)
   })
 
   it('同计价行两行 9,000 vs 6,500 (+800 在途): 执行成本只挂首行一次, 差额按归集金额, 试算仅替换当前记录', async () => {
@@ -309,21 +309,21 @@ describe('月度双侧对账与执行明细展示', () => {
     const detail = await openMonth(host)
     const rows = tablesOf(detail).filter((r) => r.classList.contains('oa-customer-row'))
     expect(rows).toHaveLength(2)
-    expect(cellOf(detail, rows[0]!, '供应商金额')).toBe('6,500.00')
-    expect(cellOf(detail, rows[0]!, '差额')).toBe('+2,500.00')
-    expect(cellOf(detail, rows[1]!, '供应商金额')).toBe('—')
-    expect(cellOf(detail, rows[1]!, '差额')).toBe('—')
+    const subs = subRowsOf(detail)
+    expect(subs).toHaveLength(2)
+    expect(cellOf(detail, subs[0]!, '双侧差额 / 备注')).toBe('+2,500.00')
+    expect(cellOf(detail, subs[1]!, '双侧差额 / 备注')).toBe('同项合并计')
     expect(detail.textContent).toContain('差额：+2,500.00 元')
     expect(detail.textContent).toContain('待结算（审批中）：800.00 元')
 
     await setInput(detail, '数量', '350')
-    const edited = tablesOf(detail).filter((r) => r.classList.contains('oa-customer-row'))
-    expect(cellOf(detail, edited[0]!, '差额')).toBe('+3,000.00')
-    expect(cellOf(detail, edited[1]!, '供应商金额')).toBe('—')
+    const editedSubs = subRowsOf(detail)
+    expect(cellOf(detail, editedSubs[0]!, '双侧差额 / 备注')).toBe('+3,000.00')
+    expect(cellOf(detail, editedSubs[1]!, '双侧差额 / 备注')).toBe('同项合并计')
     expect(detail.textContent).toContain('差额：+3,000.00 元')
   })
 
-  it('未匹配执行金额仍计入当月应付, 不强行分摊到客户明细; 默认折叠时未匹配区仍可见', async () => {
+  it('未匹配执行金额仍计入当月应付, 不强行分摊到客户明细; 执行表内未匹配行独立标示', async () => {
     const p1 = period('p1', [line({ id: 'l1', qty: 100, ar: 10, amount: 1000, finalAmount: 1000 })],
       1000, '01', '28')
     const view = viewOf({
@@ -352,23 +352,18 @@ describe('月度双侧对账与执行明细展示', () => {
     }))
     const host = await mountDrawer()
     const detail = await openMonth(host)
-    const customerRow = tablesOf(detail).find((r) => r.classList.contains('oa-customer-row'))!
-    expect(cellOf(detail, customerRow, '供应商金额')).toBe('200.00')
-    expect(cellOf(detail, customerRow, '差额')).toBe('+800.00')
     expect(detail.textContent).toContain('供应商合计：500.00 元')
     expect(detail.textContent).toContain('差额：+500.00 元')
 
     const subs = subRowsOf(detail)
-    expect(subs).toHaveLength(1)
+    expect(subs).toHaveLength(2)
+    expect(cellOf(detail, subs[0]!, '供应商小计')).toBe('200.00')
+    expect(cellOf(detail, subs[0]!, '双侧差额 / 备注')).toBe('+800.00')
     expect(detail.textContent).toContain('未匹配计价行')
-    expect(cellOf(detail, subs[0]!, '供应商 / 申请单号')).toContain('丙供应商')
-    expect(cellOf(detail, subs[0]!, '供应商 / 申请单号')).toContain('SA-2612-103')
-    expect(cellOf(detail, subs[0]!, '供应商金额')).toBe('300.00')
-
-    buttonOf(detail, '展开执行明细').click()
-    await tick()
-    expect(subRowsOf(detail)).toHaveLength(2)
-    expect(cellOf(detail, subRowsOf(detail)[0]!, '供应商金额')).toBe('200.00')
+    expect(cellOf(detail, subs[1]!, '数据类型 / 单位 · 供应商')).toContain('丙供应商')
+    expect(cellOf(detail, subs[1]!, '数据类型 / 单位 · 供应商')).toContain('SA-2612-103')
+    expect(cellOf(detail, subs[1]!, '供应商小计')).toBe('300.00')
+    expect(cellOf(detail, subs[1]!, '双侧差额 / 备注')).toContain('未匹配')
   })
 
   it('存量同月多笔试算仅替换当前一笔: 选中原记录修改后才影响差额', async () => {
@@ -421,9 +416,10 @@ describe('月度双侧对账与执行明细展示', () => {
     const adminHost = await mountDrawer(ADMIN)
     const adminDetail = await openMonth(adminHost)
     expect(buttonOf(adminDetail, '审批结算申请')).toBeTruthy()
-    buttonOf(adminDetail, '展开执行明细').click()
-    await tick()
     expect(subRowsOf(adminDetail)).toHaveLength(1)
+    buttonOf(adminDetail, '收起明细').click()
+    await tick()
+    expect(subRowsOf(adminDetail)).toHaveLength(0)
     expect(buttonOf(adminDetail, '审批结算申请')).toBeTruthy()
 
     for (const h of hosts.splice(0)) { h.app.unmount(); h.el.remove() }

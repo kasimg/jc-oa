@@ -1,6 +1,6 @@
-// 结算聚合纯规则 (2026-12-18 刀): 组头/执行环节行摊平 + 列模型 (商务/PM 两分支)。
-// 只 import data 类型, 不取值 (A1)。
-import { moneyDiff } from '@/biz/money'
+// 结算聚合纯规则 (2026-12-18 刀; 2026-12-30 拆分已结算/待结算/含待结算合计防歧义):
+// 组头/执行环节行摊平 + 列模型 (商务/PM 两分支)。只 import data 类型, 不取值 (A1)。
+import { centsAdd, moneyDiff } from '@/biz/money'
 import type {
   SettleBizSummary,
   SettleProjectSummary,
@@ -18,6 +18,8 @@ export interface SettleSummaryRow {
   name: string
   stage: string
   supplierAmount: number
+  pendingAmount: number
+  supplierAllAmount: number
   customerAmount: number | null
   diff: number | null
   customerEntered: boolean
@@ -25,7 +27,7 @@ export interface SettleSummaryRow {
   customerLines: SettleSummaryCustomerLine[]
 }
 
-type SettleSummaryColKey = 'name' | 'customer' | 'supplier' | 'diff' | 'op'
+export type SettleSummaryColKey = 'name' | 'customer' | 'supplier' | 'pending' | 'supplierAll' | 'diff' | 'op'
 
 export interface SettleSummaryCol {
   key: SettleSummaryColKey
@@ -33,18 +35,23 @@ export interface SettleSummaryCol {
   num: boolean
 }
 
-/** 列模型: 商务 = 客户金额 + 供应商金额 + 差额; PM 无客户列 (客户结算金额/差额不出现) */
+/** 列模型: 拆开「供应商已结算（应付）」「待结算（审批中）」「含待结算合计」，消除原「供应商合计」只算已结算的歧义 */
 export function summaryColumns(biz: boolean): SettleSummaryCol[] {
+  const supplierCols: SettleSummaryCol[] = [
+    { key: 'supplier', title: '已结算（应付）', num: true },
+    { key: 'pending', title: '待结算（审批中）', num: true },
+    { key: 'supplierAll', title: '含待结算合计', num: true },
+  ]
   return [
     { key: 'name', title: '客户环节 / 执行环节', num: false },
     ...(biz
       ? [
-          { key: 'customer' as const, title: '客户结算金额', num: true },
-          { key: 'supplier' as const, title: '供应商结算金额', num: true },
-          { key: 'diff' as const, title: '差额', num: true },
+          { key: 'customer' as const, title: '客户结算（应收）', num: true },
+          ...supplierCols,
+          { key: 'diff' as const, title: '双侧差额（应收−已结算）', num: true },
         ]
-      : [{ key: 'supplier' as const, title: '供应商结算金额', num: true }]),
-    { key: 'op', title: '操作', num: false },
+      : supplierCols),
+    { key: 'op', title: '明细', num: false },
   ]
 }
 
@@ -60,8 +67,10 @@ export function summaryRowsOf(summary: SettleSummary | SettleProjectSummary, biz
   const out: SettleSummaryRow[] = []
   for (const g of summary.groups) {
     const bg = bizData ? (g as SettleSummaryGroupBiz) : null
+    const gSupplier = Number(g.supplierAmount) || 0
+    const gPending = Number(g.pendingAmount) || 0
     const gCustomer = !bg || !entered ? null : (typeof bg.customerAmount === 'number' ? bg.customerAmount : 0)
-    const gDiff = !bg || !entered ? null : (typeof bg.diff === 'number' ? bg.diff : Number(moneyDiff(gCustomer, g.supplierAmount)))
+    const gDiff = !bg || !entered ? null : (typeof bg.diff === 'number' ? bg.diff : Number(moneyDiff(gCustomer, gSupplier)))
     const gName = g.customerStageName || (g.customerStageId === '' ? '未归类' : g.customerStageId)
     const gKey = `g:${g.customerStageId}`
     out.push({
@@ -70,7 +79,9 @@ export function summaryRowsOf(summary: SettleSummary | SettleProjectSummary, biz
       groupId: g.customerStageId,
       name: gName,
       stage: '',
-      supplierAmount: Number(g.supplierAmount) || 0,
+      supplierAmount: gSupplier,
+      pendingAmount: gPending,
+      supplierAllAmount: centsAdd(gSupplier, gPending),
       customerAmount: gCustomer,
       diff: gDiff,
       customerEntered: entered,
@@ -79,15 +90,19 @@ export function summaryRowsOf(summary: SettleSummary | SettleProjectSummary, biz
     })
     for (const st of g.stages) {
       const bst = bizData ? (st as SettleSummaryStageBiz) : null
+      const sSupplier = Number(st.supplierAmount) || 0
+      const sPending = Number(st.pendingAmount) || 0
       const sCustomer = !bst || !entered ? null : (typeof bst.customerAmount === 'number' ? bst.customerAmount : 0)
-      const sDiff = !bst || !entered ? null : (typeof bst.diff === 'number' ? bst.diff : Number(moneyDiff(sCustomer, st.supplierAmount)))
+      const sDiff = !bst || !entered ? null : (typeof bst.diff === 'number' ? bst.diff : Number(moneyDiff(sCustomer, sSupplier)))
       out.push({
         key: `s:${g.customerStageId}:${st.stage}`,
         kind: 'stage',
         groupId: g.customerStageId,
         name: st.stage || '—',
         stage: st.stage,
-        supplierAmount: Number(st.supplierAmount) || 0,
+        supplierAmount: sSupplier,
+        pendingAmount: sPending,
+        supplierAllAmount: centsAdd(sSupplier, sPending),
         customerAmount: sCustomer,
         diff: sDiff,
         customerEntered: entered,

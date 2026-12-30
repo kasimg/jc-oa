@@ -9,7 +9,10 @@ import { computed, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ClipboardList, Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
@@ -139,8 +142,8 @@ useKeepAliveRefresh(() => {
 
 function switchTab(next: string): void {
   if (tab.value === next || !tabs.value.some((t) => t.key === next)) return
-  keyword.value = ''
-  resetAll()
+  // 同表列表视角切换（mine / assigned / all）保留有效关键词与列筛选，仅复位页码
+  page.value = 1
   tab.value = next as DemandView
   if (next === DEMAND_VIEWS.stats) statsEpoch.value += 1
 }
@@ -188,11 +191,79 @@ const emptyTitle = computed(() => {
   if (tab.value === DEMAND_VIEWS.all) return '还没有任何需求'
   return '你还没有提交过需求'
 })
+
+function shortLabelOf(key: string, fallback: string): string {
+  if (key === DEMAND_VIEWS.mine) return '我提'
+  if (key === DEMAND_VIEWS.assigned) return '指派'
+  if (key === DEMAND_VIEWS.all) return '全部'
+  if (key === DEMAND_VIEWS.stats) return '统计'
+  return fallback
+}
+
+const hasSubTabs = useSubTabs(computed(() =>
+  tabs.value.map((t) => ({
+    name: t.key,
+    title: t.label,
+    shortLabel: shortLabelOf(t.key, t.label),
+    active: tab.value === t.key,
+    onSelect: () => switchTab(t.key),
+  })),
+))
+
+const hasFilterRail = useFilterRail(computed(() => {
+  if (tab.value === DEMAND_VIEWS.stats) return null
+  return {
+    searchEnabled: true,
+    search: keyword.value,
+    searchPlaceholder: '搜单号 / 标题 / 描述…',
+    onUpdateSearch: (v: string) => { keyword.value = v; page.value = 1 },
+    cols: visibleCols.value,
+    colFilters: colFilters.value,
+    conflictCols: conflictCols.value,
+    facetLoader,
+    onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+    onClearAll: onResetAll,
+  }
+}))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    {
+      id: 'demand-refresh',
+      label: '刷新',
+      icon: RefreshCw,
+      disabled: busy.value,
+      onClick: () => { void reload() },
+    },
+  ]
+  if (canCreate.value) {
+    items.push({
+      id: 'demand-create',
+      label: '提交需求',
+      icon: Plus,
+      primary: true,
+      onClick: openCreate,
+    })
+  }
+  if (canManageAll.value) {
+    items.push({
+      id: 'demand-proxy',
+      label: '代录',
+      icon: Plus,
+      secondary: true,
+      onClick: openProxy,
+    })
+  }
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="需求管理">
+    <PageHeader
+      v-if="!hasSubTabs"
+      title="需求管理"
+    >
       <button
         class="btn ghost"
         :disabled="busy"
@@ -221,7 +292,9 @@ const emptyTitle = computed(() => {
       :retry="reload"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabs"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabs"
       :active="tab"
       bounded
@@ -229,7 +302,7 @@ const emptyTitle = computed(() => {
     >
       <div
         v-if="tab !== DEMAND_VIEWS.stats"
-        class="flex min-h-0 flex-col"
+        class="flex min-h-0 flex-1 flex-col"
       >
         <ListPane
           v-model:page="page"
@@ -238,6 +311,7 @@ const emptyTitle = computed(() => {
           v-model:col-filters="colFilters"
           v-model:sort="sort"
           header-filter
+          :hide-top-bar="hasFilterRail"
           search-enabled
           search-placeholder="搜单号 / 标题 / 描述…"
           :cols="visibleCols"
@@ -300,7 +374,7 @@ const emptyTitle = computed(() => {
         v-else
         :key="statsEpoch"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <DemandFormModal
       v-model:open="formOpen"

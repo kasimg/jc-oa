@@ -84,7 +84,10 @@ function handOut(): void {
 defineExpose<BaseTasksHandle>({ handOut })
 
 function openDetail(row: { id: string }): void {
-  void router.push(`/base-task/${row.id}`)
+  void router.push({
+    path: `/base-task/${row.id}`,
+    query: { from: 'project', projectCode: props.projectCode },
+  })
 }
 </script>
 

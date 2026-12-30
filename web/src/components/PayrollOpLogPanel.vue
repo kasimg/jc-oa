@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // 薪酬操作记录面板 (V150 刀1): 全模块写动作业务面留痕分页表 (表头筛选排序 + 翻页)。
 // 只读页 —— 无写动作, 读失败走页内警示条。
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
@@ -57,6 +58,19 @@ function clearAll(): void {
   keyword.value = ''
   resetAll()
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索对象 / 摘要 / 操作人…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearAll,
+})))
 </script>
 
 <template>
@@ -75,6 +89,7 @@ function clearAll(): void {
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索对象 / 摘要 / 操作人…"

@@ -7,12 +7,23 @@
 // 划界: 明细子表为空时后端按 V142 约定用 ov_* 合成兜底行 —— 照单渲染, 不去重不过滤 (交接档 §6.6)。
 import { computed, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
-import { Upload } from 'lucide-vue-next'
+import {
+  Activity,
+  Briefcase,
+  FileText,
+  Paperclip,
+  Pencil,
+  Upload,
+  UserMinus,
+  UserRound,
+} from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import KvGrid, { type KvRow } from '@/components/KvGrid.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useDetailHeader, useDetailRail } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import PersonnelAccountBindDrawer from '@/components/PersonnelAccountBindDrawer.vue'
 import PersonnelDetailSubTables from '@/components/PersonnelDetailSubTables.vue'
 import PersonnelEmployeeModal from '@/components/PersonnelEmployeeModal.vue'
@@ -294,6 +305,80 @@ async function confirmTransfer(): Promise<void> {
   if (await submitWithToast(() => confirmTransferForEmployee(id), '调岗已生效')) await load()
   transferBusy.value = false
 }
+
+// ──── 详情页第二竖栏 & 单行顶栏桥接 ────
+type DetailTabKey = 'overview' | 'records' | 'attachments' | 'contracts' | 'leave' | 'transfer'
+const activeTab = shallowRef<DetailTabKey>('overview')
+
+const DETAIL_TABS: { key: DetailTabKey; title: string; shortLabel: string; icon: typeof UserRound }[] = [
+  { key: 'overview', title: '基础档案', shortLabel: '档案', icon: UserRound },
+  { key: 'records', title: '履历信息', shortLabel: '履历', icon: Briefcase },
+  { key: 'attachments', title: '材料附件', shortLabel: '附件', icon: Paperclip },
+  { key: 'contracts', title: '合同摘要', shortLabel: '合同', icon: FileText },
+  { key: 'leave', title: '离职记录', shortLabel: '离职', icon: UserMinus },
+  { key: 'transfer', title: '异动轨迹', shortLabel: '异动', icon: Activity },
+]
+
+useDetailHeader(computed(() => {
+  const emp = employee.value
+  if (!emp) return null
+  return {
+    title: emp.empName,
+    backTo: '/personnel',
+    badges: [
+      { label: emp.workStatusText, tone: statusBadge.value },
+      { label: emp.workTypeText || '用工性质未设置', tone: 'mute' },
+    ],
+  }
+}))
+
+useDetailRail(computed(() => ({
+  items: DETAIL_TABS.map((t) => ({
+    name: t.key,
+    title: t.title,
+    shortLabel: t.shortLabel,
+    icon: t.icon,
+    active: activeTab.value === t.key,
+    onSelect: () => { activeTab.value = t.key },
+  })),
+  activeKey: activeTab.value,
+  onSelect: (key: string) => { activeTab.value = key as DetailTabKey },
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const d = detail.value
+  if (!d || !employee.value) return []
+  const items: TopbarActionItem[] = []
+  if (d.transferPending && d.pendingTransferId) {
+    items.push({
+      id: 'emp-confirm-transfer',
+      label: transferBusy.value ? '处理中…' : '确认调岗生效',
+      disabled: transferBusy.value,
+      loading: transferBusy.value,
+      primary: true,
+      onClick: () => { void confirmTransfer() },
+    })
+  }
+  if (acts.value?.edit) {
+    items.push({
+      id: 'emp-edit',
+      label: '编辑主档',
+      icon: Pencil,
+      primary: !(d.transferPending && d.pendingTransferId),
+      onClick: () => { editOpen.value = true },
+    })
+    items.push({
+      id: 'emp-bind-acct',
+      label: d.boundUserId ? '解除绑定' : '绑定登录账号',
+      secondary: true,
+      onClick: () => {
+        if (d.boundUserId) void confirmAccountUnbind()
+        else acctOpen.value = true
+      },
+    })
+  }
+  return items
+}))
 </script>
 
 <template>
@@ -360,7 +445,10 @@ async function confirmTransfer(): Promise<void> {
       </div>
 
       <!-- 快览条 (企微 PDF: 岗位路径/联系/工卡一行速览) -->
-      <div class="card flex flex-wrap items-center gap-x-6 gap-y-1.5 px-5 py-3 text-[12.5px]">
+      <div
+        v-show="activeTab === 'overview'"
+        class="card flex flex-wrap items-center gap-x-6 gap-y-1.5 px-5 py-3 text-[12.5px]"
+      >
         <span><span class="text-ink-3">部门 </span><span class="font-semibold text-ink">{{ employee.departmentName || '—' }}</span></span>
         <span><span class="text-ink-3">岗位 </span><span class="font-semibold text-ink">{{ detail.jobPositionName || employee.positionName || '—' }}</span></span>
         <span><span class="text-ink-3">手机 </span><span class="font-semibold text-ink">{{ employee.mobile || '—' }}</span></span>
@@ -370,7 +458,10 @@ async function confirmTransfer(): Promise<void> {
       </div>
 
       <!-- 基本信息 -->
-      <section class="card p-4">
+      <section
+        v-show="activeTab === 'overview'"
+        class="card p-4"
+      >
         <h3 class="mb-2 text-[13px] font-bold text-ink">
           基本信息
         </h3>
@@ -378,7 +469,10 @@ async function confirmTransfer(): Promise<void> {
       </section>
 
       <!-- 任职信息 -->
-      <section class="card p-4">
+      <section
+        v-show="activeTab === 'overview'"
+        class="card p-4"
+      >
         <div class="mb-2 flex items-center justify-between">
           <h3 class="text-[13px] font-bold text-ink">
             任职信息
@@ -395,15 +489,20 @@ async function confirmTransfer(): Promise<void> {
       </section>
 
       <!-- 四类同构子表 (教育/工作/紧急联系人/家庭成员) — 抽出为子组件, 事件上抛 -->
-      <PersonnelDetailSubTables
-        :detail="detail"
-        @add="openSubAdd"
-        @edit="openSubEdit"
-        @del="askDelete"
-      />
+      <div v-show="activeTab === 'records'">
+        <PersonnelDetailSubTables
+          :detail="detail"
+          @add="openSubAdd"
+          @edit="openSubEdit"
+          @del="askDelete"
+        />
+      </div>
 
       <!-- 材料附件 (ListPane 一卡无筛选; 材料类型 + 上传钮住列表上方紧凑纯钮行) -->
-      <section class="space-y-2">
+      <section
+        v-show="activeTab === 'attachments'"
+        class="space-y-2"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-[13px] font-bold text-ink">
             材料附件
@@ -447,7 +546,10 @@ async function confirmTransfer(): Promise<void> {
       </section>
 
       <!-- 合同摘要 (只读; ListPane 一卡无筛选, 合同维护在合同管理页) -->
-      <section class="space-y-2">
+      <section
+        v-show="activeTab === 'contracts'"
+        class="space-y-2"
+      >
         <h3 class="text-[13px] font-bold text-ink">
           合同摘要
         </h3>
@@ -471,7 +573,10 @@ async function confirmTransfer(): Promise<void> {
       </section>
 
       <!-- 离职记录 -->
-      <section class="card p-4">
+      <section
+        v-show="activeTab === 'leave'"
+        class="card p-4"
+      >
         <h3 class="mb-2 text-[13px] font-bold text-ink">
           离职记录
         </h3>
@@ -488,7 +593,10 @@ async function confirmTransfer(): Promise<void> {
       </section>
 
       <!-- 在途异动 -->
-      <section class="card p-4">
+      <section
+        v-show="activeTab === 'transfer'"
+        class="card p-4"
+      >
         <h3 class="mb-2 text-[13px] font-bold text-ink">
           异动轨迹
         </h3>

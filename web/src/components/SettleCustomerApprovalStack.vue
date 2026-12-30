@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 客户结算明细抽屉的审批叠层 (自 SettleCustomerDetailDrawer 拆出守文件行数上限):
 // 审批详情 z-[70] + 通过确认 / 驳回 Drawer / 撤回确认 / 修改重提 z-[80], 文案与层级沿用原入口。
+import { computed } from 'vue'
 import { Ban, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
@@ -32,12 +33,16 @@ const props = defineProps<{
 }>()
 
 const { isDirty: rejectDirty } = useFormDirty(() => rejectNote.value, () => !!props.rejectTarget)
+const hasUpperOverlay = computed(() => (
+  Boolean(props.passTarget) || Boolean(props.rejectTarget) || Boolean(props.withdrawAsk) || props.initOpen
+))
+const ignoreUpperEsc = (): void => {}
 
 defineEmits<{
   closeApproval: []
-  pass: []
-  reject: []
-  forceReturn: []
+  pass: [note: string]
+  reject: [note: string]
+  forceReturn: [note: string]
   withdraw: []
   edit: []
   closePass: []
@@ -57,11 +62,13 @@ defineEmits<{
     v-if="approvalOpen && applyRow"
     :apply="applyRow"
     :rows="applyRows"
+    :busy="saving"
+    :before-close="hasUpperOverlay ? ignoreUpperEsc : null"
     :z-index="SETTLE_CUSTOMER_APPROVAL_Z"
     @close="$emit('closeApproval')"
-    @pass="$emit('pass')"
-    @reject="$emit('reject')"
-    @force-return="$emit('forceReturn')"
+    @pass="(note) => $emit('pass', note)"
+    @reject="(note) => $emit('reject', note)"
+    @force-return="(note) => $emit('forceReturn', note)"
     @withdraw="$emit('withdraw')"
     @edit="$emit('edit')"
   />
@@ -89,9 +96,30 @@ defineEmits<{
     </div>
   </ConfirmBox>
 
-  <!-- 驳回 / 财务驳回 (意见必填, z-[80]): 同款意见必填 Drawer -->
+  <!-- 已结算后驳回二次确认 (z-[80]): 已在内联框填好原因时直接确认, 与结算记录面板同形 -->
+  <ConfirmBox
+    v-if="rejectTarget && rejectTarget.state === APPLY_STATES.done && rejectNote.trim()"
+    :z-index="SETTLE_CUSTOMER_CONFIRM_Z"
+    :title="rejectModalTitle(rejectTarget.state)"
+    :consequence="`将「${rejectTarget.id}」从已结算退回给发起人，改完须重走全链。原因：${rejectNote}`"
+    ok-text="驳回"
+    cancel-text="取消"
+    ok-variant="danger"
+    :busy="saving"
+    @close="$emit('closeReject')"
+    @ok="$emit('confirmReject')"
+  >
+    <div
+      v-if="rejectMsg"
+      class="mt-2 text-[12.5px] font-semibold text-down"
+    >
+      {{ rejectMsg }}
+    </div>
+  </ConfirmBox>
+
+  <!-- 驳回 / 财务驳回 (意见必填, z-[80]): 无预填意见时的兜底侧抽屉 -->
   <Drawer
-    v-if="rejectTarget"
+    v-else-if="rejectTarget"
     :open="true"
     size="sm"
     :title="rejectModalTitle(rejectTarget.state)"

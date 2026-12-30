@@ -80,6 +80,7 @@ describe('Z2f · 四件档案杂项抽屉走通用 Drawer 壳', () => {
     await nextTick()
     expect(m.el.innerHTML).toContain('bg-ink/35')
     expect(m.el.innerHTML).toContain('width: 880px')
+    expect(m.el.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true')
     expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
     expect(m.el.textContent).toContain(`日报明细 · ${dateBtn.textContent!.trim()}`)
     expect(m.el.textContent).toContain(`${project.name}`)

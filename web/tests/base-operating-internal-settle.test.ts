@@ -277,7 +277,8 @@ describe('基地内部结算 Ticket 05 · 双入口接线与前端红线守卫',
 
     const projectPage = src('views/project/index.vue')
     expect(projectPage).toContain('BaseInternalSettlePanel')
-    expect(projectPage).toContain("key: 'baseInternalSettle'")
+    const projectDetailTabs = src('views/project/projectDetailTabs.ts')
+    expect(projectDetailTabs).toContain("name: 'baseInternalSettle'")
 
     const panel = src('components/BaseInternalSettlePanel.vue')
     expect(panel).toContain("PT['baseoperating.task']")

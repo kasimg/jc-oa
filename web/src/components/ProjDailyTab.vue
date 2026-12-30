@@ -21,6 +21,8 @@ import { delDaily } from '@/data/projectDaily'
 import { submitWithToast } from '@/stores/toast'
 import { intFmt, todayText } from '@/utils/format'
 import HBarList from '@/components/HBarList.vue'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
 
@@ -81,6 +83,34 @@ const dailyCols: OaCol<DailyRow>[] = [
   { key: 'people', title: '投产人力', num: true, filterType: 'num' },
 ]
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  resetAll,
+} = useTableHeaderFilter(() => shown.value, () => dailyCols, { defaultCompare: defaultDailyCompare })
+
+function clearAllDailyFilters(): void {
+  kw.value = ''
+  resetAll()
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜索日期 / 产量 / 合格率…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols: dailyCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearAllDailyFilters,
+})))
+
 /** 当日明细 (只读): 计价组合 / 环节维度归集 (汇总单轨: 供应商维度拆分与家数已收) */
 const daySum = computed(() => (dayPick.value ? daySummary(props.project, dayPick.value) : null))
 function short(n: string): string {
@@ -102,22 +132,29 @@ const sumCols: OaCol<SupUnitRow>[] = [
 </script>
 
 <template>
-  <!-- 一卡两段 (ListPane, 刀2c): 关键字筛选签 + 表格同卡; 浮层 (明细抽屉/删除确认) 挂卡外 -->
+  <!-- 一卡两段 (ListPane, 刀2c): 筛选迁入左侧 182px 筛选栏，hide-top-bar 隐藏旧顶部筛选行 -->
   <div class="flex min-h-0 flex-1 flex-col">
     <ListPane
       v-model:search="kw"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
       v-model:selected="selected"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索日期 / 产量 / 合格率…"
       :cols="dailyCols"
-      :rows="shown"
+      :rows="filteredRows"
+      :facet-loader="facetLoader"
+      :conflict-cols="conflictCols"
+      :filter-epoch="filterEpoch"
       :default-compare="defaultDailyCompare"
       :row-key="(r: DailyRow) => r.date"
       :selectable="auth.hasPoint(PT['project.daily'])"
       empty-text="这个项目还没有日报"
+      @reset="clearAllDailyFilters"
     >
       <!-- 批量删除 (选中条 #batch-actions, 刀2c): 勾 0 行时选中条整条不出现, 确认弹窗与删除逻辑留本页 -->
       <template #batch-actions>
@@ -155,6 +192,7 @@ const sumCols: OaCol<SupUnitRow>[] = [
     <Drawer
       v-if="daySum"
       :open="true"
+      variant="dialog"
       :title="`日报明细 · ${dayPick}`"
       size="md"
       @close="dayPick = ''"

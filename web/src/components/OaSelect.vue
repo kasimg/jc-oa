@@ -288,15 +288,16 @@ async function doQuickAdd(): Promise<void> {
   cursor: default;
 }
 .oas-cur {
-  max-width: 120px;
+  min-width: 0;
+  flex: 0 1 auto;
   font-size: 12.5px;
   color: var(--color-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 打字条 (2026-11-07 收敛): 40px 定宽条改弹性回缩 —— 选值后词面占主, 输入框只剩自然缝 (打字
-   区照常点击/聚焦, 点词面也落壳 focusBox), 长词面不再被定宽条挤到溢出 */
+/* 打字条 (2026-11-07 收敛): 40px 定宽条改弹性回缩 —— 选值后词面占主, 宽容器下不再把词面硬裁在 120px;
+   展开态保留 24px 最小打字缝, 窄框里长词面自动省略号让位 */
 .oas-inp {
   flex: 1 1 0%;
   min-width: 0;
@@ -309,9 +310,12 @@ async function doQuickAdd(): Promise<void> {
   cursor: text;
   padding: 2px 0;
 }
+.oas.on .oas-inp {
+  min-width: 24px;
+}
 .oas-none {
+  flex: 1 1 0%;
   min-width: 0;
-  max-width: 120px;
   font-size: 12.5px;
   color: var(--color-ink-3);
   white-space: nowrap;

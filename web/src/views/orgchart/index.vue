@@ -6,7 +6,6 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { ChevronDown, ChevronRight, Plus, Save, UserRound, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
@@ -380,8 +379,6 @@ const statStrip = computed<KpiStripItem[]>(() => [
         <UserRound class="h-4 w-4" />设置公司负责人
       </button>
     </PageHeader>
-
-    <CenterTabs center="org" />
 
     <div
       v-if="loadError"

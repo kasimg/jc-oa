@@ -7,6 +7,8 @@ import { Check, Plus } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -269,6 +271,38 @@ async function markFeedbackHandled(slipRowId: string): Promise<void> {
     busy.value = false
   }
 }
+watch(() => props.baseId, () => {
+  createOpen.value = false
+  detailOpen.value = false
+  sendTarget.value = null
+  deleteTarget.value = null
+  detail.value = null
+  createForm.employeeIds = []
+})
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索批次名称…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'bo-pay-slip-new',
+    label: '新建工资条批',
+    icon: Plus,
+    primary: true,
+    disabled: busy.value || !props.baseId,
+    onClick: () => { createOpen.value = true },
+  },
+]))
 </script>
 
 <template>
@@ -278,6 +312,7 @@ async function markFeedbackHandled(slipRowId: string): Promise<void> {
         按「基地 + 年月」灵活选人或按考勤组快选建批；按当前封账版本防重，反封账重算重封后可重发新版工资条（员工端展示最新一条，历史保留）。
       </div>
       <button
+        v-if="!hasTopbarActions"
         type="button"
         class="btn primary"
         :disabled="busy || !baseId"
@@ -294,7 +329,8 @@ async function markFeedbackHandled(slipRowId: string): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索批次名称…"
       :cols="visibleCols"
       :rows="BASE_SLIP_BATCHES.rows"

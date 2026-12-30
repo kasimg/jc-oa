@@ -7,18 +7,15 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.jc.oa.supplier.SupplierConstants;
 import com.jc.oa.supplier.SupplierErrorCode;
 import com.jc.oa.supplier.dto.SupplierProfileRequest;
-import com.jc.oa.supplier.entity.SupBankAccountEntity;
 import com.jc.oa.supplier.entity.SupContactEntity;
 import com.jc.oa.supplier.entity.SupExtDataEntity;
 import com.jc.oa.supplier.entity.SupFileEntity;
 import com.jc.oa.supplier.entity.SupSupplierEntity;
-import com.jc.oa.supplier.mapper.SupBankAccountMapper;
 import com.jc.oa.supplier.mapper.SupContactMapper;
 import com.jc.oa.supplier.mapper.SupExtDataMapper;
 import com.jc.oa.supplier.mapper.SupFileMapper;
 import com.jc.oa.supplier.mapper.SupSupplierMapper;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,17 +24,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import static com.jc.oa.common.base.OaTexts.trim;
 import static com.jc.oa.common.base.OaTexts.hasText;
-import static com.jc.oa.common.base.OaTexts.blankToNull;
 import com.jc.oa.supplier.mapping.SupplierMapping;
 import com.jc.oa.supplier.factory.SupplierFactory;
 import com.jc.oa.common.base.OaTexts;
 
 /**
  * 供应商写原语 (save / change-review confirm / 门户激活共用):
- * 主档标量整行覆盖 (可空列走 wrapper .set, A10 清空必须生效)、contacts/accounts/files
- * 逻辑删整单重写、sys_field_data 载体 (extraAccounts 溢出位) upsert。
- * 联系人规则校验也在这里: /save 有则恰一主+每人 name+phone (uk_sup_contact_primary
- * 单主约束所迫, 契约 §2 未列属防御), /change-submit 另加 ≥2 与账户 bank+acct。
+ * 主档标量整行覆盖、contacts/accounts/files 逻辑删或对账重写、sys_field_data 载体 upsert。
  */
 @Component
 @Transactional
@@ -46,12 +39,12 @@ public class SupplierApply {
 
     private final SupSupplierMapper supplierMapper;
     private final SupContactMapper contactMapper;
-    private final SupBankAccountMapper accountMapper;
     private final SupFileMapper fileMapper;
     private final SupExtDataMapper extDataMapper;
     private final SupplierMoneyGuard money;
     private final SupplierFactory factory;
-    private final SupplierBankAccountGuard bankGuard;
+    private final SupplierAccountValidator accountValidator;
+    private final SupplierAccountWriteService accountSync;
 
     /**
      * 主档标量整行覆盖 (payload 未给的键保留原值; 日期空串落哨兵/NULL 见 SupplierMapping)。
@@ -104,10 +97,6 @@ public class SupplierApply {
                 .set(SupSupplierEntity::getCoopAgreement,
                         p.agreement() == null ? current.getCoopAgreement() : p.agreement())
                 .set(p.credit() != null, SupSupplierEntity::getTaxCreditLevel, trim(p.credit()))
-                .set(p.agreementNo() != null, SupSupplierEntity::getAgreementNo,
-                        blankToNull(p.agreementNo()))
-                .set(p.agreementSignedOn() != null, SupSupplierEntity::getAgreementSignedOn,
-                        SupplierMapping.parseDate(p.agreementSignedOn()))
                 .set(p.idType() != null, SupSupplierEntity::getPersonIdType, trim(p.idType()))
                 .set(p.idExp() != null, SupSupplierEntity::getPersonIdExpiry,
                         SupplierMapping.parseDateOrSentinel(p.idExp()))
@@ -160,13 +149,9 @@ public class SupplierApply {
         }
     }
 
-    /** 账户规则 (契约 §2 SUP-0006 的 bank+acct): 每条账户 bank+acct 必填 */
+    /** 账户规则 (委托 {@link SupplierAccountValidator}) */
     public void validateAccounts(List<SupplierProfileRequest.Account> accounts) {
-        for (SupplierProfileRequest.Account a : safe(accounts)) {
-            if (!hasText(a.bank()) || !hasText(a.acct())) {
-                throw SupplierErrorCode.CONTACT_RULE.of();
-            }
-        }
+        accountValidator.validate(accounts);
     }
 
     /** 企业类型必填组 (契约 §2 SUP-0004): type=企业 时 legal/usci/licenseExp/legalIdNo 必填 */
@@ -180,41 +165,16 @@ public class SupplierApply {
         }
     }
 
-    /** accounts 重写: 首条 → sup_bank_account 关系行 (upsert/清空), 余条 → 载体 extraAccounts */
+    /** accounts 一对多对账重写 (委托 {@link SupplierAccountWriteService}; 顺手清理遗留 extraAccounts) */
     public void rewriteAccounts(long supplierId, List<SupplierProfileRequest.Account> accounts,
             Map<String, Object> ext) {
         if (accounts == null) {
             return;
         }
-        List<SupplierProfileRequest.Account> rows = bankGuard.assertMaintainable(supplierId, safe(accounts));
-        SupBankAccountEntity existing = accountMapper.selectOne(Wrappers.<SupBankAccountEntity>lambdaQuery()
-                .eq(SupBankAccountEntity::getSupplierId, supplierId)
-                .orderByAsc(SupBankAccountEntity::getId).last(OaConstants.SQL_LIMIT_ONE));
-        if (rows.isEmpty()) {
-            if (existing != null) {
-                accountMapper.deleteById(existing.getId());
-            }
-        } else {
-            SupBankAccountEntity row = factory.bankAccount(supplierId, existing, rows.get(0));
-            if (existing == null) {
-                accountMapper.insert(row);
-            } else {
-                accountMapper.updateById(row);
-            }
+        accountSync.rewrite(supplierId, safe(accounts));
+        if (ext != null && ext.remove(SupplierConstants.EXTRA_ACCOUNTS) != null) {
+            saveExt(supplierId, ext);
         }
-        List<Map<String, Object>> extras = new ArrayList<>();
-        for (int i = 1; i < rows.size(); i++) {
-            SupplierProfileRequest.Account a = rows.get(i);
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put(SupplierConstants.BANK, trim(a.bank()));
-            item.put(SupplierConstants.BANK_NO, trim(a.bankNo()));
-            item.put(SupplierConstants.ACCT, trim(a.acct()));
-            item.put(SupplierConstants.HOLDER, trim(a.holder()));
-            item.put(SupplierConstants.ACCOUNT_DEF, Boolean.TRUE.equals(a.def()));
-            extras.add(item);
-        }
-        ext.put(SupplierConstants.EXTRA_ACCOUNTS, extras);
-        saveExt(supplierId, ext);
     }
 
     /** files 六组重写 (V61 起法人身份证拆正/反两 kind; size KB → 字节; path 随真上传, 空归 NULL; uploaded_by = 会话显示名) */

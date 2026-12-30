@@ -105,7 +105,7 @@ const aBase = computed(() => {
 })
 const aPage = shallowRef(1)
 const aPageSize = shallowRef(10)
-// 详情抽屉与主门户同一组件 (SettleDetailModal): 17 行 kv + 10 列明细 + 五节点时间轴
+// 详情弹窗与主站同一组件 (SettleDetailModal): 超大居中宽弹窗 + 统一 9 列明细表 + 单节点确认条
 // 门户 main.ts 未装 pinia, 组件走 portal 形态不触 auth store; 动作按供应商状态「待确认」直接给
 const applyDetailId = ref('')
 const applyDetail = computed(() => SETTLE_APPLIES.find((a) => a.id === applyDetailId.value) ?? null)
@@ -116,13 +116,31 @@ const applyDetailActable = computed(() => {
 function openApplyDetail(a: SettleApply): void {
   applyDetailId.value = a.id
 }
-async function confirmFromDetail(): Promise<void> {
+async function confirmFromDetail(note = ''): Promise<void> {
   const a = applyDetail.value
-  if (a) await doConfirm(a)
+  if (a) await doConfirm(a, note)
 }
-function rejectFromDetail(): void {
+async function rejectFromDetail(note = ''): Promise<void> {
   const a = applyDetail.value
-  if (a) openReject(a)
+  if (!a) return
+  const clean = note.trim()
+  if (!clean) {
+    openReject(a)
+    return
+  }
+  const raw = SETTLE_APPLIES.find((x) => x.id === a.id)
+  if (!raw || rejectBusy.value) return
+  rejectBusy.value = true
+  actErr.value = ''
+  try {
+    await rejectApply(raw, clean, who.value)
+    msg.value = `${raw.id}：已驳回 —— 退回我方发起人，修改后会重新发起`
+    bump()
+  } catch (e) {
+    actErr.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    rejectBusy.value = false
+  }
 }
 
 // —— 页签② 结算单 ——
@@ -145,14 +163,14 @@ const unpaidOf = (b: SettleBill): number => billUnpaid(b)
 
 // —— 供应商动作 (unit⑤ 既有写链原样保留) ——
 const confirmBusy = ref('')
-async function doConfirm(a: SettleApply): Promise<void> {
+async function doConfirm(a: SettleApply, note = ''): Promise<void> {
   const raw = SETTLE_APPLIES.find((x) => x.id === a.id)
   if (!raw || confirmBusy.value) return
   confirmBusy.value = raw.id
   actErr.value = ''
   try {
     const before = raw.state
-    await passApply(raw, who.value)
+    await passApply(raw, who.value, note)
     // API 轨回灌是 splice 换行: 重 find 拿推进后的状态 (mock 轨原地 mutate, 同样命中)
     const now = SETTLE_APPLIES.find((x) => x.id === raw.id)
     // 多家批只标本家确认、状态未推进时不写「当前状态 →」, 免得读成已进下一格
@@ -920,11 +938,13 @@ function downloadDetailInvoices(): void {
     <SettleDetailModal
       :apply="applyDetail"
       portal
+      :busy="!!confirmBusy || rejectBusy"
+      :error="actErr"
       :can-pass="applyDetailActable"
       :can-reject="applyDetailActable && hasPoint(PT['settle.reject'])"
-      @close="applyDetailId = ''"
-      @pass="confirmFromDetail"
-      @reject="rejectFromDetail"
+      @close="applyDetailId = ''; actErr = ''"
+      @pass="(note) => confirmFromDetail(note)"
+      @reject="(note) => rejectFromDetail(note)"
     />
     <SettleBillDetailModal
       :bill="billDetail"

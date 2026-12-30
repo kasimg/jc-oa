@@ -1,5 +1,6 @@
 package com.jc.oa.supplier.service;
 
+import com.jc.oa.supplier.SupplierErrorCode;
 import com.jc.oa.supplier.dto.SupplierProfileRequest;
 import com.jc.oa.supplier.dto.SupplierRowView;
 import com.jc.oa.supplier.entity.SupSupplierEntity;
@@ -23,8 +24,8 @@ public class SupplierSaveService {
     private final SupplierLogWriter logs;
     private final SupplierQueryService queryService;
     private final SupplierFormatGuard formatGuard;
-    private final SupplierAgreementValidator agreementValidator;
     private final SupplierDeleteValidator deleteValidator;
+    private final SupplierBankAccountGuard bankGuard;
     private final SupplierWriteService writeService;
 
     /** 全量覆盖 + 逐字段留痕; 返回重读聚合行 (前端 splice 重注) */
@@ -33,9 +34,12 @@ public class SupplierSaveService {
         SupSupplierEntity current = writeService.lockRow(req.id());
         deleteValidator.assertNotPendingDelete(current.getId());
         formatGuard.guard(req);
-        agreementValidator.check(current.getId(), req.agreementNo(), req.agreementSignedOn());
+        if (SupplierAgreementWriteService.hasAgreementInput(req)) {
+            throw SupplierErrorCode.AGREEMENT_PORTAL_ONLY.of();
+        }
         apply.validateCompany(req);
         apply.validateContacts(req.contacts(), false);
+        bankGuard.assertMaintainable(current.getId(), req.accounts());
         apply.validateAccounts(req.accounts());
         Map<String, Object> before = SupplierQueryService.toMap(queryService.rowOf(current.getId()));
         List<SupplierField> fields = diffService.diff(req, before, false, false);

@@ -89,15 +89,19 @@ final class BootstrapGoldenFace1Fixture implements BootstrapGoldenFaceFixture {
                     id_card_no, register_country, register_address, registered_capital, founded_on,
                     first_coop_on, revenue_share_pct, last_year_revenue, credit_code, license_expiry,
                     vat_rate, special_invoice, coop_agreement, tax_credit_level, person_id_type,
-                    person_id_no, person_id_expiry, status, headcount, agreement_no,
+                    person_id_no, person_id_expiry, status, headcount,
                     credit_report_expiry, created_by, created_at, updated_at, deleted)
                 OVERRIDING SYSTEM VALUE
                 values (980, '面1金样供应商', 1, false, '数据标注', '法人甲', 'IDNO980', '中国',
                     '高新区天府三街', 500, DATE '2019-09-01', DATE '2026-09-01', 30, 1200.50,
                     'FA2USCI980', DATE '2027-12-31', 6, true, true, 'A级', '居民身份证',
-                    'IDNO-P980', '2030-12-31', 0, 40, 'FA2-AG-01', DATE '2027-01-01', ?,
+                    'IDNO-P980', '2030-12-31', 0, 40, DATE '2027-01-01', ?,
                     TIMESTAMPTZ '2026-09-01 08:00:00+08', now(), false)
                 """, t.adminId);
+        t.jdbc.update("""
+                insert into sup_framework_agreement (supplier_id, agreement_no, legacy_origin)
+                values (980, 'FA2-AG-01', true)
+                """);
         t.resetSequence("sup_supplier");
         t.jdbc.update("""
                 insert into sup_contact (supplier_id, name, phone, contact_role, is_main, user_id,

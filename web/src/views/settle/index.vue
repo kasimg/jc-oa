@@ -4,8 +4,11 @@
 // unit②: 结算单页签(结算单表; 0924-01 齐套许可模型下线, 发起入口待 F82) · unit③: 催促记录(催促留痕)
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Download } from 'lucide-vue-next'
+import { BellRing, ClipboardList, Download, FileSpreadsheet } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ProjSettleInitModal from '@/components/ProjSettleInitModal.vue'
 import SettleRecordPanel from '@/components/SettleRecordPanel.vue'
@@ -14,9 +17,9 @@ import SettleBillActModal from '@/components/SettleBillActModal.vue'
 import SettleBillDetailModal from '@/components/SettleBillDetailModal.vue'
 import SettleBillRemarkModal from '@/components/SettleBillRemarkModal.vue'
 import ListPane from '@/components/ListPane.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import type { OaActIcon } from '@/components/oaActIcons'
-import PageTabs from '@/components/PageTabs.vue'
 import { downloadLink, previewLink } from '@/biz/preview'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { tableFilterPayload } from '@/biz/tableFilter'
@@ -407,6 +410,49 @@ function onDrawerInvoices(): void {
   if (b) downloadInv(b)
 }
 
+const TAB_RAIL_META = {
+  record: { shortLabel: '记录', icon: ClipboardList },
+  bill: { shortLabel: '结算单', icon: FileSpreadsheet },
+  urge: { shortLabel: '催促', icon: BellRing },
+} as const
+
+const hasSubTabsRail = useSubTabs(computed(() => tabs.value.map((t) => ({
+  name: `settle:${t.key}`,
+  title: t.label,
+  shortLabel: TAB_RAIL_META[t.key].shortLabel,
+  icon: TAB_RAIL_META[t.key].icon,
+  active: tab.value === t.key,
+  onSelect: () => selectTab(t.key),
+}))))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  tab.value === 'bill'
+    ? {
+      searchEnabled: true,
+      search: bKeyword.value,
+      searchPlaceholder: SETTLE_SEARCH_PLACEHOLDER,
+      onUpdateSearch: (v) => { bKeyword.value = v },
+      cols: billCols,
+      colFilters: bColFilters.value,
+      conflictCols: bConflictCols.value,
+      facetLoader: bFacetLoader,
+      priorityCols: ['payMonth', 'state', 'payer', 'sup'],
+      onUpdateColFilters: (next) => { bColFilters.value = next },
+      onClearAll: clearBillFilters,
+    }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => (
+  tab.value === 'bill' && auth.hasPoint(PT['bill.note'])
+    ? [{
+      id: 'export-bills',
+      label: '导出筛选结果',
+      icon: Download,
+      onClick: exportBillsFiltered,
+    }]
+    : []
+)))
 </script>
 
 <template>
@@ -414,20 +460,7 @@ function onDrawerInvoices(): void {
     <!-- 0924-2 第 6 条：页头的「发起结算申请」去掉了 —— 发起一律从项目详情走（项目详情「结算申请」
          页签 / 供应商行上的「发起结算」），那里项目与供应商是现成的。被退回的单「重新提交」仍在
          行上，站内消息的 ?new=1 老链接照旧能开表单（见 onMounted） -->
-    <PageHeader
-      title="结算管理"
-    >
-      <!-- 签级动作: 结算单签「导出」= 按筛选两 sheet xlsx (bill.note 点闸, 2026-12-11) -->
-      <template #tab-actions>
-        <button
-          v-if="tab === 'bill' && auth.hasPoint(PT['bill.note'])"
-          class="btn"
-          @click="exportBillsFiltered"
-        >
-          <Download class="h-4 w-4" /> 导出
-        </button>
-      </template>
-    </PageHeader>
+    <PageHeader title="结算管理" />
 
     <DataLoadBanner
       tag="settles"
@@ -445,8 +478,10 @@ function onDrawerInvoices(): void {
       {{ tabErr }}
     </div>
 
-    <PageTabs
+    <OptionalPageTabs
       v-if="tabs.length"
+      :enabled="!hasSubTabsRail"
+      wrapper-class="contents"
       :tabs="tabs"
       :active="tab"
       bounded
@@ -473,26 +508,7 @@ function onDrawerInvoices(): void {
       <template v-if="tab === 'bill'">
         <!-- 发起横幅与按钮已随发起权单源收供应商摘除 (2026-10-20 拍板): 主站零入口连「待发」提示
            也不留, 财务看进度走申请行「已结算」状态 (挂单号=已成单); 发起只在供应商门户 -->
-        <!-- 已选操作条: 留 ListPane 外 (批量导出只作用于勾选行; 筛选/表格归 ListPane) -->
-        <div
-          v-if="bSelected.length"
-          class="flex flex-none items-center gap-3 rounded-[9px] bg-info-soft px-4 py-2.5 text-[12.5px] text-ink-2"
-        >
-          <span class="font-semibold text-ink">已选 {{ bSelected.length }} 项</span>
-          <button
-            class="btn blue sm"
-            @click="exportBills"
-          >
-            导出所选
-          </button>
-          <button
-            class="text-[12.5px] font-semibold text-accent"
-            @click="bSelected = []"
-          >
-            取消选择
-          </button>
-        </div>
-        <!-- 结算单签: 单行极简顶栏 + 表头合并排序筛选由 ListPane 一体承载; 12 列定宽表 (原 .tbl-wide) minWidth 保列宽 -->
+        <!-- 结算单签: 筛选迁至左侧 182px 筛选栏 (hide-top-bar), 导出所选收编至底部悬浮批量操作栏 -->
         <ListPane
           v-model:search="bKeyword"
           v-model:col-filters="bColFilters"
@@ -501,10 +517,10 @@ function onDrawerInvoices(): void {
           v-model:page-size="bPageSize"
           v-model:selected="bSelected"
           header-filter
-          search-enabled
+          :search-enabled="!hasFilterRail"
+          :hide-top-bar="hasFilterRail"
           :search-placeholder="SETTLE_SEARCH_PLACEHOLDER"
           selectable
-          :selection-bar="false"
           :cols="billCols"
           :rows="filteredBills"
           :facet-loader="bFacetLoader"
@@ -516,6 +532,15 @@ function onDrawerInvoices(): void {
           @reset="clearBillFilters"
           @act="onBillAct"
         >
+          <template #batch-actions>
+            <button
+              type="button"
+              class="btn blue xs"
+              @click="exportBills"
+            >
+              导出所选
+            </button>
+          </template>
           <template #cell-id="{ row }">
             {{ row.id }}
             <span
@@ -616,7 +641,7 @@ function onDrawerInvoices(): void {
           {{ billMsg }}
         </div>
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 无页签权限空态: 一个一级页签点都没有 (红线 E5 事实陈述, 不写指引词面; 照 payroll 先例) -->
     <div

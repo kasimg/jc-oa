@@ -8,12 +8,22 @@
 // 「渠道」吃 GET /recruitment/channels 全量(含挂档数) + save/delete。
 // 写动作全走 coding-write-modal 钦定壳 + submitWithToast, REC-1xxx 后端原句上屏
 // (data 层只抛异常, 视图不手写 try/catch toast); 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel/approval/attendance)。
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { computed, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import {
+  Briefcase,
+  CalendarClock,
+  FileBadge2,
+  FolderHeart,
+  Megaphone,
+  Plus,
+  Users,
+} from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import Tabs from '@/components/Tabs.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -241,16 +251,6 @@ seedInterviewLabels('status', [
   ['1', '待面试'], ['2', '已完成'], ['3', '爽约'], ['4', '已取消'],
 ])
 
-/** scope 三档走分段签 (Tabs.vue 视觉单源; 药丸分段已废), setter 经 topFilterKey 联动重拉与清勾 */
-const INTERVIEW_SCOPE_TABS = INTERVIEW_SCOPES.map((s) => s.label)
-const interviewScopeIdx = computed({
-  get: () => Math.max(0, INTERVIEW_SCOPES.findIndex((s) => s.key === interviewScope.value)),
-  set: (i: number) => {
-    const hit = INTERVIEW_SCOPES[i]
-    if (hit) interviewScope.value = hit.key
-  },
-})
-
 function clearInterviewFilters(): void {
   interviewScope.value = 'upcoming'
   interviewKeyword.value = ''
@@ -348,68 +348,95 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
   if (key === 'edit') openEditChannel(row)
   else if (key === 'del') delChanTarget.value = row
 }
+
+const TAB_RAIL_META: Record<TabKey, { shortLabel: string; icon: Component }> = {
+  candidate: { shortLabel: '候选', icon: Users },
+  job: { shortLabel: '职位', icon: Briefcase },
+  interview: { shortLabel: '面试', icon: CalendarClock },
+  offer: { shortLabel: '录用', icon: FileBadge2 },
+  pool: { shortLabel: '人才', icon: FolderHeart },
+  channel: { shortLabel: '渠道', icon: Megaphone },
+}
+
+const subTabsWired = useSubTabs(computed(() => TABS.map((t) => ({
+  name: `recruitment-${t.key}`,
+  title: t.label,
+  shortLabel: TAB_RAIL_META[t.key].shortLabel,
+  icon: TAB_RAIL_META[t.key].icon,
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value === 'candidate') {
+    return [{ id: 'create-candidate', label: '候选人建档', icon: Plus, primary: true, onClick: () => candidateTab.value?.openCreate() }]
+  }
+  if (tab.value === 'job') {
+    return [{ id: 'create-job', label: '新增职位', icon: Plus, primary: true, onClick: openCreateJob }]
+  }
+  if (tab.value === 'interview') {
+    return [{ id: 'create-interview', label: '新建面试', icon: Plus, primary: true, onClick: openCreateInterview }]
+  }
+  if (tab.value === 'offer') {
+    return [{ id: 'create-offer', label: '签发 Offer', icon: Plus, primary: true, onClick: () => offerTab.value?.openCreate() }]
+  }
+  if (tab.value === 'pool') {
+    return [{ id: 'create-pool', label: '候选人入池', icon: Plus, primary: true, onClick: () => poolTab.value?.openCreate() }]
+  }
+  return [{ id: 'create-channel', label: '新建渠道', icon: Plus, primary: true, onClick: openCreateChannel }]
+}))
+
+useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value === 'job') {
+    return {
+      searchEnabled: true,
+      search: jobKeyword.value,
+      searchPlaceholder: '搜索对外职位名称',
+      onUpdateSearch: (v) => { jobKeyword.value = v },
+      cols: jobVisibleCols.value,
+      priorityCols: ['recruiting', 'positionName', 'title', 'headcount'],
+      colFilters: jobColFilters.value,
+      conflictCols: jobConflictCols.value,
+      facetLoader: jobFacetLoader,
+      onUpdateColFilters: (next) => { jobColFilters.value = next },
+      onClearAll: clearJobFilters,
+    }
+  }
+  if (tab.value === 'interview') {
+    return {
+      scopes: INTERVIEW_SCOPES.map((s) => ({ key: s.key, label: s.label })),
+      activeScope: interviewScope.value,
+      onSelectScope: (k) => { interviewScope.value = k },
+      searchEnabled: true,
+      search: interviewKeyword.value,
+      searchPlaceholder: '搜索候选人 / 地点',
+      onUpdateSearch: (v) => { interviewKeyword.value = v },
+      cols: interviewVisibleCols.value,
+      priorityCols: ['status', 'way', 'interviewAt', 'candidateName'],
+      colFilters: interviewColFilters.value,
+      conflictCols: interviewConflictCols.value,
+      facetLoader: interviewFacetLoader,
+      onUpdateColFilters: (next) => { interviewColFilters.value = next },
+      onClearAll: clearInterviewFilters,
+    }
+  }
+  return null
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader
-      title="招聘管理"
-    >
-      <!-- 签级动作 (样式组件统一刀3 / 样式漏网清剿刀A): 各签业务钮从面板筛选行/卡头行上提,
-           仅本签渲染; 文案/handler 原样 (经面板 defineExpose 把手开窗, 本页动作直调) -->
-      <template #tab-actions>
-        <button
-          v-if="tab === 'candidate'"
-          class="btn primary"
-          @click="candidateTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />候选人建档
-        </button>
-        <button
-          v-else-if="tab === 'job'"
-          class="btn primary"
-          @click="openCreateJob"
-        >
-          <Plus class="h-4 w-4" />新增职位
-        </button>
-        <button
-          v-else-if="tab === 'interview'"
-          class="btn primary"
-          @click="openCreateInterview"
-        >
-          <Plus class="h-4 w-4" />新建面试
-        </button>
-        <button
-          v-else-if="tab === 'offer'"
-          class="btn primary"
-          @click="offerTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />签发 Offer
-        </button>
-        <button
-          v-else-if="tab === 'pool'"
-          class="btn primary"
-          @click="poolTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />候选人入池
-        </button>
-        <button
-          v-else
-          class="btn primary"
-          @click="openCreateChannel"
-        >
-          <Plus class="h-4 w-4" />新建渠道
-        </button>
-      </template>
-    </PageHeader>
+    <PageHeader title="招聘管理" />
 
     <DataLoadBanner
       tag="recruitment"
       :retry="ensureRecruitmentBoot"
     />
 
-    <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue; 弹窗是页级浮层留槽外; bounded = 视口帽收缩链穿透内容区) -->
-    <PageTabs
+    <!-- 页签 + 面板槽 (已接入第二竖栏时 OptionalPageTabs 不重复渲染横向签行; bounded = 视口帽收缩链穿透内容区) -->
+    <OptionalPageTabs
+      :enabled="!subTabsWired"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -432,6 +459,7 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
             v-model:page="jobPage"
             v-model:page-size="jobSize"
             header-filter
+            hide-top-bar
             search-enabled
             search-placeholder="搜索对外职位名称"
             :cols="jobVisibleCols"
@@ -457,6 +485,7 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
           v-model:page="interviewPage"
           v-model:page-size="interviewSize"
           header-filter
+          hide-top-bar
           search-enabled
           search-placeholder="搜索候选人 / 地点"
           :cols="interviewVisibleCols"
@@ -471,12 +500,6 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
           @reset="clearInterviewFilters"
           @act="onInterviewAct"
         >
-          <template #top-left>
-            <Tabs
-              v-model="interviewScopeIdx"
-              :tabs="INTERVIEW_SCOPE_TABS"
-            />
-          </template>
           <template #cell-candidateName="{ row }">
             {{ row.candidateName }}
             <span
@@ -528,11 +551,12 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
 
       <!-- ============ 页签 6: 渠道 ============ -->
       <template v-else>
-        <!-- 列表签 (ListPane 无筛选一卡): 渠道全量台账前端切片分页; 「新建渠道」上提页头签槽 -->
+        <!-- 列表签 (ListPane 无筛选一卡): 渠道全量台账前端切片分页; 「新建渠道」上提顶栏动作 -->
         <ListPane
           v-model:page="channelPage"
           v-model:page-size="channelSize"
           header-filter
+          hide-top-bar
           :cols="channelCols"
           :rows="REC_CHANNELS"
           :row-key="recIdOf"
@@ -540,7 +564,7 @@ function onChannelAct(row: RecruitmentChannelRow, key: string): void {
           @act="onChannelAct"
         />
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 弹窗 / 确认 (候选人段自带的弹窗在 CandidateTab.vue 内) -->
     <RecruitmentJobModal

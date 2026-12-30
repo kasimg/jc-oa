@@ -13,6 +13,7 @@ import com.jc.oa.settle.entity.SettlePayerEntity;
 import com.jc.oa.settle.entity.SettleUrgeLogEntity;
 import com.jc.oa.settle.mapper.SettleRefMapper;
 import com.jc.oa.settle.service.SettleBillGenService.Group;
+import com.jc.oa.supplier.service.SupplierAgreementQuery.Choice;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -104,7 +105,7 @@ public class SettleFactory {
     /** 供应商发起结算单 (生成组口径; 拆批逐张按各自付款方式拆出后汇总; 账户 = 发起时供应商所选,
      *  资格闸已验归属 STL-0039, 备用账户 aid=0 快照为准;
      *  协议号取供应商档案当前值快照, 仅供历史留档, 读展示仍走档案当前值) */
-    public SettleBillEntity billFromGroup(String code, Group g, String agreementNo, SettleRefMapper.DefAcct acct) {
+    public SettleBillEntity billFromGroup(String code, Group g, Choice agreement, SettleRefMapper.DefAcct acct) {
         Split split = splitGroup(g);
         SettleBillEntity row = new SettleBillEntity();
         row.setCode(code);
@@ -118,13 +119,18 @@ public class SettleFactory {
         row.setBonus(g.bonus);
         row.setStatus(6); // 待财务审批: 供应商发起, 财务在这一格审批 (值域扩 6)
         row.setIsSupplement(g.supplement);
-        row.setAgreementNo(blankToNull(agreementNo));
+        row.setAgreementId(agreement.id());
+        row.setAgreementNo(agreement.agreementNo());
+        row.setAgreementSignedOn(agreement.signedOn());
+        row.setAgreementDateSource(SettleConstants.AGREEMENT_DATE_AT_GENERATION);
         row.setStampCount(0);
         row.setInvoiceCount(0);
         row.setGeneratedByName(SettleSession.currentName());
         row.setAccountId(acct.aid());
         row.setBankSnapshot(OaTexts.text(acct.bank()));
+        row.setBranchNoSnapshot(OaTexts.text(acct.branchNo()));
         row.setAccountSnapshot(OaTexts.text(acct.acct()));
+        row.setAccountHolderSnapshot(OaTexts.text(acct.holder()));
         row.setAmountMid(split.mid());
         row.setAmountEnd(split.end());
         row.setBatchNote(split.note());

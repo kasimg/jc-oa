@@ -7,7 +7,9 @@ import { computed, onMounted, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   BASE_TASK_ROWS, BASE_TASK_VIEWS, baseTaskStatusBadge, loadBaseTasks,
   type BaseTaskRow,
@@ -46,6 +48,28 @@ const taskCols: OaCol<BaseTaskRow>[] = [
   { key: 'memberCount', title: '在册成员', width: 'w-[100px]', num: true, filterType: 'num', filterValue: (t) => t.memberCount, sortValue: (t) => t.memberCount, tdClass: 'text-ink-2' },
 ]
 
+const taskFilter = useTableHeaderFilter<BaseTaskRow>(() => baseFiltered.value, () => taskCols)
+
+function clearFilters(): void {
+  keyword.value = ''
+  taskFilter.clearColFilters()
+  page.value = 1
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜任务 / 项目 / 基地 / 负责人…',
+  onUpdateSearch: (v) => { keyword.value = v; page.value = 1 },
+  cols: taskCols,
+  colFilters: taskFilter.colFilters.value,
+  conflictCols: taskFilter.conflictCols.value,
+  facetLoader: taskFilter.facetLoader,
+  priorityCols: ['status', 'baseName', 'projectName'],
+  onUpdateColFilters: (next) => { taskFilter.colFilters.value = next; page.value = 1 },
+  onClearAll: clearFilters,
+})))
+
 async function reload(): Promise<void> {
   if (busy.value) return
   busy.value = true
@@ -59,7 +83,7 @@ onMounted(() => {
 })
 
 function onRow(row: BaseTaskRow): void {
-  void router.push(`/base-task/${row.id}`)
+  void router.push({ path: `/base-task/${row.id}`, query: { from: 'bases' } })
 }
 
 /** 面板动作把手 (ToolRow 退役, 刀3): 「刷新」钮住 /bases 页头 #tab-actions, 重拉逻辑留本面板 */
@@ -79,6 +103,8 @@ defineExpose<BaseTaskListHandle>({ reload })
       v-model:search="keyword"
       v-model:page="page"
       v-model:page-size="pageSize"
+      v-model:col-filters="taskFilter.colFilters.value"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜任务 / 项目 / 基地 / 负责人…"
@@ -87,7 +113,7 @@ defineExpose<BaseTaskListHandle>({ reload })
       :row-key="(t: BaseTaskRow) => t.id"
       :row-click="onRow"
       empty-text="还没有基地任务"
-      @reset="keyword = ''"
+      @reset="clearFilters"
     >
       <!-- 拉取中不显空态词面 (原 v-if !busy 抑制) -->
       <template #empty>

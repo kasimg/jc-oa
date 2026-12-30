@@ -10,6 +10,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import ReimDetailDrawer from '@/components/ReimDetailDrawer.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
   REIMBURSEMENTS,
@@ -112,6 +113,20 @@ function reloadReims(): void {
 // KeepAlive 刀1: 重拉挪 activated(?doc= 深链判定随 reloadReims 每次露面重查 —— query 已
 // replace 清掉后是空转, 深链无效未清时是良性重试; 滚动随签存/恢复), 首启不双请求
 useKeepAliveRefresh(reloadReims)
+
+useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜索报销单号 / 报销人 / 事由 / 部门…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols: reimCols,
+  priorityCols: ['state', 'feeType', 'person', 'dept', 'proj', 'amount', 'node', 'reason', 'payNote', 'id'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
 </script>
 
 <template>
@@ -134,6 +149,7 @@ useKeepAliveRefresh(reloadReims)
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索报销单号 / 报销人 / 事由 / 部门…"
       :cols="reimCols"

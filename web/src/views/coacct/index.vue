@@ -24,6 +24,8 @@ import { PAYER_VALUES, findDictRow } from '@/data/system'
 import { ensureFinBoot, refreshFin } from '@/data/costledger'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { intFmt, sessionName } from '@/utils/format'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { toast } from '@/stores/toast'
@@ -175,23 +177,34 @@ async function doKill(): Promise<void> {
   toast('已删除')
   killing.value = null
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => (
+  auth.hasPoint(PT['coacct.edit'])
+    ? [{ id: 'coacct-new', label: '新增账户', icon: Plus, primary: true, onClick: () => open(null) }]
+    : []
+)))
+
+useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value !== 'accounts') return null
+  return {
+    searchEnabled: true,
+    search: kw.value,
+    searchPlaceholder: '搜索公司主体 / 银行 / 账号 / 类型…',
+    onUpdateSearch: (v) => { kw.value = v; page.value = 1 },
+    cols: coAcctCols,
+    colFilters: colFilters.value,
+    conflictCols: conflictCols.value,
+    facetLoader,
+    onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+    onClearAll: resetFilters,
+  }
+}))
 </script>
 
 <template>
   <!-- 刀3批4 视口帽: 页根 page-bounded 收缩链, 列表卡 flex-1 内滚, KPI/搜索钉住 -->
   <div class="page-bounded">
-    <PageHeader
-      title="公司账户"
-    >
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀4: ToolRow 退役, 显隐条件/词面原样) -->
-      <button
-        v-if="auth.hasPoint(PT['coacct.edit'])"
-        class="btn primary"
-        @click="open(null)"
-      >
-        <Plus class="h-[15px] w-[15px]" /> 新增账户
-      </button>
-    </PageHeader>
+    <PageHeader title="公司账户" />
 
     <DataLoadBanner
       class="flex-none"
@@ -215,6 +228,7 @@ async function doKill(): Promise<void> {
           v-model:page="page"
           v-model:page-size="pageSize"
           header-filter
+          hide-top-bar
           search-enabled
           search-placeholder="搜索公司主体 / 银行 / 账号 / 类型…"
           :cols="coAcctCols"

@@ -8,10 +8,12 @@ import { Download, Eye, FileText, Info, Save, Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import SupplierOcrFillButton from '@/components/SupplierOcrFillButton.vue'
+import SupplierAgreementFields from '@/components/SupplierAgreementFields.vue'
 import SupplierAccountFields from '@/components/SupplierAccountFields.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { toast } from '@/stores/toast'
 import { uploadAttach } from '@/data/attach'
+import { isSupplierFieldHidden } from '@/data/supStore'
 import type { OcrDocType, OcrExtractResult, UploadMeta } from '@/biz/attach'
 import { normalizeDigits } from '@/biz/validators'
 import { MAX_FILE_MB } from '@/utils/file'
@@ -40,6 +42,8 @@ import {
   type SupFileKey,
   type SupSection,
   type Supplier,
+  type SupplierAgreement,
+  type SupplierAccount,
   type SupplierContact,
   type SupplierFile,
 } from '@/data/suppliers'
@@ -54,7 +58,8 @@ const isSupplier = !!props.forSupplier
 
 const draft = ref<Record<string, string>>({})
 const draftContacts = ref<SupplierContact[]>([])
-const draftAccount = ref({ bank: '', bankNo: '', acct: '', holder: '' })
+const draftAgreements = ref<SupplierAgreement[]>([])
+const draftAccounts = ref<SupplierAccount[]>([])
 // 下拉换装 OaSelect (2026-11-05 全仓统一刀): 固定词面全部关搜索; type/cat/taxRate/idType 头部
 // 空值槽词面照原「（未填）」(可选回空串, 校验判据不动), bool 档值域仍是 'true'/'false' 词面串
 const boolOpts = [
@@ -84,7 +89,7 @@ function onContactRole(c: SupplierContact, v: string): void {
  */
 const draftFiles = ref<Record<SupFileKey, SupplierFile[]>>({} as Record<SupFileKey, SupplierFile[]>)
 const { isDirty, refill } = useFormDirty(
-  () => ({ draft: draft.value, contacts: draftContacts.value, account: draftAccount.value, files: draftFiles.value }),
+  () => ({ draft: draft.value, contacts: draftContacts.value, accounts: draftAccounts.value, agreements: draftAgreements.value, files: draftFiles.value }),
   true,
 )
 
@@ -137,10 +142,10 @@ function secOcr(sec: SupSection): typeof OCR_BUTTONS {
     sec.ocr?.includes(b.type) && (b.type !== 'legal-id-back' || idCardBackShown(draft.value.idType ?? '')),
   )
 }
-/** 区内真正渲染的标量行: 分区键 ∩ 当前团队类型显隐 */
+/** 区内真正渲染的标量行: 分区键 ∩ 当前团队类型显隐 ∩ 后端字段 ACL 未隐藏 */
 function secRows(sec: SupSection): SupFieldRow[] {
   const keys = new Set(sec.keys)
-  return FORM_ROWS.filter((f) => keys.has(String(f.k)) && fieldShown(f, draft.value.type ?? ''))
+  return FORM_ROWS.filter((f) => keys.has(String(f.k)) && fieldShown(f, draft.value.type ?? '') && !isSupplierFieldHidden(String(f.k)))
 }
 
 /** 区内附件组元数据 (仅供应商形态渲染) */
@@ -174,6 +179,7 @@ function onOcrDone(out: OcrExtractResult): void {
   for (const [k, v] of Object.entries(out.fields)) {
     if (person && k === 'legal') continue
     const key = keyOf(k)
+    if (isSupplierFieldHidden(key)) continue
     if (known.has(key) && v !== '') {
       draft.value[key] = v
       applied.push(key)
@@ -190,6 +196,7 @@ function onOcrDone(out: OcrExtractResult): void {
   ocrKeys.value = new Set(applied)
   const missNames = out.missing
     .filter((k) => !(person && k === 'legal'))
+    .filter((k) => !isSupplierFieldHidden(keyOf(k)))
     .map((k) => FIELD_LABELS[keyOf(k)] ?? keyOf(k))
   if (!applied.length) {
     toast('没认出可回填的字段，换张更清晰的图或直接手填', 'warn')
@@ -200,12 +207,45 @@ function onOcrDone(out: OcrExtractResult): void {
   }
 }
 
+function seedAccounts(list: SupplierAccount[]): SupplierAccount[] {
+  if (!list.length) {
+    return [{ bank: '', bankNo: '', acct: '', holder: '', def: true, remark: '' }]
+  }
+  const copy = list.map((a) => ({
+    ...(a.id ? { id: a.id } : {}),
+    bank: a.bank,
+    bankNo: a.bankNo,
+    acct: a.acct,
+    holder: a.holder,
+    def: !!a.def,
+    remark: a.remark ?? '',
+    ...(a.boundBills?.length ? { boundBills: [...a.boundBills] } : {}),
+  }))
+  if (!copy.some((a) => a.def) && copy[0]) copy[0].def = true
+  return copy
+}
+
 /** 草稿整份回填 (draft 优先于主档种子): 标量叠在种子上, 联系人 / 账户 / 附件组整组替换 —— 附件引用原样带回 = 已传的件不丢 */
 function applyDraft(seed: Record<string, string>, saved: SupEditDraft): void {
   draft.value = { ...seed, ...saved.scalars }
   draftContacts.value = saved.contacts.map((c) => ({ ...c }))
-  const acc = saved.accounts[0]
-  if (acc) draftAccount.value = { bank: acc.bank, bankNo: acc.bankNo, acct: acc.acct, holder: acc.holder }
+  if (isSupplier && Array.isArray(saved.agreements)) {
+    const current = props.s.agreements ?? []
+    const rows = saved.agreements.map((a) => {
+      const original = current.find((r) => r.id === a.id)
+      if (!original?.boundBills?.length) return { ...a }
+      return { ...a, agreementNo: original.agreementNo, signedOn: original.signedOn || a.signedOn }
+    })
+    draftAgreements.value = [...rows, ...current.filter((a) => a.boundBills?.length && !rows.some((r) => r.id === a.id)).map((a) => ({ ...a }))]
+  }
+  if (saved.accounts.length) {
+    // 保留现档最新的 boundBills 占用状态（防草稿旧快照丢失锁定态）
+    const boundById = new Map(props.s.accounts.filter((x) => x.id).map((x) => [x.id!, x.boundBills]))
+    draftAccounts.value = seedAccounts(saved.accounts).map((a) => {
+      const latestBound = a.id ? boundById.get(a.id) : undefined
+      return latestBound?.length ? { ...a, boundBills: [...latestBound] } : a
+    })
+  }
   for (const g of SUP_FILE_GROUPS) {
     const list = saved.files?.[g.k]
     if (list) draftFiles.value[g.k] = list.map((f) => ({ ...f }))
@@ -229,8 +269,8 @@ function applyDraft(seed: Record<string, string>, saved: SupEditDraft): void {
   const cs = s.contacts.map((c) => ({ ...c, role: c.role || (c.main ? '主对接人' : '普通联系人') }))
   while (cs.length < 2) cs.push({ name: '', title: '', phone: '', email: '', wechat: '', role: cs.length ? '备用对接人' : '主对接人', main: cs.length === 0 })
   draftContacts.value = cs
-  const a = s.accounts[0]
-  draftAccount.value = { bank: a?.bank ?? '', bankNo: a?.bankNo ?? '', acct: a?.acct ?? '', holder: a?.holder ?? '' }
+  draftAgreements.value = (s.agreements ?? []).map((a) => ({ ...a }))
+  draftAccounts.value = seedAccounts(s.accounts)
   draftFiles.value = seedFiles(s)
   // 丙4: 有未提交草稿则整份回填（draft 优先于主档种子）—— 本地 (localStorage) 优先
   const saved = loadSupplierDraft(s.id)
@@ -257,17 +297,26 @@ function buildDraft(s: Supplier): SupEditDraft {
   return {
     scalars: { ...draft.value },
     contacts: isSupplier ? draftContacts.value : s.contacts,
+    ...(isSupplier ? {
+      agreements: draftAgreements.value.map((a) => ({
+        id: a.id,
+        agreementNo: a.agreementNo.trim(),
+        signedOn: a.signedOn,
+        remark: (a.remark ?? '').trim(),
+        def: a.def,
+      })),
+    } : {}),
     accounts: isSupplier
-      // 后端 rewriteAccounts 整组重写: 只带编辑的首条会清掉载体 extraAccounts, 备用账户原样随行
-      ? (draftAccount.value.bank.trim() || draftAccount.value.acct.trim()
-          // 粘贴容错 (2026-11-30 生产报障): 行号/账号出口洗净全角数字与不可见字符, 校验与上送同一份值
-          ? [{
-              ...draftAccount.value,
-              bankNo: normalizeDigits(draftAccount.value.bankNo),
-              acct: normalizeDigits(draftAccount.value.acct),
-              def: s.accounts[0]?.def ?? true,
-            }, ...s.accounts.slice(1)]
-          : [])
+      ? draftAccounts.value.map((a) => ({
+          ...(a.id ? { id: a.id } : {}),
+          bank: a.bank.trim(),
+          // 粘贴容错: 行号/账号出口洗净全角数字与不可见字符, 校验与上送同一份值
+          bankNo: normalizeDigits(a.bankNo),
+          acct: normalizeDigits(a.acct),
+          holder: a.holder.trim(),
+          def: !!a.def,
+          remark: (a.remark ?? '').trim(),
+        }))
       : s.accounts,
     // 附件只随门户那条路走：后端 /save 的快照不列六组（传了也忽略），只有 /change-submit 会整组重写并出 diff
     ...(isSupplier ? { files: { ...draftFiles.value } } : {}),
@@ -679,8 +728,13 @@ function delContact(i: number): void {
 
         <!-- 收款账户区: 巨页续拆 2026-11-01 抽出 SupplierAccountFields (对象整体 defineModel 双向,
              errMap 整体传; sweepErr 靠原生 DOM 冒泡跨组件边界仍达父页容器) -->
+        <SupplierAgreementFields
+          v-model="draftAgreements"
+          :original="s.agreements ?? []"
+          :error="errMap.agreements"
+        />
         <SupplierAccountFields
-          v-model="draftAccount"
+          v-model="draftAccounts"
           :err-map="errMap"
         />
       </template>

@@ -12,11 +12,27 @@ import { makeBoot, seedRows, unwrap, unwrapRow, type Envelope } from '@/data/hel
 import { domainOn } from '@/utils/apiDomains'
 import seedJson from './suppliers.seed.json'
 import type {
-  ChangeReq, Supplier, SupplierAccount, SupplierContact, SupplierExp, SupplierFile, SupplierLog,
+  ChangeReq, Supplier, SupplierAccount, SupplierAgreement, SupplierContact, SupplierExp, SupplierFile, SupplierLog,
 } from './suppliers'
 
 // reactive 包一层: 换水/写后回灌都是原地 mutate, 视图的 computed 自然重算 (projects.ts 同款)
-export const SUPPLIERS = reactive<Supplier[]>(seedRows('sup', seedJson as Supplier[]))
+export const SUPPLIERS = reactive<Supplier[]>(seedRows('sup', seedJson as Supplier[]).map((s) => ({
+  ...s,
+  agreements: s.agreementNo || s.agreementSignedOn ? [{
+    id: s.id,
+    agreementNo: s.agreementNo,
+    signedOn: s.agreementSignedOn,
+    def: !!s.agreementNo && !!s.agreementSignedOn,
+    remark: '',
+  }] : [],
+})))
+/** 后端字段 ACL 下发的 suppliers 隐藏列 (如门户会话的 capital/lastRevenue/revShare);
+ *  编辑抽屉据此隐格、校验跳过、saveBody 缺省不上送，避免把隐藏字段当作 0/空串误覆盖原值。 */
+export const SUPPLIER_HIDDEN_FIELDS = reactive<string[]>([])
+
+export function isSupplierFieldHidden(k: string): boolean {
+  return SUPPLIER_HIDDEN_FIELDS.includes(k)
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // 后端双轨接线 (D-sup) —— 契约 docs/api-contracts/suppliers.md §2/§3
@@ -51,6 +67,7 @@ function normalizeRow(raw: Supplier): Supplier {
     agreementSignedOn: (raw.agreementSignedOn as string | undefined) ?? '',
     tags: arr<string>(raw.tags),
     contacts: arr<SupplierContact>(raw.contacts),
+    agreements: arr<SupplierAgreement>(raw.agreements),
     accounts: arr<SupplierAccount>(raw.accounts),
     bases: arr<SupplierFile>(raw.bases),
     licenseFiles: arr<SupplierFile>(raw.licenseFiles),
@@ -99,7 +116,12 @@ export async function apiRow(action: string, path: string, body: Record<string, 
 export const { boot: ensureSuppliersBoot, reset: resetSuppliersBoot } = makeBoot(SUP_API_ON, async () => {
   // B8b 纯端点换水: GET /api/suppliers 行包 (rows=null 保持现值 = 整键不发, [] 合法真空态),
   // bootstrap 轨退役 (聚合侧留至 B9 删), 供应商域退出 bootstrap 读取
-  const shell = unwrap(await get<Envelope<{ rows?: unknown[] | null }>>('/suppliers'), '读取供应商档案')
+  const shell = unwrap(
+    await get<Envelope<{ rows?: unknown[] | null; hiddenColumns?: Record<string, string[]> | null }>>('/suppliers'),
+    '读取供应商档案',
+  )
+  const hidden = Array.isArray(shell.hiddenColumns?.suppliers) ? shell.hiddenColumns.suppliers : []
+  SUPPLIER_HIDDEN_FIELDS.splice(0, SUPPLIER_HIDDEN_FIELDS.length, ...hidden)
   const rows = shell.rows
   if (rows === undefined || rows === null) return
   if (!Array.isArray(rows)) throw new Error('suppliers 读端点行包不是数组')

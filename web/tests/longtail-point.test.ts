@@ -48,12 +48,12 @@ describe('/coacct 公司账户 (views/coacct/index.vue)', () => {
 describe('/messages 消息中心 (views/messages/index.vue)', () => {
   const view = src('views/messages/index.vue')
   it('只闸「发布公告」= notice (msg/publish)', () => {
-    expect(view.match(/auth\.hasPoint\(PT\['notice'\]\)/g)?.length).toBe(1)
+    expect(view.match(/auth\.hasPoint\(PT\['notice'\]\)/g)?.length).toBe(2) // useTopbarActions + template fallback 同源
     expect(view).toContain('发布公告')
   })
   it('本人已读动作不闸: 全部已读/行点击 markRead 无点闸 (writeAcl bases=["*"])', () => {
     expect(view).toContain('@click="readAll"')
-    expect(view.match(/hasPoint\(/g)?.length).toBe(1) // 全页仅公告一处
+    expect(view.match(/hasPoint\(/g)?.length).toBe(2) // 全页仅公告 (顶栏与回退槽)
   })
 })
 

@@ -66,7 +66,6 @@ function kvOf(host: HTMLElement): Record<string, string> {
   }
   return out
 }
-const subtitleOf = (el: HTMLElement): string => (el.querySelector('.mt-1')?.textContent ?? '').replace(/\s+/g, ' ').trim()
 function flowItems(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('.afl-item')]
 }
@@ -83,33 +82,26 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('A1 门户投影行: 副标题/kv 五态 + 单节点四态 + 隐商务负责人 + 不拉候选', () => {
+describe('A1 门户投影行: 头部唯一状态 + 单节点四态 + 无内部词 + 不拉候选', () => {
   const cases: Array<[string, string, string]> = [
-    ['未开始', 'wait', '未开始'],
-    ['待确认', 'cur', '待确认'],
-    ['已确认', 'done', '已确认'],
-    ['已结算', 'done', '已确认'],
-    ['已回退', 'no', '已回退'],
+    ['未开始', 'border-line-2', '未开始'],
+    ['待确认', 'bg-accent', '待确认'],
+    ['已确认', 'bg-up-soft', '已确认'],
+    ['已结算', 'bg-up-soft', '已确认'],
+    ['已回退', 'bg-down-soft', '已回退'],
   ]
   it('投影词五态逐项一致', async () => {
-    for (const [state, st, act] of cases) {
+    for (const [state, cls, act] of cases) {
       const apply = mkApply({ state, supplierConfirmed: state === '待确认' ? false : state === '已确认' })
       const m = await mountPortal(apply)
-      const sub = subtitleOf(m.el)
-      expect(sub, state).toContain(state)
-      const kvs = kvOf(m.el)
-      expect(kvs['当前状态'], state).toBe(state)
-      expect(kvs['当前节点'], state).toBeUndefined()
-      expect('商务负责人' in kvs, state).toBe(false)
+      expect(m.el.textContent, state).toContain(state)
       expect(m.el.textContent, state).not.toContain('商务负责人')
-      const items = flowItems(m.el)
-      expect(items, state).toHaveLength(1)
-      expect(items[0]!.querySelector('.afl-name')?.textContent?.trim(), state).toBe('供应商确认')
-      expect(items[0]!.classList.contains(st), state).toBe(true)
-      expect(items[0]!.querySelector('.afl-act')?.textContent ?? '', state).toContain(act)
+      expect(m.el.textContent, state).not.toContain('打印汇总')
+      expect(m.el.textContent, state).toContain(act)
+      expect(m.el.innerHTML, state).toContain(cls)
       if (state === '已结算') {
-        expect(kvs['结算单'], state).toBe(applyPortalBillLine({ id: apply.id }, SETTLE_BILLS))
-        expect(kvs['结算单'], state).toBe('待你发起结算单')
+        expect(m.el.textContent, state).toContain(applyPortalBillLine({ id: apply.id }, SETTLE_BILLS))
+        expect(m.el.textContent, state).toContain('待你发起结算单')
       }
       if (state === '已回退') {
         expect(m.el.textContent, state).toContain('已退回我方发起人。意见：—')
@@ -121,24 +113,21 @@ describe('A1 门户投影行: 副标题/kv 五态 + 单节点四态 + 隐商务�
   })
 
   it('mock 内部态行经 settlePortal 映射后同词面', async () => {
-    const cases: Array<[Partial<SettleApply>, string, string, string]> = [
-      [{ state: '待商务审批' }, '未开始', 'wait', '未开始'],
-      [{ state: '待供应商确认', supplierConfirmed: false }, '待确认', 'cur', '待确认'],
-      [{ state: '待供应商确认', supplierConfirmed: true }, '已确认', 'done', '已确认'],
-      [{ state: '待总经办审批' }, '已确认', 'done', '已确认'],
-      [{ state: '已结算' }, '已结算', 'done', '已确认'],
-      [{ state: '已回退', note: '数量不符' }, '已回退', 'no', '已回退'],
+    const cases: Array<[Partial<SettleApply>, string, string]> = [
+      [{ state: '待商务审批' }, '未开始', 'border-line-2'],
+      [{ state: '待供应商确认', supplierConfirmed: false }, '待确认', 'bg-accent'],
+      [{ state: '待供应商确认', supplierConfirmed: true }, '已确认', 'bg-up-soft'],
+      [{ state: '待总经办审批' }, '已确认', 'bg-up-soft'],
+      [{ state: '已结算' }, '已结算', 'bg-up-soft'],
+      [{ state: '已回退', note: '数量不符' }, '已回退', 'bg-down-soft'],
     ]
-    for (const [over, want, st, act] of cases) {
+    for (const [over, want, cls] of cases) {
       const apply = mkApply(over)
       const m = await mountPortal(apply)
-      expect(subtitleOf(m.el), String(over.state)).toContain(want)
-      expect(kvOf(m.el)['当前状态'], String(over.state)).toBe(want)
-      const item = flowItems(m.el)[0]!
-      expect(item.classList.contains(st), String(over.state)).toBe(true)
-      expect(item.querySelector('.afl-act')?.textContent ?? '', String(over.state)).toContain(act)
+      expect(m.el.textContent, String(over.state)).toContain(want)
+      expect(m.el.innerHTML, String(over.state)).toContain(cls)
       if (want === '已回退') expect(m.el.textContent).toContain('已退回我方发起人。意见：数量不符')
-      if (want === '已结算') expect(kvOf(m.el)['结算单']).toBe('待你发起结算单')
+      if (want === '已结算') expect(m.el.textContent).toContain('待你发起结算单')
       m.app.unmount(); m.el.remove()
     }
   })
@@ -153,25 +142,27 @@ describe('A1 门户投影行: 副标题/kv 五态 + 单节点四态 + 隐商务�
   })
 })
 
-describe('A2 主站回归: portal 缺省挂载两组件原样', () => {
-  it('SettleDetailModal 缺省: 底部五节点时间轴 + kv 当前节点/商务负责人原样', async () => {
+describe('A2 主站回归: 宽居中弹窗五节点横向审批条 + 展开完整轨迹 + 拉取审批候选', () => {
+  it('SettleDetailModal 缺省: 五节点横向条 + 展开完整轨迹出 ApprovalFlow', async () => {
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(String(url)); return okFetch() }))
     const apply = mkApply({ state: '待商务审批', pm: '沈枭雄' })
     const m = await mountMain(apply)
     await flushPromises()
     expect(calls.some((u) => u.includes('/approval/candidates'))).toBe(true)
-    const cards = [...m.el.querySelectorAll<HTMLElement>('div.card')]
-    expect(cards).toHaveLength(2)
-    expect(cards[0]!.textContent).not.toContain('审批节点')
-    const items = flowItems(cards[1]!)
-    expect(items.map((x) => x.querySelector('.afl-name')?.textContent?.trim())).toEqual([
+    expect(m.el.textContent).toContain('1. PM 提交')
+    expect(m.el.textContent).toContain('2. 商务审批')
+    expect(m.el.textContent).toContain('3. 供应商确认')
+    expect(m.el.textContent).toContain('4. 总经办审批')
+    expect(m.el.textContent).toContain('5. 财务审批')
+    expect(flowItems(m.el)).toHaveLength(0)
+    const toggle = [...m.el.querySelectorAll('button')].find((b) => b.textContent?.includes('展开完整轨迹'))
+    expect(toggle).toBeTruthy()
+    toggle!.click()
+    await nextTick()
+    expect(flowItems(m.el).map((x) => x.querySelector('.afl-name')?.textContent?.trim())).toEqual([
       'PM 提交', '商务审批', '供应商确认', '总经办审批', '财务审批',
     ])
-    const kvs = kvOf(cards[0]!)
-    expect(kvs['当前节点']).toBe('待商务审批（后续：供应商确认 → 总经办审批 → 财务审批）')
-    expect(kvs['商务负责人']).toBeDefined()
-    expect('当前状态' in kvs).toBe(false)
     m.app.unmount(); m.el.remove()
   })
 
@@ -213,17 +204,16 @@ describe('A3 禁内部链: portal DOM 无内部时间轴/内部词/内部人名�
     })
     const m = await mountPortal(apply)
     const text = m.el.textContent ?? ''
-    expect(flowItems(m.el)).toHaveLength(1)
+    expect(flowItems(m.el)).toHaveLength(0)
     for (const bad of INTERNAL) expect(text, bad).not.toContain(bad)
     for (const person of ['沈枭雄', 'shen', '白慧娟', 'bai', '周敏', 'zhoumin']) {
       expect(text, person).not.toContain(person)
     }
     expect(text).not.toContain('商务负责人')
     expect(text).not.toContain('后续')
-    const kvs = kvOf(m.el)
-    expect(kvs['当前状态']).toBe('未开始')
-    expect(kvs['发起人']).toBe('发起人甲')
-    expect(m.el.querySelector('.afl-name')?.textContent?.trim()).toBe('供应商确认')
+    expect(text).not.toContain('展开完整轨迹')
+    expect(text).toContain('未开始')
+    expect(text).toContain('供应商确认')
     m.app.unmount(); m.el.remove()
   })
 })
@@ -235,11 +225,7 @@ describe('A4 多家批已确认: 本家已确认行显已确认且不出确认�
       steps: [step('商务审批', true, '白慧娟', 'bai', '2026-12-22 09:30'), step('供应商确认', true, '张云', 'yunbiao', '2026-12-22 10:00')],
     })
     const m = await mountPortal(apply, { canPass: true, canReject: true })
-    expect(subtitleOf(m.el)).toContain('已确认')
-    expect(kvOf(m.el)['当前状态']).toBe('已确认')
-    const item = flowItems(m.el)[0]!
-    expect(item.classList.contains('done')).toBe(true)
-    expect(item.querySelector('.afl-act')?.textContent ?? '').toContain('已确认')
+    expect(m.el.textContent).toContain('已确认')
     const btns = btnTexts(m.el)
     expect(btns).not.toContain('确认无误')
     expect(btns).not.toContain('驳回')

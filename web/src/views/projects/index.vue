@@ -9,8 +9,8 @@ import { Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import ProjNewModal from '@/components/ProjNewModal.vue'
@@ -61,8 +61,6 @@ const hasPoint = (p: string): boolean => auth.hasPoint(p)
 const tabs = computed(() => visibleProjTabs(hasPoint))
 /** 默认签 = 第一个有权限签 (一个都没有 → null: 签行整块不渲染, 不拉数) */
 const tab = shallowRef<ProjTabKey | null>(visibleProjTabs(hasPoint)[0]?.key ?? null)
-/** 传给 PageTabs 的非空当前签 (无任何有权限签时 PageTabs 不渲染, 本值不消费) */
-const activeTab = computed<ProjTabKey>(() => tab.value ?? 'all')
 /** 当前签的换水错位槽键 (接口报错原句上屏走 DataLoadBanner) */
 const errTag = computed(() => (tab.value ? projTabErrorTag(tab.value) : ''))
 
@@ -257,40 +255,54 @@ function onDeleteSubmitted(): void {
 function submitDelete(id: string, reason: string): Promise<void> {
   return applyMasterDelete('project', id, reason)
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    {
+      id: 'refresh',
+      label: refreshing.value ? '刷新中…' : '刷新',
+      icon: RefreshCw,
+      disabled: refreshing.value,
+      loading: refreshing.value,
+      onClick: () => { void onRefresh() },
+    },
+  ]
+  if (auth.hasPoint(PT['project.create'])) {
+    items.push({
+      id: 'new-project',
+      label: '新建项目',
+      icon: Plus,
+      primary: true,
+      onClick: () => { newOpen.value = true },
+    })
+  }
+  return items
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: tabs.value.map((t) => ({ key: t.key, label: t.label })),
+  activeScope: tab.value,
+  onSelectScope: (key) => { tab.value = key as ProjTabKey },
+  searchEnabled: tabs.value.length > 0,
+  search: keyword.value,
+  searchPlaceholder: '搜索项目名称 / 编号 / 负责人…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleProjCols.value,
+  priorityCols: ['customer', 'state', 'pm', 'biz', 'started', 'deadline', 'ar', 'vol', 'done', 'createdBy', 'name'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetAllFilters,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (页面模板统一刀2b: TabCenter 对 projects 已退役) -->
-    <PageHeader title="项目管理">
-      <button
-        class="btn"
-        :disabled="refreshing"
-        @click="onRefresh"
-      >
-        <RefreshCw
-          class="h-4 w-4"
-          :class="refreshing ? 'animate-spin' : ''"
-        /> {{ refreshing ? '刷新中…' : '刷新' }}
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['project.create'])"
-        class="btn primary"
-        @click="newOpen = true"
-      >
-        <Plus class="h-4 w-4" /> 新建项目
-      </button>
-    </PageHeader>
+    <PageHeader title="项目管理" />
 
-    <CenterTabs center="projects" />
-
-    <PageTabs
-      v-if="tabs.length"
-      :tabs="tabs"
-      :active="activeTab"
-      bounded
-      @select="tab = $event"
-    >
+    <template v-if="tabs.length">
       <DataLoadBanner
         :tag="errTag"
         :retry="reloadList"
@@ -303,6 +315,7 @@ function submitDelete(id: string, reason: string): Promise<void> {
         v-model:page="page"
         v-model:page-size="pageSize"
         header-filter
+        hide-top-bar
         search-enabled
         search-placeholder="搜索项目名称 / 编号 / 负责人…"
         :cols="visibleProjCols"
@@ -383,7 +396,7 @@ function submitDelete(id: string, reason: string): Promise<void> {
           </div>
         </template>
       </ListPane>
-    </PageTabs>
+    </template>
 
     <ProjNewModal
       :open="newOpen"

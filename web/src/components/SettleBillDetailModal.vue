@@ -27,6 +27,8 @@ import {
   billTone,
   canReversePayment,
   checkBillReverse,
+  diffHolderWarningText,
+  isDiffAccountHolder,
   payProgress,
 } from '@/biz/settle';
 import { applyPortalBillLine, billPortalHint, billPortalStatus, billPortalSteps, billPortalTone, portalBillLog } from '@/biz/settlePortal';
@@ -100,7 +102,8 @@ const detailSections = computed<KvSectionData[]>(() => {
       items: [
         { k: '甲方（我司）', v: payerFull(x.payer), hint: profile ? `${profile.addr} · ${profile.phone}` : '', wide: true },
         { k: '乙方（供应商）', v: x.supplierName || x.sup, hint: `${sup.value?.addrDetail || '—'} · ${mainPhone.value || '—'}`, wide: true },
-        { k: '框架协议号', v: x.agreementNo || '未维护' },
+        { k: '框架协议号', v: x.agreementNo || '—' },
+        { k: '框架协议签署日期', v: (x.agreementSignedOn || '—') + (x.agreementDateSource === 'PROFILE_AT_MIGRATION' ? '（档案补录）' : '') },
         { k: '付款月份', v: x.payMonth, hint: `结算周期 ${periodText.value || x.payMonth}`, wide: true },
         { k: '金额合计', v: `${money(x.amount)} 元（含税、含奖惩）` },
         ...(bonus !== 0 ? [{ k: '其中奖惩金额', v: `${bonus > 0 ? '+' : ''}${money(bonus)} 元` }] : []),
@@ -109,7 +112,10 @@ const detailSections = computed<KvSectionData[]>(() => {
     {
       title: '收款与时机',
       items: [
-        { k: '收款账户', v: `${x.bank || '—'} · ${x.acct || '—'}` },
+        { k: '收款银行', v: x.bank || '—' },
+        { k: '银行行号', v: x.bankNo || '—' },
+        { k: '收款账号', v: x.acct || '—' },
+        { k: '开户名', v: x.holder || '—' },
         { k: '拆批', v: `月中 ${money(x.mid)} / 月末 ${money(x.end)}` },
         { k: '时机规则', v: x.batchNote || '—' },
         ...(props.portal ? [] : [{ k: '付款备注', v: x.payNote || '—' }]),
@@ -284,6 +290,13 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
 
     <div class="max-h-full space-y-4 overflow-y-auto">
       <KvGrid :sections="detailSections" />
+      <div
+        v-if="!portal && isDiffAccountHolder(b)"
+        class="flex items-start gap-2 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-down"
+      >
+        <AlertTriangle class="mt-[2px] h-[14px] w-[14px] shrink-0" />
+        <span><b>异名收款账户：</b>{{ diffHolderWarningText(b) }}</span>
+      </div>
 
       <!-- 网银打款备注与支出归集：SRC 放在 kv 之后的第二块，只有内部角色看得到 -->
       <KvSection

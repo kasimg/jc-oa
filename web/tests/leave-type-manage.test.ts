@@ -65,7 +65,8 @@ describe('权限点词面与按钮显隐钉', () => {
 
   it('假种/方案写按钮按 attendance.leave.manage 显隐, 删除钮仅白名单 5 码位', () => {
     expect(VIEW).toContain("const canManage = computed(() => auth.hasPoint(PT['attendance.leave.manage']))")
-    expect(VIEW).toContain("v-if=\"(tab === 'type' || tab === 'schema') && canManage\"")
+    expect(VIEW).toContain('if (!canManage.value) return []')
+    expect(VIEW).toContain("if (tab.value === 'schema')")
     expect(VIEW).toContain('acts: (r): OaRowAct[] => (!canManage.value ? [] : [')
     expect(VIEW).toContain('isLeaveTypeDeletable(r.code)')
     expect(VIEW).toContain('deleteLeaveType(row.code)')

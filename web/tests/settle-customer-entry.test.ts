@@ -290,7 +290,7 @@ describe('项目列表行级「客户结算」入口', () => {
     arInput.dispatchEvent(new Event('input'))
     await tick()
     const callsBeforeCancel = monthsCalls()
-    await clickButton(detailRoot(host.el), '返回')
+    await clickButton(detailRoot(host.el), '返回月份列表')
     expect(host.el.textContent).toContain('放弃未保存的修改？')
     await clickButton(host.el, '继续编辑')
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(true)

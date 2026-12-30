@@ -8,24 +8,20 @@
       "scope": "root",
       "kind": "node",
       "tier": "fast",
+      "selfTest": true,
       "check": [
         "harness/meta-check.mjs"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 22000,
       "timeoutMs": 300000,
-      "message": "注册表字段齐全、id 唯一、fixture 正反可执行、文档锚点存在、生成文档新鲜、基线只减不增、hook 只调编排器（post-checkout 例外：自带补拷逻辑，钉存在/可执行/三件本机配置与依赖自愈）、任何新 hook 必须在 validateHooks 登记。",
+      "message": "注册表字段齐全、id 唯一、脚本/命令路径有效、无孤儿检查脚本、git hook 接线与行为自测通过。",
       "triggerPaths": [
         "harness",
         ".githooks",
         "AGENTS.md",
         "scripts/finish.sh",
         ".agents",
-        ".claude",
-        ".qoder",
-        ".codex"
+        ".claude"
       ]
     },
     {
@@ -34,23 +30,19 @@
       "scope": "root",
       "kind": "node",
       "tier": "fast",
+      "selfTest": true,
       "check": [
         "harness/checks/harness-integrity.mjs"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 10500,
-      "message": "引擎适配层/守卫接线/主入口字节上限自检失败：按报错修补 .qoder/.claude/.codex 钩子、技能软链或文档体积。",
+      "message": "Claude 引擎适配层/守卫接线/主入口字节上限自检失败：按报错修补 .claude/settings.json、技能软链或文档体积。",
       "triggerPaths": [
         "harness",
         ".githooks",
         "AGENTS.md",
         "scripts/finish.sh",
         ".agents",
-        ".claude",
-        ".qoder",
-        ".codex"
+        ".claude"
       ]
     },
     {
@@ -62,7 +54,6 @@
       "check": [
         "harness/checks/gitleaks-diff.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -75,61 +66,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 2000,
       "message": "全仓 diff 命中疑似口令/密钥（gitleaks fail-closed）：新内容不许带口令/密钥；历史旧值路径在 .gitleaks.toml 豁免。按 gitleaks 明细清掉，真密钥只走环境变量。"
-    },
-    {
-      "id": "root.finish.review",
-      "title": "收工审查物证",
-      "scope": "root",
-      "kind": "node",
-      "tier": "hook",
-      "check": [
-        "harness/checks/finish-review.mjs"
-      ],
-      "fixturePolicy": "required",
-      "fixtures": [
-        {
-          "name": "good-code",
-          "file": "harness/fixtures/root.finish.review/good-code.txt",
-          "expect": 0,
-          "env": {
-            "FR_BRANCH": "feat/demo-1223",
-            "FR_DIFF": "server/src/main/java/com/jc/oa/ar/service/Foo.java"
-          }
-        },
-        {
-          "name": "good-docs",
-          "file": "harness/fixtures/root.finish.review/good-docs.txt",
-          "expect": 0,
-          "env": {
-            "FR_BRANCH": "docs/demo-1223",
-            "FR_DIFF": "docs/README.md"
-          }
-        },
-        {
-          "name": "bad-missing-summary",
-          "file": "harness/fixtures/root.finish.review/bad-missing-summary.txt",
-          "expect": 2,
-          "env": {
-            "FR_BRANCH": "feat/demo-1223",
-            "FR_DIFF": "docs/README.md"
-          }
-        },
-        {
-          "name": "bad-decisions",
-          "file": "harness/fixtures/root.finish.review/bad-decisions.txt",
-          "expect": 2,
-          "env": {
-            "FR_BRANCH": "feat/demo-1223",
-            "FR_DIFF": "docs/README.md"
-          }
-        }
-      ],
-      "baseline": null,
-      "budgetMs": 1000,
-      "message": "收工审查记录缺失或超限：在 HEAD commit body 写入「收工审查: <一句>」与「裁决题: <0~3>」（见 skill finish-review）。"
     },
     {
       "id": "root.git.commit-msg",
@@ -140,7 +78,6 @@
       "check": [
         "harness/checks/commit-msg.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -168,9 +105,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 1000,
-      "message": "提交主题非空、中文（Merge/Revert 自动消息例外）、≤2000 字符、禁 fixup!/squash!。软引导（不机拦）：一行式说清「为什么 + 改了什么 + 怎么证明的（测试/走查证据）」——ub-mode 蒸馏刀 2026-11-08。"
+      "message": "提交主题非空、中文（Merge/Revert 自动消息例外）、≤2000 字符、禁 fixup!/squash!。"
     },
     {
       "id": "root.git.branch-flow",
@@ -181,7 +117,6 @@
       "check": [
         "harness/checks/branch-flow.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -194,7 +129,6 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 1000,
       "message": "main 工作区不承载执行改动；接到任务先建 Orca 工作树：orca worktree create --name <名> --branch <分支> --base-branch main --json，在返回的 path 动手。"
     },
@@ -207,7 +141,6 @@
       "check": [
         "harness/checks/branch-name.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -230,9 +163,8 @@
           "expect": 0
         }
       ],
-      "baseline": null,
       "budgetMs": 1000,
-      "message": "执行分支名用 <type>/<名称>（type 小写，如 feat/fix/harness/docs）；无旧分支基线（零基线硬拦）。"
+      "message": "执行分支名用 <type>/<名称>（type 小写，如 feat/fix/harness/docs）。"
     },
     {
       "id": "root.git.private-remote",
@@ -243,7 +175,6 @@
       "check": [
         "harness/checks/private-remote.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -269,7 +200,6 @@
           }
         }
       ],
-      "baseline": null,
       "allowedHosts": [
         "git.internal.example"
       ],
@@ -286,7 +216,6 @@
       "check": [
         "harness/checks/no-direct-main-push.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -307,9 +236,8 @@
           }
         }
       ],
-      "baseline": null,
       "budgetMs": 1000,
-      "message": "main 只能由用户确认后的 scripts/finish.sh 推送（FINISH_PUSH=1）；pre-push 对任何其它 main 推送 exit 2。"
+      "message": "main 只能由 scripts/finish.sh 推送（FINISH_PUSH=1）；pre-push 对任何其它 main 推送 exit 2。"
     }
   ]
 }

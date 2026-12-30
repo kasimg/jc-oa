@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // 工资发放面板 (刀6 V155): 批次分页 + 建批弹窗 + 批详情抽屉 (批行明细 + 发放统计 + 直发/删除/银行代发)。
 // 批行是月度单快照不回写 (原站「发放表不会影响工资表」); 审批通道刀9 接, 本刀直发通道。
-import { reactive, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { CreditCard, Download, Plus, RefreshCw, Send, Trash2, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -200,6 +201,19 @@ function clearAll(): void {
   resetAll()
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索批名…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearAll,
+})))
+
 function onBatchAct(row: PayrollPayBatchRow, key: string): void {
   if (key === 'detail') void openDetail(row)
 }
@@ -226,6 +240,7 @@ function onBatchAct(row: PayrollPayBatchRow, key: string): void {
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索批名…"

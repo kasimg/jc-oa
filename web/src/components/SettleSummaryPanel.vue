@@ -20,6 +20,7 @@ import {
   type SettleSummaryCol,
   type SettleSummaryRow,
 } from '@/biz/settleSummary'
+import { centsAdd, centsSum } from '@/biz/money'
 import { money } from '@/utils/format'
 import { decText } from '@/biz/decimal'
 import { reqSeq } from '@/utils/reqSeq'
@@ -72,6 +73,12 @@ watch(
 )
 
 const rows = computed<SettleSummaryRow[]>(() => (data.value ? summaryRowsOf(data.value, props.biz) : []))
+const pendingTotal = computed(() => Number(data.value?.pendingTotal) || 0)
+const supplierAllTotal = computed(() => centsAdd(data.value?.supplierTotal ?? 0, pendingTotal.value))
+
+function lineSum(lines: ReadonlyArray<{ amount: number }>): number {
+  return centsSum(lines.map((l) => l.amount))
+}
 
 function colOf(c: SettleSummaryCol): OaCol<SettleSummaryRow> {
   if (c.key === 'op') {
@@ -98,6 +105,12 @@ function colOf(c: SettleSummaryCol): OaCol<SettleSummaryRow> {
   }
   if (c.key === 'supplier') {
     return { key: c.key, title: c.title, num: true, text: (r) => money(r.supplierAmount) }
+  }
+  if (c.key === 'pending') {
+    return { key: c.key, title: c.title, num: true, text: (r) => money(r.pendingAmount) }
+  }
+  if (c.key === 'supplierAll') {
+    return { key: c.key, title: c.title, num: true, strong: true, text: (r) => money(r.supplierAllAmount) }
   }
   return {
     key: c.key,
@@ -148,11 +161,12 @@ function onAct(row: SettleSummaryRow, key: string): void {
         v-if="data"
         class="ml-auto text-[12px] text-ink-2"
       >
-        供应商应付 {{ money(data.supplierTotal) }} · 待结算金额 {{ money(data.pendingTotal ?? 0) }}
+        已结算（应付） {{ money(data.supplierTotal) }} · 待结算（审批中） {{ money(pendingTotal) }}
+        · 含待结算合计 {{ money(supplierAllTotal) }}
         · 其他应付 {{ money(data.otherPayable ?? 0) }} · 项目应付 {{ money(data.payable ?? 0) }}
         <template v-if="biz && hasCustomerSide(data)">
           · 项目应收 {{ data.customerEntered ? money(data.customerTotal ?? 0) : '未结算' }}
-          · 双侧差额 {{ data.diff === null ? '—' : money(data.diff) }}
+          · 双侧差额（应收−已结算） {{ data.diff === null ? '—' : money(data.diff) }}
           · 项目结余 {{ data.balance === null || data.balance === undefined ? '—' : money(data.balance) }}
         </template>
       </span>
@@ -213,11 +227,29 @@ function onAct(row: SettleSummaryRow, key: string): void {
               :cols="customerCols"
               :rows="row.customerLines"
               :empty-text="row.customerEntered ? '无客户明细' : '本月客户结算未录入'"
-            />
+            >
+              <template
+                v-if="row.customerLines.length"
+                #foot
+              >
+                <tr class="bg-panel-2/60 text-[12px] font-bold">
+                  <td
+                    colspan="4"
+                    class="border-t-2 border-t-line-2 px-2.5 py-2 text-ink"
+                  >
+                    客户侧合计
+                  </td>
+                  <td class="num border-t-2 border-t-line-2 px-2.5 py-2 font-mono tabular-nums text-ink">
+                    {{ money(lineSum(row.customerLines)) }}
+                  </td>
+                  <td class="border-t-2 border-t-line-2 px-2.5 py-2" />
+                </tr>
+              </template>
+            </OaTable>
           </div>
           <div>
             <div class="mb-1.5 text-[12.5px] font-semibold text-ink-2">
-              供应商明细
+              已结算供应商明细
             </div>
             <OaTable
               v-model:page="subPage"
@@ -226,10 +258,59 @@ function onAct(row: SettleSummaryRow, key: string): void {
               :pager="false"
               :cols="supplierCols"
               :rows="row.supplierLines"
-              empty-text="无供应商明细"
-            />
+              :empty-text="row.pendingAmount > 0 ? '当前仅有审批中待结算金额，暂无已结算明细' : '无供应商明细'"
+            >
+              <template
+                v-if="row.supplierLines.length"
+                #foot
+              >
+                <tr class="bg-panel-2/60 text-[12px] font-bold">
+                  <td
+                    colspan="6"
+                    class="border-t-2 border-t-line-2 px-2.5 py-2 text-ink"
+                  >
+                    执行侧合计
+                  </td>
+                  <td class="num border-t-2 border-t-line-2 px-2.5 py-2 font-mono tabular-nums text-ink">
+                    {{ money(lineSum(row.supplierLines)) }}
+                  </td>
+                </tr>
+              </template>
+            </OaTable>
           </div>
         </div>
+      </template>
+      <template
+        v-if="data && rows.length"
+        #foot
+      >
+        <tr class="bg-panel-2/60 text-[12.5px] font-bold">
+          <td class="border-t-2 border-t-line-2 px-2.5 py-2.5 text-ink">
+            全月合计
+          </td>
+          <td
+            v-if="biz && hasCustomerSide(data)"
+            class="num border-t-2 border-t-line-2 px-2.5 py-2.5 font-mono tabular-nums text-ink"
+          >
+            {{ data.customerEntered ? money(data.customerTotal ?? 0) : '未录入' }}
+          </td>
+          <td class="num border-t-2 border-t-line-2 px-2.5 py-2.5 font-mono tabular-nums text-ink">
+            {{ money(data.supplierTotal) }}
+          </td>
+          <td class="num border-t-2 border-t-line-2 px-2.5 py-2.5 font-mono tabular-nums text-ink">
+            {{ money(pendingTotal) }}
+          </td>
+          <td class="num border-t-2 border-t-line-2 px-2.5 py-2.5 font-mono font-extrabold tabular-nums text-ink">
+            {{ money(supplierAllTotal) }}
+          </td>
+          <td
+            v-if="biz && hasCustomerSide(data)"
+            class="num border-t-2 border-t-line-2 px-2.5 py-2.5 font-mono tabular-nums text-ink"
+          >
+            {{ data.diff === null ? '—' : `${data.diff > 0 ? '+' : ''}${money(data.diff)}` }}
+          </td>
+          <td class="border-t-2 border-t-line-2 px-2.5 py-2.5" />
+        </tr>
       </template>
     </OaTable>
   </div>

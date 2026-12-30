@@ -7,7 +7,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -270,8 +269,6 @@ function openDetail(row: PersonnelRow): void {
         发起离职
       </button>
     </PageHeader>
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelDeparture"

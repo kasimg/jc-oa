@@ -27,7 +27,7 @@ class SupplierFormatGuardTest {
         return new SupplierProfileRequest("S-0001", null, type, null, null, null, null, null,
                 capital, null, null, null, revShare, people, usci, null, null, taxRate, null,
                 null, null, null, legalIdNo, null, idType, idNo, null, null,
-                contacts, accounts, null, null, null, null, null, null, null, null);
+                contacts, accounts, null, null, null, null, null, null, null, null, null);
     }
 
     private SupplierProfileRequest.Contact contact(String phone, String email) {
@@ -35,7 +35,7 @@ class SupplierFormatGuardTest {
     }
 
     private SupplierProfileRequest.Account account(String bankNo, String acct) {
-        return new SupplierProfileRequest.Account("招商银行", bankNo, acct, "某某", true);
+        return new SupplierProfileRequest.Account(null, "招商银行", bankNo, acct, "某某", true, null);
     }
 
     private void assertBad(SupplierProfileRequest req) {

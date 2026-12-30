@@ -73,12 +73,14 @@ public final class SupplierConstants {
     public static final String WECHAT = "wechat";
     public static final String ROLE = "role";
 
-    /** 收款账户子字段 (ACCOUNT_KEYS 表 / extraAccounts 载体 / pValue switch 共用) */
+    /** 收款账户子字段 (ACCOUNT_KEYS 表 / pValue switch 共用) */
     public static final String BANK = "bank";
     public static final String BANK_NO = "bankNo";
     public static final String ACCT = "acct";
     public static final String HOLDER = "holder";
     public static final String ACCOUNT_DEF = "def";
+    public static final String ACCOUNT_REMARK = "remark";
+    public static final String ACCOUNT_ID = "id";
 
     /** 附件 kind 值域 (sup_file_row.kind; rewriteFiles 与读侧归一共用; V61 legalId 拆正/反) */
     public static final String FILE_BASE = "base";
@@ -112,7 +114,10 @@ public final class SupplierConstants {
     public static final String UK_SUPPLIER_CREDIT_CODE = "uk_sup_supplier_credit_code";
     public static final String UK_CONTACT_PHONE = "uk_sup_contact_phone";
     public static final String UK_AGREEMENT_NO = "uk_sup_supplier_agreement_no";
-
+    public static final String UK_BANK_ACCOUNT_NO = "uk_sup_bank_account_no";
+    public static final String UK_BANK_ACCOUNT_DEFAULT = "uk_sup_bank_account_default";
+    public static final String UK_FRAMEWORK_AGREEMENT_NO = "uk_sup_framework_agreement_no";
+    public static final String UK_FRAMEWORK_AGREEMENT_DEFAULT = "uk_sup_framework_agreement_default";
     /** 载体 tags 键 (seed 数据源, 恒原样透传) */
     public static final String TAGS = "tags";
 
@@ -197,6 +202,17 @@ public final class SupplierConstants {
     public static final String LABEL_BANK_NO = "收款账户 · 银行行号";
     public static final String LABEL_ACCT = "收款账户 · 收款人账号";
     public static final String LABEL_HOLDER = "收款账户 · 开户名";
+    public static final String ACCOUNT_LABEL_FMT = "收款账户 · %s";
+    public static final String ACCOUNT_FIELD_LABEL_FMT = "收款账户 · %s · %s";
+    public static final String ACCOUNT_FIELD_BANK = "收款银行";
+    public static final String ACCOUNT_FIELD_BANK_NO = "银行行号";
+    public static final String ACCOUNT_FIELD_ACCT = "收款人账号";
+    public static final String ACCOUNT_FIELD_HOLDER = "开户名";
+    public static final String ACCOUNT_FIELD_REMARK = "备注";
+    public static final String ACCOUNT_FIELD_DEFAULT = "默认账户";
+    public static final String ACCOUNT_TAG_DEFAULT = "默认";
+    public static final int ACCOUNT_MAX_COUNT = 20;
+    public static final int ACCOUNT_REMARK_MAX_LEN = 200;
     public static final String LABEL_BASE = "基地展示（附件）";
     public static final String LABEL_LICENSE = "营业执照（附件）";
     public static final String LABEL_LEGAL_ID = "法人身份证（附件）";

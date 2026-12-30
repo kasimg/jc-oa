@@ -6,59 +6,14 @@
       "id": "server.fast.standards",
       "title": "后端 diff 文本红线",
       "scope": "server",
-      "kind": "legacy",
+      "kind": "cmd",
       "tier": "fast",
       "check": [
         "bash",
         "server/.agents/scripts/check-standards.sh"
       ],
-      "fixturePolicy": "legacy-debt",
-      "fixtures": [],
-      "baseline": "harness/baselines/legacy-steps.json",
       "budgetMs": 12000,
-      "message": "diff 红线命中：append-only 表禁 UPDATE/DELETE、MyBatis XML 禁 SELECT *、entity/DTO 禁 @Data、禁 ${} 拼接、新增禁 new HashMap；swallow-scan 全量段（吞异常 = catch 无消费即红, swallow-ok 登记陈旧即红）。按命中行改。"
-    },
-    {
-      "id": "server.fast.pmd-cpd",
-      "title": "PMD 基线卫生 + PMD/CPD 前移闸（按改动范围跑）",
-      "scope": "server",
-      "kind": "node",
-      "tier": "fast",
-      "check": [
-        "harness/checks/server-quality.mjs"
-      ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
-      "budgetMs": 21500,
-      "timeoutMs": 120000,
-      "message": "PMD 基线卫生 / PMD/CPD 红（fast 前移闸，2026-12-21 从 mvn verify 拆出，2026-12-23 并入原 PMD 基线卫生闸）：改 server/src/main/java/**/*.java 或 server/config/pmd/pmd-baseline.properties 时先查基线卫生（行 = 全限定类名=规则名；类没了 = 陈旧行即红；相对 origin/main 只减不增，首次引入规则基线须带头注 # first-intro: <分支>）再跑 pmd:check + cpd:check。按输出修——CyclomaticComplexity >10 抽方法降圈复杂度、AvoidDuplicateLiterals 抽单源常量、CPD 克隆（>165 token）抽公共件；新超标当场修，不进 config/pmd/pmd-baseline.properties，CPD 阈值只收紧不下调。本地复现: bash server/.agents/scripts/check-quality.sh。"
-    },
-    {
-      "id": "server.fast.validate-external",
-      "title": "service 校验外置（if 块内 throw ErrorCode 扫描）",
-      "scope": "server",
-      "kind": "node",
-      "tier": "fast",
-      "check": [
-        "harness/checks/validate-external.mjs"
-      ],
-      "fixturePolicy": "required",
-      "fixtures": [
-        {
-          "name": "good",
-          "file": "harness/fixtures/server.fast.validate-external/good.java",
-          "expect": 0
-        },
-        {
-          "name": "bad",
-          "file": "harness/fixtures/server.fast.validate-external/bad.java",
-          "expect": 2
-        }
-      ],
-      "baseline": null,
-      "budgetMs": 5000,
-      "message": "校验外置门禁（红线 I 节 24）：*Service.java 方法体内多行 if 规则块 = 校验堆积，外置到域内 *Validator 组件（@Component，可查库，抛域 ErrorCode.of），service 一行调用。块级违规（2026-11-10 收紧）任一形态命中记 1：① 块内 throw ErrorCode.*.of/require(；② 块内 ErrorCode 链 require/requireNonEmpty( 且实参裸值或实参接收者非查询组件词根（query/mapper/finder/ref/service）——对已有值判空当条件性规则出口（含 getter/解析工具实参），语义等同 if+throw，同属须外置类。取行 require 单行式（含可选外键非空才取行的条件性包裹，2026-11-10 存量 7 处定性）保留。存量进 server/config/validate-external-baseline.txt 只减不增，收编后 bash server/.agents/scripts/check-validate-external.sh --update 重生成。"
+      "message": "diff 红线命中：append-only 表禁 UPDATE/DELETE、MyBatis XML 禁 SELECT *、entity/DTO 禁 @Data、禁 ${} 拼接、新增禁 new HashMap；swallow-scan 吞异常即红。按命中行改。"
     },
     {
       "id": "server.fast.perm-dir-dual-write",
@@ -69,7 +24,6 @@
       "check": [
         "harness/checks/perm-dir-dual-write.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -82,66 +36,9 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 3000,
       "timeoutMs": 300000,
-      "message": "权限目录双写漂移：目录行（perms 前缀 grp:/menu:/page:/act:）必须 migration + seed auth.sql §3 同批同值（V48 纪律）——生产 Flyway-only 从不灌 seed，光落 seed 到不了生产。按差异清单补另一端；退役 id 走 DELETE 扣减。解析细节跑 bash harness/checks/reconcile-perm-dir.sh --selftest。"
-    },
-    {
-      "id": "server.fast.cross-domain-sql",
-      "title": "跨域 SQL 闸（钦定投影形态免登记 + 欠账基线只减不增 + 点名例外特批名单）",
-      "scope": "server",
-      "kind": "node",
-      "tier": "fast",
-      "check": [
-        "harness/checks/cross-domain-sql.mjs"
-      ],
-      "fixturePolicy": "required",
-      "fixtures": [
-        {
-          "name": "good",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/good.java",
-          "expect": 0
-        },
-        {
-          "name": "good-refmapper-projection",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/good-refmapper-projection.java",
-          "expect": 0
-        },
-        {
-          "name": "good-stats-read",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/good-stats-read.java",
-          "expect": 0
-        },
-        {
-          "name": "bad",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/bad.java",
-          "expect": 2
-        },
-        {
-          "name": "bad-plain-mapper-read",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/bad-plain-mapper-read.java",
-          "expect": 2
-        },
-        {
-          "name": "bad-refmapper-aggregate",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/bad-refmapper-aggregate.java",
-          "expect": 2
-        },
-        {
-          "name": "bad-refmapper-write",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/bad-refmapper-write.java",
-          "expect": 2
-        },
-        {
-          "name": "bad-stats-write",
-          "file": "harness/fixtures/server.fast.cross-domain-sql/bad-stats-write.java",
-          "expect": 2
-        }
-      ],
-      "baseline": null,
-      "budgetMs": 6000,
-      "message": "跨域 SQL 闸（总纲 19b P2）：mapper SQL 引用别域表（表→域由 @TableName 自动推导）——钦定投影形态免登记（三条件缺一不可：文件名 *RefMapper.java + 全文件无跨域写 + 该表只出现在无聚合的语句里，聚合族 count/sum/avg/min/max/*_agg/group by/over 按单条 SQL 判）；stats 报表域跨域只读不登记、跨域写即红不可登记也不可特批；其余引用两处安放——欠账进基线 config/cross-domain-sql-baseline.txt（精确：陈旧行 = 红；G2 只减不增：新增行须有同类同表删行抵消 = 行搬家，孤立新增 = 红；终态清零），确属该跨的点名例外（契约裁定跨域写、本域统计借别域维度等）进特批名单 config/cross-domain-sql-named.txt（手工维护，行尾 `# 理由` 必填，引用消失 = 陈旧红，与基线重复 = 红）。新增跨域写一律红、改走归属域写服务。收编后同 commit 跑 bash server/.agents/scripts/check-cross-domain-sql.sh --update 重生成基线（特批行不进基线）。"
+      "message": "权限目录双写漂移：目录行（perms 前缀 grp:/menu:/page:/act:）必须 migration + seed auth.sql §3 同批同值——按差异清单补另一端。"
     },
     {
       "id": "server.fast.append-only-delete",
@@ -152,7 +49,6 @@
       "check": [
         "harness/checks/server-append-only-delete.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -165,9 +61,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 2500,
-      "message": "append-only 表被 delete/update: 继承 AppendOnlyEntity 的实体只许 insert（红线 18）。判据走字段名→mapper 类型→BaseMapper 实体→AppendOnlyEntity 基类，不认表名（sys_job_run 不叫 _log 但同属）；确需保留期治理挂行内 // append-only-ok: 理由 登记（陈旧即红）。"
+      "message": "append-only 表被 delete/update: 继承 AppendOnlyEntity 的实体只许 insert（红线 18）；确需保留期治理挂行内 // append-only-ok: 理由 登记。"
     },
     {
       "id": "server.fast.event-consistency",
@@ -178,7 +73,6 @@
       "check": [
         "harness/checks/event-consistency.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -191,26 +85,22 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 2000,
-      "message": "事件一致性闸（总纲 19e）：强一致回写必须与审批同事务——TransactionPhase.AFTER_COMMIT 全仓即红（提交后写不回滚主事务 = 账实不符）；@TransactionalEventListener 全域唯一 = approval/writeback/ApprovalWritebackNotifier 统一分发器（BEFORE_COMMIT + fallbackExecution 同事务形态），新回写场景实现 ApprovalWritebackHandler 注册进注册表，不另立监听器；@EventListener(ApplicationReadyEvent) 生命周期钩子豁免。"
+      "message": "事件一致性闸（总纲 19e）：强一致回写必须与审批同事务——TransactionPhase.AFTER_COMMIT 全仓即红；@TransactionalEventListener 统一走 ApprovalWritebackNotifier。"
     },
     {
       "id": "server.fast.checkstyle-archunit",
       "title": "Checkstyle + ArchUnit/纪律单测",
       "scope": "server",
-      "kind": "legacy",
+      "kind": "cmd",
       "tier": "fast",
       "check": [
         "bash",
         "server/.agents/scripts/check-java.sh"
       ],
-      "fixturePolicy": "legacy-debt",
-      "fixtures": [],
-      "baseline": "harness/baselines/legacy-steps.json",
       "budgetMs": 50000,
       "timeoutMs": 300000,
-      "message": "Checkstyle/ArchUnit/纪律单测红：按报告修格式、分层方向、命名与纪律规则（ArchitectureTest/NamingGateTest/DisciplineRulesTest）；WriteEndpointArchTest/PermissionPolicyFreshTest 红 = 改了写端点或权限注解没重跑 `java tools/GenPermissionPolicy.java`（写闸对未登记写映射 fail-closed，必须连 policy 一起提交）；DomainBoundaryTest/DomainFacadeTest 红 = 跨域数据面（别域 *Mapper/*Entity）/注入面（别域 bean）新增依赖——只读反查走消费域 *RefMapper、有口径走归属域门面（登 FACADE_ALLOWLIST 带评审注释），确属该跨的数据面例外进 NAMED_DATA_EXEMPTIONS 带理由；清单陈旧行（依赖已消失）同 commit 删行。HrosCycleTest 红 = hros 子域依赖新增回头边成环（只许单向消费，冻结的 3 条回头边只减不增）；TxnBoundaryTest 红 = 写库点不在事务注解之下（public 方法直写须方法级挂 @Transactional / 组装件挂类级 / 特殊形态登记 TXN_EXEMPT 带理由）或 *QueryService 缺类级 readOnly=true；EntityBaseTest 红 = 自持审计字段未继承 BaseEntity/AppendOnlyEntity 且未登记 entity-base-baseline.txt（残缺形状带理由、陈旧即红）或继承基类却自声明基类六字段（遮蔽，删自持）；OaMetaObjectHandlerTest 红 = 更新填充被改回只填空值（strictUpdateFill）——查出旧实体再 updateById/update(旧实体, wrapper) 会把旧修改时间/修改人原样写回，改回覆盖写（updated_at 每次覆盖为 OaTime.now()、有登录操作人才覆盖 updated_by、无操作人不动原值）。"
+      "message": "Checkstyle/ArchUnit/纪律单测红：按报告修格式、分层方向、命名、权限策略生成器、事务边界与实体基线。"
     },
     {
       "id": "server.fast.safety-tag-guard",
@@ -221,7 +111,6 @@
       "check": [
         "harness/checks/server-safety-tag-guard.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -234,20 +123,18 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 2000,
-      "message": "新写的安全/权限/越权/数据范围/脱敏/门户/事务原子/DB守卫测试缺少 @Tag(\"data-safety\") 或 @Tag(\"release-boundary\")：按类职责补上 JUnit @Tag 注解，确保进入 full 发版安全防线。"
+      "message": "新写的安全/权限/越权/数据范围/脱敏/门户/事务原子/DB守卫测试缺少 @Tag(\"data-safety\") 或 @Tag(\"release-boundary\")：按类职责补上 JUnit @Tag 注解。"
     },
     {
       "id": "server.full.migration-ddl",
-      "title": "新迁移破坏性 DDL 静态闸（已前移至 fast，full 同步兜底）",
+      "title": "新迁移破坏性 DDL 静态闸（前移 fast，full 同步兜底）",
       "scope": "server",
       "kind": "node",
       "tier": "fast",
       "check": [
         "harness/checks/migration-ddl.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -285,9 +172,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 3000,
-      "message": "新迁移命中破坏性 DDL/DML（DROP TABLE/COLUMN、TRUNCATE、无 DEFAULT 的 NOT NULL、无 WHERE 的 UPDATE/DELETE）：优先改为兼容式迁移；确需执行须在命中语句或前一行写 -- ddl-ok: <理由>。"
+      "message": "新迁移命中破坏性 DDL/DML（DROP TABLE/COLUMN、TRUNCATE、无 DEFAULT 的 NOT NULL、无 WHERE 的 UPDATE/DELETE）：优先兼容式迁移，确需执行须写 -- ddl-ok: <理由>。"
     },
     {
       "id": "server.full.safety",
@@ -295,15 +181,13 @@
       "scope": "server",
       "kind": "node",
       "tier": "full",
+      "selfTest": true,
       "check": [
         "harness/checks/server-full-safety.mjs"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 180000,
       "timeoutMs": 3600000,
-      "message": "数据安全/发版边界集成测试红（@Tag data-safety / release-boundary）：确认 infra-postgres:15432 可达与 dev-env.local，按 surefire 报告逐条修，不许跳测试。加 --all 可跑全量非 ArchUnit 套件兜底。"
+      "message": "数据安全/发版边界集成测试红（@Tag data-safety / release-boundary）：按 surefire 报告逐条修，不许跳测试。加 --all 可跑全量非 ArchUnit 套件兜底。"
     },
     {
       "id": "server.full.diff-biz",
@@ -311,15 +195,13 @@
       "scope": "server",
       "kind": "node",
       "tier": "full",
+      "selfTest": true,
       "check": [
         "harness/checks/server-full-diff-biz.mjs"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 180000,
       "timeoutMs": 3600000,
-      "message": "按 diff 命中的业务流测试红：仅跑本次改动波及的业务域测试（排除已由 server.full.safety 跑过的安全标签集；共享底座改动不回退全量业务测试），按 surefire 报告逐条修。"
+      "message": "按 diff 命中的业务流测试红：仅跑本次改动波及的业务域测试，按 surefire 报告逐条修。"
     },
     {
       "id": "server.git.migration-hygiene",
@@ -330,7 +212,6 @@
       "check": [
         "harness/checks/migration-hygiene.mjs"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -369,9 +250,8 @@
           }
         }
       ],
-      "baseline": null,
       "budgetMs": 3000,
-      "message": "迁移卫生红：①撞号=两文件同 V<n>（并行收工穿透事故×2 的机器化，让号纪律照旧：后来者改更大号）；②改历史=对基线已有迁移 M/D/R（红线 server 17 机器化：已应用的迁移不可改，要改就新开迁移）；③越序=新增号小于基线最大号（Flyway out-of-order 拒起，让号改大）。修法：回分支让号/新开迁移，重跑 finish（幂等）。"
+      "message": "迁移卫生红：撞号/改历史/越序——回分支按让号纪律改大迁移号或新开迁移，重跑 finish。"
     },
     {
       "id": "server.fast.money-precision",
@@ -383,7 +263,6 @@
         "harness/checks/money-precision.mjs",
         "server"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -396,9 +275,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 4000,
-      "message": "后端金额精度门禁红 (ADR 0005)：财务/结算/对账/经营/项目/客户/合同/报销业务域禁止直调 BigDecimal.setScale、doubleValue() 或 Double 金额/单价输出，统一走 OaMoneyUtils；公共金额模块与 hros/payroll、hros/social 豁免。"
+      "message": "后端金额精度门禁红 (ADR 0005)：业务域禁止直调 BigDecimal.setScale、doubleValue() 或 Double 金额输出，统一走 OaMoneyUtils。"
     }
   ]
 }

@@ -26,22 +26,8 @@ class SettleBillDocTest extends SettleTestSupport {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     @Test
-    void downloadsFilledDocxWithSupplierProfileAndRowValues() throws Exception {
-        insertSup(9101, "龙口涵誉网络科技有限公司", "张三", "4402****9101");
-        jdbc.update("update sup_supplier set register_address = '山东省烟台市龙口市徐福街道' where id = 9101");
-        insertBill(9501, "SB-2607-S9101", 9101, "龙口涵誉网络科技有限公司", "2026-07",
-                "106000", "106000", "0", 1, null, null);
-        insertApply(9301, "SA-2607-901", 9101, "龙口涵誉网络科技有限公司", 9101, "2026-07", 5, 1,
-                "镇江嘉创", 1, "106000");
-        insertLine(9301, "采集项目", "条", "100", "1060", "106000", "0");
-        jdbc.update("update settle_apply_line set queue = 'Q-07', pricing_remark = '含返工' where apply_id = 9301");
-        jdbc.update("""
-                insert into sys_field_data (biz_object, biz_id, data)
-                select 'settle_apply_line', id, '{"stage":"标注"}'::jsonb
-                from settle_apply_line where apply_id = 9301
-                """);
-        insertBillApply(9501, 9301);
-
+    void downloadsFilledDocxWithSupplierProfileAndAgreementSnapshot() throws Exception {
+        seedSnapshotDocFixture();
         ResponseEntity<byte[]> resp = rest.exchange("/api/settle/bill-doc?id=SB-2607-S9101",
                 HttpMethod.GET, new HttpEntity<>(cookieHeader(cookie)), byte[].class);
         assertThat(resp.getStatusCode().value()).isEqualTo(200);
@@ -53,7 +39,8 @@ class SettleBillDocTest extends SettleTestSupport {
         String text = textOf(resp.getBody());
         assertThat(text).contains("镇江嘉创网络科技有限公司", "镇江市京口区禹山路303号")
                 .contains("龙口涵誉网络科技有限公司", "山东省烟台市龙口市徐福街道", "13800000000")
-                .contains("【2025】年【1】月【1】日", "HT-9101")
+                .contains("【2024】年【2】月【3】日", "HT-HISTORIC")
+                .doesNotContain("HT-9101")
                 .contains(String.format("日期：%d年%d月%d日", LocalDate.now().getYear(),
                         LocalDate.now().getMonthValue(), LocalDate.now().getDayOfMonth()))
                 .contains("计价单位", "桩项目", "106000.00", "队列", "计价备注", "Q-07", "含返工");
@@ -63,6 +50,27 @@ class SettleBillDocTest extends SettleTestSupport {
         assertThat(tableRow(resp.getBody(), 1)).containsExactly(
                 "1", "桩项目", "标注", "采集项目", "条", "Q-07", "含返工", "100", "1060",
                 "106000.00");
+    }
+
+    private void seedSnapshotDocFixture() {
+        insertSup(9101, "龙口涵誉网络科技有限公司", "张三", "4402****9101");
+        jdbc.update("update sup_supplier set register_address = '山东省烟台市龙口市徐福街道' where id = 9101");
+        insertBill(9501, "SB-2607-S9101", 9101, "龙口涵誉网络科技有限公司", "2026-07",
+                "106000", "106000", "0", 1, null, null);
+        jdbc.update("""
+                update settle_bill set agreement_no = 'HT-HISTORIC', agreement_signed_on = DATE '2024-02-03',
+                    agreement_date_source = 'PROFILE_AT_MIGRATION' where id = 9501
+                """);
+        insertApply(9301, "SA-2607-901", 9101, "龙口涵誉网络科技有限公司", 9101, "2026-07", 5, 1,
+                "镇江嘉创", 1, "106000");
+        insertLine(9301, "采集项目", "条", "100", "1060", "106000", "0");
+        jdbc.update("update settle_apply_line set queue = 'Q-07', pricing_remark = '含返工' where apply_id = 9301");
+        jdbc.update("""
+                insert into sys_field_data (biz_object, biz_id, data)
+                select 'settle_apply_line', id, '{"stage":"标注"}'::jsonb
+                from settle_apply_line where apply_id = 9301
+                """);
+        insertBillApply(9501, 9301);
     }
 
     @Test

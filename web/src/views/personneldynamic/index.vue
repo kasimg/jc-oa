@@ -2,11 +2,11 @@
 // 人事动态 /personneldynamic — 全员人事留痕 (契约照 server com.jc.oa.hros.personnel)
 // 吃 GET /employee/hr-history 服务端分页 (时间倒序, 可按 employeeId 过滤), 行是中文动词句 + 时间串;
 // 员工下拉取花名册前 200 条 (fetchEmployeeOptions), 只用于筛人, 不写花名册共享分页态。
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
@@ -76,14 +76,25 @@ function clearFilter(): void {
   keyword.value = ''
   resetAll()
 }
+
+useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索员工姓名或动态内容',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 -->
     <PageHeader title="员工管理" />
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelDynamic"
@@ -99,6 +110,7 @@ function clearFilter(): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索员工姓名或动态内容"
       :cols="visibleCols"

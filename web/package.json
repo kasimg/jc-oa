@@ -11,7 +11,6 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint --max-warnings 0 .",
-    "lint:ta": "eslint --config eslint.typeaware.js src portal/src --max-warnings 0",
     "walk": "node tests/walk.mjs"
   },
   "dependencies": {

@@ -29,15 +29,14 @@ function teardown(m: { app: App, el: HTMLDivElement }): void {
 }
 
 describe('Z2c · 三件结算明细抽屉走通用 Drawer 壳', () => {
-  it('SettleDetailModal: 通用壳(遮罩) + 宽 880 + 副标题在场', async () => {
+  it('SettleDetailModal: 通用壳(遮罩) + 超大居中宽弹窗 + 单号与打印汇总在场', async () => {
     const a = SETTLE_APPLIES[0]!
     const m = await mount(SettleDetailModal, { apply: a })
     expect(m.el.innerHTML).toContain('bg-ink/35') // 自绘遮罩已删, 只剩通用壳有
-    expect(m.el.innerHTML).toContain('width: 880px')
-    expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
-    expect(m.el.textContent).toContain(`结算申请 ${a.id}`)
-    expect(m.el.textContent).toContain(a.month) // 副标题 = 项目 · 供应商 · 周期 · 状态
-    expect(m.el.textContent).toContain('关闭')
+    expect(m.el.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(m.el.textContent).toContain(a.id)
+    expect(m.el.textContent).toContain('打印汇总')
+    expect(m.el.querySelector('button[aria-label="关闭"]')).toBeTruthy()
     teardown(m)
   })
 

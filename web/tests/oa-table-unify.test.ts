@@ -97,10 +97,13 @@ import { join } from 'node:path'
 //  表复核转留裸** (嵌版本 v-for 块内每版本一张仅 tbody 两列, 迁壳每版本块多出分页条属视觉噪音,
 //  批1 BaseSettlesPanel 判例) —— 全仓裸表终值 7 = 永久留裸 6 + 本张, 见任务计划刀4节收官小结。
 
+// (2026-12-30 结算申请详情重构) SettleDetailTable.vue ×1: 跨供应商 rowspan 色块分组 + 全列间竖线 tfoot,
+// OaTable 不支持跨行合并单元格, 照 PayrollArchivePanel/ScheduleTab 判例留裸表点名 → 基线 7。
+
 const WEB = fileURLToPath(new URL('..', import.meta.url)) // fileURLToPath 解码 URL 编码 (worktree 目录名含中文时同 guide-hint)
 
 const SHELL = 'src/components/OaTable.vue'
-const BASELINE = 6
+const BASELINE = 7
 
 const listFiles = (dir: string, ext: string): string[] => {
   const full = join(WEB, dir)
@@ -150,7 +153,7 @@ const TRUNCATE_TIP_FILES = [
   'src/components/FlowRecPanel.vue',
   'src/components/AttendanceBalancePanel.vue',
   'src/components/MyAttendancePanel.vue',
-  'src/components/SettleDetailModal.vue',
+  'src/components/SettleDetailTable.vue',
   'src/components/SettleBillDetailModal.vue',
   'src/components/ProjSettleBatchItemEditor.vue',
   'src/components/SysChannelTab.vue',

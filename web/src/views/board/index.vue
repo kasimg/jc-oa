@@ -8,7 +8,6 @@ import BarList from '@/components/BarList.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import ColChart from '@/components/ColChart.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import BoardFilterPanel from '@/components/BoardFilterPanel.vue'
 import DonutChart from '@/components/DonutChart.vue'
 import BoardDrillModal from '@/components/BoardDrillModal.vue'
@@ -195,8 +194,6 @@ function openDrillPm(pm: string): void {
       刷新
     </button>
   </PageHeader>
-
-  <CenterTabs center="projects" />
 
   <!-- 维度控件行: 裸排不进卡片 (样式规范 区块10「不进卡片的内容」) -->
   <div class="space-y-3">

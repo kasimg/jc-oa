@@ -78,7 +78,7 @@ describe('MainLayout 侧边栏折叠交互与面包屑无分组兜底', () => {
     localStorage.clear()
   })
 
-  it('点击顶栏最左侧折叠按钮可切换侧边栏显示并写入 localStorage；无 meta.group 路由不渲染前导 /', async () => {
+  it('点击顶栏最左侧折叠按钮可切换双栏折叠态并写入 localStorage；无 meta.group 路由不渲染前导 /', async () => {
     const r = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -91,11 +91,11 @@ describe('MainLayout 侧边栏折叠交互与面包屑无分组兜底', () => {
     const host = mountComp(MainLayout, { plugins: [createPinia(), r] })
     await nextTick()
 
-    const aside = host.querySelector('aside') as HTMLElement
+    const primary = host.querySelector('[data-test="primary-rail"]') as HTMLElement
     const btn = host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
-    expect(aside).not.toBeNull()
+    expect(primary).not.toBeNull()
     expect(btn).not.toBeNull()
-    expect(aside.style.display).not.toBe('none')
+    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
     expect(btn.getAttribute('aria-expanded')).toBe('true')
 
     // /lab 无 meta.group：面包屑直接显示「组件工作台」，无前导 /
@@ -104,13 +104,13 @@ describe('MainLayout 侧边栏折叠交互与面包屑无分组兜底', () => {
 
     btn.click()
     await nextTick()
-    expect(aside.style.display).toBe('none')
+    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
     expect(btn.getAttribute('aria-expanded')).toBe('false')
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
 
     btn.click()
     await nextTick()
-    expect(aside.style.display).not.toBe('none')
+    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
     expect(btn.getAttribute('aria-expanded')).toBe('true')
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('0')
   })

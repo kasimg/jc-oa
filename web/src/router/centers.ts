@@ -106,5 +106,6 @@ export const CENTER_META: Record<string, { title: string, selfDrawn?: boolean }>
   },
   stats: {
     title: '统计分析',
+    selfDrawn: true,
   },
 }

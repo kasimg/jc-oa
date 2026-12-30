@@ -14,6 +14,8 @@ import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { ACCT_EXP_MAPS, ACCT_SUBJECTS, acctSubjectNames, acctSubjectRows, acctSubjectsCsv, ensureAcct, refreshAcct } from '@/data/acct'
 import type { AcctSubjectSeed, AcctExpMapSeed } from '@/data/acct'
 import { toast } from '@/stores/toast'
@@ -99,21 +101,44 @@ function exportSubjects(): void {
   downloadCsv('会计科目表.csv', acctSubjectsCsv(rows.value))
   toast('已导出 会计科目表.csv')
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'acct-export', label: '导出科目表', icon: Download, onClick: exportSubjects },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  if (tab.value === 'subjects') {
+    return {
+      searchEnabled: true,
+      search: subjectKeyword.value,
+      searchPlaceholder: '搜索编码 / 名称 / 备注…',
+      onUpdateSearch: (v) => { subjectKeyword.value = v; subjectPage.value = 1 },
+      cols: subjectCols,
+      colFilters: subjectHF.colFilters.value,
+      conflictCols: subjectHF.conflictCols.value,
+      facetLoader: subjectHF.facetLoader,
+      onUpdateColFilters: (next) => { subjectHF.colFilters.value = next; subjectPage.value = 1 },
+      onClearAll: resetSubjectFilters,
+    }
+  }
+  return {
+    searchEnabled: true,
+    search: mapKeyword.value,
+    searchPlaceholder: '搜索细目 / 科目编码 / 说明…',
+    onUpdateSearch: (v) => { mapKeyword.value = v; mapPage.value = 1 },
+    cols: mapCols,
+    colFilters: mapHF.colFilters.value,
+    conflictCols: mapHF.conflictCols.value,
+    facetLoader: mapHF.facetLoader,
+    onUpdateColFilters: (next) => { mapHF.colFilters.value = next; mapPage.value = 1 },
+    onClearAll: resetMapFilters,
+  }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader
-      title="会计科目"
-    >
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀4: ToolRow 退役, 纯前端导出不闸) -->
-      <button
-        class="btn"
-        @click="exportSubjects"
-      >
-        <Download class="h-[15px] w-[15px]" /> 导出科目表
-      </button>
-    </PageHeader>
+    <PageHeader title="会计科目" />
 
     <DataLoadBanner
       class="flex-none"
@@ -136,6 +161,7 @@ function exportSubjects(): void {
         v-model:page="subjectPage"
         v-model:page-size="subjectPageSize"
         header-filter
+        hide-top-bar
         search-enabled
         search-placeholder="搜索编码 / 名称 / 备注…"
         :cols="subjectCols"
@@ -171,6 +197,7 @@ function exportSubjects(): void {
         v-model:page="mapPage"
         v-model:page-size="mapPageSize"
         header-filter
+        hide-top-bar
         search-enabled
         search-placeholder="搜索细目 / 科目编码 / 说明…"
         :cols="mapCols"

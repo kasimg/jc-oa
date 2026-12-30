@@ -1,13 +1,13 @@
 package com.jc.oa.supplier.service;
 
 import com.jc.oa.common.base.OaConstants;
+import com.jc.oa.common.permission.RoleViewSource;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.supplier.SupplierConstants;
 import com.jc.oa.supplier.SupplierErrorCode;
 import com.jc.oa.supplier.dto.SupplierProfileRequest;
 import com.jc.oa.supplier.dto.SupplierReviewRequest;
 import com.jc.oa.supplier.dto.SupplierRowView;
-import com.jc.oa.supplier.dto.SupplierReviewRequest;
 import com.jc.oa.supplier.entity.SupChangeReqEntity;
 import com.jc.oa.supplier.entity.SupSupplierEntity;
 import com.jc.oa.supplier.mapper.SupChangeReqMapper;
@@ -52,26 +52,33 @@ public class SupplierChangeService {
     private final SupplierFactory factory;
     private final SupplierFormatGuard formatGuard;
     private final SupplierSelfWriteValidator selfWrite;
-    private final SupplierAgreementValidator agreementValidator;
+    private final SupplierAgreementWriteService agreementWriteService;
     private final SupplierDeleteValidator deleteValidator;
     private final SupplierBankAccountGuard bankGuard;
     private final SupplierWriteService writeService;
+    private final RoleViewSource roleViews;
 
     /** 供应商发起 (supplier 形态): 归属闸 → 校验 → diff → 审批单; 不改主档 (契约 §5-B) */
     @Transactional
     public SupplierRowView submit(SupplierProfileRequest req) {
         // 供应商会话只能给自己的档提交 (取行之前判, 别家编号与不存在同码; 内部角色不设闸)
         selfWrite.checkOwnArchive(req.id());
-        SupSupplierEntity current = queryService.requireRow(req.id());
+        if (!roleViews.current().supplierSession() && SupplierAgreementWriteService.hasAgreementInput(req)) {
+            throw SupplierErrorCode.AGREEMENT_PORTAL_ONLY.of();
+        }
+        if (req.agreements() == null && (req.agreementNo() != null || req.agreementSignedOn() != null)) {
+            throw SupplierErrorCode.AGREEMENT_FIELDS_INVALID.of();
+        }
+        SupSupplierEntity current = writeService.lockRow(req.id());
         deleteValidator.assertNotPendingDelete(current.getId());
         formatGuard.guard(req);
-        agreementValidator.check(current.getId(), req.agreementNo(), req.agreementSignedOn());
         apply.validateContacts(req.contacts(), true);
-        apply.validateAccounts(req.accounts());
         bankGuard.assertMaintainable(current.getId(), req.accounts());
+        apply.validateAccounts(req.accounts());
         Map<String, Object> before = SupplierQueryService.toMap(queryService.rowOf(current.getId()));
         boolean shell = Integer.valueOf(SupplierConstants.ARCHIVE_STATUS_PENDING).equals(current.getStatus());
         List<SupplierField> fields = diffService.diff(req, before, true, shell);
+        fields.addAll(agreementWriteService.proposed(current.getId(), req.agreements()));
         // 壳档 diff 恒含预设状态行 (待供应商完善→启用), 摘掉它判业务字段: 全是状态行 = 纯空单,
         // 拒 SUP-0007 (2026-10-16 BP1: 堵 API 直发绕 UI 必填建只有状态行的空单);
         // 放行时保留原 fields 落库 —— 首填单必须带走开闸状态行, confirm 的置启用留痕靠它
@@ -129,11 +136,11 @@ public class SupplierChangeService {
         if (payload == null) {
             throw SupplierErrorCode.CHANGE_SNAPSHOT_BAD.of();
         }
-        // 窗口期防抢占: 提交后到他档拿号之间可能被塞同号, confirm 前按最新库态重查
-        agreementValidator.check(current.getId(), payload.agreementNo(), payload.agreementSignedOn());
+        // 窗口期防抢占: confirm 前按最新库态重查协议并落库 (兼容切换前在途旧工单)
         List<SupplierField> fields = parseFields(row.getFields());
         // 无金额权限确认含金额变更 = 整单拒绝 (静默保旧值会造成账实不一致; 2026-12-04 生产事故)
         moneyGuard.requireChangesAllowed(fields);
+        fields = agreementWriteService.confirm(current, payload, fields);
         apply.rewriteMain(current, payload);
         apply.rewriteContacts(current.getId(), payload == null ? null : payload.contacts());
         Map<String, Object> ext = queryService.extData(current.getId());

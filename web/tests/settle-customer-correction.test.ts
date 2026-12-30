@@ -152,6 +152,12 @@ describe('历史结算更正与归属月调整交互 (ticket 07)', () => {
     expect(detail.textContent).toContain(`创建时间：${CUR}-01 09:00`)
     const remark = detail.querySelector<HTMLInputElement>('input[aria-label="结算说明"]')
     expect(remark?.value).toBe('首期说明')
+    expect(detail.textContent).toContain('更正记录 2 条')
+    const expandHdr = [...detail.querySelectorAll<HTMLElement>('[role="button"]')]
+      .find((el) => (el.textContent ?? '').includes('记录与更正信息'))
+    if (!expandHdr) throw new Error('找不到记录与更正信息折叠头')
+    expandHdr.click()
+    await tick()
     expect(detail.textContent).toContain('更正历史')
     expect(detail.textContent).toContain('客户复核改金额')
     expect(detail.textContent).toContain('张三')

@@ -196,7 +196,8 @@ describe('页面接线: 对账看板签/万元切换/导出点闸', () => {
 
   it('对账页含看板/项目明细签、万元切换与导出点闸 (PT.reconcile.export), 不复用内联字面量', () => {
     const src = read('src/views/reconcile/index.vue')
-    expect(src).toContain('PageTabs')
+    expect(src).toContain('useFilterRail')
+    expect(src).toContain('useTopbarActions')
     expect(src).toContain('对账看板')
     expect(src).toContain('项目明细')
     expect(src).toContain("auth.hasPoint(PT['reconcile.export'])")

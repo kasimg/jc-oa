@@ -19,7 +19,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 
-import { createApp, nextTick, type App } from 'vue'
+import { createApp, defineComponent, h, nextTick, type App, type Component } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import AttendancePage from '@/views/attendance/index.vue'
 import AttendanceMonthlyPanel from '@/components/AttendanceMonthlyPanel.vue'
@@ -27,6 +27,8 @@ import AttendanceBalancePanel from '@/components/AttendanceBalancePanel.vue'
 import BaseAttendanceGroupPanel from '@/views/base-operating/BaseAttendanceGroupPanel.vue'
 import BaseAttendanceMonthlyPanel from '@/views/base-operating/BaseAttendanceMonthlyPanel.vue'
 import GroupTab from '@/views/attendanceconfig/GroupTab.vue'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
 import { get } from '@/api/http'
 import { vOaTip } from '@/components/oaTip'
 import { useAuthStore } from '@/stores/auth'
@@ -51,7 +53,16 @@ function mountComp(comp: unknown, props: Record<string, unknown> = {}, perms: st
   setActivePinia(pinia)
   const auth = useAuthStore()
   auth.account = { user: 'tester', name: '测试员', role: '管理员', menus: ['*'], can: perms }
-  const app = createApp(comp as never, props)
+  const Shell = defineComponent({
+    setup() {
+      const topbar = provideTopbarActions()
+      return () => h('div', [
+        h(TopbarActionsBar, { actions: topbar.actions.value }),
+        h(comp as Component, props),
+      ])
+    },
+  })
+  const app = createApp(Shell)
   app.use(pinia)
   app.directive('oa-tip', vOaTip)
   app.mount(el)

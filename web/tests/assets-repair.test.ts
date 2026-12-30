@@ -70,14 +70,14 @@ describe('维修记录只读面 (AB2)', () => {
   })
 
   it('维修申请入口恒显示 (V168 迁审批中心; 审批发起单源化刀拆 canApply 门)', () => {
-    // canApply 门已拆: 显隐函数退役 (数据层无准入判据)。刀4 签级卡头退役: 钮迁 /assets 页头
-    // #tab-actions (v-if=维修签切显, 非权限门), 直调父页 repairApplyOpen 开预选维修型申请弹窗
+    // canApply 门已拆: 显隐函数退役 (数据层无准入判据)。顶栏化后钮迁 /assets useTopbarActions
+    // (tab === 'repair' 切显, 非权限门), 直调父页 repairApplyOpen 开预选维修型申请弹窗
     expect(DATA).not.toContain('repairApplyAvailable')
     expect(VIEW).not.toContain('repairApplyAvailable')
-    expect(VIEW).toContain('<template #tab-actions>')
-    expect(VIEW).toContain(`v-if="tab === 'repair'"`)
+    expect(VIEW).toContain('useTopbarActions')
+    expect(VIEW).toContain(`tab.value === 'repair'`)
     expect(VIEW).toContain('维修申请')
-    expect(VIEW).toContain('@click="repairApplyOpen = true"')
+    expect(VIEW).toContain('repairApplyOpen.value = true')
   })
 
   it('扫描钉: 第四页签除「登记修复」外零写按钮, 读走 B8a 端点轨; 手工闭环唯一端点 = /asset/repairClose', () => {

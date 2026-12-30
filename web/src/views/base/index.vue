@@ -9,9 +9,12 @@
 // 页面级动作 (填报总览/刷新/新建基地) 钉页头默认槽; 第二签刷新走 #tab-actions 签级把手 (刀3)。
 import { computed, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
-import { Building2, ClipboardList, Plus, RefreshCw } from 'lucide-vue-next'
+import { Building2, ClipboardList, ListTodo, Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
@@ -20,6 +23,7 @@ import BaseEditModal from './BaseEditModal.vue'
 import BaseTaskListPanel from './BaseTaskListPanel.vue'
 import type { BaseTaskListHandle } from './BaseTaskListPanel.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   BASE_ROWS, baseStatusBadge, loadBases, loadBaseTasks, toggleBase, toggleBaseOperating,
   type BaseRow,
@@ -39,7 +43,7 @@ const TABS = [
   { key: 'bases', label: '基地列表' },
   { key: 'tasks', label: '任务列表' },
 ] as const
-const tab = shallowRef<string>('bases')
+const tab = shallowRef<'bases' | 'tasks'>('bases')
 
 /** 任务签面板把手 (ToolRow 退役, 刀3): 第二签「刷新」钮住页头 #tab-actions, 重拉逻辑留面板 */
 const taskListRef = shallowRef<BaseTaskListHandle | null>(null)
@@ -93,6 +97,8 @@ const baseCols: OaCol<BaseRow>[] = [
   },
 ]
 
+const baseFilter = useTableHeaderFilter<BaseRow>(() => baseList.value, () => baseCols)
+
 function onBaseAct(row: BaseRow, key: string): void {
   if (key === 'edit') openEdit(row)
   else if (key === 'flip') void flip(row)
@@ -108,6 +114,8 @@ async function reload(): Promise<void> {
 
 function clearFilters(): void {
   keyword.value = ''
+  baseFilter.clearColFilters()
+  page.value = 1
 }
 
 /** 任务签重拉: 首切由面板自身 onMounted 拉 (切签即挂载); 这里只管 KeepAlive 露面回访 */
@@ -116,7 +124,7 @@ useKeepAliveRefresh(() => {
   if (tab.value === 'tasks') void loadBaseTasks({ tab: 'byProject', projectCode: '', baseId: '', status: '' })
 })
 
-function switchTab(next: string): void {
+function switchTab(next: 'bases' | 'tasks'): void {
   if (tab.value === next) return
   tab.value = next
 }
@@ -163,11 +171,82 @@ async function confirmOperatingToggle(): Promise<void> {
 function openDetail(row: { id: string }): void {
   void router.push(`/bases/${row.id}`)
 }
+
+const hasSubTabsRail = useSubTabs(computed(() => [
+  {
+    name: 'base:bases',
+    title: '基地列表',
+    shortLabel: '基地',
+    icon: Building2,
+    active: tab.value === 'bases',
+    onSelect: () => switchTab('bases'),
+  },
+  {
+    name: 'base:tasks',
+    title: '任务列表',
+    shortLabel: '任务',
+    icon: ListTodo,
+    active: tab.value === 'tasks',
+    onSelect: () => switchTab('tasks'),
+  },
+]))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  tab.value === 'bases'
+    ? {
+      searchEnabled: true,
+      search: keyword.value,
+      searchPlaceholder: '搜编码 / 基地名称…',
+      onUpdateSearch: (v) => { keyword.value = v; page.value = 1 },
+      cols: baseCols,
+      colFilters: baseFilter.colFilters.value,
+      conflictCols: baseFilter.conflictCols.value,
+      facetLoader: baseFilter.facetLoader,
+      priorityCols: ['status', 'operatingEnabled'],
+      onUpdateColFilters: (next) => { baseFilter.colFilters.value = next; page.value = 1 },
+      onClearAll: clearFilters,
+    }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['basetask.member'])) {
+    items.push({
+      id: 'base-fill',
+      label: '填报总览',
+      icon: ClipboardList,
+      onClick: () => { void router.push('/base-fill') },
+    })
+  }
+  items.push({
+    id: 'base-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: tab.value === 'bases' ? busy.value : false,
+    loading: tab.value === 'bases' ? busy.value : false,
+    onClick: () => {
+      if (tab.value === 'tasks') taskListRef.value?.reload()
+      else void reload()
+    },
+  })
+  if (auth.hasPoint(PT['base.edit'])) {
+    items.push({
+      id: 'base-create',
+      label: '新建基地',
+      icon: Plus,
+      primary: true,
+      onClick: openCreate,
+    })
+  }
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
     <PageHeader
+      v-if="!hasSubTabsRail"
       title="基地管理"
     >
       <!-- 签级动作: 第二签「刷新」走面板 reload 把手 (照 mine 考勤签先例; 第一签刷新在默认槽恒显) -->
@@ -207,7 +286,9 @@ function openDetail(row: { id: string }): void {
       </button>
     </PageHeader>
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -223,6 +304,8 @@ function openDetail(row: { id: string }): void {
           v-model:search="keyword"
           v-model:page="page"
           v-model:page-size="pageSize"
+          v-model:col-filters="baseFilter.colFilters.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜编码 / 基地名称…"
@@ -264,7 +347,7 @@ function openDetail(row: { id: string }): void {
         v-else
         ref="taskListRef"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <BaseEditModal
       v-model:open="editOpen"

@@ -355,13 +355,13 @@ describe('A1/A2 按钮显隐与摘要条常显', () => {
   })
 })
 
-describe('A3 通过: 叠开审批抽屉 + ConfirmBox, 关层只回填 apply/supplier 保留客户输入', () => {
-  it('点「审批结算申请」叠开 SettleDetailModal z-[70]; 商务通过走 ConfirmBox z-[80]; 成功后原位刷新且草稿保留', async () => {
+describe('A3 通过: 叠开审批宽弹窗, 非终态内联直过(可带意见), 财务终审留 ConfirmBox', () => {
+  it('点「审批结算申请」叠开 SettleDetailModal z-[70]; 商务通过带内联意见直调 /settle/pass 且客户草稿保留', async () => {
     getView = () => makeView()
     let refreshed = false
     postResponder = (url) => {
       if (url !== '/settle/pass') return null
-      const updated = makeApply({ state: '待供应商确认', steps: [{ node: '商务审批', ok: true, who: '管理员', role: '商务', at: '', note: '' }] })
+      const updated = makeApply({ state: '待供应商确认', steps: [{ node: '商务审批', ok: true, who: '管理员', role: '商务', at: '', note: '核对无误' }] })
       refreshed = true
       getView = () => makeView({
         apply: applyOfRows([updated]),
@@ -380,19 +380,17 @@ describe('A3 通过: 叠开审批抽屉 + ConfirmBox, 关层只回填 apply/supp
 
     await clickIn(detail, '审批结算申请')
     const modal = approvalRoot(host)
-    expect(modal.textContent).toContain('结算申请 SA-2612-001')
-    expect(modal.textContent).toContain('审批节点')
+    expect(modal.textContent).toContain('SA-2612-001')
+    expect(modal.textContent).toContain('展开完整轨迹')
     expect(overlayAt(host.el, 'z-50')).toBeTruthy()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
 
+    const opinion = modal.querySelector<HTMLInputElement>('input[type="text"]')!
+    await setValue(opinion, '核对无误')
     await clickIn(modal, '商务通过')
-    const confirm = confirmRoot(host)
-    expect(confirm.textContent).toContain('商务审批通过')
-    expect(buttonsIn(confirm).map((b) => (b.textContent ?? '').trim())).toContain('通过')
-    await clickIn(confirm, '通过')
 
     expect(refreshed).toBe(true)
-    expect(postCalls.some((c) => c.url === '/settle/pass' && c.body.id === 'SA-2612-001')).toBe(true)
+    expect(postCalls.some((c) => c.url === '/settle/pass' && c.body.id === 'SA-2612-001' && c.body.note === '核对无误')).toBe(true)
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
@@ -409,8 +407,8 @@ describe('A3 通过: 叠开审批抽屉 + ConfirmBox, 关层只回填 apply/supp
   })
 })
 
-describe('A4 驳回与财务驳回: 同款意见必填 Drawer + 原位刷新', () => {
-  it('驳回: 意见为空被拦且显原句; 填写后走 /settle/reject, 关层刷新状态并保留客户输入', async () => {
+describe('A4 驳回与财务驳回: 内联校验 + 已结算后驳回保留二次确认', () => {
+  it('驳回: 意见为空在底栏内联拦住; 填写后直走 /settle/reject 并保留客户输入', async () => {
     getView = () => makeView()
     postResponder = (url) => {
       if (url !== '/settle/reject') return null
@@ -432,18 +430,12 @@ describe('A4 驳回与财务驳回: 同款意见必填 Drawer + 原位刷新', (
     const modal = approvalRoot(host)
 
     await clickIn(modal, '驳回')
-    const rejectBox = confirmRoot(host)
-    expect(rejectBox.textContent).toContain('商务审批 · 驳回')
-    expect(rejectBox.querySelector('textarea')).toBeTruthy()
-
-    await clickIn(rejectBox, '驳回')
-    expect(rejectBox.textContent).toContain('驳回意见为必填')
+    expect(modal.textContent).toContain('请填写驳回原因（必填）')
     expect(postCalls.some((c) => c.url === '/settle/reject')).toBe(false)
 
-    const textarea = rejectBox.querySelector('textarea')
-    if (!textarea) throw new Error('驳回抽屉里没有意见输入框')
-    await setValue(textarea, '数量与客户口径不一致')
-    await clickIn(rejectBox, '驳回')
+    const opinion = modal.querySelector<HTMLInputElement>('input[type="text"]')!
+    await setValue(opinion, '数量与客户口径不一致')
+    await clickIn(modal, '驳回')
 
     expect(postCalls.some((c) => c.url === '/settle/reject' && c.body.id === 'SA-2612-001' && c.body.note === '数量与客户口径不一致')).toBe(true)
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
@@ -456,7 +448,7 @@ describe('A4 驳回与财务驳回: 同款意见必填 Drawer + 原位刷新', (
     expect(after.textContent).toContain('客户合计：40.00 元')
   })
 
-  it('财务驳回: 已结算后页脚出「财务驳回」; 驳回标题为「财务驳回（已结算后）」, 提交后原位刷新', async () => {
+  it('财务驳回: 已结算后输入原因点「财务驳回」仍弹 z-[80] 确认层, 提交后原位刷新', async () => {
     getView = () => makeView({ apply: applyOfRows([makeApply({ state: '已结算' })]) })
     postResponder = (url) => {
       if (url !== '/settle/reject') return null
@@ -469,12 +461,11 @@ describe('A4 驳回与财务驳回: 同款意见必填 Drawer + 原位刷新', (
     const detail = await openDetail(host)
     await clickIn(detail, '审批结算申请')
     const modal = approvalRoot(host)
+    const opinion = modal.querySelector<HTMLInputElement>('input[type="text"]')!
+    await setValue(opinion, '金额需复核')
     await clickIn(modal, '财务驳回')
     const rejectBox = confirmRoot(host)
     expect(rejectBox.textContent).toContain('财务驳回（已结算后）')
-    const textarea = rejectBox.querySelector('textarea')
-    if (!textarea) throw new Error('财务驳回抽屉里没有意见输入框')
-    await setValue(textarea, '金额需复核')
     await clickIn(rejectBox, '驳回')
 
     expect(postCalls.some((c) => c.url === '/settle/reject' && c.body.note === '金额需复核')).toBe(true)
@@ -570,8 +561,8 @@ describe('A5 撤回与修改重提', () => {
 })
 
 describe('A6 无动作与 50/60/70/80 层叠', () => {
-  it('层叠顺序 50/60/70/80 同时在场且各层按钮可点不被盖', async () => {
-    getView = () => makeView()
+  it('层叠顺序 50/60/70/80 同时在场且各层按钮可点不被盖 (财务终审保留 z-[80])', async () => {
+    getView = () => makeView({ apply: applyOfRows([makeApply({ state: '待财务审批' })]) })
     const host = mountParent(PROJECT, ADMIN)
     const detail = await openDetail(host)
     expect(overlayAt(host.el, 'z-50')).toBeTruthy()
@@ -583,7 +574,7 @@ describe('A6 无动作与 50/60/70/80 层叠', () => {
     expect(approvalRoot(host).classList.contains('z-[70]')).toBe(true)
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
 
-    await clickIn(approvalRoot(host), '商务通过')
+    await clickIn(approvalRoot(host), '财务通过')
     const confirm = confirmRoot(host)
     expect(confirm.classList.contains('z-[80]')).toBe(true)
     expect(confirm.classList.contains('z-50')).toBe(false)
@@ -591,7 +582,9 @@ describe('A6 无动作与 50/60/70/80 层叠', () => {
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     expect(overlayAt(host.el, 'z-[70]')).toBeTruthy()
 
-    await clickIn(approvalRoot(host), '关闭')
+    const closeBtn = approvalRoot(host).querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!
+    closeBtn.click()
+    await tick()
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
     expect(overlayAt(host.el, 'z-50')).toBeTruthy()
@@ -678,15 +671,15 @@ describe('A6 边界·无动作时层叠不越级', () => {
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     // 明细抽屉仍可点可关, 层叠不越级
-    await clickIn(detail, '返回')
+    await clickIn(detail, '返回月份列表')
     expect(overlayAt(host.el, 'z-[60]')).toBeNull()
     expect(overlayAt(host.el, 'z-50')).toBeTruthy()
   })
 })
 
 describe('A3 边界·审批写失败不关层', () => {
-  it('通过接口报错 → 保持 z-[70]/z-[80] 原位显错, 客户未保存输入不丢', async () => {
-    getView = () => makeView()
+  it('财务终审通过接口报错 → 保持 z-[70]/z-[80] 原位显错, 客户未保存输入不丢', async () => {
+    getView = () => makeView({ apply: applyOfRows([makeApply({ state: '待财务审批' })]) })
     postMock.mockImplementation(async (url: unknown, body: unknown) => {
       const u = String(url)
       postCalls.push({ url: u, body: (body ?? {}) as Record<string, unknown> })
@@ -698,7 +691,7 @@ describe('A3 边界·审批写失败不关层', () => {
     await setValue(inputByLabel(detail, 'AR'), '5')
     await setValue(inputByLabel(detail, '备注'), '失败后仍在')
     await clickIn(detail, '审批结算申请')
-    await clickIn(approvalRoot(host), '商务通过')
+    await clickIn(approvalRoot(host), '财务通过')
     await clickIn(confirmRoot(host), '通过')
 
     expect(postCalls.some((c) => c.url === '/settle/pass')).toBe(true)
@@ -709,7 +702,8 @@ describe('A3 边界·审批写失败不关层', () => {
     await clickIn(confirm, '取消')
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     expect(overlayAt(host.el, 'z-[70]')).toBeTruthy()
-    await clickIn(approvalRoot(host), '关闭')
+    approvalRoot(host).querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click()
+    await tick()
     const after = mustOverlay(host.el, 'z-[60]')
     expect(inputByLabel(after, 'AR').value).toBe('5')
     expect(inputByLabel(after, '备注').value).toBe('失败后仍在')
@@ -734,7 +728,6 @@ describe('W4/W6 审批后刷新月份列表', () => {
     expect(monthsCalls()).toBe(1)
     await clickIn(detail, '审批结算申请')
     await clickIn(approvalRoot(host), '商务通过')
-    await clickIn(confirmRoot(host), '通过')
     expect(monthsCalls()).toBe(2)
   })
 
@@ -751,7 +744,6 @@ describe('W4/W6 审批后刷新月份列表', () => {
     expect(monthsCalls()).toBe(1)
     await clickIn(detail, '审批结算申请')
     await clickIn(approvalRoot(host), '商务通过')
-    await clickIn(confirmRoot(host), '通过')
     expect(monthsCalls()).toBe(1)
   })
 })

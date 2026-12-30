@@ -16,6 +16,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import KbDirFormDrawer from './KbDirFormDrawer.vue'
 import KbDirPwdDrawer from './KbDirPwdDrawer.vue'
@@ -31,6 +33,7 @@ import { isPreviewable } from '@/biz/preview'
 import { sizeText, shortTimeText } from '@/utils/format'
 import { SYS_ACCOUNTS } from '@/data/sysadmin'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { toast, submitWithToast } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
@@ -319,36 +322,75 @@ async function onFiles(e: Event): Promise<void> {
   const total = dirRow?.files.length ?? 0
   page.value = Math.max(1, Math.ceil(total / pageSize.value))
 }
+
+const {
+  colFilters: fileColFilters,
+  sort: fileSort,
+  filteredRows: filteredFileRows,
+  conflictCols: fileConflictCols,
+  facetLoader: fileFacetLoader,
+  filterEpoch: fileFilterEpoch,
+  clearColFilters: clearFileColFilters,
+} = useTableHeaderFilter(() => fileRows.value, () => fileCols, {
+  topFilterKey: () => `${selectedId.value}:${fileSearch.value}`,
+})
+
+function clearFileFilters(): void {
+  fileSearch.value = ''
+  clearFileColFilters()
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  selected.value && !selected.value.locked
+    ? {
+        searchEnabled: true,
+        search: fileSearch.value,
+        searchPlaceholder: '搜文件名 / 上传人…',
+        onUpdateSearch: (v) => { fileSearch.value = v },
+        cols: fileCols,
+        colFilters: fileColFilters.value,
+        conflictCols: fileConflictCols.value,
+        facetLoader: fileFacetLoader,
+        priorityCols: ['createdBy', 'createdAt', 'name', 'size'],
+        onUpdateColFilters: (next) => { fileColFilters.value = next },
+        onClearAll: clearFileFilters,
+      }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => (
+  canEdit.value
+    ? [
+        {
+          id: 'upload-files',
+          label: upBusy.value ? '上传中…' : '上传文件',
+          icon: Upload,
+          primary: true,
+          disabled: !selected.value || upBusy.value || selected.value.locked,
+          loading: upBusy.value,
+          onClick: pickFiles,
+        },
+        {
+          id: 'create-root',
+          label: '新增根目录',
+          icon: Plus,
+          onClick: openRootCreate,
+        },
+      ]
+    : []
+)))
 </script>
 
 <template>
   <div class="page-split-bounded min-h-0">
-    <PageHeader title="云盘">
-      <!-- 上传钮 (upload 点闸 v-if 同 kbfiles 先例, 盲审补): 未选目录时置灰 + title 事实陈述 -->
-      <button
-        v-if="canEdit"
-        class="btn primary"
-        :disabled="!selected || upBusy || selected.locked"
-        :title="selected ? (selected.locked ? '该目录已设密码' : `当前目录「${selected.name}」`) : '未选择目录'"
-        @click="pickFiles"
-      >
-        <Upload class="h-4 w-4" />{{ upBusy ? '上传中…' : '上传文件' }}
-      </button>
-      <button
-        v-if="canEdit"
-        class="btn"
-        @click="openRootCreate"
-      >
-        <Plus class="h-4 w-4" />新增根目录
-      </button>
-    </PageHeader>
+    <PageHeader title="云盘" />
 
     <DataLoadBanner
       tag="kbfiletree"
       :retry="() => ensureKbfiletreeBoot()"
     />
 
-    <div class="grid min-h-0 flex-1 gap-4 xl:grid-cols-[380px_1fr]">
+    <div class="grid min-h-0 flex-1 gap-4 xl:grid-cols-[260px_1fr]">
       <!-- 左侧目录操作树 (自绘: 行内加子目录/改名/删除, 不收编 DeptTree —— orgworkplace/exptree 既成口径) -->
       <section class="card card-pad flex min-h-0 flex-col">
         <div class="mb-2 flex items-center justify-between">
@@ -462,15 +504,21 @@ async function onFiles(e: Event): Promise<void> {
           <ListPane
             v-else
             v-model:search="fileSearch"
+            v-model:col-filters="fileColFilters"
+            v-model:sort="fileSort"
             v-model:page="page"
             v-model:page-size="pageSize"
             header-filter
-            search-enabled
+            :search-enabled="!hasFilterRail"
+            :hide-top-bar="hasFilterRail"
             search-placeholder="搜文件名 / 上传人…"
             :cols="fileCols"
-            :rows="fileRows"
+            :rows="filteredFileRows"
+            :facet-loader="fileFacetLoader"
+            :conflict-cols="fileConflictCols"
+            :filter-epoch="fileFilterEpoch"
             :row-key="(r: KbDirFileRow) => r.id"
-            @reset="fileSearch = ''"
+            @reset="clearFileFilters"
             @act="onFileAct"
           >
             <template #empty>

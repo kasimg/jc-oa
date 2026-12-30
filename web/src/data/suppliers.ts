@@ -18,7 +18,7 @@ import {
 } from '@/biz/supplier';
 import { CHANGE_STATES } from '@/biz/state-texts.gen';
 import { SUPPLIER_STATES } from '@/biz/state-texts.gen';
-import { SUPPLIERS, SUP_API_ON, MSG_NOT_FOUND, requireRow, apiRow } from './supStore'
+import { SUPPLIERS, SUP_API_ON, MSG_NOT_FOUND, requireRow, apiRow, isSupplierFieldHidden } from './supStore'
 import { BOOL_KEYS, NUM_KEYS, FIELD_LABELS, fieldLabel, dispVal, FORM_ROWS, fieldShown, formRowsOf } from './supFields'
 import { SUP_FILE_GROUPS, fileNamesOf, isSupFileKey } from './supFiles'
 import { INVITE_NAME_MSG, draftErrs } from './supChecks'
@@ -40,12 +40,24 @@ export interface SupplierContact {
   role: string
   main: boolean
 }
+export interface SupplierAgreement {
+  id?: string
+  agreementNo: string
+  signedOn: string
+  remark: string
+  def: boolean
+  boundBills?: string[]
+}
+
 export interface SupplierAccount {
+  id?: string
   bank: string
   bankNo: string
   acct: string
   holder: string
   def?: boolean
+  remark?: string
+  boundBills?: string[]
 }
 export interface SupplierExp {
   name: string
@@ -81,6 +93,8 @@ export interface ChangeReq {
    * API 轨由后端 `sup_change_req.note` 直出 (那列自 V31 就在、七年来零写者零读者)。
    */
   rejectNote?: string
+  /** 商务审核可见的收款账户警示 (异名/跨供应商同卡); 供应商会话恒空表 */
+  accountWarnings?: string[]
   /**
    * 待确认的附件快照 (F104, **只属 mock 轨**): 真后端的整份 payload 存在 sup_change_req 里、
    * 确认时由后端自己落六组表, 读侧只下发 fields (不含 payload) —— mock 要同一份「主档不动、
@@ -131,6 +145,7 @@ export interface Supplier {
   creditExp: string
   tags: string[]
   contacts: SupplierContact[]
+  agreements?: SupplierAgreement[]
   accounts: SupplierAccount[]
   bases: SupplierFile[]
   licenseFiles: SupplierFile[]
@@ -266,6 +281,7 @@ export function supCatOptions(current = ''): { v: string; t: string }[] {
 export interface SupEditDraft {
   scalars: Record<string, string> // BASE+QUAL 23 个标量键的表单字符串值(布尔 'true'/'false', 数字十进制串)
   contacts: SupplierContact[] // admin 形态=现档原值(不改动); supplier 形态=编辑后全量
+  agreements?: SupplierAgreement[]
   accounts: SupplierAccount[] // admin 形态=现档原值; supplier 形态=唯一账户收成数组(未填=[])
   /**
    * 六组附件 (F104): 只由门户形态 (change-submit) 带, 且**六组全带** —— 后端 rewriteFiles 是
@@ -286,10 +302,12 @@ interface InviteResult {
 /** /save 与 /change-submit 共用请求体: 标量按类型转换 + contacts/accounts 全量覆盖 (契约 §2)。
  *  只上送**当前团队类型下露出来的**那些标量键 —— 后端把显式空串读成「清空」(见契约 §2 键缺省语义)，
  *  企业档抽屉里根本不渲染「负责人证件号码」，把它带成 '' 就是抹掉 person_id_no。 */
-function saveBody(id: string, d: SupEditDraft): Record<string, unknown> {
+function saveBody(id: string, d: SupEditDraft, includeAgreements = false): Record<string, unknown> {
   const body: Record<string, unknown> = { id }
   for (const row of formRowsOf(d.scalars.type ?? '')) {
     const k = row.k as string
+    // 后端字段 ACL 隐藏的键整键省略 (null = 未提供 = 跳过不改动)，禁把隐藏空框强转成 0/空串覆盖原值
+    if (isSupplierFieldHidden(k)) continue
     // 前端校验取 trim 后的值，上送取同一份值；数字框 (type=number) 的 v-model 值是 JS number，先转串再 trim
     const text = String(d.scalars[k] ?? '').trim()
     if (BOOL_KEYS.has(k)) body[k] = text === 'true' || text === '是'
@@ -300,6 +318,7 @@ function saveBody(id: string, d: SupEditDraft): Record<string, unknown> {
   }
   body.contacts = d.contacts
   body.accounts = d.accounts
+  if (includeAgreements && d.agreements) body.agreements = d.agreements
   // 六附件组: 视图没给就不带键 (admin /save 的快照本就不列附件, 后端忽略); 给了则六组全给 (见 SupEditDraft.files)
   for (const g of SUP_FILE_GROUPS) {
     const v = d.files?.[g.k]
@@ -398,7 +417,7 @@ export async function saveSupplierDraft(id: string, d: SupEditDraft): Promise<vo
   localStorage.setItem(draftStorageKey(id), JSON.stringify(d))
   if (!SUP_API_ON) return
   try {
-    await post<Envelope<Supplier>>('/supplier/draft-save', saveBody(id, d))
+    await post<Envelope<Supplier>>('/supplier/draft-save', saveBody(id, d, true))
   } catch { /* 服务端副本失败不打断草稿保存 */ }
 }
 
@@ -482,16 +501,47 @@ export async function submitChangeReq(id: string, d: SupEditDraft): Promise<Supp
         fields.push({ k: `contacts.${c.phone}`, label: `联系人 · ${dashIfBlank(c.name)}`, from: summaryOf(c), to: '—' })
       }
     }
-    const accRows: { key: 'bank' | 'bankNo' | 'acct' | 'holder', label: string }[] = [
+    const accFields: { key: 'bank' | 'bankNo' | 'acct' | 'holder' | 'remark' | 'def', label: string }[] = [
       { key: 'bank', label: '收款银行' },
       { key: 'bankNo', label: '银行行号' },
       { key: 'acct', label: '收款人账号' },
       { key: 'holder', label: '开户名' },
+      { key: 'remark', label: '备注' },
+      { key: 'def', label: '默认账户' },
     ]
-    for (const r of accRows) {
-      const cur = s.accounts[0]?.[r.key] ?? ''
-      const next = d.accounts[0]?.[r.key] ?? ''
-      if (next !== cur) fields.push({ k: `accounts.${r.key}`, label: `收款账户 · ${r.label}`, from: String(cur || '—'), to: next || '—' })
+    const acctSummary = (a: SupplierAccount): string => {
+      const parts = [`${a.bank || '—'} ${a.acct || '—'}`]
+      if (a.holder.trim()) parts.push(a.holder.trim())
+      if (a.remark?.trim()) parts.push(a.remark.trim())
+      if (a.def) parts.push('默认')
+      return parts.join(' · ')
+    }
+    const acctTag = (a: SupplierAccount): string => {
+      const clean = (a.acct || '').trim()
+      const tail = clean.length > 4 ? `尾号${clean.slice(-4)}` : clean
+      return [a.bank.trim(), tail].filter(Boolean).join(' ') || '—'
+    }
+    const matchedOld = new Set<SupplierAccount>()
+    for (const a of d.accounts) {
+      const old = s.accounts.find((x) => !matchedOld.has(x) && ((a.id && x.id === a.id) || (!!a.acct && x.acct === a.acct)))
+      if (!old) {
+        fields.push({ k: `accounts.${a.id || a.acct}`, label: `收款账户 · ${acctTag(a)}`, from: '—', to: acctSummary(a) })
+        continue
+      }
+      matchedOld.add(old)
+      const anchor = old.id || a.id || a.acct
+      for (const r of accFields) {
+        const cur = r.key === 'def' ? (old.def ? '是' : '否') : String(old[r.key] ?? '').trim() || '—'
+        const next = r.key === 'def' ? (a.def ? '是' : '否') : String(a[r.key] ?? '').trim() || '—'
+        if (next !== cur) {
+          fields.push({ k: `accounts.${anchor}.${r.key}`, label: `收款账户 · ${acctTag(a)} · ${r.label}`, from: cur, to: next })
+        }
+      }
+    }
+    for (const old of s.accounts) {
+      if (!matchedOld.has(old)) {
+        fields.push({ k: `accounts.${old.id || old.acct}`, label: `收款账户 · ${acctTag(old)}`, from: acctSummary(old), to: '—' })
+      }
     }
     // BP1 口径 (后端 SUP-0007 同判): 摘掉壳档预设状态行判业务字段, 全无 = 纯空单拒
     if (!fields.length || fields.every((f) => f.k === 'status')) throw new Error('没有需要提交的改动')
@@ -505,7 +555,7 @@ export async function submitChangeReq(id: string, d: SupEditDraft): Promise<Supp
     })
     return s
   }
-  return apiRow('提交变更申请', '/supplier/change-submit', saveBody(id, d))
+  return apiRow('提交变更申请', '/supplier/change-submit', saveBody(id, d, true))
 }
 
 /**

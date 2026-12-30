@@ -12,7 +12,6 @@ import { ChevronDown, ChevronRight, Download, Plus, Upload } from 'lucide-vue-ne
 import ActionMenu from '@/components/ActionMenu.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -370,8 +369,6 @@ function onLevelAct(channelId: string, leaf: OrgJobLevelLeaf, key: string): void
         </template>
       </template>
     </PageHeader>
-
-    <CenterTabs center="org" />
 
     <DataLoadBanner
       tag="org"

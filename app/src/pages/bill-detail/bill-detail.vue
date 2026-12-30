@@ -293,9 +293,21 @@ const sheetHint = computed(() => {
         <KvRow label="供应商" :value="displayOrDash(row.supplierName === '' ? row.sup : row.supplierName)" />
         <KvRow label="打款公司" :value="displayOrDash(row.payer)" />
         <KvRow label="收款开户行" :value="displayOrDash(row.bank)" />
+        <KvRow label="银行行号" :value="displayOrDash(row.bankNo ?? '')" />
         <KvRow label="收款账号" :value="displayOrDash(row.acct)" />
+        <KvRow label="开户名" :value="displayOrDash(row.holder ?? '')" />
+        <text
+          v-if="row.holder && row.supplierName && row.holder.trim() !== row.supplierName.trim()"
+          class="bd__warn"
+        >异名收款账户：开户名「{{ row.holder }}」与供应商名称「{{ row.supplierName }}」不一致，打款前请核对</text>
         <KvRow label="结算周期" :value="row.periods.length > 0 ? row.periods.join('、') : displayOrDash(row.month)" />
-        <KvRow label="协议号" :value="displayOrDash(row.agreementNo)" />
+        <KvRow label="框架协议号" :value="displayOrDash(row.agreementNo)" />
+        <KvRow
+          label="协议签署日期"
+          :value="row.agreementDateSource === 'PROFILE_AT_MIGRATION'
+            ? `${row.agreementSignedOn}（档案补录）`
+            : displayOrDash(row.agreementSignedOn ?? '')"
+        />
         <KvRow label="成单人" :value="displayOrDash(row.genBy)" />
         <KvRow label="成单时间" :value="displayOrDash(row.genAt)" />
         <KvRow

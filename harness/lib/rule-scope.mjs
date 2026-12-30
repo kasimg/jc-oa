@@ -14,11 +14,11 @@ export function isAppCode(scope, file) {
   if (!isNonDoc(scope, file)) {
     return false;
   }
-  // 作用域根的 .gitignore/.gitleaks.toml 等元文件只影响快检，不该触发真 PG 集成测试与前端 build
+  // 作用域根的 .gitignore/.gitleaks.toml 等元文件只影响快检，不该触发真 PG 集成测试
   if (file.slice(file.lastIndexOf("/") + 1).startsWith(".")) {
     return false;
   }
-  // 门禁脚本本身只验 fast：改 verify.sh / .agents 脚本不该跑真 PG 集成测试与前端 build
+  // 门禁脚本本身只验 fast：改 verify.sh / .agents 脚本不该跑真 PG 集成测试
   return !file.includes("/.agents/") && !file.endsWith("/verify.sh");
 }
 
@@ -39,11 +39,4 @@ export function scopeTouched(rule, paths) {
     return files.some((file) => isAppCode(rule.scope, file));
   }
   return files.some((file) => isNonDoc(rule.scope, file));
-}
-
-export function dropCompositeCovered(selected) {
-  const compositeScopes = new Set(
-    selected.filter((rule) => rule.composite === true).map((rule) => rule.scope),
-  );
-  return selected.filter((rule) => !(rule.composite !== true && rule.tier === "fast" && compositeScopes.has(rule.scope)));
 }

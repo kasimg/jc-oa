@@ -13,6 +13,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { Plus, RefreshCw, Send, Trash2, X } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -338,6 +339,45 @@ const statCols: OaCol<PayrollSlipMonthStatRow>[] = [
 const statFilter = useTableHeaderFilter<PayrollSlipMonthStatRow>(() => SAL_SLIP_STATS, () => statCols, {
   topFilterKey: () => statYear.value,
 })
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => {
+  if (props.active === 'batches') {
+    return {
+      searchEnabled: true,
+      search: batchKeyword.value,
+      searchPlaceholder: '搜索批名…',
+      onUpdateSearch: (v) => { batchKeyword.value = v },
+      cols: batchVisibleCols.value,
+      colFilters: batchColFilters.value,
+      conflictCols: batchConflictCols.value,
+      facetLoader: batchFacetLoader,
+      onUpdateColFilters: (next) => { batchColFilters.value = next },
+      onClearAll: clearBatchFilters,
+    }
+  }
+  if (props.active === 'feedbacks') {
+    return {
+      searchEnabled: true,
+      search: fbKeyword.value,
+      searchPlaceholder: '搜索员工 / 批名 / 异议…',
+      onUpdateSearch: (v) => { fbKeyword.value = v; fbPage.value = 1 },
+      cols: fbCols,
+      colFilters: fbFilter.colFilters.value,
+      conflictCols: fbFilter.conflictCols.value,
+      facetLoader: fbFilter.facetLoader,
+      onUpdateColFilters: (next) => { fbFilter.colFilters.value = next; fbPage.value = 1 },
+      onClearAll: clearFbFilters,
+    }
+  }
+  return {
+    cols: statCols,
+    colFilters: statFilter.colFilters.value,
+    conflictCols: statFilter.conflictCols.value,
+    facetLoader: statFilter.facetLoader,
+    onUpdateColFilters: (next) => { statFilter.colFilters.value = next; statPage.value = 1 },
+    onClearAll: clearStatFilter,
+  }
+}))
 </script>
 
 <template>
@@ -363,6 +403,7 @@ const statFilter = useTableHeaderFilter<PayrollSlipMonthStatRow>(() => SAL_SLIP_
       v-model:sort="batchSort"
       v-model:page="batchPage"
       v-model:page-size="batchSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索批名…"
@@ -397,6 +438,7 @@ const statFilter = useTableHeaderFilter<PayrollSlipMonthStatRow>(() => SAL_SLIP_
       v-model:sort="fbFilter.sort.value"
       v-model:page="fbPage"
       v-model:page-size="fbSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索员工 / 批名 / 异议…"
@@ -428,12 +470,25 @@ const statFilter = useTableHeaderFilter<PayrollSlipMonthStatRow>(() => SAL_SLIP_
     </ListPane>
 
     <!-- ──── 发放统计 ──── -->
+    <div
+      v-if="hasFilterRail && props.active === 'stats'"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <OaSelect
+        v-model="statYear"
+        size="md"
+        class="iw-s"
+        placeholder="全部年度"
+        :options="statYearOpts"
+      />
+    </div>
     <ListPane
       v-show="props.active === 'stats'"
       v-model:col-filters="statFilter.colFilters.value"
       v-model:sort="statFilter.sort.value"
       v-model:page="statPage"
       v-model:page-size="statSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       :cols="statCols"
       :rows="statFilter.filteredRows.value"

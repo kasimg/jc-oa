@@ -21,7 +21,7 @@ const pageSize = shallowRef(20)
 const schedCols: OaCol<ApScheduleRow>[] = [
   { key: 'id', title: '结算单号', width: 'w-[92px]', strong: true, filterType: 'text' },
   { key: 'payee', title: '需付款名称', width: 'w-[84px]', filterType: 'enum' },
-  { key: 'acct', title: '供应商付款信息', width: 'w-[116px]', filterType: 'text', tdClass: 'leading-[1.6]', filterValue: (r) => `${r.payee} ${r.acct} ${r.bank}` },
+  { key: 'acct', title: '供应商付款信息', width: 'w-[148px]', filterType: 'text', tdClass: 'leading-[1.6]', filterValue: (r) => `${r.holder} ${r.acct} ${r.bank} ${r.bankNo}` },
   { key: 'projs', title: '项目名称', width: 'w-[84px]', filterType: 'multi' },
   { key: 'amount', title: '应付款金额', width: 'w-[88px]', num: true, strong: true, filterType: 'num', text: (r) => money(r.amount), filterValue: (r) => r.amount, sortValue: (r) => r.amount },
   { key: 'mid', title: '月中', width: 'w-[74px]', num: true, filterType: 'num', text: (r) => money(r.mid), filterValue: (r) => r.mid, sortValue: (r) => r.mid },
@@ -94,10 +94,20 @@ function exportSchedule(): void {
           </div>
         </template>
         <template #cell-acct="{ row }">
-          <div>{{ row.payee }}</div>
-          <div>{{ row.acct }}</div>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="font-medium">{{ row.holder || '—' }}</span>
+            <span
+              v-if="row.diffHolder"
+              class="badge danger"
+            >异名</span>
+          </div>
+          <div class="num">
+            {{ row.acct || '—' }}
+          </div>
           <div class="text-[12px] text-ink-3">
-            {{ row.bank }}
+            {{ row.bank || '—' }}<template v-if="row.bankNo">
+              · {{ row.bankNo }}
+            </template>
           </div>
         </template>
         <template #foot>

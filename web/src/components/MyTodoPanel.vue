@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // 待我审批 (员工中心 › 审批 › 待我审批): 服务端分页 + 表头合并排序筛选 + 交叉分面懒加载 + 极简顶栏搜索。
 // 行动作与详情抽屉复用 ApprovalDetailDrawer (can-review 出批单区, 写后 refreshAfterWrite 自闭环)。
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import ApprovalDetailDrawer from '@/components/ApprovalDetailDrawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   APPROVAL_TODO, dateRangeText, formTypeFilterLabel, loadTodoPage,
@@ -80,6 +81,19 @@ function resetFilters(): void {
   clearColFilters()
 }
 
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜单号 / 事由 / 发起人…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
 function onTodoAct(row: TodoRow, key: string): void {
   if (key === 'review') openReview(row)
 }
@@ -93,6 +107,7 @@ function onTodoAct(row: TodoRow, key: string): void {
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜单号 / 事由 / 发起人…"

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // 我发起的 (员工中心 › 审批 › 我发起的): 服务端分页 + 表头合并排序筛选 + 交叉分面懒加载 + 极简顶栏搜索。
 // 高基数单号/事由列支持前 200 项懒加载与按包含文本筛选; 详情轨迹复用 ApprovalDetailDrawer。
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import ApprovalDetailDrawer from '@/components/ApprovalDetailDrawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   APPROVAL_MINE, approvalStatusLabel, dateRangeText, formTypeFilterLabel,
@@ -77,6 +78,19 @@ function resetFilters(): void {
   clearColFilters()
 }
 
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜单号 / 事由…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
 function onMineAct(row: MineRow, key: string): void {
   if (key === 'trace') openTrace(row)
 }
@@ -90,6 +104,7 @@ function onMineAct(row: MineRow, key: string): void {
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜单号 / 事由…"

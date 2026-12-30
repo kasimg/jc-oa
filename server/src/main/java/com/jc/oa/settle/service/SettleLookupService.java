@@ -84,18 +84,6 @@ class SettleLookupService {
         return sups;
     }
 
-    /** 供应商 id→框架协议号当前值 (D16: 结算单行内 agreementNo 与下载件同源; 空值也入表,
-     *  装配侧 firstNonBlank 回退单据快照) */
-    Map<Long, String> agreementNos() {
-        Map<Long, String> agrees = new LinkedHashMap<>();
-        for (SettleRefMapper.SupAgreeRef row : refMapper.supplierAgreements()) {
-            if (row.sid() != null) {
-                agrees.putIfAbsent(row.sid(), OaTexts.text(row.ano()));
-            }
-        }
-        return agrees;
-    }
-
     /**
      * sys_user.id→登录账号 全量索引 (/ 0924-2#4「展示实际审批人而不只是角色」)。
      * 账号不另存一列 —— 留痕行的 created_by 本就是「哪个会话主体写的」(OaMetaObjectHandler 从
@@ -126,5 +114,10 @@ class SettleLookupService {
      *  不再靠 PM 拉 /sysadmin/users —— 那个端点要 user.manage, PM 403 拿到空表会把有号的判成没号。 */
     Set<Long> supplierIdsWithAccount() {
         return new LinkedHashSet<>(refMapper.supplierIdsWithAccount());
+    }
+
+    /** 供应商生效收款账户全量索引 (历史旧单缺 holder/bankNo 快照时读侧回查补显) */
+    List<SettleRefMapper.DefAcct> supplierAccounts() {
+        return refMapper.allSupplierAccounts();
     }
 }

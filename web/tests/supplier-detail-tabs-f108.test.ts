@@ -344,7 +344,7 @@ describe('联系人 / 收款账户 页签 DOM (F108④)', () => {
     await clickTab(host, '收款账户')
     expect(flat(host)).toContain('还没有收款账户')
     const td = host.querySelector('td[colspan]')!
-    expect(td.getAttribute('colspan')).toBe('4')
+    expect(td.getAttribute('colspan')).toBe('7')
     expect(td.className).toContain('py-8') // OaTable 统一空态格 (原手写空态行的 padding:0 内联样式随壳退役)
     s.accounts.push(...old)
     await nextTick()
@@ -394,7 +394,7 @@ describe('概览 页签 DOM (样式统一刀3)', () => {
   const kpiCells = (host: HTMLElement): HTMLElement[] =>
     [...host.querySelectorAll<HTMLElement>('div')].filter((d) => d.className.includes('min-w-[172px]'))
 
-  it('首签概览 = 看板形态: KpiStrip 数字 + KvGrid 两节信息卡同在', async () => {
+  it('首签概览 = 看板形态: KpiStrip 数字 + KvGrid 含框架协议', async () => {
     const host = await mountView('S001')
     const text = flat(host)
     // KPI 带五格: 数字取本页已有 computed, 不新造调用
@@ -409,10 +409,11 @@ describe('概览 页签 DOM (样式统一刀3)', () => {
     ])
     // 五格都带下钻语义 (可点)
     expect(cells.every((c) => c.className.includes('cursor-pointer'))).toBe(true)
-    // 信息卡 = KvGrid V2 两节 (原「基础信息 / 资质 · 税务」两卡)
+    expect(text).toContain('框架协议')
+    expect(text).toContain('KJ-2023-0412')
     expect(text).toContain('基础信息')
     expect(text).toContain('资质 / 税务')
-    expect(host.querySelectorAll('.kv').length).toBe(2)
+    expect(host.querySelectorAll('.kv').length).toBe(3)
   })
 
   it('点 KPI 卡跳对应业务签 (数字卡下钻)', async () => {
@@ -430,20 +431,23 @@ describe('源码扫描钉 (F108)', () => {
   // 并就地升级成看板形态 (KpiStrip + KvGrid V2), 签数与其余签序不变。
   it('11 签不变, 首签 = 概览 (原「基础与资质」不再作为签名词面)', () => {
     const v = view()
-    expect(v).toContain(`const TABS = [
-  { key: 'base', label: '概览' },
-  { key: 'materials', label: '材料有效期' },
-  { key: 'change', label: '信息变更' },
-  { key: 'contacts', label: '联系人' },
-  { key: 'accounts', label: '收款账户' },
-  { key: 'files', label: '资质附件' },
-  { key: 'settle', label: '承接与结算' },
-  { key: 'projlogs', label: '项目参与记录' },
-  { key: 'tags', label: '能力标签' },
-  { key: 'taxfiles', label: '完税凭证' },
-  { key: 'changelogs', label: '变更日志' },
-]`)
+    const tabsSrc = src('src/views/supplier/supplierDetailTabs.ts')
+    expect(tabsSrc).toContain(`export const SUPPLIER_DETAIL_TABS = [
+  { key: 'base', label: '概览', shortLabel: '概览' },
+  { key: 'materials', label: '材料有效期', shortLabel: '材料' },
+  { key: 'change', label: '信息变更', shortLabel: '变更' },
+  { key: 'contacts', label: '联系人', shortLabel: '联系人' },
+  { key: 'accounts', label: '收款账户', shortLabel: '账户' },
+  { key: 'files', label: '资质附件', shortLabel: '附件' },
+  { key: 'settle', label: '承接与结算', shortLabel: '结算' },
+  { key: 'projlogs', label: '项目参与记录', shortLabel: '项目' },
+  { key: 'tags', label: '能力标签', shortLabel: '标签' },
+  { key: 'taxfiles', label: '完税凭证', shortLabel: '完税' },
+  { key: 'changelogs', label: '变更日志', shortLabel: '日志' },
+] as const`)
+    expect(v).toContain('SUPPLIER_DETAIL_TABS')
     expect(v).not.toContain("label: '基础与资质'")
+    expect(tabsSrc).not.toContain("label: '基础与资质'")
     // 概览 = 看板: KpiStrip 在概览签内, 数字带下钻语义
     expect(v).toContain('<KpiStrip')
     expect(v).toMatch(/jump: \{ pane: 'change' \}/)

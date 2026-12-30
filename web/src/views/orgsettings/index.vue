@@ -5,7 +5,6 @@
 import { computed, reactive, ref } from 'vue'
 import DeptTree, { type DeptTreeNode } from '@/components/DeptTree.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import {
   ORG_SCOPE, ORG_SWITCHES, loadOrgSwitchAndScope, saveOrgScope,
@@ -139,8 +138,6 @@ async function saveScope(key: ScopeKey): Promise<void> {
   <div class="space-y-4">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 (本页无动作钮) -->
     <PageHeader title="组织架构" />
-
-    <CenterTabs center="org" />
 
     <div
       v-if="loadError"

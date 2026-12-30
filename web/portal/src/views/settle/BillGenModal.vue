@@ -1,17 +1,14 @@
 <script setup lang="ts">
-// 发起结算单 (门户自服务版, 2026-10-20 拍板: 结算单发起只能由供应商在门户发起)
-// 与已删的主站 SettleBillGenModal 分工: 那份按全部供应商聚合是「代发」形状, 这份只看自己
-// sid 的可发起分组; 框架协议号/签署日期只读展示档案当前值 (2026-11-25 起维护口在资料页,
-// 发起不再填号也不回写; generateBillsFor 同一数据层出口)。
-// 全部可结算申请一次性成单, 不能挑 (0924-2 第 9 条): 分组清单是「看清楚哪些会进单」, 不是选择器。
-// 2026-12-11 收款账户发起时必选绑定: 下拉选本供应商账户 (含备用), 本次成单全部共用,
-// 我方受理前只读展示不再选账户; 无账户拦发起 (服务端 STL-0039 同口径)。
+// 发起结算单 (门户自服务版, ADR 0019): 按「付款月份 × 打款公司」分组独立选择收款账户
+// (默认预填默认账户; 下拉展示银行/账号/开户名/备注/默认标记; 无账户拦发起, 服务端 STL-0039 同口径)。
 import { computed, ref, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import OaSelect from '@/components/OaSelect.vue'
 import { defaultAcct, pendingGeneration } from '@/biz/settle'
 import type { BillGenGroup } from '@/biz/settle'
 import { SETTLE_APPLIES, SETTLE_BILLS, generateBillsFor, supOf } from '@/data/settles'
+import { isAgreementComplete } from '@/data/supFields'
+import { refreshSuppliers } from '@/data/suppliers'
 import { money } from '@/utils/format'
 import { moneySum } from '@/biz/money'
 
@@ -22,31 +19,76 @@ const groups = ref<BillGenGroup[]>([])
 const busy = ref(false)
 const err = ref('')
 const total = computed(() => moneySum(groups.value.map((g) => g.amount)))
-/** 档案当前协议号/签署日期 (成单前置: 缺任一服务端 STL-0034 拦截, 这里同步禁提交) */
 const profile = computed(() => supOf(props.sid))
-const agreementReady = computed(() => {
-  const p = profile.value
-  return !!p && !!p.agreementNo.trim() && !!p.agreementSignedOn
-})
-/** 收款账户 (发起时必选, 本次成单全部共用): 选项 = 本供应商全部账户含备用, 默认主账户优先 */
+const agreements = computed(() => (profile.value?.agreements ?? []).filter((a) => a.id && isAgreementComplete(a)))
+const agreementOptions = computed(() => agreements.value.map((a) => ({
+  v: a.id!,
+  t: [a.agreementNo, a.signedOn, a.remark, a.def ? '[默认]' : ''].filter(Boolean).join(' · '),
+})))
+const groupAgreementMap = ref<Record<string, string>>({})
+
+function fillDefaultAgreements(): void {
+  const def = agreements.value.find((a) => a.def) ?? agreements.value[0]
+  for (const group of groups.value) {
+    const key = groupKey(group)
+    if (!agreements.value.some((a) => a.id === groupAgreementMap.value[key])) {
+      groupAgreementMap.value[key] = def?.id ?? ''
+    }
+  }
+}
+
+/** 本供应商全部收款账户（默认账户优先预填） */
 const accounts = computed(() => profile.value?.accounts ?? [])
-const selAcct = ref('')
-const acctOptions = computed(() => accounts.value.map((x) => ({ v: x.acct, t: `${x.bank} · ${x.acct}${x.def ? '（主账户）' : ''}` })))
-const ready = computed(() => agreementReady.value && !!selAcct.value)
+const groupAcctMap = ref<Record<string, string>>({})
+
+function groupKey(g: BillGenGroup): string {
+  return `${g.payMonth}|${g.payer}`
+}
+
+const acctOptions = computed(() => accounts.value.map((x) => {
+  const label = [
+    x.bank,
+    x.acct,
+    x.holder,
+    x.remark ? `（${x.remark}）` : '',
+  ].filter(Boolean).join(' · ')
+  return { v: x.acct, t: `${label}${x.def ? ' [默认]' : ''}` }
+}))
+
+function fillDefaultAccounts(): void {
+  const def = defaultAcct(accounts.value)?.acct ?? ''
+  if (!def) return
+  const next = { ...groupAcctMap.value }
+  for (const g of groups.value) {
+    const k = groupKey(g)
+    if (!next[k] || !accounts.value.some((x) => x.acct === next[k])) {
+      next[k] = def
+    }
+  }
+  groupAcctMap.value = next
+}
+
+const allGroupsPicked = computed(() =>
+  groups.value.length > 0 && groups.value.every((g) => !!groupAcctMap.value[groupKey(g)]),
+)
+const ready = computed(() => agreements.value.length > 0 && groups.value.every((g) => !!groupAgreementMap.value[groupKey(g)]) && accounts.value.length > 0 && allGroupsPicked.value)
 
 watch(() => props.open, (v) => {
-  // immediate: ?gen=1 直达时页面挂载前 genOpen 已置真, 不吃变更就永远空白
   if (!v || !props.sid) return
   err.value = ''
   groups.value = pendingGeneration(SETTLE_APPLIES, SETTLE_BILLS, props.sid)
-  selAcct.value = defaultAcct(profile.value?.accounts)?.acct ?? ''
+  void refreshSuppliers().catch(() => {})
+  groupAgreementMap.value = {}
+  fillDefaultAgreements()
+  groupAcctMap.value = {}
+  fillDefaultAccounts()
 }, { immediate: true })
-// 供应商台账晚于弹窗就绪时，账户到位后自动回填默认账户（已手选且在列则不动）
-watch(() => profile.value?.accounts, (list) => {
-  if (!props.open || !list?.length) return
-  if (!selAcct.value || !list.some((x) => x.acct === selAcct.value)) {
-    selAcct.value = defaultAcct(list)?.acct ?? ''
-  }
+
+// 供应商台账晚于弹窗就绪时，账户到位后自动为未选择分组回填默认账户
+watch(agreements, fillDefaultAgreements)
+watch(() => profile.value?.accounts, () => {
+  if (!props.open) return
+  fillDefaultAccounts()
 }, { immediate: true })
 
 async function doGen(): Promise<void> {
@@ -54,9 +96,23 @@ async function doGen(): Promise<void> {
   busy.value = true
   err.value = ''
   try {
-    const { created } = await generateBillsFor(props.sid, { who: props.who, acct: selAcct.value })
-    const ids = created.map((b) => b.id)
-    emit('saved', ids)
+    const groupAccounts = groups.value.map((g) => {
+      const pickedAcct = groupAcctMap.value[groupKey(g)] ?? ''
+      const row = accounts.value.find((a) => a.acct === pickedAcct)
+      return {
+        payMonth: g.payMonth,
+        payer: g.payer,
+        agreementId: groupAgreementMap.value[groupKey(g)]!,
+        ...(row?.id ? { accountId: row.id } : {}),
+        acct: pickedAcct,
+      }
+    })
+    const { created } = await generateBillsFor(props.sid, {
+      who: props.who,
+      acct: groupAccounts[0]?.acct ?? '',
+      groupAccounts,
+    })
+    emit('saved', created.map((b) => b.id))
     emit('close')
   } catch (e) {
     err.value = e instanceof Error ? e.message : String(e)
@@ -72,7 +128,7 @@ async function doGen(): Promise<void> {
     class="fixed inset-0 z-50 flex items-center justify-center"
   >
     <div class="absolute inset-0 bg-ink/35" />
-    <div class="relative max-h-[86vh] w-[560px] max-w-[92vw] overflow-y-auto rounded-lg bg-panel p-7 shadow-[0_18px_50px_rgba(0,0,0,.22)]">
+    <div class="relative max-h-[86vh] w-[600px] max-w-[92vw] overflow-y-auto rounded-lg bg-panel p-7 shadow-[0_18px_50px_rgba(0,0,0,.22)]">
       <div class="flex items-start justify-between">
         <div class="text-[18px] font-bold text-ink">
           发起结算单
@@ -87,14 +143,14 @@ async function doGen(): Promise<void> {
       <div class="mt-3 text-[13px] leading-[1.8] text-ink-2">
         把同一付款月份、同一打款公司的已结算申请汇总到一起，出一张单，交我方受理。<br>
         发起后进入「已发起」；我方受理前可在列表撤回，受理后不能撤回。<br>
-        全部可结算申请<b class="text-ink">一次性成单，不能挑</b>；提交后明细就锁定了。
+        全部可结算申请<b class="text-ink">一次性成单，不能挑</b>；每张待生成结算单可<b class="text-ink">独立选择框架协议和收款账户</b>。
       </div>
 
       <template v-if="groups.length">
-        <div class="mt-4 space-y-2.5">
+        <div class="mt-4 space-y-3">
           <div
             v-for="g in groups"
-            :key="`${g.payMonth}|${g.payer}`"
+            :key="groupKey(g)"
             class="rounded-[10px] border border-line bg-panel-2 px-4 py-3"
           >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -113,61 +169,56 @@ async function doGen(): Promise<void> {
               {{ g.applies.length }} 张申请（{{ g.applies.map((a) => a.id).join('、') }}）
               · 结算周期 {{ g.periods.join('、') }}
             </div>
+            <div class="mt-2.5">
+              <div class="mb-1 text-[12px] font-semibold text-ink-2">
+                本单收款账户 <span class="text-down">*</span>
+              </div>
+              <OaSelect
+                v-if="accounts.length"
+                v-model="groupAcctMap[groupKey(g)]"
+                class="w-full"
+                size="sm"
+                :options="acctOptions"
+              />
+            </div>
+            <div
+              v-if="agreements.length"
+              class="mt-2.5"
+            >
+              <div class="mb-1 text-[12px] font-semibold text-ink-2">
+                本单框架协议 <span class="text-down">*</span>
+              </div>
+              <OaSelect
+                v-model="groupAgreementMap[groupKey(g)]"
+                class="w-full"
+                size="sm"
+                :options="agreementOptions"
+              />
+            </div>
           </div>
           <div class="flex justify-end px-1 text-[13px] font-semibold text-ink">
             合计 <span class="num ml-2">{{ money(total) }}</span>
           </div>
         </div>
 
-        <!-- 收款账户（发起时必选，本次成单全部共用；我方受理前只读展示） -->
-        <div class="mt-4">
-          <div class="mb-1 text-[13px] font-semibold text-ink">
-            收款账户 <span class="text-down">*</span>
-          </div>
-          <OaSelect
-            v-if="accounts.length"
-            v-model="selAcct"
-            class="w-full"
-            size="md"
-            :options="acctOptions"
-          />
-          <div
-            v-else
-            class="text-[12.5px] font-semibold text-down"
-          >
-            未维护收款账户，请先在「我的资料」完善收款账户后再发起。
-          </div>
-          <div
-            v-if="accounts.length"
-            class="mt-1.5 text-[12px] leading-[1.7] text-ink-3"
-          >
-            本次发起的全部结算单共用该账户，我方受理前只读展示；发起后如需更换，请在我方受理前撤回重新发起。
-          </div>
-        </div>
-
-        <div class="mt-4 grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-panel-2 px-4 py-3 text-[12.5px] leading-[1.7]">
-          <div>
-            <div class="text-ink-3">
-              框架协议号
-            </div>
-            <div class="font-semibold text-ink">
-              {{ profile?.agreementNo || '未维护' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-ink-3">
-              签署日期
-            </div>
-            <div class="font-semibold text-ink">
-              {{ profile?.agreementSignedOn || '未维护' }}
-            </div>
-          </div>
+        <div
+          v-if="!accounts.length"
+          class="mt-3 text-[12.5px] font-semibold text-down"
+        >
+          未维护收款账户，请先在「我的资料」完善收款账户后再发起。
         </div>
         <div
-          v-if="!agreementReady"
+          v-else
+          class="mt-2 text-[12px] leading-[1.7] text-ink-3"
+        >
+          发起后协议和账户会固化在结算单上，如需更换，请在我方受理前撤回重新发起。
+        </div>
+
+        <div
+          v-if="!agreements.length"
           class="mt-2 text-[12.5px] font-semibold text-down"
         >
-          框架协议号或签署日期未维护，无法发起结算单。
+          请先在「我的资料」登记框架协议号和签署日期，我方确认后即可选用。
         </div>
 
         <div
@@ -188,7 +239,7 @@ async function doGen(): Promise<void> {
             :disabled="busy || !ready"
             @click="doGen"
           >
-            {{ busy ? '发起中…' : `发起结算单（${groups.length} 张申请）` }}
+            {{ busy ? '发起中…' : `发起结算单（${groups.length} 组）` }}
           </button>
         </div>
       </template>

@@ -65,6 +65,13 @@ UPDATE sup_supplier SET agreement_signed_on = DATE '2023-04-02' WHERE id = 4;
 UPDATE sup_supplier SET agreement_signed_on = DATE '2024-01-15' WHERE id = 5;
 UPDATE sup_supplier SET agreement_signed_on = DATE '2026-02-10' WHERE id = 7;
 
+-- 复位发生在 Flyway 之后，已登记协议直接补进协议档案。
+INSERT INTO sup_framework_agreement (supplier_id, agreement_no, signed_on, is_default, legacy_origin)
+SELECT id, agreement_no, agreement_signed_on,
+       agreement_no IS NOT NULL AND agreement_signed_on IS NOT NULL, TRUE
+  FROM sup_supplier
+ WHERE agreement_no IS NOT NULL OR agreement_signed_on IS NOT NULL;
+
 -- ---------- 联系人 ----------
 -- user_id (BR-SUP-19「每人一系统账号」): L22 起 supplier self 白名单的 sid 权威解析链
 --   (sup_contact.user_id → supplier_id), 演示供应商账号 yunbiao/sunyi/huangmin/cruz (非 s00xx
@@ -90,17 +97,18 @@ OVERRIDING SYSTEM VALUE VALUES
   (13, 6, '黄蕾', '财务', '13500002201', 'huanglei@qq.com', 2, FALSE, '', NULL, '2026-06-01 00:00:00'::timestamptz, '2026-06-01 00:00:00'::timestamptz, FALSE),
   (14, 7, 'M. Santos', 'Coordinator', '13600003322', 'santos@bpods.ph', 2, FALSE, '', NULL, '2026-06-01 00:00:00'::timestamptz, '2026-06-01 00:00:00'::timestamptz, FALSE);
 
--- ---------- 收款账户 (每档首条; uk_sup_bank_account 单条约束) ----------
+-- ---------- 收款账户 (一对多 sup_bank_account) ----------
 INSERT INTO sup_bank_account (id, supplier_id, bank_name, branch_no, account_no_enc, account_name,
     is_default, created_at, deleted)
 OVERRIDING SYSTEM VALUE VALUES
   (1, 1, '刚刚好结核杆菌', '564564560013', '4564645654', '规范化鼓风机', TRUE, '2026-09-17 10:12:01'::timestamptz, FALSE),
-  (2, 2, '123', '332000000001', '111100000001', '33333', FALSE, '2026-09-19 12:00:00'::timestamptz, FALSE),
+  (2, 2, '123', '332000000001', '111100000001', '33333', TRUE, '2026-09-19 12:00:00'::timestamptz, FALSE),
   (3, 4, '工商银行成都分行', '102651000123', '4402200000009981', '成都云标数据服务有限公司', TRUE, '2026-05-18 15:02:00'::timestamptz, FALSE),
+  (8, 4, '招商银行成都分行', '308651000123', '7712000000003345', '成都云标数据服务有限公司', FALSE, '2026-05-18 15:02:00'::timestamptz, FALSE),
   (4, 5, '建设银行西安分行', '610651000222', '6210000000004432', '西安数联标注科技有限公司', TRUE, '2026-06-11 09:40:00'::timestamptz, FALSE),
   (5, 6, '招商银行深圳分行', '308584000033', '6225000000007788', '黄敏', TRUE, '2026-06-01 00:00:00'::timestamptz, FALSE),
   (6, 7, 'BDO Unibank', '010010000044', '0023000000001190', 'BPO Data Services Inc.', TRUE, '2026-06-01 00:00:00'::timestamptz, FALSE),
-  (7, 12, '招商银行深圳分行', '308584000013', '7559000300001', '[UI测试]邀约侦察供应商', FALSE, '2026-09-21 14:40:00'::timestamptz, FALSE);
+  (7, 12, '招商银行深圳分行', '308584000013', '7559000300001', '[UI测试]邀约侦察供应商', TRUE, '2026-09-21 14:40:00'::timestamptz, FALSE);
 
 -- ---------- 材料文件 (size 存字节, 读侧 /1024 = mock KB) ----------
 INSERT INTO sup_file (id, supplier_id, kind, name, size, uploaded_by, created_at, deleted)
@@ -219,10 +227,10 @@ OVERRIDING SYSTEM VALUE VALUES
   (81, 12, '信息变更申请', 'SRmuawappa', '商务确认生效，33 个字段', (SELECT id FROM sys_user WHERE username='supseed_902' AND NOT deleted LIMIT 1), '2026-09-21 15:01:51'::timestamptz),
   (82, 12, '创建', '—', '邀请建号，等待供应商自行完善主档', (SELECT id FROM sys_user WHERE username='supseed_902' AND NOT deleted LIMIT 1), '2026-09-21 14:40:00'::timestamptz);
 
--- ---------- 扩展载体 (tags / extraAccounts 溢出; 仅非空档建行) ----------
+-- ---------- 扩展载体 (tags; 仅非空档建行) ----------
 INSERT INTO sys_field_data (biz_id, biz_object, data, created_at, deleted)
 OVERRIDING SYSTEM VALUE VALUES
-  (4, 'supplier', '{"tags":["图像标注","点云标注","中文","24h 排班"],"extraAccounts":[{"bank":"招商银行成都分行","bankNo":"","acct":"7712000000003345","holder":"成都云标数据服务有限公司","def":false}]}'::jsonb, '2026-05-18 15:02:00'::timestamptz, FALSE),
+  (4, 'supplier', '{"tags":["图像标注","点云标注","中文","24h 排班"]}'::jsonb, '2026-05-18 15:02:00'::timestamptz, FALSE),
   (5, 'supplier', '{"tags":["语音转写","方言","夜班"]}'::jsonb, '2026-06-11 09:40:00'::timestamptz, FALSE),
   (6, 'supplier', '{"tags":["算法外包","英文"]}'::jsonb, '2026-06-01 00:00:00'::timestamptz, FALSE),
   (7, 'supplier', '{"tags":["英文","东南亚语种","数据采集"]}'::jsonb, '2026-06-01 00:00:00'::timestamptz, FALSE);

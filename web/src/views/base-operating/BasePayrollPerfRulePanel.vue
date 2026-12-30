@@ -2,11 +2,13 @@
 // 基地薪酬·项目绩效规则面板 (V465 ticket 08):
 // 按「基地 × 执行计价明细」维护唯一当前规则 (按日/按月、保底量 t、基础绩效 b 允许 0、超额单价 x)，
 // 不设生效月份或月中分段；每次变更自动写入 append-only 变更日志并展示前后参数。
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { History, SlidersHorizontal } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -235,6 +237,33 @@ async function confirmDelete(): Promise<void> {
     busy.value = false
   }
 }
+
+watch(() => props.baseId, () => {
+  editOpen.value = false
+  logsOpen.value = false
+  deleteTarget.value = null
+})
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索项目编号 / 项目名 / 数据类型 / 单位',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
+  id: 'bo-pay-perf-logs',
+  label: '变更日志',
+  icon: History,
+  disabled: busy.value,
+  onClick: () => { void openLogs('', '全部绩效规则变更日志') },
+}]))
 </script>
 
 <template>
@@ -253,6 +282,7 @@ async function confirmDelete(): Promise<void> {
         </span>
       </div>
       <button
+        v-if="!hasTopbarActions"
         type="button"
         class="btn"
         :disabled="busy"
@@ -269,7 +299,8 @@ async function confirmDelete(): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索项目编号 / 项目名 / 数据类型 / 单位"
       :cols="visibleCols"
       :rows="BASE_PAYROLL_PERF_RULES"

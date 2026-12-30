@@ -1,5 +1,5 @@
-// verify 分流判定自测：isNonDoc 隐文件/ .agents / 文档边界；fullGateError 硬闸；金额精度门禁正反例。全过退出码 0。
-import { fullGateError, isNonDoc } from "./verify.mjs";
+// verify 分流判定自测：isNonDoc 隐文件/ .agents / 文档边界；金额精度门禁正反例。全过退出码 0。
+import { isNonDoc } from "./verify.mjs";
 import { scanSource } from "./lib/money-guard.mjs";
 
 const cases = [
@@ -17,15 +17,6 @@ const bad = [];
 for (const [scope, file, want, why] of cases) {
   const got = isNonDoc(scope, file);
   if (got !== want) bad.push(`${why}：${file} 得 ${got} 想 ${want}`);
-}
-const gateCases = [
-  ["full", {}, false, "full 精准化后无 env 放行"],
-  ["full", { OA_FULL_RELEASE: "1" }, false, "full 有 OA_FULL_RELEASE=1 放行"],
-  ["fast", {}, false, "fast 无 env 放行"],
-];
-for (const [mode, env, wantError, why] of gateCases) {
-  const got = fullGateError(mode, env);
-  if (Boolean(got) !== wantError) bad.push(`${why}：得 ${got} 想 ${wantError ? "非 null" : "null"}`);
 }
 const moneyCases = [
   {
@@ -236,4 +227,4 @@ if (bad.length) {
   console.error(`verify 自测垮：\n- ${bad.join("\n- ")}`);
   process.exit(1);
 }
-console.log(`verify 自测过：isNonDoc ${cases.length} 例 + fullGateError ${gateCases.length} 例 + 金额精度门禁 ${moneyCases.length} 例全对`);
+console.log(`verify 自测过：isNonDoc ${cases.length} 例 + 金额精度门禁 ${moneyCases.length} 例全对`);

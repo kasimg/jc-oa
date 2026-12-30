@@ -10,5 +10,5 @@ public record SupplierSections(List<Object> tags, List<SupplierContactView> cont
         List<SupplierFileView> taxFiles, List<SupplierFileView> otherFiles,
         List<SupplierExpView> exp,
         List<SupplierChangeReqView> changeReqs, List<SupplierLogView> logs,
-        String createdAt) {
+        String createdAt, List<SupplierAgreementView> agreements) {
 }

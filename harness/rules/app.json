@@ -6,14 +6,14 @@
       "id": "app.fast.lint",
       "title": "app ESLint 0 warning",
       "scope": "app",
-      "kind": "node",
+      "kind": "cmd",
       "tier": "fast",
+      "cwd": "app",
       "check": [
-        "harness/checks/app-lint.mjs"
+        "pnpm",
+        "run",
+        "lint"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 30000,
       "timeoutMs": 300000,
       "message": "app/ ESLint 有 warning/error：0 warning 门槛，按提示修；豁免走 eslint.config.mjs 行内注释登记。"
@@ -22,14 +22,14 @@
       "id": "app.fast.typecheck",
       "title": "app vue-tsc 类型检查",
       "scope": "app",
-      "kind": "node",
+      "kind": "cmd",
       "tier": "fast",
+      "cwd": "app",
       "check": [
-        "harness/checks/app-typecheck.mjs"
+        "pnpm",
+        "run",
+        "type-check"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 40000,
       "timeoutMs": 300000,
       "message": "app/ vue-tsc 类型错误：按报错修，不许 @ts-ignore/@ts-nocheck（@ts-expect-error 带说明除外）。"
@@ -38,17 +38,17 @@
       "id": "app.fast.vitest",
       "title": "app Vitest 全量单测（含分层守卫）",
       "scope": "app",
-      "kind": "node",
+      "kind": "cmd",
       "tier": "fast",
+      "cwd": "app",
       "check": [
-        "harness/checks/app-vitest.mjs"
+        "pnpm",
+        "run",
+        "test"
       ],
-      "fixturePolicy": "self",
-      "fixtures": [],
-      "baseline": null,
       "budgetMs": 15000,
       "timeoutMs": 300000,
-      "message": "app/ Vitest 红：修失败用例或实现；tests/arch-guard.test.ts 钉分层方向（biz 纯净/视图不直连 api/data 不反依赖视图/禁 console）。"
+      "message": "app/ Vitest 红：修失败用例或实现；tests/arch-guard.test.ts 钉分层方向。"
     },
     {
       "id": "app.fast.money-precision",
@@ -60,7 +60,6 @@
         "harness/checks/money-precision.mjs",
         "app"
       ],
-      "fixturePolicy": "required",
       "fixtures": [
         {
           "name": "good",
@@ -73,9 +72,8 @@
           "expect": 2
         }
       ],
-      "baseline": null,
       "budgetMs": 4000,
-      "message": "App 金额精度门禁红 (ADR 0005)：结算/项目/客户/基础业务域禁止裸 .toFixed() 与 Math.round(... * 100) / 100，统一走 app/src/biz/money.ts；公共金额模块与人事薪资/社保模块豁免。"
+      "message": "App 金额精度门禁红 (ADR 0005)：业务域禁止裸 .toFixed() 与 Math.round(... * 100) / 100，统一走 app/src/biz/money.ts。"
     }
   ]
 }

@@ -12,6 +12,8 @@ import { ClipboardCheck, Eye, History, Lock, RefreshCw, Save } from 'lucide-vue-
 import Banner from '@/components/Banner.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaDateField from '@/components/OaDateField.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -34,6 +36,7 @@ import {
 import { opTaskStatusBadge } from '@/data/baseOperatingTasks'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useSelfQueryWatch } from '@/composables/useSelfQueryWatch'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { submitWithToast, toast } from '@/stores/toast'
 import { todayText } from '@/utils/format'
 import { reqSeq } from '@/utils/reqSeq'
@@ -245,6 +248,48 @@ const historyCols: OaCol<SelfBaseTaskRow>[] = [
   },
 ]
 
+const historyFilter = useTableHeaderFilter<SelfBaseTaskRow>(() => historyBaseRows.value, () => historyCols)
+
+function clearHistoryFilters(): void {
+  historyKeyword.value = ''
+  historyFilter.clearColFilters()
+  historyPage.value = 1
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: historyKeyword.value,
+  searchPlaceholder: '搜任务 / 项目 / 基地…',
+  onUpdateSearch: (v) => { historyKeyword.value = v; historyPage.value = 1 },
+  cols: historyCols,
+  colFilters: historyFilter.colFilters.value,
+  conflictCols: historyFilter.conflictCols.value,
+  facetLoader: historyFilter.facetLoader,
+  priorityCols: ['baseName', 'status', 'settleStatus'],
+  onUpdateColFilters: (next) => { historyFilter.colFilters.value = next; historyPage.value = 1 },
+  onClearAll: clearHistoryFilters,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'base-daily-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: loading.value,
+    loading: loading.value,
+    onClick: () => { void reload(selectedYm.value) },
+  },
+  {
+    id: 'base-daily-save',
+    label: dirtyItems.value.length > 0 ? `保存日报（${dirtyItems.value.length} 项改动）` : '保存日报',
+    icon: Save,
+    primary: true,
+    disabled: saving.value || dateInvalid.value || dirtyItems.value.length === 0,
+    loading: saving.value,
+    onClick: () => { void saveAll() },
+  },
+]))
+
 function onHistoryAct(row: SelfBaseTaskRow, key: string): void {
   if (key === 'detail') openDetail(row)
 }
@@ -419,6 +464,8 @@ useSelfQueryWatch(ROUTE_NAME, () => [route.query.ym, route.query.taskId], ([ym, 
           v-model:search="historyKeyword"
           v-model:page="historyPage"
           v-model:page-size="historyPageSize"
+          v-model:col-filters="historyFilter.colFilters.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜任务 / 项目 / 基地…"
@@ -427,7 +474,7 @@ useSelfQueryWatch(ROUTE_NAME, () => [route.query.ym, route.query.taskId], ([ym, 
           :row-key="(r: SelfBaseTaskRow) => r.taskId"
           :row-click="(r: SelfBaseTaskRow) => openDetail(r)"
           empty-text="暂无参与过的基地经营任务"
-          @reset="historyKeyword = ''"
+          @reset="clearHistoryFilters"
           @act="onHistoryAct"
         >
           <template #cell-title="{ row }">

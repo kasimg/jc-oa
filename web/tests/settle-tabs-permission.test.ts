@@ -266,13 +266,13 @@ describe('商务签 W1/W2/W3/W5/W9/W10 (API 轨)', () => {
     expect(m.el.textContent).toContain('商务直渲染单')
     // union 含 biz 缓存行 → 点明细开整批抽屉
     await click(m.el, '明细')
-    expect(m.el.textContent).toContain('结算申请 BT-202612-001')
+    expect(m.el.textContent).toContain('BT-202612-001')
     const bizCalls = (): number => urls().filter((u) => u === '/mySettleApplies?tab=biz').length
     const mineCalls = (): number => urls().filter((u) => u === '/mySettleApplies?tab=mine').length
     const before = bizCalls()
     const beforeMine = mineCalls()
     await click(m.el, '商务通过')
-    await click(m.el, '通过')
+    // 商务通过已改为内联直过（无额外确认框），直接触发 /settle/pass 并重拉 ?tab=biz
     // 写后重拉当前签 = biz; 已加载的别的签也一并重拉 (防 union 首见旧签盖住新状态)
     expect(bizCalls()).toBeGreaterThan(before)
     expect(mineCalls()).toBeGreaterThan(beforeMine)

@@ -211,14 +211,16 @@ function uniformBatch(rows: SettleApply[]): boolean {
   return !!s && rows.every((r) => r.state === s.state && (+r.ver || 1) === (+s.ver || 1))
 }
 
-/** 通过: 推进到下一节点并留痕; 已结算则不动。门户供应商确认时 who 显式传对接人(读不到主站 session); API 轨 who 非空才携带。
+/** 通过: 推进到下一节点并留痕; 已结算则不动。门户供应商确认时 who 显式传对接人(读不到主站 session);
+ *  note 为可选通过意见 (空白不落); API 轨 who/note 非空才携带。
  *  整批同起同落: 待供应商确认只标本家 supplierConfirmed 并留痕, 全批标齐才整批推进 */
-export async function passApply(a: SettleApply, who = ''): Promise<void> {
+export async function passApply(a: SettleApply, who = '', note = ''): Promise<void> {
   const by = who || sessionName()
+  const cleanNote = note.trim()
   if (!SETTLE_API_ON) {
     const rows = batchOf(a)
     if (!uniformBatch(rows)) return
-    const ctx = { by, acct: sessionAcct(by), at: nowStr() }
+    const ctx = { by, acct: sessionAcct(by), at: nowStr(), note: cleanNote }
     if (a.state === APPLY_STATES.sup) {
       if (!a.supplierConfirmed) {
         const plan = applyStepPlan(a, 'pass', ctx)
@@ -239,7 +241,7 @@ export async function passApply(a: SettleApply, who = ''): Promise<void> {
     }
     return
   }
-  await syncAppliesAfterWrite(normalizeApply(unwrap(await post<Envelope<SettleApply>>('/settle/pass', bodyOf({ id: a.id, who })), '审批通过')))
+  await syncAppliesAfterWrite(normalizeApply(unwrap(await post<Envelope<SettleApply>>('/settle/pass', bodyOf({ id: a.id, who, note: cleanNote })), '审批通过')))
 }
 
 /** 驳回: 一律回发起人(已回退), 意见必填(校验规则在 checkSettleAction, 后端 STL-0003 兜底), 版本 +1;
@@ -531,8 +533,11 @@ export interface SettleBill {
   state: string // 见 BILL_STATES (src/biz/settle.ts 单源)
   mid: number // 月中批金额(成单时按付款方式拆批)
   end: number // 月末批金额
+  accountId?: string
   bank: string
+  bankNo?: string
   acct: string
+  holder?: string
   applies: string[]
   /** 财务审批退回时释放的申请号: 已退回单的 applies 清空, 详情弹窗「关联申请」回落这一格 */
   released: string[]
@@ -547,6 +552,8 @@ export interface SettleBill {
   costAt: string // 成本计入日(支付成功时点快照), '' = 未支付
   costNode: string // 成本挂点(快照), '' = 未支付
   agreementNo: string
+  agreementSignedOn?: string
+  agreementDateSource?: string
   periods: string[] // 结算周期月列表
   /** 补结算单: 同一「供应商 × 付款月 × 打款公司」的第二张及以后(延期完成的申请事后再结),
    *  单号带 `-B` 尾巴, 独立走盖章件/发票/付款一整套; 原站抓包 settleBills 每行都带该键 */
@@ -568,56 +575,46 @@ export interface SettleBill {
   /** 付款登记台账 (登记正序; 缺键兜底 []) */
   payments?: BillPayment[]
 }
-/** 供应商发起结算单的入参 (SRC BillChain 发起弹窗): acct = 发起所选收款账户账号字面
- *  (必选, 本次成单全部共用; 服务端 STL-0036 验归属) */
+/** 供应商发起结算单的入参 (按分组独立指定收款账户, 兼容旧共用 acct) */
 interface BillGenOptions {
   who?: string
   acct?: string
+  groupAccounts?: { payMonth: string, payer: string, agreementId: string, accountId?: string, acct: string }[]
 }
 
-/**
- * 结算单发号 `SB-YYMM-Sxxx`(YYMM 取付款月, 结算单是付款凭证)。补结算单带 `-B` 尾巴且各占一个号
- * (`-B` / `-B2` / …): 带后缀的号也参与判重 —— 原站 /api/next-code 曾因 parseInt 认不出 `-B` 尾巴
- * 而把补结算单号当 0 跳过, 第二张补单正好撞上已有单号。
- */
+/** 结算单发号 SB-YYMM-Sxxx (补结算 -B/-B2 判重) */
 export function nextBillCode(sup: string, payMonth: string, supplement: boolean): string {
   const base = `SB-${payMonth.slice(2, 7).replace('-', '')}-${sup.replace(/-/g, '')}`
   const used = new Set(SETTLE_BILLS.map((b) => b.id))
   for (let n = 0; n < 99; n++) {
-    const cand = supplement
-      ? (n === 0 ? `${base}-B` : `${base}-B${n + 1}`)
-      : (n === 0 ? base : `${base}-${n + 1}`)
+    const cand = supplement ? (n === 0 ? `${base}-B` : `${base}-B${n + 1}`) : (n === 0 ? base : `${base}-${n + 1}`)
     if (!used.has(cand)) return cand
   }
   return `${base}-B99`
 }
 
-/**
- * 供应商发起结算单（0924-01，取代旧「财务先发付款许可」）：把这家公司「已结算且还没挂进任何结算单」的
- * 申请按「付款月 × 打款公司」各成一张 —— mock 轨分组/金额/拆批在规则层 (pendingGeneration/buildBill)，
- * 协议号取供应商档案当前值（与 API 轨服务端同源，成单即快照，不再回写主档）；
- * L12 接真：API 轨 POST /settle/bill-generate {sup, acct} —— 收款账户发起时必选（本次成单全部共用），
- * 申请侧分组与发号(-B 补单判重)/拆批(随成单)全在服务端现算，返回 {created} 逐行 normalize 后重注。
- */
+/** 供应商发起结算单：POST /settle/bill-generate (按分组独立绑定收款账户) */
 export async function generateBillsFor(sid: string, opts: BillGenOptions = {}): Promise<{ created: SettleBill[] }> {
   if (!SETTLE_API_ON) {
     const by = opts.who || sessionName()
     const at = nowStr()
-    const agree = supOf(sid)?.agreementNo ?? ''
+    const supplier = supOf(sid)
     const accounts = supOf(sid)?.accounts ?? []
-    const acct = accounts.find((a) => a.acct === opts.acct) ?? defaultAcct(accounts)
     const created: SettleBill[] = []
     for (const g of pendingGeneration(SETTLE_APPLIES, SETTLE_BILLS, sid)) {
-      const b = buildBill(g, { id: nextBillCode(sid, g.payMonth, g.supplement), by, byAcct: sessionAcct(by), at, agreementNo: agree, acct })
+      const picked = opts.groupAccounts?.find((x) => x.payMonth === g.payMonth && x.payer === g.payer)
+      const acct = (picked?.accountId ? accounts.find((a) => a.id === picked.accountId) : undefined)
+        ?? accounts.find((a) => a.acct === (picked?.acct || opts.acct)) ?? defaultAcct(accounts)
+      const agreement = supplier?.agreements?.find((a) => a.id === picked?.agreementId)
+      const b = buildBill(g, { id: nextBillCode(sid, g.payMonth, g.supplement), by, byAcct: sessionAcct(by), at, agreementNo: agreement?.agreementNo ?? supplier?.agreementNo, acct })
+      b.agreementSignedOn = agreement?.signedOn ?? supplier?.agreementSignedOn
       SETTLE_BILLS.push(b)
       created.push(b)
     }
     return { created }
   }
-  const out = unwrap(
-    await post<Envelope<{ created?: SettleBill[] }>>('/settle/bill-generate', bodyOf({ sup: sid, acct: opts.acct })),
-    '生成结算单',
-  )
+  const body = bodyOf({ sup: sid, ...(opts.acct ? { acct: opts.acct } : {}), ...(opts.groupAccounts?.length ? { groupAccounts: opts.groupAccounts } : {}) })
+  const out = unwrap(await post<Envelope<{ created?: SettleBill[] }>>('/settle/bill-generate', body), '生成结算单')
   const created = (out.created ?? []).map(normalizeBill)
   for (const b of created) applyBillRow(b)
   return { created }

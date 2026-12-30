@@ -1,0 +1,298 @@
+// @vitest-environment jsdom
+// 工单 02 验收测试：单行顶栏只读面包屑与独立返回、头像个人菜单与退出登录、页面/栏目动作注入与「更多」折叠
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { KeepAlive, computed, createApp, defineComponent, h, nextTick, ref, type App as VueApp } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
+
+import MainLayout from '@/layouts/MainLayout.vue'
+import TopbarAccountMenu from '@/components/TopbarAccountMenu.vue'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
+import { provideTopbarActions, useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useAuthStore, type Account } from '@/stores/auth'
+
+let mounted: { app: VueApp; host: HTMLElement } | null = null
+
+function mountComp(comp: unknown, opts?: { props?: Record<string, unknown>; plugins?: unknown[] }): HTMLElement {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const app = createApp(comp as Parameters<typeof createApp>[0], opts?.props)
+  app.directive('oa-tip', {})
+  for (const p of opts?.plugins ?? []) app.use(p as Parameters<VueApp['use']>[0])
+  app.mount(host)
+  mounted = { app, host }
+  return host
+}
+
+function makeAccount(overrides?: Partial<Account>): Account {
+  return {
+    user: 'zhoumin',
+    name: '周敏',
+    role: '财务',
+    can: ['project.create', 'bill.note'],
+    menus: ['projects', 'settle', 'messages'],
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  mounted?.app.unmount()
+  mounted?.host.remove()
+  mounted = null
+})
+
+describe('顶栏只读面包屑与独立返回', () => {
+  it('点击面包屑任一段不跳转，有 crumbTo 时渲染独立返回按钮并可返回列表', async () => {
+    const r = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/projects', name: 'projects', component: { template: '<div>projects</div>' }, meta: { title: '项目管理', group: '主业务' } },
+        {
+          path: '/project/P1',
+          name: 'project-detail',
+          component: { template: '<div>detail</div>' },
+          meta: { title: '项目详情', group: '主业务', crumb: '项目管理', crumbTo: '/projects' },
+        },
+        { path: '/login', name: 'login', component: { template: '<div>login</div>' }, meta: { public: true } },
+      ],
+    })
+    await r.push('/project/P1')
+    await r.isReady()
+
+    const host = mountComp(MainLayout, { plugins: [createPinia(), r] })
+    await nextTick()
+
+    const crumbEl = host.querySelector('[data-test="topbar-breadcrumb"]') as HTMLElement
+    expect(crumbEl).not.toBeNull()
+    expect(crumbEl.textContent).toContain('主业务')
+    expect(crumbEl.textContent).toContain('项目管理')
+    expect(crumbEl.textContent).toContain('项目详情')
+
+    // 点击每一段面包屑都不触发跳转
+    for (const seg of crumbEl.querySelectorAll('span, b')) {
+      (seg as HTMLElement).click()
+      await nextTick()
+      expect(r.currentRoute.value.fullPath).toBe('/project/P1')
+    }
+
+    // 独立返回按钮可跳转至 crumbTo
+    const backBtn = host.querySelector('[data-test="topbar-back-btn"]') as HTMLButtonElement
+    expect(backBtn).not.toBeNull()
+    backBtn.click()
+    await vi.waitFor(() => {
+      expect(r.currentRoute.value.path).toBe('/projects')
+    })
+    await nextTick()
+
+    // 回到无 crumbTo 列表页时不再显示独立返回按钮
+    expect(host.querySelector('[data-test="topbar-back-btn"]')).toBeNull()
+  })
+
+  it('保留功能搜索入口与消息铃铛入口，点击铃铛打开浮层', async () => {
+    const r = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/projects', name: 'projects', component: { template: '<div>projects</div>' }, meta: { title: '项目管理', group: '主业务' } },
+      ],
+    })
+    await r.push('/projects')
+    await r.isReady()
+
+    const host = mountComp(MainLayout, { plugins: [createPinia(), r] })
+    await nextTick()
+
+    const bellBtn = host.querySelector('[data-test="bell-btn"]') as HTMLButtonElement
+    expect(bellBtn).not.toBeNull()
+    bellBtn.click()
+    await nextTick()
+    expect(host.querySelector('[data-test="bell-pop"]')).not.toBeNull()
+  })
+})
+
+describe('头像个人菜单与退出登录', () => {
+  it('顶栏仅显示头像图标；点击弹出菜单显示姓名、角色、账号和退出登录；Escape 可关闭', async () => {
+    const onLogout = vi.fn()
+    const acct = makeAccount()
+    const host = mountComp(TopbarAccountMenu, {
+      props: { account: acct, onLogout },
+    })
+
+    const btn = host.querySelector('[data-test="account-menu-btn"]') as HTMLButtonElement
+    expect(btn).not.toBeNull()
+    expect(btn.textContent?.trim()).toBe('周')
+    // 菜单收起时，姓名/角色/账号不出现在顶栏
+    expect(host.querySelector('[data-test="account-menu-pop"]')).toBeNull()
+    expect(host.textContent).not.toContain('财务')
+    expect(host.textContent).not.toContain('zhoumin')
+
+    btn.click()
+    await nextTick()
+    const pop = host.querySelector('[data-test="account-menu-pop"]') as HTMLElement
+    expect(pop).not.toBeNull()
+    expect(pop.querySelector('[data-test="account-menu-name"]')?.textContent?.trim()).toBe('周敏')
+    expect(pop.querySelector('[data-test="account-menu-role"]')?.textContent?.trim()).toBe('财务')
+    expect(pop.querySelector('[data-test="account-menu-user"]')?.textContent?.trim()).toBe('zhoumin')
+
+    // Escape 关闭
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(host.querySelector('[data-test="account-menu-pop"]')).toBeNull()
+
+    // 再打开并点击退出登录
+    btn.click()
+    await nextTick()
+    const logoutBtn = host.querySelector('[data-test="account-logout-btn"]') as HTMLButtonElement
+    logoutBtn.click()
+    await nextTick()
+    expect(onLogout).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('[data-test="account-menu-pop"]')).toBeNull()
+  })
+
+  it('MainLayout 中点击退出登录会清理会话并跳 /login，后续不能沿用原会话访问受限页', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const auth = useAuthStore()
+    auth.adopt(makeAccount())
+
+    const r = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/projects', name: 'projects', component: { template: '<div>projects</div>' }, meta: { title: '项目管理', group: '主业务' } },
+        { path: '/login', name: 'login', component: { template: '<div>login</div>' }, meta: { public: true } },
+      ],
+    })
+    r.beforeEach((to) => {
+      if (!to.meta.public && !useAuthStore().account) return '/login'
+      return true
+    })
+    await r.push('/projects')
+    await r.isReady()
+
+    const host = mountComp(MainLayout, { plugins: [pinia, r] })
+    await nextTick()
+
+    // 顶栏不含旧的独立退出按钮，只有头像入口
+    const header = host.querySelector('header') as HTMLElement
+    expect(header.querySelector('[data-test="account-menu-btn"]')).not.toBeNull()
+    expect(header.querySelector('button[aria-label="退出登录"]')).toBeNull()
+
+    ;(header.querySelector('[data-test="account-menu-btn"]') as HTMLButtonElement).click()
+    await nextTick()
+    ;(header.querySelector('[data-test="account-logout-btn"]') as HTMLButtonElement).click()
+    await nextTick()
+    await nextTick()
+
+    expect(auth.account).toBeNull()
+    expect(localStorage.getItem('oa-copy.session')).toBeNull()
+    await vi.waitFor(() => {
+      expect(r.currentRoute.value.path).toBe('/login')
+    })
+
+    // 尝试再次访问受限页被拦截回 /login
+    await r.push('/projects')
+    expect(r.currentRoute.value.path).toBe('/login')
+  })
+})
+
+describe('顶栏页面/栏目动作注入与「更多」折叠', () => {
+  it('空动作不渲染操作区；超限或标记 secondary 的低频操作收进「更多」下拉且可执行', async () => {
+    const clicked: string[] = []
+    const actions = ref<TopbarActionItem[]>([])
+    const host = mountComp(defineComponent({
+      setup: () => () => h(TopbarActionsBar, { actions: actions.value, maxVisible: 2 }),
+    }))
+
+    expect(host.querySelector('[data-test="topbar-actions"]')).toBeNull()
+
+    actions.value = [
+      { id: 'a1', label: '刷新', onClick: () => clicked.push('a1') },
+      { id: 'a2', label: '导入', secondary: true, onClick: () => clicked.push('a2') },
+      { id: 'a3', label: '新建项目', primary: true, onClick: () => clicked.push('a3') },
+      { id: 'a4', label: '批量导出', onClick: () => clicked.push('a4') },
+    ]
+    await nextTick()
+
+    const bar = host.querySelector('[data-test="topbar-actions"]') as HTMLElement
+    expect(bar).not.toBeNull()
+    // 内联可见仅保留前 2 个非 secondary：刷新、新建项目
+    const inlineLabels = [...bar.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())
+    expect(inlineLabels).toEqual(['刷新', '新建项目'])
+
+    // 更多下拉含：导入、批量导出
+    const moreBtn = bar.querySelector('[data-test="topbar-more-btn"]') as HTMLButtonElement
+    expect(moreBtn).not.toBeNull()
+    moreBtn.click()
+    await nextTick()
+    const menu = bar.querySelector('[data-test="topbar-more-menu"]') as HTMLElement
+    expect(menu).not.toBeNull()
+    const moreItems = [...menu.querySelectorAll('[data-test="topbar-more-item"]')]
+    expect(moreItems.map((el) => el.textContent?.trim())).toEqual(['导入', '批量导出'])
+
+    ;(moreItems[0] as HTMLButtonElement).click()
+    await nextTick()
+    expect(clicked).toEqual(['a2'])
+    expect(bar.querySelector('[data-test="topbar-more-menu"]')).toBeNull()
+  })
+
+  it('KeepAlive 切换页面与切换栏目时自动更新顶栏动作，无动作不留空槽', async () => {
+    const activePage = ref<'a' | 'b'>('a')
+    const tab = ref<'record' | 'bill'>('bill')
+
+    const PageA = defineComponent({
+      name: 'PageA',
+      setup() {
+        useTopbarActions(computed(() => (
+          tab.value === 'bill'
+            ? [{ id: 'export', label: '导出', onClick: () => undefined }]
+            : []
+        )))
+        return () => h('div', 'PageA')
+      },
+    })
+    const PageB = defineComponent({
+      name: 'PageB',
+      setup: () => () => h('div', 'PageB'),
+    })
+
+    const host = mountComp(defineComponent({
+      setup() {
+        const ctx = provideTopbarActions()
+        return () => h('div', [
+          h(TopbarActionsBar, { actions: ctx.actions.value }),
+          h(KeepAlive, null, {
+            default: () => (activePage.value === 'a' ? h(PageA, { key: 'a' }) : h(PageB, { key: 'b' })),
+          }),
+        ])
+      },
+    }))
+    await nextTick()
+    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+
+    // 切换栏目到无动作签
+    tab.value = 'record'
+    await nextTick()
+    expect(host.querySelector('[data-test="topbar-actions"]')).toBeNull()
+
+    // 切回有动作签
+    tab.value = 'bill'
+    await nextTick()
+    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+
+    // KeepAlive 切到未接入页面 B：旧页面动作必须清空
+    activePage.value = 'b'
+    await nextTick()
+    expect(host.querySelector('[data-test="topbar-actions"]')).toBeNull()
+
+    // 切回页面 A：动作自动恢复
+    activePage.value = 'a'
+    await nextTick()
+    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+  })
+})

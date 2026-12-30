@@ -10,8 +10,8 @@
 // 两表各自区内滚, 动作钮住列表上方紧凑钮行、业务钮不进筛选行; 两表均走服务端分页, 档位跟公共 TablePager。
 import { computed, reactive, ref } from 'vue'
 import { Plus, RefreshCw } from 'lucide-vue-next'
-import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -221,120 +221,138 @@ function switchTab(next: TabKey): void {
     void refreshPunchTab()
   }
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value !== 'punch') return []
+  return [
+    {
+      id: 'recalc',
+      label: recalcBusy.value ? '重算中…' : '单人日结重算',
+      icon: RefreshCw,
+      disabled: recalcBusy.value || !selectedEmployeeId.value || !range.from || !range.to,
+      title: !selectedEmployeeId.value || !range.from || !range.to
+        ? '需在列头筛选单名员工并选择起止日期'
+        : '按所选区间重算该员工日汇总',
+      onClick: () => { void recalc() },
+    },
+    {
+      id: 'punch',
+      label: '模拟补卡',
+      icon: Plus,
+      primary: true,
+      onClick: openPunch,
+    },
+  ]
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  const isPunch = tab.value === 'punch'
+  return {
+    scopes: visibleTabs.value.map((t) => ({ key: t.key, label: t.label })),
+    activeScope: tab.value,
+    onSelectScope: (key) => { switchTab(key as TabKey) },
+    searchEnabled: false,
+    cols: isPunch ? dailyFilter.visibleCols.value : [],
+    priorityCols: ['employeeName', 'groupName', 'statusText', 'workDate'],
+    colFilters: isPunch ? dailyFilter.colFilters.value : {},
+    conflictCols: isPunch ? dailyFilter.conflictCols.value : [],
+    facetLoader: isPunch ? dailyFilter.facetLoader : undefined,
+    onUpdateColFilters: isPunch ? (next) => { dailyFilter.colFilters.value = next } : undefined,
+    onClearAll: isPunch ? () => { clearDateRange(); dailyFilter.resetAll(); punchFilter.resetAll() } : undefined,
+  }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 attendance 退役): 标题 + 中心签 + 签级动作 -->
-    <PageHeader title="考勤">
-      <template
-        v-if="tab === 'punch'"
-        #tab-actions
-      >
-        <button
-          class="btn blue"
-          :disabled="recalcBusy || !selectedEmployeeId || !range.from || !range.to"
-          :title="!selectedEmployeeId || !range.from || !range.to ? '需在列头筛选单名员工并选择起止日期' : '按所选区间重算该员工日汇总'"
-          @click="recalc"
-        >
-          <RefreshCw class="h-4 w-4" />{{ recalcBusy ? '重算中…' : '单人日结重算' }}
-        </button>
-        <button
-          class="btn primary"
-          @click="openPunch"
-        >
-          <Plus class="h-4 w-4" />模拟补卡
-        </button>
-      </template>
-    </PageHeader>
-
-    <CenterTabs center="attendance" />
+    <PageHeader title="考勤" />
 
     <DataLoadBanner
       tag="attendance"
       :retry="ensureAttendanceBoot"
     />
 
-    <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); bounded 让视口帽收缩链穿透到两表 -->
-    <PageTabs
-      :tabs="visibleTabs"
-      :active="tab"
-      bounded
-      @select="switchTab"
-    >
-      <!-- ============ 页签 1: 打卡与日结 ============ -->
-      <template v-if="tab === 'punch'">
+    <!-- ============ 页签 1: 打卡与日结 ============ -->
+    <template v-if="tab === 'punch'">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-[13.5px] font-semibold text-ink">
           日汇总
         </h2>
+        <div class="flex items-center gap-1.5">
+          <OaDateField
+            v-model="range.from"
+            class="h-9 iw-m text-[13px]"
+          />
+          <span class="text-[12.5px] text-ink-3">至</span>
+          <OaDateField
+            v-model="range.to"
+            class="h-9 iw-m text-[13px]"
+          />
+          <button
+            v-if="range.from || range.to"
+            type="button"
+            class="btn h-9"
+            @click="clearDateRange"
+          >
+            清空日期
+          </button>
+        </div>
+      </div>
 
-        <ListPane
-          v-model:page="dailyFilter.page.value"
-          v-model:page-size="dailyFilter.pageSize.value"
-          v-model:col-filters="dailyFilter.colFilters.value"
-          v-model:sort="dailyFilter.sort.value"
-          header-filter
-          :cols="dailyFilter.visibleCols.value"
-          :rows="ATT_DAILIES.rows"
-          :total="ATT_DAILIES.total"
-          :row-key="rowIdOf"
-          :conflict-cols="dailyFilter.conflictCols.value"
-          :facet-loader="dailyFilter.facetLoader"
-          :filter-epoch="dailyFilter.filterEpoch.value"
-          :has-extra-active="Boolean(range.from || range.to)"
-          empty-text="该筛选下暂无日结记录"
-          @reset="clearDateRange"
-        >
-          <template #top-left>
-            <div class="flex items-center gap-1.5">
-              <OaDateField
-                v-model="range.from"
-                class="h-9 iw-m text-[13px]"
-              />
-              <span class="text-[12.5px] text-ink-3">至</span>
-              <OaDateField
-                v-model="range.to"
-                class="h-9 iw-m text-[13px]"
-              />
-            </div>
-          </template>
-        </ListPane>
-
-        <h2 class="text-[13.5px] font-semibold text-ink">
-          打卡流水
-        </h2>
-        <ListPane
-          v-model:page="punchFilter.page.value"
-          v-model:page-size="punchFilter.pageSize.value"
-          v-model:col-filters="punchFilter.colFilters.value"
-          v-model:sort="punchFilter.sort.value"
-          header-filter
-          :cols="punchFilter.visibleCols.value"
-          :rows="ATT_PUNCHES.rows"
-          :total="ATT_PUNCHES.total"
-          :row-key="rowIdOf"
-          :conflict-cols="punchFilter.conflictCols.value"
-          :facet-loader="punchFilter.facetLoader"
-          :filter-epoch="punchFilter.filterEpoch.value"
-          empty-text="该筛选下暂无打卡记录"
-        />
-      </template>
-
-      <!-- ============ 页签 2: 月报 (自成面板组件, 切到即挂载入; epoch 露面重挂拉最新) ============ -->
-      <AttendanceMonthlyPanel
-        v-else-if="tab === 'monthly'"
-        :key="monthlyEpoch"
+      <ListPane
+        v-model:page="dailyFilter.page.value"
+        v-model:page-size="dailyFilter.pageSize.value"
+        v-model:col-filters="dailyFilter.colFilters.value"
+        v-model:sort="dailyFilter.sort.value"
+        header-filter
+        hide-top-bar
+        :cols="dailyFilter.visibleCols.value"
+        :rows="ATT_DAILIES.rows"
+        :total="ATT_DAILIES.total"
+        :row-key="rowIdOf"
+        :conflict-cols="dailyFilter.conflictCols.value"
+        :facet-loader="dailyFilter.facetLoader"
+        :filter-epoch="dailyFilter.filterEpoch.value"
+        :has-extra-active="Boolean(range.from || range.to)"
+        empty-text="该筛选下暂无日结记录"
+        @reset="clearDateRange"
       />
 
-      <!-- ============ 页签 3: 人×日矩阵 (刀 E; 面板自挂 useKeepAliveRefresh 露面重拉) ============ -->
-      <AttendanceMatrixPanel v-else-if="tab === 'matrix'" />
-
-      <!-- ============ 页签 4: 日报结算 (V287; 查看点显隐, 面板 epoch 露面重挂拉最新) ============ -->
-      <ReportSettlePanel
-        v-else-if="tab === 'settle'"
-        :key="settleEpoch"
+      <h2 class="text-[13.5px] font-semibold text-ink">
+        打卡流水
+      </h2>
+      <ListPane
+        v-model:page="punchFilter.page.value"
+        v-model:page-size="punchFilter.pageSize.value"
+        v-model:col-filters="punchFilter.colFilters.value"
+        v-model:sort="punchFilter.sort.value"
+        header-filter
+        hide-top-bar
+        :cols="punchFilter.visibleCols.value"
+        :rows="ATT_PUNCHES.rows"
+        :total="ATT_PUNCHES.total"
+        :row-key="rowIdOf"
+        :conflict-cols="punchFilter.conflictCols.value"
+        :facet-loader="punchFilter.facetLoader"
+        :filter-epoch="punchFilter.filterEpoch.value"
+        empty-text="该筛选下暂无打卡记录"
       />
-    </PageTabs>
+    </template>
+
+    <!-- ============ 页签 2: 月报 (自成面板组件, 切到即挂载入; epoch 露面重挂拉最新) ============ -->
+    <AttendanceMonthlyPanel
+      v-else-if="tab === 'monthly'"
+      :key="monthlyEpoch"
+    />
+
+    <!-- ============ 页签 3: 人×日矩阵 (刀 E; 面板自挂 useKeepAliveRefresh 露面重拉) ============ -->
+    <AttendanceMatrixPanel v-else-if="tab === 'matrix'" />
+
+    <!-- ============ 页签 4: 日报结算 (V287; 查看点显隐, 面板 epoch 露面重挂拉最新) ============ -->
+    <ReportSettlePanel
+      v-else-if="tab === 'settle'"
+      :key="settleEpoch"
+    />
 
     <!-- 弹窗 -->
     <AttendancePunchModal

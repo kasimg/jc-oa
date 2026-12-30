@@ -18,6 +18,7 @@ import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   COST_HOOKS, COST_HOOK_LOGS, COST_HOOK_STATE, EXP_MAP, EXP_TREE,
   checkHooks, expAdd, expChildren, expDeleteBlock, expIsLeaf, expMapRemove, expMapSave,
@@ -225,30 +226,21 @@ function onMapAct(m: MapRow, key: string): void {
 /* ═══ 映射自检：多条 note 命中同一段摘要时，谁赢由最长前缀决定 ═══ */
 const probe = ref('')
 const probeHit = computed(() => (probe.value ? matchExpNote([...EXP_MAP], probe.value) : null))
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['exp.tree'])) {
+    items.push({ id: 'exp-add-l1', label: '新增一级分类', icon: Plus, primary: true, onClick: () => add('') })
+  }
+  if (auth.hasPoint(PT['exp.map'])) {
+    items.push({ id: 'exp-add-map', label: '新增映射', icon: Plus, primary: true, onClick: () => openMap(null) })
+  }
+  return items
+}))
 </script>
 
 <template>
   <div>
-    <PageHeader
-      title="支出分类"
-    >
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀6: ToolRow 退役, 钮与闸原样);
-           「新增映射」从备注映射卡头上提 (样式漏网清剿刀A) -->
-      <button
-        v-if="auth.hasPoint(PT['exp.tree'])"
-        class="btn primary"
-        @click="add('')"
-      >
-        <Plus class="mr-1 h-[14px] w-[14px]" />新增一级分类
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['exp.map'])"
-        class="btn primary"
-        @click="openMap(null)"
-      >
-        <Plus class="mr-1 h-[14px] w-[14px]" />新增映射
-      </button>
-    </PageHeader>
+    <PageHeader title="支出分类" />
 
     <DataLoadBanner
       tag="fin"

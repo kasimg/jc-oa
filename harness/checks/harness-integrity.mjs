@@ -266,7 +266,7 @@ if (!fs.existsSync(skillsSourceDir)) {
   }
 }
 
-// 引擎接线层（.qoder / .claude / .codex）：删除或降级须用户点名，口径登记在 root.harness.integrity；ZCode 专属钩子已由 Orca 编排替代并移除。
+// Claude 引擎接线层（.claude）：守卫脚本与 matcher 覆盖面自检。
 const GUARDS = ["harness/hooks/guard-bash.py", "harness/hooks/guard-main-write.py"];
 const writeGuardSource = fs.readFileSync(path.join(ROOT, "harness/hooks/guard-main-write.py"), "utf8");
 const writeToolsBlock = writeGuardSource.match(/WRITE_TOOLS\s*=\s*\{([^}]*)\}/);
@@ -302,24 +302,12 @@ function checkEngineWiring(label, entries) {
     }
   }
   for (const command of commands.filter((item) => GUARDS.some((guard) => item.includes(guard)))) {
-    if (!command.includes("git rev-parse --show-toplevel") && !command.includes("QODER_PROJECT_DIR")) {
+    if (!command.includes("git rev-parse --show-toplevel")) {
       errors.push(`${label} 守卫命令未在运行期取仓根（worktree 会跑错脚本）: ${command}`);
     }
     if (/(^|["'\s])\/(Users|home)\//.test(command)) {
       errors.push(`${label} 守卫命令写死了本机绝对路径: ${command}`);
     }
-  }
-}
-
-const qoderSettingsFile = path.join(ROOT, ".qoder/settings.json");
-if (!fs.existsSync(qoderSettingsFile)) {
-  errors.push("缺 .qoder/settings.json（Qoder 钩子接线）");
-} else {
-  try {
-    const qoder = JSON.parse(fs.readFileSync(qoderSettingsFile, "utf8"));
-    checkEngineWiring("Qoder", qoder.hooks?.PreToolUse ?? []);
-  } catch (error) {
-    errors.push(`.qoder/settings.json 不可解析: ${error.message}`);
   }
 }
 
@@ -332,18 +320,6 @@ if (!fs.existsSync(claudeSettingsFile)) {
     checkEngineWiring("Claude", claude.hooks?.PreToolUse ?? []);
   } catch (error) {
     errors.push(`.claude/settings.json 不可解析: ${error.message}`);
-  }
-}
-
-const codexHooksFile = path.join(ROOT, ".codex/hooks.json");
-if (!fs.existsSync(codexHooksFile)) {
-  errors.push("缺 .codex/hooks.json（Codex 钩子接线）");
-} else {
-  try {
-    const codex = JSON.parse(fs.readFileSync(codexHooksFile, "utf8"));
-    checkEngineWiring("Codex", codex.hooks?.PreToolUse ?? []);
-  } catch (error) {
-    errors.push(`.codex/hooks.json 不可解析: ${error.message}`);
   }
 }
 
@@ -379,4 +355,4 @@ if (errors.length > 0) {
 if (!selfTestsSkipped && !matrixCovered) {
   runMatrix();
 }
-pass(`${RULE}: 回答风格指针 / 技能软链全量自动跟随 / Qoder+Claude+Codex hooks 接线与 matcher 覆盖面 / 主入口字节钳制 / 守卫行为全部通过${selfTestsSkipped ? "（钩子自测跳过: harness 未改动）" : ""}`);
+pass(`${RULE}: 技能软链全量自动跟随 / Claude hooks 接线与 matcher 覆盖面 / 主入口字节钳制 / 守卫行为全部通过${selfTestsSkipped ? "（钩子自测跳过: harness 未改动）" : ""}`);

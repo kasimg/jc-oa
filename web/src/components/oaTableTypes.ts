@@ -39,6 +39,8 @@ export interface OaCol<T = unknown> {
   width?: string
   /** 表头悬浮说明 */
   thTip?: string
+  /** 表头附加类 (如结算网格 sub-col 高亮列) */
+  thClass?: string
   /** 单元格悬浮说明 */
   tip?: (row: T) => string
   /** 单元格附加类 (逃生舱, 慎用) */

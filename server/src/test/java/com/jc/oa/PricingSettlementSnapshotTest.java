@@ -153,8 +153,7 @@ class PricingSettlementSnapshotTest extends PricingAvailabilitySupport {
     }
 
     private void makeBillable(long supId, String name) {
-        jdbc.update("update sup_supplier set agreement_no = ?, agreement_signed_on = date '2025-01-01' "
-                + "where id = ?", "HT-" + supId, supId);
+        insertFrameworkAgreement(supId, "HT-" + supId);
         jdbc.update("insert into sup_bank_account (id, supplier_id, bank_name, branch_no, account_no_enc, "
                 + "account_name, is_default, created_at) overriding system value values (?, ?, '工商银行桩分行', "
                 + "'0000', ?, ?, true, now())", supId, supId, "ACCT" + supId, name);

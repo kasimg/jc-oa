@@ -285,6 +285,43 @@ body {
   .tbl tfoot td {
     @apply px-[var(--spacing-list-pad)] py-[6px] align-middle;
   }
+  /* 结算宽弹窗共享表格网格 (2026-12-30): 统一全列间竖线、浅灰表头、淡青蓝主小计列高亮与 tfoot 双像素顶边合计行 */
+  .sd-grid table th,
+  .sd-grid table td,
+  table.sd-grid th,
+  table.sd-grid td {
+    border-right: 1px solid var(--color-line);
+  }
+  .sd-grid table th:last-child,
+  .sd-grid table td:last-child,
+  table.sd-grid th:last-child,
+  table.sd-grid td:last-child {
+    border-right: 0;
+  }
+  .sd-grid table thead th,
+  table.sd-grid thead th {
+    @apply bg-page;
+  }
+  .sd-grid table thead th.sub-col,
+  table.sd-grid thead th.sub-col {
+    @apply border-b-2 border-b-accent bg-accent-soft text-accent;
+  }
+  .sd-grid table tbody td.sub-cell,
+  table.sd-grid tbody td.sub-cell {
+    @apply bg-accent/[0.042];
+  }
+  .sd-grid table tbody tr:last-child td,
+  table.sd-grid tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .sd-grid table tfoot td,
+  table.sd-grid tfoot td {
+    @apply border-t-2 border-t-line-2 bg-panel-2/60;
+  }
+  .sd-grid table tfoot td.sub-foot,
+  table.sd-grid tfoot td.sub-foot {
+    @apply bg-accent/[0.042] font-mono text-[17px] font-extrabold tabular-nums tracking-[-0.02em] text-chart-line;
+  }
   /* 宽表（结算单 12 列这类）专用：定宽 + 列头允许折行 + 左右内边距收到 9px。
      12 列 × 28px 内边距就是 336px，加上 nowrap 的长列头，操作列会被推出 1280 视口
      —— 同 F80 那条「横向滚把操作列挤没」的教训；原站这张表也是定宽折行才塞进视口的。

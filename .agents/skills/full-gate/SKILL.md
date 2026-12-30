@@ -5,7 +5,7 @@ description: jc-oa 手动 full 门禁（数据安全 + 发版界限 + diff 业�
 
 # full-gate — 数据安全与发版界限门禁
 
-> **2026-12-29 全量提速并全部前移普通收工流程**：`full` 提速 ~10 倍（模板库秒克隆 + 测试态 BCrypt 4 + 单次合并 Maven + 自适应多 fork）后，三条规则已全部纳入日常收工链：`server.full.migration-ddl` 进 `fast`（每次提交/收工必跑），`server.full.safety` ∪ `server.full.diff-biz` 随 `scripts/finish.sh` Step 1.7（`harness/lib/sensitive-gate.mjs`）在改动 `server/` 时自动执行（纯前端/App/文档改动 0 秒跳过）。`verify.mjs full` 继续作为发版前跨分支组合终审（`release.sh --prepare`）与手动 `--all` 全量兜底入口。
+> **口径**：`server.full.migration-ddl` 已前移至 `fast`（收工链自动跑）；真 PG 集成测试（`server.full.safety` ∪ `server.full.diff-biz`）不进日常收工链，统一由开发期按需定向自测、手动 `full-gate` 与发版前 `release.sh --prepare` 守护。
 
 full 层包含 3 条规则（`server.full.safety` + `server.full.diff-biz` 同跑时自动合并单次 Maven + 自适应多 fork 执行）：
 1. `server.full.migration-ddl` — 扫描 `base..HEAD` 新增 `V*.sql` 的破坏性 DDL/DML 静态闸（已前移 `fast`，`full` 同步兜底；拦 `DROP TABLE/COLUMN`、`TRUNCATE`、无默认值 `NOT NULL`、无 `WHERE` 批改删，须 `-- ddl-ok: <理由>` 放行）。

@@ -98,22 +98,33 @@ public class SupplierReadTest extends SupplierTestSupport {
     }
 
     @Test
-    void accountsMergeRelationRowAndCarrierOverflow() {
+    void accountsReturnMultipleRelationRowsWithRemarkAndBoundBills() {
         insertSupplier(904, "账户档丁", 0);
         jdbc.update("""
-                insert into sup_bank_account (supplier_id, bank_name, branch_no, account_no_enc, account_name, is_default)
-                values (?, '招商银行', '56456456', '4564645654', '规范化鼓风机', true)
-                """, 904L);
-        jdbc.update("""
-                insert into sys_field_data (biz_object, biz_id, data)
-                values ('supplier', ?, '{"extraAccounts":[{"bank":"工商银行","bankNo":"99","acct":"88","holder":"溢出户","def":false}]}'::jsonb)
-                """, 904L);
-        List<?> accounts = (List<?>) supplierRow("S-0904").get("accounts");
+                insert into sup_bank_account (supplier_id, bank_name, branch_no, account_no_enc, account_name, is_default, remark)
+                values (?, '招商银行', '564564560013', '4564645654', '规范化鼓风机', true, '基本户'),
+                       (?, '工商银行', '102100000099', '622200000088', '溢出户', false, '备用专户')
+                """, 904L, 904L);
+        List<Map<String, Object>> accounts = (List<Map<String, Object>>) supplierRow("S-0904").get("accounts");
         assertThat(accounts).hasSize(2);
-        assertThat(accounts.get(0)).isEqualTo(Map.of("bank", "招商银行", "bankNo", "56456456",
-                "acct", "4564645654", "holder", "规范化鼓风机", "def", true));
-        assertThat(accounts.get(1)).isEqualTo(Map.of("bank", "工商银行", "bankNo", "99",
-                "acct", "88", "holder", "溢出户", "def", false));
+        assertThat(accounts.get(0))
+                .containsEntry("bank", "招商银行")
+                .containsEntry("bankNo", "564564560013")
+                .containsEntry("acct", "4564645654")
+                .containsEntry("holder", "规范化鼓风机")
+                .containsEntry("def", true)
+                .containsEntry("remark", "基本户")
+                .containsEntry("boundBills", List.of());
+        assertThat(accounts.get(1))
+                .containsEntry("bank", "工商银行")
+                .containsEntry("bankNo", "102100000099")
+                .containsEntry("acct", "622200000088")
+                .containsEntry("holder", "溢出户")
+                .containsEntry("def", false)
+                .containsEntry("remark", "备用专户")
+                .containsEntry("boundBills", List.of());
+        assertThat(accounts.get(0).get("id")).isNotNull();
+        assertThat(accounts.get(1).get("id")).isNotNull();
     }
 
     @Test

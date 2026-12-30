@@ -10,12 +10,19 @@
 // KeepAlive 键只取路由 name (utils/route-key.ts:9-11), 切签写 query 不会重建本页实例 —— 面板状态照旧。
 // 写动作全走 coding-write-modal 钦定壳 + submitWithToast (本轮写点在 PayrollConfigPanel 内);
 // 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel/approval/attendance)。
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Check, Download, Lock, MoreHorizontal, Plus } from 'lucide-vue-next'
+import {
+  BarChart3, Calculator, Check, CreditCard, Download, FileSpreadsheet,
+  History, List, Lock, Mail, MessageSquare, MoreHorizontal, Plus,
+  Settings, SlidersHorizontal, UserCheck, UserMinus,
+} from 'lucide-vue-next'
 import ActionMenu from '@/components/ActionMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PayrollConfigPanel from '@/components/PayrollConfigPanel.vue'
 import PayrollMonthlyPanel from '@/components/PayrollMonthlyPanel.vue'
@@ -168,6 +175,170 @@ function onMonthlyMore(key: string): void {
 const CREATE_LABEL: Partial<Record<string, string>> = { items: '新建项目', templates: '新建模板' }
 const createLabel = computed(() => CREATE_LABEL[sub.value] ?? '')
 
+/** 生效切签 (直达一级+二级; 二级不在可见清单时回落首个可见二级) */
+function selectNav(nextTab: PayrollTabKey, nextSub: string): void {
+  tab.value = nextTab
+  const next = visibleSubs(nextTab, hasPoint)
+  sub.value = next.some((s) => s.key === nextSub) ? nextSub : (next[0]?.key ?? '')
+}
+
+const RAIL_META: Record<string, { short: string; icon: Component }> = {
+  'config.items': { short: '项目', icon: List },
+  'config.templates': { short: '模板', icon: FileSpreadsheet },
+  'config.settings': { short: '设置', icon: Settings },
+  'config.archives': { short: '档案', icon: UserCheck },
+  'monthly.monthly': { short: '月度', icon: Calculator },
+  'monthly.pay': { short: '发放', icon: CreditCard },
+  'monthly.settlements': { short: '离职', icon: UserMinus },
+  'slip.batches': { short: '工资条', icon: Mail },
+  'slip.feedbacks': { short: '反馈', icon: MessageSquare },
+  'slip.stats': { short: '统计', icon: BarChart3 },
+  report: { short: '报表', icon: BarChart3 },
+  oplog: { short: '日志', icon: History },
+}
+
+const railSubTabs = computed<RailSubTab[]>(() => {
+  if (denied.value) return []
+  const out: RailSubTab[] = []
+  for (const t of visibleTabs(hasPoint)) {
+    const subs = visibleSubs(t.key, hasPoint)
+    if (subsOf(t.key).length === 0) {
+      const meta = RAIL_META[t.key] ?? { short: t.label.slice(0, 2), icon: SlidersHorizontal }
+      out.push({
+        name: `${ROUTE_NAME}:${t.key}`,
+        title: t.label,
+        shortLabel: meta.short,
+        icon: meta.icon,
+        active: tab.value === t.key,
+        onSelect: () => selectNav(t.key, ''),
+      })
+    } else {
+      for (const s of subs) {
+        const meta = RAIL_META[`${t.key}.${s.key}`] ?? { short: s.label.slice(0, 2), icon: SlidersHorizontal }
+        out.push({
+          name: `${ROUTE_NAME}:${t.key}.${s.key}`,
+          title: s.label,
+          shortLabel: meta.short,
+          icon: meta.icon,
+          active: tab.value === t.key && sub.value === s.key,
+          onSelect: () => selectNav(t.key, s.key),
+        })
+      }
+    }
+  }
+  return out
+})
+
+const subTabsInRail = useSubTabs(railSubTabs)
+
+const topbarActions = computed<TopbarActionItem[]>(() => {
+  if (denied.value) return []
+  if (tab.value === 'config' && sub.value === 'archives') {
+    return [{
+      id: 'payroll-archive-fix',
+      label: '办理定薪',
+      icon: Plus,
+      primary: true,
+      onClick: () => configPanel.value?.openArchiveFix(),
+    }]
+  }
+  if (tab.value === 'config' && createLabel.value) {
+    return [{
+      id: 'payroll-config-create',
+      label: createLabel.value,
+      icon: Plus,
+      primary: true,
+      onClick: () => configPanel.value?.openCreate(),
+    }]
+  }
+  if (tab.value === 'monthly' && sub.value === 'monthly') {
+    return [
+      {
+        id: 'payroll-monthly-calc',
+        label: '整批计算',
+        icon: Check,
+        disabled: !monthlyPanel.value?.periodReady || Boolean(monthlyPanel.value?.batchBusy),
+        onClick: () => monthlyPanel.value?.calculate(),
+      },
+      {
+        id: 'payroll-monthly-lock',
+        label: '整批确认锁定',
+        icon: Lock,
+        disabled: !monthlyPanel.value?.periodReady || Boolean(monthlyPanel.value?.batchBusy),
+        onClick: () => monthlyPanel.value?.openConfirmLock(),
+      },
+      {
+        id: 'payroll-monthly-export',
+        label: '导出 Excel',
+        icon: Download,
+        secondary: true,
+        disabled: !monthlyPanel.value?.groupId || Boolean(monthlyPanel.value?.exportBusy),
+        onClick: () => { void monthlyPanel.value?.exportExcel() },
+      },
+      {
+        id: 'payroll-monthly-unlock',
+        label: '取消确认',
+        secondary: true,
+        disabled: !monthlyPanel.value?.periodReady || Boolean(monthlyPanel.value?.batchBusy),
+        onClick: () => monthlyPanel.value?.openConfirmUnlock(),
+      },
+    ]
+  }
+  if (tab.value === 'monthly' && sub.value === 'pay') {
+    return [{
+      id: 'payroll-pay-create',
+      label: '创建发放批',
+      icon: Plus,
+      primary: true,
+      onClick: () => payPanel.value?.openCreate(),
+    }]
+  }
+  if (tab.value === 'monthly' && sub.value === 'settlements') {
+    return [{
+      id: 'payroll-settlement-create',
+      label: '登记结算',
+      icon: Plus,
+      primary: true,
+      onClick: () => settlementArchivePanel.value?.openCreateSettlement(),
+    }]
+  }
+  if (tab.value === 'slip' && sub.value === 'batches') {
+    return [{
+      id: 'payroll-slip-create',
+      label: '创建工资条批',
+      icon: Plus,
+      primary: true,
+      onClick: () => slipPanel.value?.openCreateBatch(),
+    }]
+  }
+  if (tab.value === 'report') {
+    return [
+      {
+        id: 'payroll-report-monthly',
+        label: '导出月度汇总',
+        icon: Download,
+        onClick: () => { void reportPanel.value?.exportMonthly() },
+      },
+      {
+        id: 'payroll-report-tax',
+        label: '导出年度个税',
+        icon: Download,
+        onClick: () => { void reportPanel.value?.exportTax() },
+      },
+      {
+        id: 'payroll-report-dept',
+        label: '导出部门成本',
+        icon: Download,
+        secondary: true,
+        onClick: () => { void reportPanel.value?.exportDept() },
+      },
+    ]
+  }
+  return []
+})
+
+useTopbarActions(topbarActions)
+
 // KeepAlive 露面真重拉 (进页即拉治理刀 2026-11-11): 首挂数据拉取走 onMounted 原路 (boot =
 // 项目+模板首页+组首页+员工下拉+部门树一把灌), 这里跳过首挂; 再露面按当前签最小化重拉 ——
 // 薪资配置的三个列表签交给面板按现筛选重查, 其余面板签翻 epoch 重挂自拉 (面板自管数据口径不变)
@@ -196,14 +367,14 @@ useKeepAliveRefresh(() => {
            档案签的业务动作「办理定薪」同住此槽 (动作宿主五处之一) -->
       <template #tab-actions>
         <button
-          v-if="!denied && tab === 'config' && sub === 'archives'"
+          v-if="!subTabsInRail && !denied && tab === 'config' && sub === 'archives'"
           class="btn primary"
           @click="configPanel?.openArchiveFix()"
         >
           <Plus class="h-4 w-4" /> 办理定薪
         </button>
         <button
-          v-if="!denied && tab === 'config' && createLabel"
+          v-if="!subTabsInRail && !denied && tab === 'config' && createLabel"
           class="btn primary"
           @click="configPanel?.openCreate()"
         >
@@ -212,7 +383,7 @@ useKeepAliveRefresh(() => {
         <!-- 月度计薪单签级动作 (刀3 切片2c: 从面板工具卡上提; V292 生成钮下线): 可见钮 ≤3,
              导出/取消确认收「更多」; 文案与 disabled 判据逐字照原面板, 点击经 defineExpose 把手回落面板逻辑 -->
         <button
-          v-if="!denied && tab === 'monthly' && sub === 'monthly'"
+          v-if="!subTabsInRail && !denied && tab === 'monthly' && sub === 'monthly'"
           class="btn"
           :disabled="!monthlyPanel?.periodReady || monthlyPanel?.batchBusy"
           @click="monthlyPanel?.calculate()"
@@ -220,7 +391,7 @@ useKeepAliveRefresh(() => {
           <Check class="mr-1 h-3.5 w-3.5" />整批计算
         </button>
         <button
-          v-if="!denied && tab === 'monthly' && sub === 'monthly'"
+          v-if="!subTabsInRail && !denied && tab === 'monthly' && sub === 'monthly'"
           class="btn"
           :disabled="!monthlyPanel?.periodReady || monthlyPanel?.batchBusy"
           @click="monthlyPanel?.openConfirmLock()"
@@ -228,7 +399,7 @@ useKeepAliveRefresh(() => {
           <Lock class="mr-1 h-3.5 w-3.5" />整批确认锁定
         </button>
         <ActionMenu
-          v-if="!denied && tab === 'monthly' && sub === 'monthly'"
+          v-if="!subTabsInRail && !denied && tab === 'monthly' && sub === 'monthly'"
           :items="monthlyMoreItems"
           @select="onMonthlyMore"
         >
@@ -244,21 +415,21 @@ useKeepAliveRefresh(() => {
         </ActionMenu>
         <!-- 计薪与发放 / 电子工资条签级动作 (刀3 切片2b: 从面板筛选行上提, 开窗逻辑留面板) -->
         <button
-          v-if="!denied && tab === 'monthly' && sub === 'pay'"
+          v-if="!subTabsInRail && !denied && tab === 'monthly' && sub === 'pay'"
           class="btn primary"
           @click="payPanel?.openCreate()"
         >
           <Plus class="h-4 w-4" /> 创建发放批
         </button>
         <button
-          v-if="!denied && tab === 'monthly' && sub === 'settlements'"
+          v-if="!subTabsInRail && !denied && tab === 'monthly' && sub === 'settlements'"
           class="btn primary"
           @click="settlementArchivePanel?.openCreateSettlement()"
         >
           <Plus class="h-4 w-4" /> 登记结算
         </button>
         <button
-          v-if="!denied && tab === 'slip' && sub === 'batches'"
+          v-if="!subTabsInRail && !denied && tab === 'slip' && sub === 'batches'"
           class="btn primary"
           @click="slipPanel?.openCreateBatch()"
         >
@@ -267,21 +438,21 @@ useKeepAliveRefresh(() => {
         <!-- 报表分析签级动作 (样式漏网清剿刀A: 三卡「导出 CSV」从卡头上提): 文案/handler 照原面板,
              年度筛选状态住面板, 点击经 defineExpose 把手直调 -->
         <button
-          v-if="!denied && tab === 'report'"
+          v-if="!subTabsInRail && !denied && tab === 'report'"
           class="btn"
           @click="reportPanel?.exportMonthly()"
         >
           <Download class="mr-1 h-3.5 w-3.5" />导出 CSV
         </button>
         <button
-          v-if="!denied && tab === 'report'"
+          v-if="!subTabsInRail && !denied && tab === 'report'"
           class="btn"
           @click="reportPanel?.exportTax()"
         >
           <Download class="mr-1 h-3.5 w-3.5" />导出 CSV
         </button>
         <button
-          v-if="!denied && tab === 'report'"
+          v-if="!subTabsInRail && !denied && tab === 'report'"
           class="btn"
           @click="reportPanel?.exportDept()"
         >
@@ -296,8 +467,10 @@ useKeepAliveRefresh(() => {
     />
 
     <!-- 一级签 + 面板槽 (分段签视觉单源 Tabs.vue; 弹窗/抽屉是页级浮层, 住在各自面板里) -->
-    <PageTabs
+    <OptionalPageTabs
       v-if="!denied"
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -320,12 +493,15 @@ useKeepAliveRefresh(() => {
         :active="sub"
         :subs="CONFIG_SUBS"
         :epoch="panelEpoch"
+        :hide-sub-tabs="subTabsInRail"
         @select="sub = $event"
       />
 
       <!-- ============ 一级签: 计薪与发放 (三签 = 原月度计薪单/工资发放/员工薪资里的离职结算) ============ -->
-      <PageTabs
+      <OptionalPageTabs
         v-if="panelReady && tab === 'monthly'"
+        :enabled="!subTabsInRail"
+        wrapper-class="flex min-h-0 flex-1 flex-col"
         :tabs="MONTHLY_SUBS"
         :active="sub"
         bounded
@@ -351,11 +527,13 @@ useKeepAliveRefresh(() => {
           :key="panelEpoch"
           view="settlements"
         />
-      </PageTabs>
+      </OptionalPageTabs>
 
       <!-- ============ 一级签: 电子工资条 (三块内容住 PayrollSlipPanel, 签行归本页; 面板由切片 2 从原 /payslip 搬入) ============ -->
-      <PageTabs
+      <OptionalPageTabs
         v-else-if="panelReady && tab === 'slip'"
+        :enabled="!subTabsInRail"
+        wrapper-class="flex min-h-0 flex-1 flex-col"
         :tabs="SLIP_SUBS"
         :active="sub"
         bounded
@@ -367,7 +545,7 @@ useKeepAliveRefresh(() => {
           ref="slipPanel"
           :active="sub"
         />
-      </PageTabs>
+      </OptionalPageTabs>
 
       <!-- ============ 一级签: 报表分析 (无二级签) ============ -->
       <PayrollReportPanel
@@ -381,7 +559,7 @@ useKeepAliveRefresh(() => {
         v-else-if="panelReady && tab === 'oplog'"
         :key="panelEpoch"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 无权限空态: 一个一级点的都没有 (红线 E5 事实陈述, 不写「请申请权限」族) -->
     <div

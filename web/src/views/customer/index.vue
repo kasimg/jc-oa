@@ -14,7 +14,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import Banner from '@/components/Banner.vue'
 import MasterDeleteModal from '@/components/MasterDeleteModal.vue'
 import CustomerOverviewTab from '@/views/customer/CustomerOverviewTab.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -25,6 +25,9 @@ import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import type { PaneJump } from '@/composables/usePaneJump'
 import type { ColumnFilterMap } from '@/biz/tableFilter'
+import { useDetailHeader, useDetailRail } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { CUSTOMER_DETAIL_TABS, buildCustomerDetailSubTabs } from '@/views/customer/customerDetailTabs'
 import {
   CONTRACT_ACTIVE,
   CONTRACT_STATUS_BADGE,
@@ -79,12 +82,7 @@ const bizText = computed(() => custBizOwners(cust.value).join('、'))
 const invRows = computed(() => compactInvoices(cust.value?.invoices))
 
 // —— 页签 (概览居首; 「联系人」签不做: 页面本来就没有联系人数据, 不新造) ——
-const TABS = [
-  { key: 'overview', label: '概览' },
-  { key: 'contracts', label: '合同' },
-  { key: 'projects', label: '项目' },
-  { key: 'invoices', label: '开票' },
-] as const
+const TABS = CUSTOMER_DETAIL_TABS
 const pane = shallowRef<string>('overview')
 
 const projRows = computed(() => {
@@ -346,6 +344,63 @@ async function toggleStatus(): Promise<void> {
   statusBusy.value = false
 }
 
+const hasDetailHeader = useDetailHeader(() => {
+  const c = cust.value
+  if (!c) return null
+  return {
+    title: custShortText(c.short, c.name),
+    backTo: '/customers',
+    badges: [
+      { label: `代号 ${c.code}`, tone: 'teal' },
+      { label: c.status, tone: c.status === CUSTOMER_STATES.active ? 'up' : 'down' },
+      ...(delPending.value ? [{ label: '删除审核中', tone: 'warn' }] : []),
+    ],
+  }
+})
+
+const hasDetailRail = useDetailRail(() => {
+  if (!cust.value) return null
+  return {
+    items: buildCustomerDetailSubTabs(custContracts.value.length, projRows.value.length, custInvoices.value.length),
+    activeKey: pane.value,
+    onSelect: (key: string) => { pane.value = key },
+  }
+})
+
+useTopbarActions(() => {
+  const c = cust.value
+  if (!c) return []
+  const items: TopbarActionItem[] = []
+  if (pane.value === 'contracts' && auth.hasPoint(PT['contract.edit'])) {
+    items.push({ id: 'cust-new-contract', label: '新建合同', icon: Plus, primary: true, disabled: delPending.value, onClick: newContract })
+  }
+  if (pane.value === 'projects') {
+    items.push({ id: 'cust-all-projects', label: '全部项目', onClick: () => void router.push('/projects') })
+  }
+  if (auth.hasPoint(PT['customer.edit'])) {
+    items.push({ id: 'cust-edit', label: '编辑', icon: Pencil, disabled: delPending.value, onClick: () => { drawerOpen.value = true } })
+    items.push({
+      id: 'cust-toggle',
+      label: statusBusy.value ? '处理中…' : (c.status === CUSTOMER_STATES.active ? '停用' : '启用'),
+      icon: c.status === CUSTOMER_STATES.active ? Lock : Unlock,
+      disabled: statusBusy.value || delPending.value,
+      loading: statusBusy.value,
+      secondary: true,
+      onClick: () => void toggleStatus(),
+    })
+  }
+  if (auth.hasPoint(PT['customer.delete']) && !delPending.value) {
+    items.push({
+      id: 'cust-delete',
+      label: '申请删除',
+      disabled: c.status !== CUSTOMER_STATES.disabled,
+      secondary: true,
+      onClick: () => { deleteOpen.value = true },
+    })
+  }
+  return items
+})
+
 // KeepAlive 露面真重拉 (进页即拉治理刀 2026-11-11, 含首挂): 客户主档 + 合同 + ar 域(应收/发票台账)一起重发 GET,
 // 原首屏兜底换水挪进 activated (首启不双请求); 失败静默走 BOOT_ERRORS 警示条
 useKeepAliveRefresh(() => {
@@ -369,9 +424,9 @@ useKeepAliveRefresh(() => {
     :retry="() => void refreshArs()"
   />
   <div v-if="cust">
-    <!-- 详情页头 (PageHeader detail 形态 2026-11-18): ← 返回钮与标题同行最左, 徽标同行, subtitle 一行;
-         右侧两组: 默认槽 = 页面级 (编辑/停启用, 常驻钉最右) / #tab-actions = 签级 (随签 v-if, 右锚不跳位) -->
+    <!-- 详情页头: 主框架内收敛至单行顶栏，独立挂载保留 PageHeader -->
     <PageHeader
+      v-if="!hasDetailHeader"
       class="mb-5"
       :title="custShortText(cust.short, cust.name)"
       back="/customers"
@@ -439,7 +494,8 @@ useKeepAliveRefresh(() => {
       </button>
     </PageHeader>
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasDetailRail"
       :tabs="TABS"
       :active="pane"
       :badges="tabBadges"
@@ -543,7 +599,7 @@ useKeepAliveRefresh(() => {
         :row-key="(v: Invoice) => v.no"
         empty-text="暂无开票记录"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <CustomerDrawer
       :open="drawerOpen"

@@ -27,7 +27,7 @@
 
 ## 引擎适配
 
-Claude Code / Qoder / Codex PreToolUse 守卫、git 钩子与漂移自检见 `harness/README.md`。
+Claude Code PreToolUse 守卫、git 钩子与漂移自检见 `harness/README.md`。
 
 ## hros 人事域
 
@@ -43,7 +43,7 @@ Claude Code / Qoder / Codex PreToolUse 守卫、git 钩子与漂移自检见 `ha
 
 - **main 只做入口**：人工测试固定地址（槽 1，8083/5174/5175）与合并落点，不承载任何执行改动。
 - **分支先行（主/子 agent 同规）**：在 main 上接到执行任务，先建分支工作树（`orca worktree create --name <名> --branch <type>/<名> --base-branch main --json`），在工作树内动手；main 工作区不写文件、不提交。
-- **收工**：先跑 skill `finish-review` 自审（结论写入 HEAD commit body），再在分支工作区跑 `bash scripts/finish.sh`（`--status` 只读实况）。检索统一用 `rg`。
+- **收工**：在分支工作区跑 `bash scripts/finish.sh`（`--status` 只读实况），自动同步 main、单次 fast 门禁、合入推送、按需重启槽 1 并清场。检索统一用 `rg`。
 
 ## 隐私与安全纪律
 

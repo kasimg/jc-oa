@@ -40,8 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>取数: 单据 + 挂单申请 (申请 code 序) + 明细 (id 序) + 供应商档案只读投影 (乙方三行/协议号/
  * 签署日期/主对接人电话, 跨域纯投影走 {@link SettleRefMapper}, 不注 supplier 域 mapper 红线 19d)。
- * 乙方名称/地址/电话取档案; 协议号与签署日期一律取档案当前值 (D13, 老单重下载也印当前值),
- * 档案缺值照实留空不拦下载; 出具日期 = 单据 created_at 日期 (D12)。</p>
+ * 乙方名称/地址/电话取档案; 协议号与签署日期取结算单快照 (ADR 0020, 历史单缺值照实留空不拦下载);
+ * 出具日期 = 单据 created_at 日期 (D12)。</p>
  */
 @Transactional(readOnly = true)
 @Service
@@ -144,8 +144,8 @@ public class SettleBillDocService {
                 bill.getSupplierName()));
         values.put(SettleConstants.PH_SUP_ADDR, sup == null ? EMPTY : text(sup.addr()));
         values.put(SettleConstants.PH_SUP_PHONE, sup == null ? EMPTY : text(sup.phone()));
-        values.put(SettleConstants.PH_AGREEMENT_NO, sup == null ? EMPTY : text(sup.ano()));
-        LocalDate signed = sup == null ? null : sup.signedOn();
+        values.put(SettleConstants.PH_AGREEMENT_NO, text(bill.getAgreementNo()));
+        LocalDate signed = bill.getAgreementSignedOn();
         values.put(SettleConstants.PH_SIGN_YEAR,
                 signed == null ? EMPTY : String.valueOf(signed.getYear()));
         values.put(SettleConstants.PH_SIGN_MONTH,

@@ -109,12 +109,13 @@ abstract class PricingHistoryTestSupport extends InquiryTestSupport {
         jdbc.update("""
                 insert into sup_supplier (id, name, team_type, overseas, category, register_address,
                     registered_capital, founded_on, revenue_share_pct, vat_rate,
-                    special_invoice, coop_agreement, agreement_no, agreement_signed_on,
+                    special_invoice, coop_agreement,
                     person_id_type, person_id_no, person_id_expiry, status, created_at)
                 OVERRIDING SYSTEM VALUE
                 values (?, ?, 1, false, '标注团队', '桩地址', 0, DATE '2020-01-01', 10, 6, true, true,
-                    ?, DATE '2025-01-01', '身份证', '110000000000000000', DATE '2030-01-01', 0, now())
-                """, id, name, "HT-PH-" + id);
+                    '身份证', '110000000000000000', DATE '2030-01-01', 0, now())
+                """, id, name);
+        insertFrameworkAgreement(id, "HT-PH-" + id);
         jdbc.update("""
                 insert into sup_contact (id, supplier_id, name, phone, contact_role, is_main, created_at)
                 OVERRIDING SYSTEM VALUE values (?, ?, ?, ?, 1, true, now())

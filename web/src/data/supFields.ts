@@ -2,7 +2,12 @@
 // 覆盖: 字段字典 (原 supplier/index.vue 兜底原站 diff 暴露内部字段名的缺陷; diff 与落值由数据层接管, 视图只管渲染) +
 //   抽屉字段行元数据 (SRC biz/supplierEdit.js SUP_FORM 逐字) 与团队类型显隐。
 // 纯词表叶 (只 type-only 回指 Supplier 行形状), 台账住 supStore, 附件分区住 supFiles。
-import type { Supplier } from './suppliers'
+import type { Supplier, SupplierAgreement } from './suppliers'
+
+/** 协议编号与签署日期是否齐全（新增/选用/默认判定单源） */
+export function isAgreementComplete(a: Pick<SupplierAgreement, 'agreementNo' | 'signedOn'>): boolean {
+  return !!a.agreementNo.trim() && !!a.signedOn
+}
 
 // —— 字段字典 (原 supplier/index.vue 兜底原站 diff 暴露内部字段名的缺陷; diff 与落值由数据层接管, 视图只管渲染) ——
 export const BOOL_KEYS = new Set(['overseas', 'special', 'agreement'])
@@ -83,8 +88,6 @@ export const BASE_ROWS: SupFieldRow[] = [
   { k: 'name', label: '供应商名称', req: true },
   { k: 'type', label: '团队类型', req: true },
   { k: 'cat', label: '团队分类', req: true },
-  { k: 'agreementNo', label: '框架协议号' },
-  { k: 'agreementSignedOn', label: '框架协议签署日期' },
   { k: 'overseas', label: '境外团队', req: true },
   { k: 'legal', label: '法人姓名', req: true, only: 'corp' },
   { k: 'regAddr', label: '注册地址', req: true },

@@ -4,11 +4,10 @@ export type { OaCol, OaRowAct } from '@/components/oaTableTypes'
 
 <script setup lang="ts" generic="T">
 import { computed, shallowRef, watch } from 'vue'
-import { X } from 'lucide-vue-next'
 import ActionMenu from '@/components/ActionMenu.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaActiveFilterBar from '@/components/OaActiveFilterBar.vue'
-import OaBatchAssign from '@/components/OaBatchAssign.vue'
+import OaFloatingBatchBar from '@/components/OaFloatingBatchBar.vue'
 import TablePager from '@/components/TablePager.vue'
 import OaEditableCell from '@/components/OaEditableCell.vue'
 import OaHeaderFilterTrigger from '@/components/OaHeaderFilterTrigger.vue'
@@ -465,40 +464,6 @@ async function runBulk(): Promise<void> {
         @clear-all="clearAllFilters"
       />
     </div>
-    <!-- 选中条 (页面模板统一刀): 勾选 >0 才出现, 在滚动区之上不随表体滚; 计数跨页累计 -->
-    <div
-      v-if="selectable && selectionBar && selCount > 0"
-      class="flex flex-wrap items-center gap-3 border-b border-line bg-accent-soft px-list-pad py-2 text-[12.5px] font-semibold text-accent"
-    >
-      <span>已选 {{ selCount }} 项</span>
-      <slot name="batch-actions" />
-      <!-- 批量赋值 (编辑形态刀): 仅编辑态 + 开关 + 有可赋值列时出入口; 确认框与执行见文末 -->
-      <OaBatchAssign
-        v-if="batchAssign && editing && assignCols.length && assignOpen"
-        :cols="assignCols"
-        @apply="(p) => openBatch(p.col, p.value)"
-        @cancel="assignOpen = false"
-      />
-      <button
-        v-else-if="batchAssign && editing && assignCols.length"
-        type="button"
-        class="btn xs"
-        @click="assignOpen = true"
-      >
-        批量赋值
-      </button>
-      <span class="flex-1" />
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 text-ink-3 transition-colors hover:text-ink"
-        @click="clearSelection"
-      >
-        <X
-          class="h-3 w-3"
-          aria-hidden="true"
-        />清除选择
-      </button>
-    </div>
     <div
       class="oa-scroll min-h-[160px] overflow-auto"
       :class="{ 'oa-nocap': !cap }"
@@ -530,6 +495,7 @@ async function runBulk(): Promise<void> {
               :class="[
                 col.num ? 'num' : '',
                 col.width ?? '',
+                col.thClass ?? '',
                 (!headerFilter && col.sortable) || hasHeaderAction(col) ? 'cursor-pointer select-none' : '',
                 col.frozen ? 'oa-frozen' : '',
               ]"
@@ -708,6 +674,17 @@ async function runBulk(): Promise<void> {
     >
       <slot name="summary" />
     </div>
+    <OaFloatingBatchBar
+      v-if="selectable && selectionBar && selCount > 0"
+      v-model:assign-open="assignOpen"
+      :count="selCount"
+      :show-batch-assign="batchAssign && editing"
+      :assign-cols="assignCols"
+      @apply-assign="(p) => openBatch(p.col, p.value)"
+      @clear="clearSelection"
+    >
+      <slot name="batch-actions" />
+    </OaFloatingBatchBar>
     <TablePager
       v-if="pager"
       v-model:page="page"

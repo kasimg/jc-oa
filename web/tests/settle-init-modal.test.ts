@@ -212,7 +212,30 @@ beforeEach(() => {
 })
 
 describe('发起形态（新建）', () => {
-  it('标题逐字；页脚那句「提交后明细就锁定了」带三枚按钮（2026-11-02 提示文案精简：新建态副题已删，锁定句属不可逆安全信息保留）', async () => {
+  it('顶栏展示面包屑、家数/项数规模徽标与商务负责人；遮罩判脏协议生效', async () => {
+    const m = mountModal({ project: D101 })
+    await m.open()
+    expect(m.text()).toContain('结算管理')
+    expect(m.text()).toContain('1 家 · 1 项')
+    expect(m.text()).toContain('林川')
+    expect(m.el.innerHTML).toContain('w-[min(1600px,97vw)]')
+
+    // 未改动点遮罩直接关闭
+    m.el.querySelector<HTMLElement>('.bg-ink\\/35')!.click()
+    await tick()
+    expect(m.closed()).toBe(1)
+
+    // 有改动点遮罩弹放弃确认
+    const m2 = mountModal({ project: D101 })
+    await m2.open()
+    await m2.fill(m2.cells()[0]!, '88')
+    m2.el.querySelector<HTMLElement>('.bg-ink\\/35')!.click()
+    await tick()
+    expect(m2.closed()).toBe(0)
+    expect(m2.text()).toContain('放弃')
+  })
+
+  it('发起形态（新建）标题逐字；页脚那句「提交后明细就锁定了」带三枚按钮（2026-11-02 提示文案精简：新建态副题已删，锁定句属不可逆安全信息保留）', async () => {
     const m = mountModal({ project: D101 })
     await m.open()
     expect(m.text()).toContain('发起结算申请')
@@ -261,12 +284,13 @@ describe('发起形态（新建）', () => {
     // 值/标签分离：回显词面带工商全称；落库值=短名的值级钉在「提交落库」用例的 payer 上
     expect(m.companyCur()).toBe('镇江嘉创 · 镇江嘉创网络科技有限公司')
   })
-  it('明细表十列（含执行环节/队列/计价备注与系数），行只从该供应商的计价组合展开', async () => {
+  it('明细表九列（合并环节/队列与数据类型/日报参考，新增实时「结算小计」列），行只从该供应商的计价组合展开', async () => {
     const m = mountModal({ project: D101 })
     await m.open()
     expect([...m.el.querySelectorAll('thead th')].map((t) => t.textContent?.trim())).toEqual([
-      '数据类型 · 结算单位', '执行环节', '队列', '计价备注', '结算数量', '定价（含税）', '结算金额', '系数（%）', '奖惩金额', '备注',
+      '执行环节 / 队列', '数据类型 / 单位 · 日报参考', '结算数量', '定价（含税）', '结算金额', '系数（%）', '奖惩金额', '结算小计', '备注',
     ])
+    expect(m.el.querySelector('thead th.sub-col')?.textContent?.trim()).toBe('结算小计')
     expect(m.rows().length).toBe(1)
     expect(m.text()).toContain('内容审核')
     expect(m.text()).toContain('该供应商可结算的计价明细：1 条（内容审核/条）')
@@ -529,7 +553,8 @@ describe('发起形态（新建）', () => {
     const m = mountModal({ project: D101 })
     await m.open()
     await m.click('添加供应商')
-    expect(m.text()).toContain('明细 2')
+    expect(m.text()).toContain('供应商 2')
+    expect(m.text()).toContain('2 家 ·')
     // D101 可发起档只有 S001（S002 材料过期）→ 第二条没有未占用档, 供应商空
     // 2026-11-12: 下拉里直接滤掉其他条目已选的供应商 —— 重复选不出来 (后端 STL-0033 兜直调)。
     expect(m.cur('供应商', 0)).toContain(supName('S001'))
@@ -584,7 +609,7 @@ describe('批量条目稳定键与文本格校验', () => {
       expect(m.supCur()).toBe(supName('S001'))
       expect(m.cur('供应商', 1)).toContain(supName('S002'))
       await m.fill(m.cells(1)[0]!, '50')
-      const dels = [...m.el.querySelectorAll('button')].filter((b) => (b.textContent ?? '').trim() === '删除')
+      const dels = [...m.el.querySelectorAll<HTMLButtonElement>('tfoot button')].filter((b) => (b.textContent ?? '').trim() === '删除此家')
       expect(dels.length).toBe(2)
       dels[0]!.click()
       await tick()
@@ -705,26 +730,69 @@ describe('修改重提形态（传 exist）', () => {
     // 重提的回执与新建不同句：这一趟是全链重走，不是「进入商务审批」那一句
     expect(toasts.map((t) => t.msg)).toContain('已重新提交，版本留痕，全链路重走')
   })
-  it('明细表底固定汇总条位于滚动区外（移除 tfoot 错位合计行），修改数量/单价/系数/奖惩后实时重算', async () => {
-    const m = mountModal({ exist: mkReturned({ lines: [{ type: '内容审核', unit: '条', stage: '标注', qty: 120, price: 0.85, amount: 102, coef: 100, bonus: 0, note: '', priceEdited: true, amountEdited: false }] }) })
+  it('明细表新增实时「结算小计」列与按列对齐的 tfoot 合计行，编辑数量/单价/金额/系数/奖惩实时联动行小计、本家小计与底栏总额；单家/重提隐藏删除钮', async () => {
+    const m = mountModal({ exist: mkReturned({ lines: [{ type: '内容审核', unit: '条', stage: '标注', qty: 120, price: 0.85, amount: 102, coef: 100, bonus: 0, note: '超长备注文本悬停显示全量', priceEdited: true, amountEdited: false }] }) })
     await m.open()
-    expect(m.el.querySelector('tfoot')).toBeNull()
-    const sumBar = m.el.querySelector('.oa-sum-bar') as HTMLElement | null
-    expect(sumBar).not.toBeNull()
-    expect(m.el.querySelector('.oa-scroll .oa-sum-bar')).toBeNull()
-    expect(sumBar!.textContent).toContain('结算金额')
-    expect(sumBar!.textContent).toContain('102.00')
-    expect(sumBar!.textContent).toContain('乘系数后')
-    expect(sumBar!.textContent).toContain('奖惩')
-    expect(sumBar!.textContent).toContain('金额合计')
+    expect(m.el.querySelector('.oa-sum-bar')).toBeNull()
+    const tfoot = m.el.querySelector('tfoot') as HTMLElement | null
+    expect(tfoot).not.toBeNull()
+    expect(tfoot!.textContent).toContain('本家合计')
+    expect(tfoot!.textContent).toContain('102.00')
+    // 重提态隐藏「删除此家」
+    expect([...m.el.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('删除此家'))).toBe(false)
+    // 行小计格高亮
+    const subCell = m.rows()[0]!.querySelector('td.sub-cell') as HTMLElement
+    expect(subCell.textContent?.trim()).toBe('102.00')
+
     await m.fill(m.cells()[0]!, '100')
     await m.fill(m.cells()[1]!, '2')
     await m.fill(m.cells()[3]!, '50')
     await m.fill(m.cells()[4]!, '-10')
-    expect(sumBar!.textContent).toContain('200.00')
-    expect(sumBar!.textContent).toContain('100.00')
-    expect(sumBar!.textContent).toContain('-10.00')
-    expect(sumBar!.textContent).toContain('90.00')
+    expect(subCell.textContent?.trim()).toBe('90.00')
+    expect(tfoot!.textContent).toContain('200.00')
+    expect(tfoot!.textContent).toContain('100.00')
+    expect(tfoot!.textContent).toContain('-10.00')
+    expect(tfoot!.querySelector('td.sub-foot')?.textContent?.trim()).toBe('90.00')
+    expect(m.text()).toMatch(/本家小计\s*90\.00/)
+
+    // 手改结算金额联动行小计与 tfoot
+    await m.fill(m.cells()[2]!, '300')
+    expect(subCell.textContent?.trim()).toBe('140.00')
+    expect(tfoot!.querySelector('td.sub-foot')?.textContent?.trim()).toBe('140.00')
+    expect(m.text()).toMatch(/本家小计\s*140\.00/)
+    expect(m.text()).toContain('结算申请总额：140.00')
+  })
+
+  it('多家供应商分组卡 4 色循环区分且序号徽标与「删除此家」在 tfoot 右侧格', async () => {
+    const s2 = SUPPLIERS.find((x) => x.id === 'S002')!
+    const keep = { status: s2.status, creditExp: s2.creditExp, licenseExp: s2.licenseExp, legalIdExp: s2.legalIdExp }
+    try {
+      s2.status = SUPPLIER_STATES.active
+      s2.creditExp = '2030-12-31'
+      s2.licenseExp = '2030-12-31'
+      s2.legalIdExp = '2030-12-31'
+      const m = mountModal({ project: D101 })
+      await m.open()
+      // 单家不显示删除钮
+      expect([...m.el.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('删除此家'))).toBe(false)
+      await m.click('添加供应商')
+      expect(m.text()).toContain('供应商 1')
+      expect(m.text()).toContain('供应商 2')
+      // 第一家青蓝 (accent), 第二家青绿 (up)
+      expect(m.el.innerHTML).toContain('bg-accent')
+      expect(m.el.innerHTML).toContain('bg-up')
+      const tfoots = [...m.el.querySelectorAll('tfoot')]
+      expect(tfoots).toHaveLength(2)
+      for (const tf of tfoots) {
+        const lastCell = tf.querySelector('tr td:last-child')
+        expect(lastCell?.textContent?.trim()).toBe('删除此家')
+      }
+    } finally {
+      s2.status = keep.status
+      s2.creditExp = keep.creditExp
+      s2.licenseExp = keep.licenseExp
+      s2.legalIdExp = keep.legalIdExp
+    }
   })
 })
 
@@ -807,11 +875,11 @@ describe('编辑草稿批次形态（传 batch, V236 刀③）', () => {
       await m.open()
       expect(m.text()).toContain('编辑结算批次：BT-202611-009')
       expect(m.projLocked()).toBe(true)
-      expect(m.text()).toContain('明细 2')
+      expect(m.text()).toContain('供应商 2')
       expect(m.supCur()).toBe(supName('S001'))
       expect(m.cur('付款方式', 1)).toBe('月末全付')
-      // 备注整批同份回填 (textarea 值不进 textContent, 读 value)
-      expect((m.el.querySelector('textarea') as HTMLTextAreaElement).value).toBe('一批三家核对用')
+      // 整批补充说明内联于底栏输入框 (非 textarea)
+      expect((m.el.querySelector<HTMLInputElement>('input[placeholder*="补充说明"]')!).value).toBe('一批三家核对用')
       // 页脚照新建形态 (存草稿/提交审批 N 家) —— 编辑批次是「立新批」, 不是重提
       // (条目卡右上角的「删除」钮在 buttons() 前排, 取页脚三枚)
       expect(m.buttons().slice(-3)).toEqual(['取消', '存草稿', '提交审批（2 家）'])

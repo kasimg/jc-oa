@@ -8,9 +8,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
@@ -179,22 +180,40 @@ const activeEmptyText = computed(() => {
   if (tab.value === 'change') return '还没有调动记录；异动单确认生效后会在这里留下前后对照快照。'
   return '还没有离职记录；离职单确认后会在这里留下离职时点快照与数据资产计数。'
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'transfer-export',
+    label: exportBusy.value ? '导出中…' : '导出',
+    icon: Download,
+    primary: true,
+    disabled: exportBusy.value || listBusy.value,
+    loading: exportBusy.value,
+    onClick: () => { void exportCurrentTab() },
+  },
+]))
+
+useFilterRail(computed(() => ({
+  scopes: LEDGER_TABS.map((t) => ({ key: t.key, label: t.label, shortLabel: t.label.slice(0, 2) })),
+  activeScope: tab.value,
+  onSelectScope: (k: string) => { tab.value = k as LedgerTabKey },
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索员工姓名 / 工号',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="员工管理">
-      <button
-        class="btn primary"
-        :disabled="exportBusy || listBusy"
-        @click="exportCurrentTab"
-      >
-        <Download class="h-4 w-4" />导出
-      </button>
-    </PageHeader>
-
-    <CenterTabs center="personnel" />
+    <PageHeader title="员工管理" />
 
     <DataLoadBanner
       tag="personnelTransfer"
@@ -216,6 +235,7 @@ const activeEmptyText = computed(() => {
         v-model:page="page"
         v-model:page-size="size"
         header-filter
+        hide-top-bar
         search-enabled
         search-placeholder="搜索员工姓名 / 工号"
         :cols="visibleCols"

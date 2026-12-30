@@ -11,7 +11,6 @@ import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import WorkplaceListPane from './WorkplaceListPane.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -248,8 +247,6 @@ const overviewSections = computed<KvSectionData[]>(() => {
         <Plus class="h-4 w-4" />新增工作地点
       </button>
     </PageHeader>
-
-    <CenterTabs center="org" />
 
     <div
       v-if="loadError"

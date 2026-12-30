@@ -240,8 +240,8 @@ describe('筛选（类型 / 已读 / 关键字）', () => {
     expect(rows(el)).toHaveLength(expected)
     expect(el.textContent).toContain(`共 ${expected} 条`)
 
-    // 清空回全集 (极简顶栏「清空全部」钮)
-    click(btn(el, '清空全部'))
+    // 清空回全集 (左侧筛选栏「清空」钮 / 回退模式极简顶栏「清空全部」钮)
+    click(el.querySelector<HTMLButtonElement>('[data-test="filter-rail-clear"]') ?? btn(el, '清空全部'))
     await flush()
     expect(rows(el)).toHaveLength(MSGS.length)
     el.remove()

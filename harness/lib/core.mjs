@@ -77,6 +77,7 @@ export function runCommandAsync(command, args, opts = {}) {
       cwd: opts.cwd ?? ROOT,
       env: { ...gitEnv(), ...(opts.env ?? {}) },
       stdio: ["pipe", "pipe", "pipe"],
+      shell: opts.shell === true,
     });
     let settled = false;
     const streams = { out: "", err: "" };

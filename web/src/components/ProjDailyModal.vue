@@ -66,6 +66,7 @@ async function save(): Promise<void> {
 <template>
   <Drawer
     :open="open && !!project"
+    variant="dialog"
     size="md"
     :title="dfExist ? '修改日报' : '填写日报'"
     :dirty="isDirty"
@@ -176,7 +177,8 @@ async function save(): Promise<void> {
       <div class="flex justify-end gap-2">
         <button
           class="btn"
-          @click="emit('close')"
+          :disabled="saving"
+          @click="!saving && emit('close')"
         >
           <X class="h-3.5 w-3.5" /> 取消
         </button>

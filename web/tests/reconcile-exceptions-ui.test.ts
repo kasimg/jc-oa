@@ -36,6 +36,10 @@ vi.mock('@/data/reconDiff', () => ({
 }))
 
 import ReconcileExceptionsPage from '@/views/reconcileexceptions/index.vue'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
+import { provideFilterRail } from '@/components/filterRailBridge'
+import FilterRail from '@/components/FilterRail.vue'
 import {
   RECONCILE_EXCEPTION_DETAIL, RECONCILE_EXCEPTION_ROWS,
   loadReconcileExceptionDetail, loadReconcileExceptions,
@@ -142,7 +146,18 @@ async function mountPage(can: string[] = ['reconcile.explain', 'reconcile.confir
   })
   await router.push('/reconcileexceptions')
   await router.isReady()
-  const app = createApp(defineComponent(() => () => h(ReconcileExceptionsPage as Component)))
+  const Shell = defineComponent({
+    setup() {
+      const topbar = provideTopbarActions()
+      const rail = provideFilterRail()
+      return () => h('div', [
+        h(TopbarActionsBar, { actions: topbar.actions.value }),
+        rail.config.value ? h(FilterRail, { config: rail.config.value }) : null,
+        h(ReconcileExceptionsPage as Component),
+      ])
+    },
+  })
+  const app = createApp(Shell)
   app.use(pinia)
   app.use(router)
   app.mount(host)
@@ -189,7 +204,7 @@ describe('对账异常中心列表与筛选', () => {
       expect(text).toContain(s)
     }
 
-    const searchInput = m.host.querySelector('.card input[type="search"]') as HTMLInputElement
+    const searchInput = m.host.querySelector('[data-test="filter-rail-search"] input') as HTMLInputElement
     searchInput.value = 'PRJ-A'
     searchInput.dispatchEvent(new Event('input'))
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))

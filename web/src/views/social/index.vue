@@ -4,11 +4,13 @@
 // 年月区间 startYm/endYm 收 yyyy-MM 与 yyyyMM 两形词面, 非法值后端同「未筛选」原样放行;
 // 停缴走 ConfirmBox 二次确认, 停缴后改值/重复停缴 (SOC-1007) 一律服务端拒因原句上屏。
 // 写反馈全走 submitWithToast 钦定收口; 读面失败行内 toast 服务端原句 (照 payroll 面板口径)。
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RefreshCw, SquarePlus } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import SocialRecordModal from '@/components/SocialRecordModal.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -133,26 +135,30 @@ function onSocAct(row: SocRow, key: string): void {
   if (key === 'edit') openEdit(row.id)
   else if (key === 'stop') stopTarget.value = row.id
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'reload', label: '重新拉取', icon: RefreshCw, disabled: loading.value, onClick: () => { void reload() } },
+  { id: 'create', label: '登记缴纳记录', icon: SquarePlus, primary: true, onClick: openCreate },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索员工',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  priorityCols: ['ymText', 'fundKindText', 'status', 'employeeName'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: onReset,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="社保公积金台账">
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀6: ToolRow 退役, 两钮词面/class/图标/disabled 原样) -->
-      <button
-        class="btn sm"
-        :disabled="loading"
-        @click="reload"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />重新拉取
-      </button>
-      <button
-        class="btn primary sm"
-        @click="openCreate"
-      >
-        <SquarePlus class="mr-1 h-3.5 w-3.5" />登记缴纳记录
-      </button>
-    </PageHeader>
+    <PageHeader title="社保公积金台账" />
 
     <ListPane
       v-model:search="keyword"
@@ -161,6 +167,7 @@ function onSocAct(row: SocRow, key: string): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索员工"
       :cols="visibleCols"

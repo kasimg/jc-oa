@@ -17,6 +17,8 @@ import {
   checkPayRegister,
   checkRepay,
   checkVoid,
+  diffHolderWarningText,
+  isDiffAccountHolder,
   nonPdf,
   payProgress,
   repayTargetState,
@@ -77,6 +79,16 @@ const upProg = ref('')
 const payDate = ref(nowStr().slice(0, 10))
 const payAmount = ref('')
 const payProgressV = computed(() => (props.bill ? payProgress(props.bill) : null))
+const billAccountItems = computed(() => {
+  const b = props.bill
+  if (!b) return []
+  return [
+    { k: '收款银行', v: b.bank || '—' },
+    { k: '银行行号', v: b.bankNo || '—' },
+    { k: '收款账号', v: b.acct || '—' },
+    { k: '开户名', v: b.holder || '—' },
+  ]
+})
 const payErr = computed(() => (props.act === 'mark' && props.bill ? checkPayRegister(props.bill, payDate.value, payAmount.value) : ''))
 /** 重付目标态：与 repayPatch 共用 repayTargetState，提示文案不再另算 */
 const repayTo = computed(() => (props.bill ? repayTargetState(props.bill) : BILL_KEYS.pay))
@@ -239,7 +251,7 @@ const viewGroups = computed(() => [
           :sections="[{
             items: [
               { k: '金额合计', v: `${money(bill.amount)} 元` },
-              { k: '收款账户', v: `${bill.bank || '—'} · ${bill.acct || '—'}`, wide: true },
+              ...billAccountItems,
               { k: '拆批', v: `月中 ${money(bill.mid)} / 月末 ${money(bill.end)}`, wide: true },
               { k: '时机规则', v: bill.batchNote || '—', wide: true },
             ],
@@ -264,14 +276,24 @@ const viewGroups = computed(() => [
           <span>作废<b>不可恢复</b>：单子留档「已退回」，里面的 {{ bill.applies.length }} 张申请<b>释放</b>，供应商可以用新账户或更正后的申请重新发起。</span>
         </div>
 
-        <!-- 收款账户（仅审批通过；发起时绑定，只读展示，改账户走退回重发） -->
+        <!-- 收款账户（仅审批通过；发起时绑定，只读展示四要素，改账户走退回重发） -->
         <div v-if="act === 'aprOk'">
           <div class="mb-1 text-[13px] font-semibold text-ink">
             收款账户（供应商发起时绑定）
           </div>
-          <div class="rounded-[10px] border border-line bg-panel-2 px-4 py-3 text-[13px] font-semibold text-ink">
-            {{ bill.bank || '—' }} · {{ bill.acct || '—' }}
+          <div class="space-y-1 rounded-[10px] border border-line bg-panel-2 px-4 py-3 text-[13px] text-ink">
+            <div><span class="text-ink-3">收款银行：</span><b>{{ bill.bank || '—' }}</b></div>
+            <div><span class="text-ink-3">银行行号：</span><span class="num">{{ bill.bankNo || '—' }}</span></div>
+            <div><span class="text-ink-3">收款账号：</span><span class="num font-semibold">{{ bill.acct || '—' }}</span></div>
+            <div><span class="text-ink-3">开户名：</span><b>{{ bill.holder || '—' }}</b></div>
           </div>
+        </div>
+        <div
+          v-if="(act === 'aprOk' || act === 'finOk') && isDiffAccountHolder(bill)"
+          class="flex items-start gap-2.5 rounded-[10px] border border-down/30 bg-down-soft px-4 py-3 text-[12.5px] leading-[1.7] text-down"
+        >
+          <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0" />
+          <span><b>异名收款账户：</b>{{ diffHolderWarningText(bill) }}</span>
         </div>
 
         <!-- 通过后/退回后的下一步 -->
@@ -526,7 +548,7 @@ const viewGroups = computed(() => [
               { k: '已付 / 待付', v: `${money(payProgressV.paid)} / ${money(payProgressV.unpaid)} 元` },
               { k: '月中批', v: `应付 ${money(bill.mid)} · 已付 ${money(payProgressV.midPaid)}`, wide: true },
               { k: '月末批', v: `应付 ${money(bill.end)} · 已付 ${money(payProgressV.endPaid)}`, wide: true },
-              { k: '收款账户', v: `${bill.bank || '—'} · ${bill.acct || '—'}`, wide: true },
+              ...billAccountItems,
             ],
           }]"
         />
@@ -535,11 +557,17 @@ const viewGroups = computed(() => [
           :sections="[{
             items: [
               { k: '金额', v: money(bill.amount) },
-              { k: '收款账户', v: bill.acct || '—', wide: true },
-              { k: '开户行', v: bill.bank || '—', wide: true },
+              ...billAccountItems,
             ],
           }]"
         />
+        <div
+          v-if="isDiffAccountHolder(bill)"
+          class="mt-3 flex items-start gap-2 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12px] leading-[1.6] text-down"
+        >
+          <AlertTriangle class="mt-[2px] h-[14px] w-[14px] shrink-0" />
+          <span><b>异名收款账户：</b>{{ diffHolderWarningText(bill) }}</span>
+        </div>
       </div>
 
       <div class="mt-4 flex items-start gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2">

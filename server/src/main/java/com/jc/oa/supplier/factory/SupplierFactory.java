@@ -88,18 +88,19 @@ public class SupplierFactory {
         return row;
     }
 
-    /** 首条账户关系行 upsert: existing 非 null 时原行覆写 (保 id/创建痕) */
+    /** 账户关系行 upsert: existing 非 null 时原行覆写 (保 id/创建痕) */
     public SupBankAccountEntity bankAccount(long supplierId, SupBankAccountEntity existing,
             SupplierProfileRequest.Account a) {
         SupBankAccountEntity row = existing == null ? new SupBankAccountEntity() : existing;
         if (existing == null) {
             row.setSupplierId(supplierId);
         }
-        row.setBankName(OaTexts.text(a.bank()));
-        row.setBranchNo(OaTexts.text(a.bankNo()));
-        row.setAccountNoEnc(OaTexts.text(a.acct()));
-        row.setAccountName(OaTexts.text(a.holder()));
+        row.setBankName(OaTexts.trim(a.bank()));
+        row.setBranchNo(OaTexts.trim(a.bankNo()));
+        row.setAccountNoEnc(OaTexts.trim(a.acct()));
+        row.setAccountName(OaTexts.trim(a.holder()));
         row.setIsDefault(Boolean.TRUE.equals(a.def()));
+        row.setRemark(OaTexts.blankToNull(a.remark()));
         return row;
     }
 

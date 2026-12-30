@@ -17,10 +17,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 
-import { createApp, nextTick, type App } from 'vue'
+import { createApp, h, nextTick, type App } from 'vue'
 import { createPinia } from 'pinia'
 import { get, post } from '@/api/http'
 import { vOaTip } from '@/components/oaTip'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
 import ContractLedgerTab from '@/views/personnelcontract/ContractLedgerTab.vue'
 import CandidateTab from '@/views/recruitment/CandidateTab.vue'
 import TalentpoolTab from '@/views/recruitment/TalentpoolTab.vue'
@@ -45,7 +47,16 @@ async function tick(): Promise<void> {
 function mountComp(comp: unknown, props: Record<string, unknown> = {}): Host {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(comp as never, props)
+  const HostShell = {
+    setup() {
+      const tb = provideTopbarActions()
+      return () => h('div', [
+        h(TopbarActionsBar, { actions: tb.actions.value }),
+        h(comp as never, props),
+      ])
+    },
+  }
+  const app = createApp(HostShell)
   app.use(createPinia())
   app.directive('oa-tip', vOaTip)
   app.mount(el)

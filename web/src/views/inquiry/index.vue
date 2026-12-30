@@ -12,6 +12,8 @@ import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
 import {
@@ -105,6 +107,7 @@ const {
   conflictCols,
   facetLoader,
   filterEpoch,
+  clearColFilters,
 } = useTableHeaderFilter(() => baseList.value, () => columns.value, {
   topFilterKey: () => keyword.value,
 })
@@ -117,6 +120,34 @@ watch(hidden, (hid) => {
     if (hid.has(k)) { delete next[k]; changed = true }
   }
   if (changed) colFilters.value = next
+})
+
+const hasFilterRail = useFilterRail(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜单号 / 客户 / 类型 / 单位 / 项目编号 / 备注…',
+  onUpdateSearch: (val: string) => { keyword.value = val; page.value = 1 },
+  cols: columns.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['status', 'customerName', 'stage', 'dataType'],
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: () => {
+    keyword.value = ''
+    clearColFilters()
+    page.value = 1
+  },
+}))
+
+useTopbarActions(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'inquiry-refresh', label: '刷新', icon: RefreshCw, onClick: () => void reload() },
+  ]
+  if (canEdit.value) {
+    items.push({ id: 'inquiry-new', label: '新建询报价', icon: Plus, primary: true, onClick: openNew })
+  }
+  return items
 })
 
 function actsOf(r: InquiryRow): OaRowAct[] {
@@ -181,7 +212,10 @@ function onRowClick(row: InquiryRow): void {
 <template>
   <div class="page-bounded">
     <div>
-      <PageHeader title="询报价记录">
+      <PageHeader
+        v-if="!hasFilterRail"
+        title="询报价记录"
+      >
         <button
           class="btn ghost"
           type="button"
@@ -212,6 +246,7 @@ function onRowClick(row: InquiryRow): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜单号 / 客户 / 类型 / 单位 / 项目编号 / 备注…"
       :cols="columns"

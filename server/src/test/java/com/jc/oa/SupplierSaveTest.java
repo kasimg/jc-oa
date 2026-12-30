@@ -74,9 +74,11 @@ public class SupplierSaveTest extends SupplierTestSupport {
         // A10: 清空 → 空串回读 (落库归一 "", 不是字符串 "null")
         Map<String, Object> body = profileBody("S-0913", "清空档丁");
         body.put("cat", "");
-        body.put("agreementNo", "");
         Map<String, Object> row = read(post("/api/supplier/save", body), "$.data", Map.class);
-        assertThat(row).containsEntry("cat", "").containsEntry("agreementNo", "");
+        assertThat(row).containsEntry("cat", "");
+        // ADR 0020: 主站直改不允许携带协议字段
+        body.put("agreementNo", "");
+        assertThat(code(post("/api/supplier/save", body))).isEqualTo("SUP-0037");
     }
 
     @Test

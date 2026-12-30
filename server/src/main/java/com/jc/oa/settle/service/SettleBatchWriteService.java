@@ -1,6 +1,5 @@
 package com.jc.oa.settle.service;
 
-import static com.jc.oa.common.base.OaConstants.EMPTY;
 import static com.jc.oa.common.base.OaTexts.text;
 import static com.jc.oa.common.base.OaTexts.trim;
 
@@ -63,9 +62,10 @@ public class SettleBatchWriteService {
         String[] nodeRole = SettleMapping.NODE_ROLE.get(anchor.getStatus());
         validator.checkOnChainState(nodeRole);
         validator.checkNodeIdentity(anchor);
+        String note = trim(req.note());
         return Integer.valueOf(SettleConstants.APPLY_STATUS_SUP).equals(anchor.getStatus())
-                ? supplierConfirm(rows, anchor, req.who())
-                : advance(rows, anchor, nodeRole, req.who());
+                ? supplierConfirm(rows, anchor, req.who(), note)
+                : advance(rows, anchor, nodeRole, req.who(), note);
     }
 
     /** /reject: 意见必填; 整批回已回退 ver+1, remark/reject_note 同份, 代表行一条驳回通知。
@@ -195,13 +195,13 @@ public class SettleBatchWriteService {
 
     /** 待供应商确认态: 锚行已确认幂等返回; 否则记本行留痕, 全批确认才整批进 3 并通知总经办 */
     private SettleApplyView supplierConfirm(List<SettleApplyEntity> rows, SettleApplyEntity anchor,
-            String whoParam) {
+            String whoParam, String note) {
         String operator = who.checked(whoParam, anchor.getSupplierId());
         if (validator.hasSupplierConfirmation(anchor.getId(), anchor.getVersion())) {
             return queryService.applyRowOf(anchor.getId());
         }
         stepMapper.insert(factory.step(anchor.getId(), anchor.getVersion(), SettleConstants.NODE_SUP, 2,
-                operator, EMPTY));
+                operator, note));
         List<Long> ids = rows.stream().map(SettleApplyEntity::getId).toList();
         long confirmed = validator.countSupplierConfirmed(ids, anchor.getVersion());
         if (confirmed == rows.size()) {
@@ -217,13 +217,13 @@ public class SettleBatchWriteService {
 
     /** 链上态整批推进 (1/3/4): 资格校验一次, 每行同节点留痕, status+1, 4→5 同落 settled_at */
     private SettleApplyView advance(List<SettleApplyEntity> rows, SettleApplyEntity anchor,
-            String[] nodeRole, String whoParam) {
+            String[] nodeRole, String whoParam, String note) {
         String operator = Integer.valueOf(SettleConstants.APPLY_STATUS_BIZ).equals(anchor.getStatus())
                 ? bizGate.approver(anchor.getProjectId())
                 : who.checked(whoParam, anchor.getSupplierId());
         int version = anchor.getVersion();
         for (SettleApplyEntity row : rows) {
-            stepMapper.insert(factory.step(row.getId(), version, nodeRole[0], 2, operator, EMPTY));
+            stepMapper.insert(factory.step(row.getId(), version, nodeRole[0], 2, operator, note));
         }
         int next = anchor.getStatus() + 1;
         LocalDateTime settledAt = next == SettleConstants.APPLY_STATUS_SETTLED ? OaTime.now() : null;
@@ -234,9 +234,9 @@ public class SettleBatchWriteService {
                 row.setSettledAt(settledAt);
             }
             pricingHistoryHook.recordApplyStatus(row, next,
-                    next == SettleConstants.APPLY_STATUS_SETTLED ? "SETTLE" : "APPROVE", "");
+                    next == SettleConstants.APPLY_STATUS_SETTLED ? "SETTLE" : "APPROVE", note);
         }
-        trailWriter.applyBatchStatus(rows, version, next, "PASS", "", OaTime.today());
+        trailWriter.applyBatchStatus(rows, version, next, "PASS", note, OaTime.today());
         notifier.advancedBatch(rows, next);
         if (next == SettleConstants.APPLY_STATUS_SETTLED) {
             recomputeProjects(rows, ProjectAccountingConstants.TRIGGER_SUPPLIER_SETTLED);

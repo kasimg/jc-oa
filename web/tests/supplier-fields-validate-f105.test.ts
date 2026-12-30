@@ -36,8 +36,7 @@ const BACKEND_SCALARS: [string, string][] = [
   ['foundedAt', '成立时间'], ['firstCoop', '首次合作时间'], ['lastRevenue', '上年度营收'],
   ['revShare', '近一年合作收入占比'], ['people', '人数'], ['usci', '统一社会信用代码'],
   ['licenseExp', '营业执照有效期'], ['special', '可开专票'], ['taxRate', '开票税点'],
-  ['agreement', '签署合作协议'], ['credit', '纳税信用级别'], ['agreementNo', '框架协议号'],
-  ['agreementSignedOn', '框架协议签署日期'],
+  ['agreement', '签署合作协议'], ['credit', '纳税信用级别'],
   ['legalIdNo', '法人证件号码'], ['legalIdExp', '法人证件有效期'], ['idType', '法人证件类型'], ['idNo', '法人证件号码'],
   ['idExp', '法人证件有效期'], ['creditExp', '信用报告到期日'],
 ]
@@ -54,7 +53,7 @@ const rowOf = (id: string): Supplier => SUPPLIERS.find((s) => s.id === id)!
 const c = (name: string, phone: string, role = '普通联系人'): SupplierContact =>
   ({ name, title: '', phone, email: '', wechat: '', role, main: role === '主对接人' })
 const acc = (patch: Partial<SupplierAccount> = {}): SupplierAccount[] =>
-  ([{ bank: '招商银行', bankNo: '308584000013', acct: '7559000000', holder: '某某公司', ...patch }])
+  ([{ bank: '招商银行', bankNo: '308584000013', acct: '7559000000', holder: '某某公司', def: true, ...patch }])
 /** 标量全合格的草稿 (省得每条校验用例被无关必填挡下)；taxRate 给五值内的 '6%'，不然乙2 的格式段会拦下所有用例 */
 function okScalars(s: Supplier, patch: Record<string, string> = {}): Record<string, string> {
   const base = scalarsOf(s)
@@ -77,7 +76,7 @@ describe('两枚新字段的元数据与只读页签归属', () => {
   })
 
   it('法人证件号码紧跟 idType，且两枚都排在 legalIdNo 之后 (与后端 SCALARS 同序)', () => {
-    // 键集与后端一致；顺序两仓各有一处差集 (mock 把 框架协议号 排在基础信息段，属既有显示序)
+    // 框架协议改由供应商单独维护，主站标量表单不能直接修改
     expect(FORM_ROWS.map((r) => r.k as string).slice().sort()).toEqual(BACKEND_SCALARS.map(([k]) => k).slice().sort())
     // 相邻四格必须挨着：改法人/负责人证件那一段时，变更单的行序与后端 diff 一致
     expect(FORM_ROWS.slice(FORM_ROWS.findIndex((r) => r.k === 'legalIdNo'), FORM_ROWS.findIndex((r) => r.k === 'legalIdNo') + 6)
@@ -124,7 +123,7 @@ describe('字段必填星号逐字照 SRC SUP_FORM（hint 已随 2026-11-02 提�
       expect(byKey[k].req, `${k} 该带星号`).toBe(true)
     }
     // 乙2: revShare 摘掉必填星 —— 空提交按 0 计 (Q15 定案)
-    for (const k of ['firstCoop', 'lastRevenue', 'revShare', 'credit', 'agreementNo', 'people']) expect(byKey[k].req, `${k} 不该标必填`).toBeFalsy()
+    for (const k of ['firstCoop', 'lastRevenue', 'revShare', 'credit', 'people']) expect(byKey[k].req, `${k} 不该标必填`).toBeFalsy()
   })
 
   it('fieldShown / formRowsOf：企业没有 idNo/idExp（并轨后有效期也只属个人），个人没有法人与营业执照三格', () => {
@@ -195,13 +194,17 @@ describe('校验五条文案逐字 (SRC checkSupplier / checkContacts / checkAcc
     }), true)).toBe('主对接人只能有一位，现在有 2 位')
   })
 
-  it('⑤ 收款账户四项都要填 (原来只看银行与账号两项)', () => {
-    for (const patch of [{ bank: '' }, { bankNo: '' }, { acct: '' }, { holder: '' }]) {
-      expect(draftError(s.id, draft(s, { accounts: acc(patch) }), true))
-        .toBe('收款账户的银行、行号、账号、开户名都要填')
-    }
+  it('⑤ 收款账户四项都要填（多账户逐行校验，至少 1 个）', () => {
+    expect(draftError(s.id, draft(s, { accounts: acc({ bank: '' }) }), true))
+      .toBe('账户 1 的收款银行必填')
+    expect(draftError(s.id, draft(s, { accounts: acc({ bankNo: '' }) }), true))
+      .toBe('账户 1 的银行行号必填')
+    expect(draftError(s.id, draft(s, { accounts: acc({ acct: '' }) }), true))
+      .toBe('账户 1 的收款人账号必填')
+    expect(draftError(s.id, draft(s, { accounts: acc({ holder: '' }) }), true))
+      .toBe('账户 1 的开户名必填')
     expect(draftError(s.id, draft(s, { accounts: [] }), true))
-      .toBe('收款账户的银行、行号、账号、开户名都要填')
+      .toBe('至少需要保留 1 个收款账户')
     // 商务直改那条路不查联系人与账户 (抽屉里不渲染它们；F104 同口径)
     expect(draftError(s.id, draft(s, { contacts: [], accounts: [] }), false)).toBe('')
   })
@@ -389,7 +392,7 @@ describe('collect-all (T2): 一次点亮全部错误, 行级键点名单行', ()
       contacts: [c('甲', '0755-88886666'), c('乙', '13900000002', '主对接人')],
       accounts: acc({ bankNo: '308', acct: 'abc' }),
     }), true)
-    expect(errs.map((e) => e.k)).toEqual(['capital', 'legalIdNo', 'contacts.0.phone', 'accounts.0.acct', 'accounts.0.bankNo'])
+    expect(errs.map((e) => e.k)).toEqual(['capital', 'legalIdNo', 'contacts.0.phone', 'accounts.0.bankNo', 'accounts.0.acct'])
     // 段级键: 联系人/账户的全行共同前提落段标题下, 不再是 k=''
     expect(draftErrs(s.id, draft(s, { contacts: [] }), true).map((e) => e.k)).toEqual(['contacts'])
     expect(draftErrs(s.id, draft(s, { accounts: [] }), true).map((e) => e.k)).toEqual(['accounts'])
@@ -456,6 +459,44 @@ describe('乙2 数字口径格式段 (整数 / 占比 / 税点)', () => {
       contacts: cur.contacts, accounts: cur.accounts,
     })
     expect(calls.at(-1)!.body.revShare).toBe('35')
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('hiddenColumns：门户隐藏 capital/lastRevenue/revShare 时 saveBody 整键省略且校验跳过（防误覆写为 0）', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_API_DOMAINS', 'sup')
+    const calls: Array<{ url: string, body: Record<string, unknown> }> = []
+    const maskedRow = { ...s } as Record<string, unknown>
+    delete maskedRow.capital
+    delete maskedRow.lastRevenue
+    delete maskedRow.revShare
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {} })
+      const data = String(url).endsWith('/api/suppliers')
+        ? { rows: [maskedRow], hiddenColumns: { suppliers: ['amount', 'capital', 'lastRevenue', 'revShare'] } }
+        : maskedRow
+      return { ok: true, json: async () => ({ code: 'OK', message: 'ok', data }) }
+    }))
+    const mod = await import('@/data/suppliers')
+    await mod.ensureSuppliersBoot()
+    calls.length = 0
+    const cur = mod.SUPPLIERS[0]!
+    // 即便旧草稿里带了空串/脏值，隐藏列也不拦截校验且提交体整键省略
+    expect(mod.draftErrs(cur.id, {
+      scalars: okScalars(cur, { capital: '', lastRevenue: '', revShare: '' }),
+      contacts: cur.contacts, accounts: cur.accounts,
+    }, true)).toEqual([])
+    await mod.submitChangeReq(cur.id, {
+      scalars: okScalars(cur, { capital: '', lastRevenue: '', revShare: '' }),
+      contacts: cur.contacts, accounts: cur.accounts,
+    })
+    const sent = calls.at(-1)!
+    expect(sent.url).toBe('/api/supplier/change-submit')
+    expect(sent.body).not.toHaveProperty('capital')
+    expect(sent.body).not.toHaveProperty('lastRevenue')
+    expect(sent.body).not.toHaveProperty('revShare')
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     vi.resetModules()

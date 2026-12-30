@@ -16,6 +16,9 @@ import MasterDeleteModal from '@/components/MasterDeleteModal.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   CUSTOMERS,
   compactInvoices,
@@ -130,6 +133,44 @@ const custCols: OaCol<Customer>[] = [
   },
 ]
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => baseList.value, () => custCols, {
+  topFilterKey: () => keyword.value,
+})
+
+const hasFilterRail = useFilterRail(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索客户名称 / 简称 / 代号 / 商务负责人…',
+  onUpdateSearch: (val: string) => { keyword.value = val; page.value = 1 },
+  cols: custCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['status', 'industry', 'name'],
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: () => {
+    keyword.value = ''
+    clearColFilters()
+    page.value = 1
+  },
+}))
+
+useTopbarActions(() => {
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['customer.edit'])) {
+    items.push({ id: 'customer-new', label: '新增客户', icon: Plus, primary: true, onClick: openNew })
+  }
+  return items
+})
+
 // —— 新增/编辑抽屉 ——
 const drawerOpen = ref(false)
 const editing = ref<Customer | null>(null)
@@ -172,8 +213,11 @@ useKeepAliveRefresh(() => void refreshCustomers())
 <template>
   <div class="page-bounded">
     <div>
-      <!-- 页面级动作 (ToolRow 退役): 标题行右侧钉最右 -->
-      <PageHeader title="客户管理">
+      <!-- 页面级动作 (ToolRow 退役): 独立挂载回退保留 PageHeader，主框架内收归顶栏 -->
+      <PageHeader
+        v-if="!hasFilterRail"
+        title="客户管理"
+      >
         <button
           v-if="auth.hasPoint(PT['customer.edit'])"
           class="btn primary"
@@ -189,16 +233,22 @@ useKeepAliveRefresh(() => void refreshCustomers())
       />
     </div>
 
-    <!-- 列表签: 单行极简顶栏 + 表头合并排序筛选 (ADR 0018) -->
+    <!-- 列表签: 左侧筛选栏 + 表头合并排序筛选双向同步 -->
     <ListPane
       v-model:search="keyword"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜索客户名称 / 简称 / 代号 / 商务负责人…"
       :cols="custCols"
-      :rows="baseList"
+      :rows="filteredRows"
+      :facet-loader="facetLoader"
+      :conflict-cols="conflictCols"
+      :filter-epoch="filterEpoch"
       :row-key="(c: Customer) => c.id"
       :row-click="goDetail"
       empty-text="暂无客户"

@@ -19,6 +19,7 @@ import {
   billUnpaid,
   canReversePayment,
   checkBillReverse,
+  isDiffAccountHolder,
   payRegisterPatch,
   reverseBillPayPatch,
 } from '@/biz/settle';
@@ -395,7 +396,10 @@ export interface ApScheduleRow {
   id: string
   payee: string
   bank: string
+  bankNo: string
   acct: string
+  holder: string
+  diffHolder: boolean
   projs: string
   amount: number
   mid: number
@@ -411,8 +415,12 @@ export function apScheduleRows(): ApScheduleRow[] {
     const projs = [...new Set(b.applies.map((id) => SETTLE_APPLIES.find((a) => a.id === id)?.proj ?? '').filter(Boolean).map((p) => projName(p)))]
     // 付款方式取申请上的那一个（applies[0].way）；没有申请时按拆批金额反推，而不是留空（SRC biz/finance.js:70-71）
     const firstWay = b.applies.map((id) => SETTLE_APPLIES.find((a) => a.id === id)).find(Boolean)?.way
+    const supName = b.supplierName || b.sup
+    const holder = b.holder || ''
     return {
-      id: b.id, payee: b.supplierName || b.sup, bank: b.bank, acct: b.acct,
+      id: b.id, payee: supName,
+      bank: b.bank || '', bankNo: b.bankNo || '', acct: b.acct || '',
+      holder, diffHolder: isDiffAccountHolder(b),
       projs: projs.length ? projs.join('，') : '—',
       amount: b.amount, mid: b.mid, end: b.end, payer: b.payer,
       payWay: firstWay || (b.mid > 0 && b.end > 0 ? '月中一半 / 月末一半' : b.mid > 0 ? '次月月中' : '次月月末'),

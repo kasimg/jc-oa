@@ -207,7 +207,7 @@ describe('基地考勤视图接线与红线约束 (V453 ticket 02)', () => {
     expect(MATRIX_VUE).toContain('useResetOnOpen')
     expect(MATRIX_VUE).toContain('props.canWrite && activeCtx.value != null && !activeCtx.value.row.locked')
     expect(MATRIX_VUE).toContain('onlyAnomaly')
-    expect(MONTHLY_VUE).toContain('<OaTable')
+    expect(MONTHLY_VUE).toContain('<ListPane')
     expect(MONTHLY_VUE).toContain('useFormDirty')
     expect(MONTHLY_VUE).toContain("key: 'confirmedByName'")
     expect(MONTHLY_VUE).toContain('基地考勤封账不自动结算调休折现')

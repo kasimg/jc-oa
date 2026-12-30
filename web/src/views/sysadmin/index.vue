@@ -8,9 +8,14 @@
 // 双轨 (契约 docs/api-contracts/auth.md §3): 数组源是 data/sysadmin 的 reactive 单例,
 // 视图不再持有本地副本; API 轨预取完成后原地回灌 → computed 自然重算, 读仍是同步的。
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { AlertTriangle, KeyRound, Plus, X } from 'lucide-vue-next'
+import {
+  AlertTriangle, AppWindow, BookOpen, Calculator, Clock, KeyRound, Mail, MapPin, Menu, Plus, Radio, ShieldCheck, Users, X,
+} from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
@@ -32,6 +37,7 @@ import SysPricingConfigTab from '@/components/SysPricingConfigTab.vue'
 import { syncSystemFromApi } from '@/data/system'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   baseLabel,
   deleteRole,
@@ -347,46 +353,116 @@ function openPerm(r: SysRole): void {
 function onPermSaved(): void {
   permRole.value = null
 }
+
+const {
+  colFilters: roleColFilters,
+  sort: roleSort,
+  filteredRows: filteredRoles,
+  conflictCols: roleConflictCols,
+  facetLoader: roleFacetLoader,
+  filterEpoch: roleFilterEpoch,
+  clearColFilters: clearRoleColFilters,
+} = useTableHeaderFilter(() => roles.value, () => roleCols, {
+  topFilterKey: () => roleKw.value,
+})
+
+function clearRoleFilters(): void {
+  roleKw.value = ''
+  clearRoleColFilters()
+}
+
+const visibleTabs = computed(() =>
+  TABS.filter((t) => t.key !== 'jobs' || auth.hasPoint(PT['sysadmin.job'])),
+)
+
+const TAB_RAIL_META: Record<TabKey, { shortLabel: string; icon: typeof Users }> = {
+  accounts: { shortLabel: '账号', icon: Users },
+  roles: { shortLabel: '角色', icon: ShieldCheck },
+  menus: { shortLabel: '菜单', icon: Menu },
+  dicts: { shortLabel: '字典', icon: BookOpen },
+  channels: { shortLabel: '渠道', icon: Radio },
+  msgtpls: { shortLabel: '消息', icon: Mail },
+  apps: { shortLabel: '应用', icon: AppWindow },
+  checkinsim: { shortLabel: '打卡', icon: MapPin },
+  jobs: { shortLabel: '任务', icon: Clock },
+  pricing: { shortLabel: '计价', icon: Calculator },
+}
+
+const hasSubTabsRail = useSubTabs(computed(() => visibleTabs.value.map((t) => ({
+  name: `sysadmin:${t.key}`,
+  title: t.label,
+  shortLabel: TAB_RAIL_META[t.key].shortLabel,
+  icon: TAB_RAIL_META[t.key].icon,
+  active: active.value === t.key,
+  onSelect: () => { active.value = t.key },
+}))))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  active.value === 'roles'
+    ? {
+        searchEnabled: true,
+        search: roleKw.value,
+        searchPlaceholder: '搜角色名称 / 标识…',
+        onUpdateSearch: (v) => { roleKw.value = v },
+        cols: roleCols,
+        colFilters: roleColFilters.value,
+        conflictCols: roleConflictCols.value,
+        facetLoader: roleFacetLoader,
+        priorityCols: ['status', 'preset', 'base', 'name'],
+        onUpdateColFilters: (next) => { roleColFilters.value = next },
+        onClearAll: clearRoleFilters,
+      }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (active.value === 'accounts' && auth.hasPoint(PT['user.manage'])) {
+    return [{
+      id: 'create-account',
+      label: '新建内部账号',
+      icon: Plus,
+      primary: true,
+      onClick: openCreate,
+    }]
+  }
+  if (active.value === 'roles' && auth.hasPoint(PT['role'])) {
+    return [{
+      id: 'create-role',
+      label: '新建角色',
+      icon: Plus,
+      primary: true,
+      onClick: openRoleCreate,
+    }]
+  }
+  if (active.value === 'dicts' && auth.hasPoint(PT['dict'])) {
+    return [{
+      id: 'create-dict',
+      label: '新建字典类型',
+      icon: Plus,
+      primary: true,
+      onClick: () => dictTab.value?.openTypeModal(),
+    }]
+  }
+  if (active.value === 'channels' && auth.hasPoint(PT['channel'])) {
+    return [{
+      id: 'create-channel',
+      label: '新增渠道',
+      icon: Plus,
+      primary: true,
+      onClick: () => channelTab.value?.openCreate(),
+    }]
+  }
+  return []
+}))
 </script>
 
 <template>
-  <PageHeader
-    class="mb-[18px]"
-    title="系统管理"
-  >
-    <!-- 页级四钮 (页面模板统一刀7: 原 ToolRow 动作槽整链迁页头默认槽): 互斥随签, 闸串逐字原样 -->
-    <button
-      v-if="active === 'accounts' && auth.hasPoint(PT['user.manage'])"
-      class="btn primary"
-      @click="openCreate"
-    >
-      <Plus class="h-[15px] w-[15px]" /> 新建内部账号
-    </button>
-    <button
-      v-else-if="active === 'roles' && auth.hasPoint(PT['role'])"
-      class="btn primary"
-      @click="openRoleCreate"
-    >
-      <Plus class="h-[15px] w-[15px]" /> 新建角色
-    </button>
-    <button
-      v-else-if="active === 'dicts' && auth.hasPoint(PT['dict'])"
-      class="btn primary"
-      @click="dictTab?.openTypeModal()"
-    >
-      <Plus class="h-[15px] w-[15px]" /> 新建字典类型
-    </button>
-    <button
-      v-else-if="active === 'channels' && auth.hasPoint(PT['channel'])"
-      class="btn primary"
-      @click="channelTab?.openCreate()"
-    >
-      <Plus class="h-[15px] w-[15px]" /> 新增渠道
-    </button>
-  </PageHeader>
+  <PageHeader title="系统管理" />
 
-  <PageTabs
-    :tabs="TABS"
+  <OptionalPageTabs
+    :enabled="!hasSubTabsRail"
+    wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
+    :tabs="visibleTabs"
     :active="active"
     @select="active = $event"
   >
@@ -410,19 +486,25 @@ function onPermSaved(): void {
       v-if="active === 'roles'"
       class="flex min-h-0 flex-col"
     >
-      <!-- 角色签: 极简顶栏 + 表头合并排序筛选 -->
+      <!-- 角色签: 筛选归位左侧筛选栏 + 表头合并排序筛选 -->
       <ListPane
         v-model:search="roleKw"
+        v-model:col-filters="roleColFilters"
+        v-model:sort="roleSort"
         v-model:page="rolePage"
         v-model:page-size="rolePageSize"
         header-filter
-        search-enabled
+        :search-enabled="!hasFilterRail"
+        :hide-top-bar="hasFilterRail"
         search-placeholder="搜角色名称 / 标识…"
         :cols="roleCols"
-        :rows="roles"
+        :rows="filteredRoles"
+        :facet-loader="roleFacetLoader"
+        :conflict-cols="roleConflictCols"
+        :filter-epoch="roleFilterEpoch"
         :row-key="(r: SysRole) => r.code"
         min-width="min-w-[940px]"
-        @reset="roleKw = ''"
+        @reset="clearRoleFilters"
         @act="onRoleAct"
       >
         <template #cell-name="{ row }">
@@ -477,7 +559,7 @@ function onPermSaved(): void {
     <SysJobTab v-else-if="active === 'jobs' && auth.hasPoint(PT['sysadmin.job'])" />
 
     <SysPricingConfigTab v-else-if="active === 'pricing'" />
-  </PageTabs>
+  </OptionalPageTabs>
 
   <SysAccountDrawer
     :open="drawerOpen"

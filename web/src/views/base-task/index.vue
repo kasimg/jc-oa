@@ -9,10 +9,12 @@
 // 写反馈全走 submitWithToast; 域读面四支端点各自拉取 (本页非台账页, 局部状态)。
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CalendarDays, Check, Plus, RefreshCw, Save, Users, X } from 'lucide-vue-next'
+import { CalendarDays, Check, FileSpreadsheet, LayoutDashboard, NotebookPen, Plus, RefreshCw, Save, Users, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useDetailHeader, useDetailRail, type DetailHeaderBadge } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ListPane from '@/components/ListPane.vue'
-import PageTabs from '@/components/PageTabs.vue'
 import Drawer from '@/components/Drawer.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import KvGrid from '@/components/KvGrid.vue'
@@ -29,7 +31,7 @@ import BaseSettlesPanel from './BaseSettlesPanel.vue'
 import { submitWithToast } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import {
-  BASE_TASK_STATES, closeBaseTask, fetchBaseTaskDetail, reassignBaseTaskLeader,
+  BASE_TASK_STATES, baseTaskStatusBadge, closeBaseTask, fetchBaseTaskDetail, reassignBaseTaskLeader,
   saveBaseTaskFloorQty,
   type BaseSettleLogRow, type BaseTaskDetail,
 } from '@/data/base'
@@ -42,13 +44,24 @@ const taskId = String(route.params.id ?? '')
 const busy = shallowRef(false)
 const failed = shallowRef(false)
 
+/** 按进入来源解析返回路径（白名单校验，防止开放跳转） */
+const backTo = computed(() => {
+  const from = String(route.query.from ?? '')
+  const projectCode = String(route.query.projectCode ?? '').trim()
+  const baseId = String(route.query.baseId ?? '').trim()
+  if (from === 'project' && projectCode) return `/project/${encodeURIComponent(projectCode)}`
+  if (from === 'base' && baseId) return `/bases/${encodeURIComponent(baseId)}`
+  return '/bases'
+})
+
 const TABS = [
   { key: 'overview', label: '概览' },
   { key: 'members', label: '成员' },
   { key: 'dailies', label: '日报' },
   { key: 'settles', label: '月度量结' },
 ] as const
-const tab = shallowRef<string>('overview')
+type BaseTaskTabKey = (typeof TABS)[number]['key']
+const tab = shallowRef<BaseTaskTabKey>('overview')
 
 const detail = shallowRef<BaseTaskDetail | null>(null)
 const loading = shallowRef(false)
@@ -68,7 +81,7 @@ async function reload(): Promise<void> {
 // 露面重拉 (KeepAlive 缓存页签; 四页签各自内部再拉, 概览随 reload)
 useKeepAliveRefresh(() => void reload())
 
-function switchTab(next: string): void {
+function switchTab(next: BaseTaskTabKey): void {
   if (tab.value === next) return
   tab.value = next
 }
@@ -192,13 +205,86 @@ const logCols: OaCol<BaseSettleLogRow>[] = [
   { key: 'operatorName', title: '点结人', width: 'w-[140px]', filterType: 'enum', filterValue: (l) => l.operatorName || '', tdClass: 'text-ink-2', text: (l) => l.operatorName || '—' },
   { key: 'rows', title: '结的内容 (人 × 当月超量值)', filterType: 'text', filterValue: logText, tdClass: 'max-w-[520px] break-all text-[12.5px] text-ink-2', text: logText },
 ]
+
+useDetailHeader(computed(() => {
+  const t = task.value
+  const badges: DetailHeaderBadge[] = t
+    ? [{ label: t.statusText, tone: baseTaskStatusBadge(t.status) }]
+    : []
+  return {
+    title: t?.title ?? '基地任务详情',
+    backTo: backTo.value,
+    badges,
+  }
+}))
+
+const hasDetailRail = useDetailRail(computed(() => ({
+  items: [
+    { name: 'base-task:overview', title: '概览', shortLabel: '概览', icon: LayoutDashboard },
+    { name: 'base-task:members', title: '成员', shortLabel: '成员', icon: Users },
+    { name: 'base-task:dailies', title: '日报', shortLabel: '日报', icon: NotebookPen },
+    { name: 'base-task:settles', title: '月度量结', shortLabel: '量结', icon: FileSpreadsheet },
+  ],
+  activeKey: tab.value,
+  onSelect: (k: string) => {
+    const matched = TABS.find((t) => t.key === k)
+    if (matched) switchTab(matched.key)
+  },
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (tab.value === 'dailies' && running.value) {
+    items.push({
+      id: 'base-task-fill-daily',
+      label: '填写日报',
+      icon: Plus,
+      primary: true,
+      onClick: () => dailiesRef.value?.fill(),
+    })
+  }
+  if (tab.value === 'members' && canMember.value && running.value) {
+    items.push({
+      id: 'base-task-bind-member',
+      label: '绑定成员',
+      icon: Plus,
+      primary: true,
+      onClick: () => membersRef.value?.bind(),
+    })
+  }
+  items.push({
+    id: 'base-task-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: loading.value,
+    loading: loading.value,
+    onClick: () => { void reload() },
+  })
+  if (canManage.value && running.value && task.value) {
+    items.push({
+      id: 'base-task-leader',
+      label: '换负责人',
+      icon: Users,
+      onClick: openLeader,
+    })
+    items.push({
+      id: 'base-task-close',
+      label: '完成任务 / 终止',
+      icon: CalendarDays,
+      primary: !(tab.value === 'dailies' || tab.value === 'members'),
+      onClick: () => { closeOpen.value = true },
+    })
+  }
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
     <PageHeader
+      v-if="!hasDetailRail"
       :title="task?.title ?? '基地任务详情'"
-      back="/bases"
+      :back="backTo"
     >
       <!-- 签级动作: 日报签「填写日报」/成员签「绑定成员」走面板把手 (照刀2c ProjDailyTab 先例) -->
       <template #tab-actions>
@@ -246,7 +332,9 @@ const logCols: OaCol<BaseSettleLogRow>[] = [
       :retry="reload"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasDetailRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -342,7 +430,7 @@ const logCols: OaCol<BaseSettleLogRow>[] = [
         :can-member="canMember"
         @changed="reload"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 完成/终止确认 (项目侧; 终态停填日报) -->
     <Drawer

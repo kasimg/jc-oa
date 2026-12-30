@@ -7,8 +7,11 @@ import { Download, Lock, RefreshCw, Save, Unlock, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import BaseAttendanceMonthlyScopeBar from './BaseAttendanceMonthlyScopeBar.vue'
+import BaseAttendanceMonthlyDetailDrawer from './BaseAttendanceMonthlyDetailDrawer.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -16,7 +19,6 @@ import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   CONFIRM_STATES, confirmBadge, countMinutesText, hasMonthlyException,
-  type AttendanceDailyRow,
 } from '@/data/attendance'
 import {
   confirmStatusLabel,
@@ -27,7 +29,7 @@ import {
   ADJUST_FIELD_DEFAULT, AttendanceGroupRecalcConfirmedError, minutesText,
 } from '@/data/attendanceMonthly'
 import {
-  countMinutesTip, dayMarkToneByMinutes, LATE_EARLY_COUNT_TIP,
+  countMinutesTip, LATE_EARLY_COUNT_TIP,
   LEAVE_MINUTES_TIP, leaveBreakdownText,
 } from '@/data/attendanceMonthlyView'
 import {
@@ -65,7 +67,12 @@ function toggleHasException(): void {
   filters.hasException = filters.hasException === 'true' ? '' : 'true'
 }
 
-watch(() => props.baseId, (baseId) => {
+watch(() => props.baseId, (baseId, oldBaseId) => {
+  if (oldBaseId !== undefined && baseId !== oldBaseId) {
+    filters.groupId = ''
+    sealOpen.value = false
+    recalcAckOpen.value = false
+  }
   if (baseId) void loadBaseAttGroups(baseId, { page: 1, size: 100 }).catch(() => {})
 }, { immediate: true })
 
@@ -420,28 +427,94 @@ async function reload(): Promise<void> {
   ])
 }
 
-const dailyCols: OaCol<AttendanceDailyRow>[] = [
-  { key: 'workDate', title: '日期', strong: true },
-  { key: 'groupName', title: '考勤组' },
-  { key: 'gridMark', title: '标识' },
-  { key: 'statusText', title: '日状态' },
-  { key: 'firstPunchAt', title: '上班卡' },
-  { key: 'lastPunchAt', title: '下班卡' },
-  { key: 'lateMinutes', title: '迟到分', num: true },
-  { key: 'earlyMinutes', title: '早退分', num: true },
-  { key: 'leaveMinutes', title: '请假分', num: true },
-  { key: 'overtimeMinutes', title: '加班分', num: true },
-]
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: [
+    { key: '', label: '全部' },
+    { key: 'true', label: '仅看异常' },
+  ],
+  activeScope: filters.hasException,
+  onSelectScope: (k) => { filters.hasException = k },
+  cols: monthlyFilter.visibleCols.value,
+  colFilters: monthlyFilter.colFilters.value,
+  conflictCols: monthlyFilter.conflictCols.value,
+  facetLoader: monthlyFilter.facetLoader,
+  onUpdateColFilters: (next) => { monthlyFilter.colFilters.value = next },
+  onClearAll: () => {
+    onReset()
+    monthlyFilter.resetAll()
+  },
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (props.canWrite) {
+    items.push({
+      id: 'bo-att-monthly-recalc',
+      label: '重算当前组',
+      icon: RefreshCw,
+      disabled: recalcGroupBusy.value || !hasSelectedGroupYm.value,
+      onClick: () => { void onRecalcGroup(false) },
+    })
+    if (!groupAllSealed.value) {
+      items.push({
+        id: 'bo-att-monthly-seal',
+        label: '整组封账',
+        icon: Lock,
+        primary: true,
+        disabled: !hasSelectedGroupYm.value || !BASE_MONTHLIES.rows.length,
+        onClick: () => { sealOpen.value = true },
+      })
+    } else {
+      items.push({
+        id: 'bo-att-monthly-unseal',
+        label: '整组解封',
+        icon: Unlock,
+        onClick: openUnseal,
+      })
+    }
+  }
+  items.push({
+    id: 'bo-att-monthly-export',
+    label: '导出 Excel',
+    icon: Download,
+    disabled: exportBusy.value || !filters.year || !filters.month,
+    onClick: () => { void onExport() },
+  })
+  items.push({
+    id: 'bo-att-monthly-reload',
+    label: '刷新',
+    icon: RefreshCw,
+    secondary: true,
+    disabled: monthlyFilter.loading.value,
+    onClick: () => { void reload() },
+  })
+  return items
+}))
 </script>
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col gap-3">
+    <BaseAttendanceMonthlyScopeBar
+      v-if="hasFilterRail"
+      :year="filters.year"
+      :month="filters.month"
+      :group-id="filters.groupId"
+      :year-opts="yearOpts"
+      :month-opts="attendanceMonthOpts"
+      :group-opts="groupOpts"
+      :fallback-year="today.slice(0, 4)"
+      :fallback-month="String(Number(today.slice(5, 7)))"
+      @update:year="filters.year = $event"
+      @update:month="filters.month = $event"
+      @update:group-id="filters.groupId = $event"
+    />
     <ListPane
       v-model:page="monthlyFilter.page.value"
       v-model:page-size="monthlyFilter.pageSize.value"
       v-model:col-filters="monthlyFilter.colFilters.value"
       v-model:sort="monthlyFilter.sort.value"
       header-filter
+      :hide-top-bar="hasFilterRail"
       :cols="monthlyFilter.visibleCols.value"
       :rows="BASE_MONTHLIES.rows"
       :total="BASE_MONTHLIES.total"
@@ -456,30 +529,23 @@ const dailyCols: OaCol<AttendanceDailyRow>[] = [
       @reset="onReset"
       @act="onRowAct"
     >
-      <template #top-left>
-        <div class="flex flex-wrap items-center gap-2">
-          <OaSelect
-            class="iw-s"
-            size="md"
-            :options="yearOpts"
-            :model-value="filters.year"
-            @update:model-value="(v: string) => { filters.year = v || today.slice(0, 4) }"
-          />
-          <OaSelect
-            class="iw-s"
-            size="md"
-            :options="attendanceMonthOpts"
-            :model-value="filters.month"
-            @update:model-value="(v: string) => { filters.month = v || String(Number(today.slice(5, 7))) }"
-          />
-          <OaSelect
-            class="iw-m"
-            size="md"
-            placeholder="全部基地考勤组"
-            :options="groupOpts"
-            :model-value="filters.groupId"
-            @update:model-value="(v: string) => { filters.groupId = v }"
-          />
+      <template
+        v-if="!hasFilterRail"
+        #top-left
+      >
+        <BaseAttendanceMonthlyScopeBar
+          :year="filters.year"
+          :month="filters.month"
+          :group-id="filters.groupId"
+          :year-opts="yearOpts"
+          :month-opts="attendanceMonthOpts"
+          :group-opts="groupOpts"
+          :fallback-year="today.slice(0, 4)"
+          :fallback-month="String(Number(today.slice(5, 7)))"
+          @update:year="filters.year = $event"
+          @update:month="filters.month = $event"
+          @update:group-id="filters.groupId = $event"
+        >
           <button
             type="button"
             class="btn sm"
@@ -488,10 +554,13 @@ const dailyCols: OaCol<AttendanceDailyRow>[] = [
           >
             仅看异常
           </button>
-        </div>
+        </BaseAttendanceMonthlyScopeBar>
       </template>
 
-      <template #top-right>
+      <template
+        v-if="!hasTopbarActions"
+        #top-right
+      >
         <div class="flex flex-wrap items-center gap-2">
           <button
             v-if="canWrite"
@@ -674,55 +743,11 @@ const dailyCols: OaCol<AttendanceDailyRow>[] = [
       </template>
     </Drawer>
 
-    <Drawer
+    <BaseAttendanceMonthlyDetailDrawer
       :open="detailOpen"
-      title="单人月报明细"
-      size="lg"
+      :busy="detailBusy"
+      :detail="detail"
       @close="detailOpen = false"
-    >
-      <div
-        v-if="detailBusy"
-        class="py-8 text-center text-[13px] text-ink-3"
-      >
-        加载明细中…
-      </div>
-      <div
-        v-else-if="detail"
-        class="space-y-4"
-      >
-        <div class="grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-surface-2/60 p-3 text-[13px] sm:grid-cols-4">
-          <div><span class="text-ink-3">姓名：</span><strong class="text-ink">{{ detail.monthly.employeeName }}</strong></div>
-          <div><span class="text-ink-3">确认人：</span>{{ detail.monthly.confirmedByName || '—' }}</div>
-          <div><span class="text-ink-3">确认时间：</span>{{ detail.monthly.confirmedAt || '—' }}</div>
-          <div><span class="text-ink-3">缺日结天数：</span>{{ detail.missingDays }}</div>
-        </div>
-        <OaTable
-          :cols="dailyCols"
-          :rows="detail.days"
-          :page="1"
-          :page-size="50"
-          :cap="false"
-          :pager="false"
-          :row-key="(d: AttendanceDailyRow) => d.id || d.workDate"
-          empty-text="本月暂无日结明细"
-        >
-          <template #cell-gridMark="{ row }">
-            <span
-              class="font-medium"
-              :class="dayMarkToneByMinutes(row.gridMark, row.lateMinutes, row.earlyMinutes)"
-            >{{ row.gridMark || '—' }}</span>
-          </template>
-        </OaTable>
-      </div>
-      <template #footer>
-        <button
-          type="button"
-          class="btn"
-          @click="detailOpen = false"
-        >
-          关闭
-        </button>
-      </template>
-    </Drawer>
+    />
   </section>
 </template>

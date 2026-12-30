@@ -6,11 +6,11 @@
 // 「打卡方式」两段台账吃 /card-points|/card-wifis + save/delete;
 // 「节假日」按年台账吃 /holidays?year= + save/delete。
 // 各页签拆在 Tab 子组件 (照 recruitment 先例), 壳只管页签与换水; 写反馈统一 submitWithToast。
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ShiftTab from './ShiftTab.vue'
 import GroupTab from './GroupTab.vue'
@@ -37,7 +37,7 @@ onMounted(() => {
 /** 页签面板重挂键: 露面刷新时翻一位, 活动签面板随 :key 重挂 → onMounted 现拉 (考勤月报 epoch 同款) */
 const panelEpoch = ref(0)
 
-/** 各签面板把手 (卡内钮行退役): 「新建X」钮住页头 #tab-actions, 直调面板开窗 (照 recruitment 池签先例) */
+/** 各签面板把手 (卡内钮行退役): 「新建X」钮住顶栏动作, 直调面板开窗 (照 recruitment 池签先例) */
 interface ShiftHandle { openCreate(): void }
 interface GroupHandle { openCreate(): void }
 interface ScheduleHandle { openCreatePlan(): void; canCreatePlan: boolean }
@@ -65,98 +65,78 @@ useKeepAliveRefresh(() => {
 function switchTab(next: TabKey): void {
   tab.value = next
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value === 'shift') {
+    return [{ id: 'create-shift', label: '新建班次', icon: Plus, primary: true, onClick: () => shiftTab.value?.openCreate() }]
+  }
+  if (tab.value === 'group') {
+    return [{ id: 'create-group', label: '新建考勤组', icon: Plus, primary: true, onClick: () => groupTab.value?.openCreate() }]
+  }
+  if (tab.value === 'schedule') {
+    return [{
+      id: 'create-plan',
+      label: '新建计划',
+      icon: Plus,
+      primary: true,
+      disabled: !scheduleTab.value?.canCreatePlan,
+      onClick: () => scheduleTab.value?.openCreatePlan(),
+    }]
+  }
+  if (tab.value === 'card') {
+    return [
+      { id: 'create-point', label: '新建地点', icon: Plus, primary: true, onClick: () => cardTab.value?.openPointCreate() },
+      { id: 'create-wifi', label: '新建 WiFi', icon: Plus, primary: true, onClick: () => cardTab.value?.openWifiCreate() },
+    ]
+  }
+  if (tab.value === 'holiday') {
+    return [{ id: 'create-holiday', label: '新建节假日', icon: Plus, primary: true, onClick: () => holidayTab.value?.openCreate() }]
+  }
+  return []
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: TABS.map((t) => ({ key: t.key, label: t.label })),
+  activeScope: tab.value,
+  onSelectScope: (key) => { switchTab(key as TabKey) },
+  searchEnabled: false,
+  cols: [],
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 attendance 退役): 标题 + 中心签 + 签级动作 -->
-    <PageHeader title="考勤">
-      <template #tab-actions>
-        <button
-          v-if="tab === 'shift'"
-          class="btn primary"
-          @click="shiftTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />新建班次
-        </button>
-        <button
-          v-else-if="tab === 'group'"
-          class="btn primary"
-          @click="groupTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />新建考勤组
-        </button>
-        <button
-          v-else-if="tab === 'schedule'"
-          class="btn primary"
-          :disabled="!scheduleTab?.canCreatePlan"
-          @click="scheduleTab?.openCreatePlan()"
-        >
-          <Plus class="h-4 w-4" />新建计划
-        </button>
-        <template v-else-if="tab === 'card'">
-          <button
-            class="btn primary"
-            @click="cardTab?.openPointCreate()"
-          >
-            <Plus class="h-4 w-4" />新建地点
-          </button>
-          <button
-            class="btn primary"
-            @click="cardTab?.openWifiCreate()"
-          >
-            <Plus class="h-4 w-4" />新建 WiFi
-          </button>
-        </template>
-        <button
-          v-else-if="tab === 'holiday'"
-          class="btn primary"
-          @click="holidayTab?.openCreate()"
-        >
-          <Plus class="h-4 w-4" />新建节假日
-        </button>
-      </template>
-    </PageHeader>
-
-    <CenterTabs center="attendance" />
+    <PageHeader title="考勤" />
 
     <DataLoadBanner
       tag="attendance"
       :retry="ensureAttendanceConfigBoot"
     />
 
-    <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); bounded 让视口帽收缩链穿透到各页签列表 (列表控件统一刀2) -->
-    <PageTabs
-      :tabs="TABS"
-      :active="tab"
-      bounded
-      @select="switchTab"
-    >
-      <ShiftTab
-        v-if="tab === 'shift'"
-        ref="shiftTab"
-        :key="`shift-${panelEpoch}`"
-      />
-      <GroupTab
-        v-else-if="tab === 'group'"
-        ref="groupTab"
-        :key="`group-${panelEpoch}`"
-      />
-      <ScheduleTab
-        v-else-if="tab === 'schedule'"
-        ref="scheduleTab"
-        :key="`schedule-${panelEpoch}`"
-      />
-      <CardTab
-        v-else-if="tab === 'card'"
-        ref="cardTab"
-        :key="`card-${panelEpoch}`"
-      />
-      <HolidayTab
-        v-else-if="tab === 'holiday'"
-        ref="holidayTab"
-        :key="`holiday-${panelEpoch}`"
-      />
-    </PageTabs>
+    <ShiftTab
+      v-if="tab === 'shift'"
+      ref="shiftTab"
+      :key="`shift-${panelEpoch}`"
+    />
+    <GroupTab
+      v-else-if="tab === 'group'"
+      ref="groupTab"
+      :key="`group-${panelEpoch}`"
+    />
+    <ScheduleTab
+      v-else-if="tab === 'schedule'"
+      ref="scheduleTab"
+      :key="`schedule-${panelEpoch}`"
+    />
+    <CardTab
+      v-else-if="tab === 'card'"
+      ref="cardTab"
+      :key="`card-${panelEpoch}`"
+    />
+    <HolidayTab
+      v-else-if="tab === 'holiday'"
+      ref="holidayTab"
+      :key="`holiday-${panelEpoch}`"
+    />
   </div>
 </template>

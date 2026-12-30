@@ -72,6 +72,7 @@ class DomainFacadeTest {
             // 数据域清欠期③ 包G (编号/档案/账号口径窗口):
             "ProjectNoQuery",  // 评审注释: 消费域 ar/settle 供应商编号 D-sup 口径窗口 ("S-"+4 位零填充单源; ar 发票进项 customer 列 + settle 许可/结算单编号与供应商显示列兜底)
             "SupplierGateQuery",  // 评审注释: 消费域 project/settle 供应商档案口径窗口 (启用码/状态中文/材料过期判定单源; 项目供应商闸 PRJ-0032/0034 与结算发起闸 STL-0021/0022)
+            "SupplierAgreementQuery",  // 结算域在锁定供应商主档后查询可成单协议，协议归属和可选条件由供应商域维护
             "SysPortalAccountQuery",  // 评审注释: 消费域 supplier 门户登录闸账号启用判定 (sys_user status=0 启用码单源, 与 SysPortalAccountWriteService 读写分窗)
             // 数据域清欠期④ 主 agent (消息/审批直登 + 人事账号窗口 + 合同记录窗口):
             "NotifyWriteService",  // 期④: 消息域统一发送口 (发送只此 public send, 业务域只构造 vars+scope; 消费域 approval/attendance/payroll/report/settle/supplier/task 九处)

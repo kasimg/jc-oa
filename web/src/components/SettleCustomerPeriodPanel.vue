@@ -3,6 +3,7 @@
 // (自然月/跨月/手动指定) 与连续月份预览; 保存以项目为界, 不改写已保存月份的实际期间。
 import { computed, shallowRef, watch } from 'vue'
 import OaSelect from '@/components/OaSelect.vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
 import {
   CYCLE_CUSTOM_DEFAULT_END,
   CYCLE_CUSTOM_DEFAULT_START,
@@ -20,6 +21,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'cycle-saved': [cycle: SettleCustomerCycle] }>()
 
+const expanded = shallowRef(false)
 const cycleType = shallowRef<SettleCycleType>('monthly')
 const cycleTypeModel = computed({
   get: () => cycleType.value,
@@ -40,6 +42,11 @@ const startDay = shallowRef<number | null>(null)
 const endDay = shallowRef<number | null>(null)
 const cycleBusy = shallowRef(false)
 const cycleErr = shallowRef('')
+
+watch(() => props.project, () => {
+  expanded.value = false
+  cycleErr.value = ''
+})
 
 watch(() => props.cycle, (c) => {
   const type = c?.type ?? 'monthly'
@@ -75,7 +82,10 @@ async function saveCycle(): Promise<void> {
     })
   }, '项目结算周期已保存')
   cycleBusy.value = false
-  if (ok && box.cycle) emit('cycle-saved', box.cycle)
+  if (ok && box.cycle) {
+    expanded.value = false
+    emit('cycle-saved', box.cycle)
+  }
 }
 
 function dayValue(e: Event): number | null {
@@ -87,10 +97,39 @@ function dayValue(e: Event): number | null {
 </script>
 
 <template>
-  <div class="space-y-2 rounded border border-line px-3 py-2.5">
-    <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
-      <span class="font-semibold text-ink">项目结算周期</span>
+  <SettleModalCard
+    v-model:expanded="expanded"
+    tone="plain"
+    collapsible
+    hide-toggle-label
+    :force-body="!!cycleErr"
+    header-class="flex-wrap gap-y-1.5"
+    body-class="px-3.5 py-2.5"
+  >
+    <template #header>
+      <span class="font-semibold text-ink">客户结算周期</span>
       <span class="badge">{{ cycle?.label || '自然月结' }}</span>
+      <div
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-ink-3"
+        aria-label="连续月份预览"
+      >
+        <span>连续月份预览</span>
+        <span
+          v-for="r in previewRows"
+          :key="r.month"
+          class="badge"
+        >{{ r.month }}：{{ previewTextOf(r) }}</span>
+      </div>
+      <button
+        type="button"
+        class="btn xs ml-auto shrink-0 print:hidden"
+        @click.stop="expanded = !expanded"
+      >
+        {{ expanded ? '收起' : '修改周期' }}
+      </button>
+    </template>
+
+    <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
       <OaSelect
         v-model="cycleTypeModel"
         class="iw-s"
@@ -122,7 +161,7 @@ function dayValue(e: Event): number | null {
       </template>
       <button
         type="button"
-        class="btn xs"
+        class="btn primary xs"
         :disabled="cycleBusy"
         @click="saveCycle"
       >
@@ -133,17 +172,5 @@ function dayValue(e: Event): number | null {
         class="text-[12px] font-semibold text-down"
       >{{ cycleErr }}</span>
     </div>
-
-    <div
-      class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2"
-      aria-label="连续月份预览"
-    >
-      <span class="font-semibold text-ink-2">连续月份预览</span>
-      <span
-        v-for="r in previewRows"
-        :key="r.month"
-        class="badge"
-      >{{ r.month }}：{{ previewTextOf(r) }}</span>
-    </div>
-  </div>
+  </SettleModalCard>
 </template>

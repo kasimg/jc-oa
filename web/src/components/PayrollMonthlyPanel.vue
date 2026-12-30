@@ -16,6 +16,7 @@ import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -330,6 +331,19 @@ function clearFilter(): void {
   resetAll()
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: filters.keyword,
+  searchPlaceholder: '搜索员工姓名…',
+  onUpdateSearch: (v) => { filters.keyword = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
+
 function onMonthlyAct(row: MonthlyRow, key: string): void {
   if (key === 'detail') openDetail(row.id)
 }
@@ -411,12 +425,41 @@ function onMonthlyAct(row: MonthlyRow, key: string): void {
       </template>
     </Banner>
 
+    <div
+      v-if="hasFilterRail"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <OaSelect
+        :model-value="filters.groupId"
+        class="iw-m"
+        size="md"
+        placeholder="全部考勤组"
+        :options="groupSelectOpts"
+        @update:model-value="onGroupChange"
+      />
+      <OaSelect
+        :model-value="filters.year"
+        class="iw-s"
+        size="md"
+        :options="yearSelectOpts"
+        @update:model-value="onYearChange"
+      />
+      <OaSelect
+        :model-value="filters.month"
+        class="iw-s"
+        size="md"
+        :options="monthSelectOpts"
+        @update:model-value="onMonthChange"
+      />
+    </div>
+
     <ListPane
       v-model:search="filters.keyword"
       v-model:col-filters="colFilters"
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
       search-enabled
       search-placeholder="搜索员工姓名…"

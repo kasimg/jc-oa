@@ -10,7 +10,6 @@ import { Archive, ChevronDown, ChevronRight, Network } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import ActionMenu from '@/components/ActionMenu.vue'
@@ -354,8 +353,6 @@ const deptSections = computed<KvSectionData[]>(() => {
         </template>
       </ActionMenu>
     </PageHeader>
-
-    <CenterTabs center="org" />
 
     <DataLoadBanner
       tag="org"

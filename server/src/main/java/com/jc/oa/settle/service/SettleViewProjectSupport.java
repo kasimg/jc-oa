@@ -91,8 +91,9 @@ class SettleViewProjectSupport {
                 .toList();
         return new SettleBillView(v.id(), v.sup(), v.supplierName(), v.payer(), v.month(), v.payMonth(),
                 v.amount(), billState(v.state()), v.ver(), v.rejectNote(), v.supplement(), v.mid(), v.end(),
-                v.bank(), v.acct(), v.applies(), v.genAt(), EMPTY, EMPTY, v.batchNote(), EMPTY, List.of(),
-                EMPTY, EMPTY, v.agreementNo(), v.periods(), v.stampFiles(), v.invFiles(), logs, SettleMapping.moneyOut(BigDecimal.ZERO),
+                v.accountId(), v.bank(), v.bankNo(), v.acct(), v.holder(), v.applies(), v.genAt(), EMPTY, EMPTY, v.batchNote(), EMPTY, List.of(),
+                EMPTY, EMPTY, v.agreementNo(), v.agreementSignedOn(), v.agreementDateSource(),
+                v.periods(), v.stampFiles(), v.invFiles(), logs, SettleMapping.moneyOut(BigDecimal.ZERO),
                 v.paidAmount(), v.unpaidAmount(), pays, new ArrayList<>(), v.projectIds());
     }
 

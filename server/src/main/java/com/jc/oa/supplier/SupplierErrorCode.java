@@ -101,7 +101,26 @@ public enum SupplierErrorCode implements ErrorCode {
     DISABLE_REFERENCED("SUP-0031", "供应商存在未完结结算，不能停用：{}"),
 
     /** SUP-0032 供应商收款账户已被未付清在用结算单绑定, 禁止修改或删除 ({} = 结算单号) */
-    BANK_ACCOUNT_BOUND("SUP-0032", "该收款账户已被未付清结算单绑定，不能修改或删除：{}");
+    BANK_ACCOUNT_BOUND("SUP-0032", "该收款账户已被未付清结算单绑定，不能修改或删除：{}"),
+
+    /** SUP-0033 至少保留 1 个收款账户 */
+    ACCOUNT_MIN_ONE("SUP-0033", "至少需要保留 1 个收款账户"),
+
+    /** SUP-0034 收款账户数量超限 ({} = 上限) */
+    ACCOUNT_MAX_LIMIT("SUP-0034", "每家供应商最多维护 {} 个收款账户"),
+
+    /** SUP-0035 同供应商内收款账号重复 */
+    ACCOUNT_DUP_NO("SUP-0035", "收款人账号 {} 在本供应商下已存在，请勿重复添加"),
+
+    /** SUP-0036 默认账户数量不等于 1 */
+    ACCOUNT_DEFAULT_INVALID("SUP-0036", "请有且仅指定 1 个默认收款账户"),
+
+    AGREEMENT_PORTAL_ONLY("SUP-0037", "框架协议请由供应商在门户提交变更申请"),
+    AGREEMENT_MAX_LIMIT("SUP-0038", "每家供应商最多维护 {} 份框架协议"),
+    AGREEMENT_FIELDS_INVALID("SUP-0039", "框架协议号和签署日期须齐全，编号最长 64 字，备注最长 200 字"),
+    AGREEMENT_DEFAULT_INVALID("SUP-0040", "只能将一份资料齐全的框架协议设为默认"),
+    AGREEMENT_BOUND("SUP-0041", "该框架协议已被未付清结算单引用，不能修改编号、签署日期或移除：{}"),
+    AGREEMENT_CONFLICT("SUP-0042", "框架协议档案已变化，请驳回工单并由供应商重新提交");
 
     private final String code;
     private final String message;

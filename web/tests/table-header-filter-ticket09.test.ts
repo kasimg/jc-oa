@@ -233,13 +233,13 @@ describe('Ticket 09 · 需求管理表头合并排序筛选与分面联动', () 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await tick()
 
-    // 切子签「指派给我的」自动重置条件
+    // 切子签「指派给我的」同表列表视角保留有效列筛选（仅复位页码）
     await checkAndConfirm(host.el, 'category', '数据导出')
     expect(host.el.textContent).toContain('分类：数据导出')
     ;[...host.el.querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => b.textContent?.trim() === '指派给我的')!.click()
     await tick()
-    expect(host.el.textContent).not.toContain('分类：数据导出')
+    expect(host.el.textContent).toContain('分类：数据导出')
   })
 })
 

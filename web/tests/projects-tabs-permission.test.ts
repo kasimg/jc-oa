@@ -10,11 +10,15 @@ vi.mock('@/api/http', () => ({
   post: vi.fn(),
 }))
 
-import { createApp, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick } from 'vue'
 import type { App } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
 import ProjectsPage from '@/views/projects/index.vue'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
+import FilterRail from '@/components/FilterRail.vue'
+import { provideFilterRail } from '@/components/filterRailBridge'
 import { get } from '@/api/http'
 import { PT } from '@/permPoints'
 import { BOOT_ERRORS } from '@/data/helpers'
@@ -58,7 +62,18 @@ async function mountProjects(can: string[]): Promise<Host> {
   await router.isReady()
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(ProjectsPage as never)
+  const HostWrapper = defineComponent({
+    setup() {
+      const ctx = provideTopbarActions()
+      const filterCtx = provideFilterRail()
+      return () => h('div', [
+        filterCtx.config.value ? h(FilterRail, { config: filterCtx.config.value }) : null,
+        ctx.actions.value.length ? h(TopbarActionsBar, { actions: ctx.actions.value }) : null,
+        h(ProjectsPage),
+      ])
+    },
+  })
+  const app = createApp(HostWrapper)
   app.use(createPinia())
   app.use(router)
   app.mount(el)
@@ -83,11 +98,9 @@ function respond(map: Record<string, { code?: string, message?: string, rows?: R
   })
 }
 
-/** 本页 5 签的签行按钮 (Tabs 分段控件: 第一组是 CenterTabs 中心子页签, 第二组才是本页 5 签) */
-const tabLabels = (el: HTMLElement): string[] => {
-  const own = [...el.querySelectorAll<HTMLElement>('.inline-flex.bg-panel-2')][1]
-  return own ? [...own.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '') : []
-}
+/** 本页 5 个数据视角按钮 (已迁入左侧 182px FilterRail) */
+const tabLabels = (el: HTMLElement): string[] =>
+  [...el.querySelectorAll<HTMLButtonElement>('[data-test="filter-rail-scope"]')].map((b) => b.textContent?.trim() ?? '')
 
 const urls = (): string[] => getMock.mock.calls.map((c) => String(c[0]))
 

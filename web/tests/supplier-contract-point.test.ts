@@ -25,14 +25,14 @@ function hasPointWith(can: string[] | undefined, point: string): boolean {
 describe('/suppliers 列表 (views/suppliers/index.vue)', () => {
   const view = src('views/suppliers/index.vue')
   it('页头「邀请供应商入驻」+ 行内「重发口令」+ 行内「停用/启用」= supplier.edit (invite/resend-invite/toggle)', () => {
-    expect(view.match(/auth\.hasPoint\(PT\['supplier\.edit'\]\)/g)?.length).toBe(3)
+    expect(view.match(/auth\.hasPoint\(PT\['supplier\.edit'\]\)/g)?.length).toBe(4) // 顶栏+回退槽邀请 + 行内重发/停启
   })
 })
 
 describe('/supplier 详情 (views/supplier/index.vue, admin/supplier 双形态)', () => {
   const view = src('views/supplier/index.vue')
   it('admin 形态: 重发门户口令 + 停用/启用 = supplier.edit (resend-invite/toggle)', () => {
-    expect(view.match(/auth\?\.hasPoint\(PT\['supplier\.edit'\]\)/g)?.length).toBe(2)
+    expect(view.match(/auth\?\.hasPoint\(PT\['supplier\.edit'\]\)/g)?.length).toBe(4) // 顶栏+回退槽各 2
   })
   it('双形态: supplier 形态 auth 恒 undefined 不触 pinia (门户 main.ts 未装), 注释钉明', () => {
     expect(view).toContain('const auth = isSupplier ? undefined : useAuthStore()')
@@ -58,8 +58,8 @@ describe('/customers 补漏核对 (既有闸在位回归钉)', () => {
   it('列表新增=customer.edit 已接; /customer 详情编辑/停启 + 合同卡两处已接 (customer.edit/contract.edit)', () => {
     expect(src('views/customers/index.vue')).toContain("auth.hasPoint(PT['customer.edit'])")
     const detail = src('views/customer/index.vue')
-    expect(detail.match(/auth\.hasPoint\(PT\['customer\.edit'\]\)/g)?.length).toBe(2)
-    expect(detail.match(/auth\.hasPoint\(PT\['contract\.edit'\]\)/g)?.length).toBe(2)
+    expect(detail.match(/auth\.hasPoint\(PT\['customer\.edit'\]\)/g)?.length).toBe(3) // 顶栏+回退槽
+    expect(detail.match(/auth\.hasPoint\(PT\['contract\.edit'\]\)/g)?.length).toBe(3) // 顶栏+回退槽+行内
   })
 })
 

@@ -6,16 +6,23 @@ import { Paperclip } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import WorkReportDetailDrawer from '@/components/WorkReportDetailDrawer.vue'
-import { useListFilters } from '@/composables/useListFilters'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { MY_REPORTS, RECEIVED_REPORTS, type WorkReportRow } from '@/data/report'
 
 const props = defineProps<{ mode: 'mine' | 'received' }>()
 
 const rows = computed(() => (props.mode === 'received' ? RECEIVED_REPORTS : MY_REPORTS))
-const { keyword: listKeyword, filtered: listFiltered, reset: resetListFilters } = useListFilters(
-  () => rows.value,
-  { keywordKeys: ['reporterName', 'today', 'plan'] },
-)
+const listKeyword = shallowRef('')
+const keywordFiltered = computed(() => {
+  const q = listKeyword.value.trim().toLowerCase()
+  if (!q) return rows.value
+  return rows.value.filter((r) =>
+    r.reporterName.toLowerCase().includes(q)
+    || r.today.toLowerCase().includes(q)
+    || r.plan.toLowerCase().includes(q),
+  )
+})
 const detail = ref<WorkReportRow | null>(null)
 const detailOpen = ref(false)
 
@@ -40,6 +47,36 @@ const listCols = computed<OaCol<WorkReportRow>[]>(() => [
   { key: 'acts', title: '操作', type: 'actions', width: 'w-[80px]', acts: listActs },
 ])
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => keywordFiltered.value, () => listCols.value, {
+  topFilterKey: () => [props.mode, listKeyword.value],
+})
+
+function resetListFilters(): void {
+  listKeyword.value = ''
+  clearColFilters()
+}
+
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: listKeyword.value,
+  searchPlaceholder: '提交人 / 今日工作 / 明日计划',
+  onUpdateSearch: (v: string) => { listKeyword.value = v; page.value = 1 },
+  cols: listCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: resetListFilters,
+})))
+
 function defaultCompare(a: WorkReportRow, b: WorkReportRow): number {
   return b.periodDate.localeCompare(a.periodDate) || b.id.localeCompare(a.id)
 }
@@ -55,11 +92,17 @@ function onListAct(row: WorkReportRow, key: string): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       v-model:search="listKeyword"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="提交人 / 今日工作 / 明日计划"
       :cols="listCols"
-      :rows="listFiltered"
+      :rows="filteredRows"
+      :conflict-cols="conflictCols"
+      :facet-loader="facetLoader"
+      :filter-epoch="filterEpoch"
       :default-compare="defaultCompare"
       :row-key="(r: WorkReportRow) => r.id"
       :row-click="openDetail"

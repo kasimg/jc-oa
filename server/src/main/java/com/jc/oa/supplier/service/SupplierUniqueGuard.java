@@ -46,7 +46,11 @@ public final class SupplierUniqueGuard {
             case SupplierConstants.UK_SUPPLIER_NAME -> SupplierErrorCode.NAME_EXISTS.of();
             case SupplierConstants.UK_SUPPLIER_CREDIT_CODE -> SupplierErrorCode.CREDIT_CODE_EXISTS.of();
             case SupplierConstants.UK_CONTACT_PHONE -> SupplierErrorCode.PHONE_EXISTS.of();
-            case SupplierConstants.UK_AGREEMENT_NO -> SupplierErrorCode.AGREEMENT_NO_EXISTS.of();
+            case SupplierConstants.UK_AGREEMENT_NO, SupplierConstants.UK_FRAMEWORK_AGREEMENT_NO ->
+                SupplierErrorCode.AGREEMENT_NO_EXISTS.of();
+            case SupplierConstants.UK_BANK_ACCOUNT_NO -> SupplierErrorCode.ACCOUNT_DUP_NO.of("");
+            case SupplierConstants.UK_BANK_ACCOUNT_DEFAULT -> SupplierErrorCode.ACCOUNT_DEFAULT_INVALID.of();
+            case SupplierConstants.UK_FRAMEWORK_AGREEMENT_DEFAULT -> SupplierErrorCode.AGREEMENT_DEFAULT_INVALID.of();
             default -> null;
         };
     }

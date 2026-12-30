@@ -4,7 +4,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { AlertTriangle, CircleCheck } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import SettleUrgeModal from '@/components/SettleUrgeModal.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
@@ -184,11 +185,47 @@ function resetLogFilters(): void {
   logKeyword.value = ''
   clearLogColFilters()
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => (
+  active.value === 'undone'
+    ? {
+      scopes: SUB_TABS.map((t) => ({ key: t.key, label: t.label })),
+      activeScope: active.value,
+      onSelectScope: (k) => { active.value = k as SubKey },
+      searchEnabled: true,
+      search: uKeyword.value,
+      searchPlaceholder: '搜索项目经理 / 申请 / 供应商…',
+      onUpdateSearch: (v) => { uKeyword.value = v },
+      cols: urgeCols,
+      colFilters: uColFilters.value,
+      conflictCols: uConflictCols.value,
+      facetLoader: uFacetLoader,
+      onUpdateColFilters: (next) => { uColFilters.value = next },
+      onClearAll: resetUFilters,
+    }
+    : {
+      scopes: SUB_TABS.map((t) => ({ key: t.key, label: t.label })),
+      activeScope: active.value,
+      onSelectScope: (k) => { active.value = k as SubKey },
+      searchEnabled: true,
+      search: logKeyword.value,
+      searchPlaceholder: '搜索月份 / 项目经理 / 操作人…',
+      onUpdateSearch: (v) => { logKeyword.value = v },
+      cols: logCols,
+      colFilters: logColFilters.value,
+      conflictCols: logConflictCols.value,
+      facetLoader: logFacetLoader,
+      priorityCols: ['month', 'pm', 'by'],
+      onUpdateColFilters: (next) => { logColFilters.value = next },
+      onClearAll: resetLogFilters,
+    }
+)))
 </script>
 
 <template>
-  <!-- 页内二级签 flush: 页面总高地板归父页一级签 (催办), 本层再要一份会把表尾分页条顶出视口帽 -->
-  <PageTabs
+  <OptionalPageTabs
+    :enabled="!hasFilterRail"
+    wrapper-class="flex min-h-0 flex-1 flex-col gap-3"
     :tabs="SUB_TABS"
     :active="active"
     flush
@@ -196,20 +233,26 @@ function resetLogFilters(): void {
   >
     <template v-if="active === 'undone'">
       <div
-        class="flex items-start gap-2.5 rounded-[10px] px-4 py-3 text-[13px] leading-[1.7]"
+        class="flex flex-wrap items-center gap-2.5 rounded-[10px] px-4 py-3 text-[13px] leading-[1.7]"
         :class="uRows.length ? 'border border-warn/30 bg-warn-soft text-warn' : 'bg-info-soft text-ink-2'"
       >
         <AlertTriangle
           v-if="uRows.length"
-          class="mt-[4px] h-[16px] w-[16px] shrink-0"
+          class="h-[16px] w-[16px] shrink-0"
         />
         <CircleCheck
           v-else
-          class="mt-[4px] h-[16px] w-[16px] shrink-0"
+          class="h-[16px] w-[16px] shrink-0"
         />
-        <span>{{ urgeMonth }} 期望完成日为每月 <b>{{ settleParams().dueDay }} 号</b>。<template
+        <span class="min-w-0 flex-1">{{ urgeMonth }} 期望完成日为每月 <b>{{ settleParams().dueDay }} 号</b>。<template
           v-if="uRows.length"
         ><b>{{ uRows.length }} 位</b>项目经理尚有未完成的结算申请。</template><template v-else>全部项目经理的结算申请均已完成。</template></span>
+        <OaSelect
+          v-model="urgeMonth"
+          class="iw-s shrink-0"
+          size="md"
+          :options="urgeMonthOpts"
+        />
       </div>
       <ListPane
         v-model:search="uKeyword"
@@ -218,7 +261,8 @@ function resetLogFilters(): void {
         v-model:page="uPage"
         v-model:page-size="uPageSize"
         header-filter
-        search-enabled
+        :search-enabled="!hasFilterRail"
+        :hide-top-bar="hasFilterRail"
         search-placeholder="搜索项目经理 / 申请 / 供应商…"
         :cols="urgeCols"
         :rows="uFilteredRows"
@@ -230,16 +274,13 @@ function resetLogFilters(): void {
         @act="onUrgeAct"
         @reset="resetUFilters"
       >
-        <template #top-left>
+        <template
+          v-if="!hasFilterRail"
+          #top-left
+        >
           <span class="shrink-0 text-[13.5px] font-bold text-ink">
             未完成情况（按项目经理）
           </span>
-          <OaSelect
-            v-model="urgeMonth"
-            class="iw-s shrink-0"
-            size="md"
-            :options="urgeMonthOpts"
-          />
         </template>
         <template #cell-apps="{ row }">
           <div
@@ -271,7 +312,8 @@ function resetLogFilters(): void {
       v-model:page="logPage"
       v-model:page-size="logPageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索月份 / 项目经理 / 操作人…"
       :cols="logCols"
       :rows="logFilteredRows"
@@ -282,13 +324,16 @@ function resetLogFilters(): void {
       empty-text="暂无催促记录"
       @reset="resetLogFilters"
     >
-      <template #top-left>
+      <template
+        v-if="!hasFilterRail"
+        #top-left
+      >
         <span class="shrink-0 text-[13.5px] font-bold text-ink">
           催促记录
         </span>
       </template>
     </ListPane>
-  </PageTabs>
+  </OptionalPageTabs>
 
   <!-- ⑤ 催促记录行 → 「催促 {PM}」弹窗（说明 + 服务端组装的站内信预览，diff-R13 §6 44） -->
   <SettleUrgeModal

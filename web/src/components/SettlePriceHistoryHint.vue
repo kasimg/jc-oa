@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 客户结算单价旁的调价提示 (ticket 10): 曾调价标记点击打开调价历史面板, 不逐行弹窗;
 // 展示原报价/当前承接单价/实际客户结算单价与各次调整前后价、经办人、时间、原因; 缺失旧价显「未知」.
-import { computed, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import Drawer from '@/components/Drawer.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { SETTLE_CUSTOMER_APPROVAL_Z } from '@/biz/settleCustomer'
@@ -13,7 +13,20 @@ const props = defineProps<{
   changes: PricingHistoryRow[]
   settlePrice: string
 }>()
+const emit = defineEmits<{ openChange: [open: boolean] }>()
 const open = shallowRef(false)
+function onKeydown(e: KeyboardEvent): void {
+  if (!open.value || e.key !== 'Escape') return
+  if (document.querySelector('[role="alertdialog"]')) return
+  e.stopPropagation()
+  open.value = false
+}
+watch(open, (v) => emit('openChange', v))
+onMounted(() => { window.addEventListener('keydown', onKeydown) })
+onBeforeUnmount(() => {
+  if (open.value) emit('openChange', false)
+  window.removeEventListener('keydown', onKeydown)
+})
 // 只读历史面板无表单模型, 接统一判脏协议 (恒为未改, 点遮罩直接关)
 const { isDirty } = useFormDirty(() => ({}), open)
 const ordered = computed(() => {
@@ -57,7 +70,7 @@ const records = computed(() => ordered.value.map((row, i) => ({
   <template v-if="changes.length">
     <button
       type="button"
-      class="badge warn shrink-0 cursor-pointer border-0"
+      class="badge warn shrink-0 cursor-pointer whitespace-nowrap border-0"
       aria-label="查看调价历史"
       @click="open = true"
     >

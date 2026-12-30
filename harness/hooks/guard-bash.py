@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse Bash 闸（引擎适配单源，Claude/Qoder/Codex 接线）：拦截绕过 harness 的命令。
+"""PreToolUse Bash 闸（Claude 引擎接线）：拦截绕过 harness 的命令。
 
 命中 -> exit 2（引擎拦下命令，stderr 作为反馈交给模型）；未命中 -> exit 0。
 fail-closed（2026-11-09 拍板）：判不了就不放——输入不是 JSON、命令切不开、守卫自身异常一律 exit 2；
@@ -31,7 +31,7 @@ _OPERATORS = ("&&", "||", ";", "|", "&")  # 长的在前
 _WORD_START = " \t;&|("
 FAIL_CLOSED_HINT = (
     "守卫 fail-closed：判不了就不放。命令写法问题 → 改写成能解析的形式（长文本走 heredoc 或文件）；"
-    "守卫自身故障 → 修 harness/hooks/guard-bash.py，或临时在 .claude/settings.json / .qoder/settings.json / .codex/hooks.json 摘该钩子后重启会话"
+    "守卫自身故障 → 修 harness/hooks/guard-bash.py，或临时在 .claude/settings.json 摘该钩子后重启会话"
 )
 
 
@@ -311,11 +311,6 @@ def check_package_manager(name: str, args: list[str]) -> str | None:
     return None
 
 
-def check_finish(args: list[str]) -> str | None:
-    """收工链已改自动流程，finish.sh 参数不再拦（仅保留函数位防旧引用）。"""
-    return None
-
-
 def analyze_segment(segment: list[str], cwd: str, depth: int) -> str | None:
     i = 0
     while i < len(segment):
@@ -344,12 +339,9 @@ def analyze_segment(segment: list[str], cwd: str, depth: int) -> str | None:
                     raise ValueError("嵌套 shell 超过 3 层")
                 # 内层切不开同样 fail-closed：ValueError 上抛到 judge 统一拦
                 return analyze_tokens(split_command(script), cwd, depth + 1)
-        # bash 直接执行 finish.sh 的形态 (bash scripts/finish.sh ...): -c 嵌套形态由上面递归覆盖
-        return check_finish(args)
+        return None
     if name == "git":
         return check_git(args, cwd)
-    if name == "finish.sh":
-        return check_finish(args)
     if name in PACKAGE_MANAGERS:
         return check_package_manager(name, args)
     if name in {"npx", "bunx"}:

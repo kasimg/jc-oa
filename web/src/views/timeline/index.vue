@@ -17,6 +17,8 @@ import type { KvSectionData } from '@/components/KvGrid.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useSelfQueryWatch } from '@/composables/useSelfQueryWatch'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   timelineChangeViews, timelineDocLink, timelineDocText, timelineKindTone,
   timelineOccurredText, timelineProjectText, timelineSnapshotAmountViews, timelineValueText,
@@ -184,24 +186,78 @@ const snapshotAmountViews = computed(() => {
   const snap = detail.value?.snapshot
   return snap ? timelineSnapshotAmountViews(snap.amounts) : []
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'timeline-refresh', label: '刷新', icon: RefreshCw, onClick: () => void reloadTimeline() },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜索单据 / 项目 / 操作人 / 说明…',
+  onUpdateSearch: (v) => { kw.value = v; page.value = 1 },
+  cols: columns,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: resetFilter,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="业务时间线">
-      <button
-        class="btn ghost"
-        type="button"
-        @click="reloadTimeline"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />刷新
-      </button>
-    </PageHeader>
+    <PageHeader title="业务时间线" />
 
     <DataLoadBanner
       tag="bizTimeline"
       :retry="() => void reloadTimeline()"
     />
+
+    <div class="mb-2 flex flex-none flex-wrap items-center gap-2">
+      <OaDateField
+        v-model="filters.from"
+        class="inp h-9 w-[140px]"
+      />
+      <span class="text-ink-3">~</span>
+      <OaDateField
+        v-model="filters.to"
+        class="inp h-9 w-[140px]"
+      />
+      <button
+        type="button"
+        class="btn h-9"
+        @click="applyFilter"
+      >
+        查询
+      </button>
+      <span
+        v-if="filters.project"
+        class="inline-flex items-center gap-1 rounded-[8px] border border-accent/25 bg-accent-soft px-2 py-1 text-[12px] font-medium text-accent"
+      >
+        项目：{{ filters.project }}
+        <button
+          type="button"
+          aria-label="清除项目范围"
+          @click="clearDeepLinkFilter('project')"
+        >
+          <X class="h-3 w-3" />
+        </button>
+      </span>
+      <span
+        v-if="filters.doc"
+        class="inline-flex items-center gap-1 rounded-[8px] border border-accent/25 bg-accent-soft px-2 py-1 text-[12px] font-medium text-accent"
+      >
+        单据：{{ filters.doc }}
+        <button
+          type="button"
+          aria-label="清除单据范围"
+          @click="clearDeepLinkFilter('doc')"
+        >
+          <X class="h-3 w-3" />
+        </button>
+      </span>
+    </div>
 
     <ListPane
       v-model:search="kw"
@@ -210,6 +266,7 @@ const snapshotAmountViews = computed(() => {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索单据 / 项目 / 操作人 / 说明…"
       :has-extra-active="Boolean(filters.from || filters.to || filters.project || filters.doc)"
@@ -224,54 +281,7 @@ const snapshotAmountViews = computed(() => {
       empty-text="暂无业务留痕记录"
       @reset="resetFilter"
       @act="onAct"
-    >
-      <template #top-left>
-        <div class="flex flex-wrap items-center gap-2">
-          <OaDateField
-            v-model="filters.from"
-            class="inp h-9 w-[140px]"
-          />
-          <span class="text-ink-3">~</span>
-          <OaDateField
-            v-model="filters.to"
-            class="inp h-9 w-[140px]"
-          />
-          <button
-            type="button"
-            class="btn h-9"
-            @click="applyFilter"
-          >
-            查询
-          </button>
-          <span
-            v-if="filters.project"
-            class="inline-flex items-center gap-1 rounded-[8px] border border-accent/25 bg-accent-soft px-2 py-1 text-[12px] font-medium text-accent"
-          >
-            项目：{{ filters.project }}
-            <button
-              type="button"
-              aria-label="清除项目范围"
-              @click="clearDeepLinkFilter('project')"
-            >
-              <X class="h-3 w-3" />
-            </button>
-          </span>
-          <span
-            v-if="filters.doc"
-            class="inline-flex items-center gap-1 rounded-[8px] border border-accent/25 bg-accent-soft px-2 py-1 text-[12px] font-medium text-accent"
-          >
-            单据：{{ filters.doc }}
-            <button
-              type="button"
-              aria-label="清除单据范围"
-              @click="clearDeepLinkFilter('doc')"
-            >
-              <X class="h-3 w-3" />
-            </button>
-          </span>
-        </div>
-      </template>
-    </ListPane>
+    />
 
     <Drawer
       v-if="detail"

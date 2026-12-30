@@ -8,6 +8,8 @@ import { Check, CheckCircle2, Download, Lock, Plus } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -305,6 +307,41 @@ async function confirmDelete(): Promise<void> {
     busy.value = false
   }
 }
+watch(() => props.baseId, () => {
+  createOpen.value = false
+  detailOpen.value = false
+  confirmPayOpen.value = false
+  confirmPayTarget.value = null
+  deleteTarget.value = null
+  detail.value = null
+  createForm.employeeIds = []
+})
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索批次名称…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
+  props.canCreateDelete
+    ? [{
+        id: 'bo-pay-batch-new',
+        label: '新建工资发放批',
+        icon: Plus,
+        primary: true,
+        disabled: busy.value || !props.baseId,
+        onClick: () => { createOpen.value = true },
+      }]
+    : []
+)))
 </script>
 
 <template>
@@ -314,7 +351,7 @@ async function confirmDelete(): Promise<void> {
         同员工同月硬限进入 1 张有效发放批（防重发薪）；未确认发放前可逻辑删除释放人员。出纳确认实际发放后批次与金额快照永久锁定。
       </div>
       <button
-        v-if="canCreateDelete"
+        v-if="canCreateDelete && !hasTopbarActions"
         type="button"
         class="btn primary"
         :disabled="busy || !baseId"
@@ -331,7 +368,8 @@ async function confirmDelete(): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索批次名称…"
       :cols="visibleCols"
       :rows="BASE_PAY_BATCHES.rows"

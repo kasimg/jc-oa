@@ -298,7 +298,19 @@ describe('M3/M4 余额流水多附件行钮', () => {
     await router.push('/attendanceleave')
     await router.isReady()
     const el = document.createElement('div')
-    const app = createApp(AttendanceLeavePage)
+    const { defineComponent, h } = await import('vue')
+    const { provideFilterRail } = await import('@/components/filterRailBridge')
+    const { default: FilterRail } = await import('@/components/FilterRail.vue')
+    const HostShell = defineComponent({
+      setup() {
+        const fr = provideFilterRail()
+        return () => h('div', [
+          fr.config.value ? h(FilterRail, { config: fr.config.value }) : null,
+          h(AttendanceLeavePage),
+        ])
+      },
+    })
+    const app = createApp(HostShell)
     app.use(createPinia())
     app.use(router)
     app.directive('oa-tip', vOaTip)

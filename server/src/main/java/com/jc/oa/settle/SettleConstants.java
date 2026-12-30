@@ -8,6 +8,8 @@ import java.util.Set;
  */
 public final class SettleConstants {
 
+    public static final String AGREEMENT_DATE_AT_GENERATION = "AT_GENERATION";
+
     /** 权限点: 结算申请 */
     public static final String APPLY_POINT = "settle.apply";
     /** 权限点: 删除已提交结算申请 (默认仅 admin) */

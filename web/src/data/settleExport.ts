@@ -45,7 +45,7 @@ export function payTodoCsv(rows: PayTodoRow[]): string {
 const AP_SCHEDULE_COLS: CsvCol<ApScheduleRow>[] = [
   { head: '结算单号', cell: (r) => billNo(r.id, r.supplement) },
   { head: '需付款名称', cell: (r) => r.payee },
-  { head: '供应商付款信息', cell: (r) => [r.payee, r.acct, r.bank].join('\n') },
+  { head: '供应商付款信息', cell: (r) => [r.holder || '—', r.acct || '—', r.bank || '—', r.bankNo || '—'].join('\n') },
   { head: '项目名称', cell: (r) => r.projs },
   { head: '应付款金额', cell: (r) => amt(r.amount), acl: (r) => r.amount },
   { head: '月中', cell: (r) => amt(r.mid), acl: (r) => r.mid },

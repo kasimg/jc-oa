@@ -7,6 +7,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Download, RefreshCw, Save, Trash2 } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OverviewTable from './OverviewTable.vue'
 import AnalysisTable from './AnalysisTable.vue'
@@ -297,38 +299,30 @@ const summaryCountsText = computed(() => {
     `约定期限内待收 ${s.pendingCollectionCount}`,
   ].join(' · ')
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'refresh', label: '刷新', icon: RefreshCw, onClick: () => { void reloadAll() } },
+  ]
+  if (auth.hasPoint(PT['operating.view'])) {
+    items.unshift({ id: 'save-view', label: '保存视图', icon: Save, onClick: () => { void saveNewView() } })
+  }
+  if (auth.hasPoint(PT['operating.export'])) {
+    items.unshift({ id: 'export', label: '导出', icon: Download, primary: true, onClick: () => { void exportCurrent() } })
+  }
+  return items
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: OPERATING_TABS.map((t) => ({ key: t.key, label: t.label })),
+  activeScope: tab.value,
+  onSelectScope: (key) => { tab.value = key },
+})))
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
-    <PageHeader title="经营总览">
-      <button
-        v-if="auth.hasPoint(PT['operating.view'])"
-        class="btn ghost"
-        type="button"
-        data-test="view-save"
-        @click="saveNewView"
-      >
-        <Save class="mr-1 h-3.5 w-3.5" />保存视图
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['operating.export'])"
-        class="btn"
-        type="button"
-        data-test="operating-export"
-        @click="exportCurrent"
-      >
-        <Download class="mr-1 h-3.5 w-3.5" />导出
-      </button>
-      <button
-        class="btn ghost"
-        type="button"
-        data-test="operating-refresh"
-        @click="reloadAll"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />刷新
-      </button>
-    </PageHeader>
+    <PageHeader title="经营总览" />
 
     <DataLoadBanner
       tag="operatingSummary"

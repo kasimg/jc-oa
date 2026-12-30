@@ -7,9 +7,12 @@
 // 维护基础信息 = act:base.edit (含改挂接组织, 后端 BASE-1041/1003/1004 闸)。
 import { computed, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ClipboardList, Pencil, RefreshCw } from 'lucide-vue-next'
+import { ClipboardList, LayoutDashboard, ListTodo, Pencil, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useDetailHeader, useDetailRail, type DetailHeaderBadge } from '@/components/detailRailBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { KvRow } from '@/components/KvGrid.vue'
@@ -18,9 +21,10 @@ import type { OaCol } from '@/components/OaTable.vue'
 import BaseEditModal from './BaseEditModal.vue'
 import BaseOverviewTab from './BaseOverviewTab.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { deptPathText, ensureOrgBoot } from '@/data/org'
 import {
-  BASE_ROWS, BASE_TASK_ROWS, BASE_TASK_STATES, baseTaskStatusBadge,
+  BASE_ROWS, BASE_TASK_ROWS, BASE_TASK_STATES, baseStatusBadge, baseTaskStatusBadge,
   loadBaseTasks, loadBases, type BaseRow, type BaseTaskRow,
 } from '@/data/base'
 import { useAuthStore } from '@/stores/auth'
@@ -37,7 +41,7 @@ const TABS = [
   { key: 'overview', label: '概览' },
   { key: 'tasks', label: '任务' },
 ] as const
-const tab = shallowRef<string>('overview')
+const tab = shallowRef<'overview' | 'tasks'>('overview')
 
 const row = computed(() => BASE_ROWS.find((r) => r.id === baseId) ?? null)
 const canEdit = computed(() => auth.hasPoint(PT['base.edit']))
@@ -107,6 +111,14 @@ const taskCols: OaCol<BaseTaskRow>[] = [
   },
 ]
 
+const taskFilter = useTableHeaderFilter<BaseTaskRow>(() => filteredTasks.value, () => taskCols)
+
+function clearTaskFilters(): void {
+  taskKeyword.value = ''
+  taskFilter.clearColFilters()
+  page.value = 1
+}
+
 function onTaskAct(row: BaseTaskRow): void {
   openTask(row)
 }
@@ -134,14 +146,17 @@ useKeepAliveRefresh(() => {
   void ensureOrgBoot().catch(() => {}) // 挂接组织路径 (概览 KvGrid) 吃组织树
 })
 
-function switchTab(next: string): void {
+function switchTab(next: 'overview' | 'tasks'): void {
   if (tab.value === next) return
   tab.value = next
   if (next === 'tasks') void reloadTasks()
 }
 
 function openTask(row: { id: string }): void {
-  void router.push(`/base-task/${row.id}`)
+  void router.push({
+    path: `/base-task/${row.id}`,
+    query: { from: 'base', baseId },
+  })
 }
 
 /** 概览签最近任务点击 (BaseOverviewTab emit 行 id 回跳任务详情) */
@@ -152,11 +167,82 @@ function openTaskById(id: string): void {
 // ──── 维护基础信息 (含改挂接) ────
 const editOpen = shallowRef(false)
 const editRow = computed<BaseRow | null>(() => row.value)
+
+useDetailHeader(computed(() => {
+  const r = row.value
+  const badges: DetailHeaderBadge[] = []
+  if (r) {
+    badges.push({ label: r.statusText, tone: baseStatusBadge(r.status) })
+    if (r.operatingEnabled) badges.push({ label: '独立核算', tone: 'up' })
+  }
+  return {
+    title: r?.baseName ?? '基地详情',
+    backTo: '/bases',
+    badges,
+  }
+}))
+
+const hasDetailRail = useDetailRail(computed(() => ({
+  items: [
+    { name: 'base-detail:overview', title: '概览', shortLabel: '概览', icon: LayoutDashboard },
+    { name: 'base-detail:tasks', title: '任务', shortLabel: '任务', icon: ListTodo },
+  ],
+  activeKey: tab.value,
+  onSelect: (k: string) => switchTab(k === 'tasks' ? 'tasks' : 'overview'),
+})))
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  tab.value === 'tasks'
+    ? {
+      searchEnabled: true,
+      search: taskKeyword.value,
+      searchPlaceholder: '搜任务 / 项目 / 负责人…',
+      onUpdateSearch: (v) => { taskKeyword.value = v; page.value = 1 },
+      cols: taskCols,
+      colFilters: taskFilter.colFilters.value,
+      conflictCols: taskFilter.conflictCols.value,
+      facetLoader: taskFilter.facetLoader,
+      priorityCols: ['status', 'projectName'],
+      onUpdateColFilters: (next) => { taskFilter.colFilters.value = next; page.value = 1 },
+      onClearAll: clearTaskFilters,
+    }
+    : null
+)))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['basetask.member'])) {
+    items.push({
+      id: 'base-detail-fill',
+      label: '填报总览',
+      icon: ClipboardList,
+      onClick: () => { void router.push('/base-fill') },
+    })
+  }
+  if (canEdit.value) {
+    items.push({
+      id: 'base-detail-edit',
+      label: '维护基础信息',
+      icon: Pencil,
+      onClick: () => { editOpen.value = true },
+    })
+  }
+  items.push({
+    id: 'base-detail-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: busy.value,
+    loading: busy.value,
+    onClick: () => { void reload() },
+  })
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
     <PageHeader
+      v-if="!hasDetailRail"
       :title="row?.baseName ?? '基地详情'"
       :subtitle="row ? `${row.code} · ${deptText || '未挂接组织'}` : undefined"
       back="/bases"
@@ -189,7 +275,9 @@ const editRow = computed<BaseRow | null>(() => row.value)
       </button>
     </PageHeader>
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasDetailRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -225,6 +313,8 @@ const editRow = computed<BaseRow | null>(() => row.value)
           v-model:search="taskKeyword"
           v-model:page="page"
           v-model:page-size="pageSize"
+          v-model:col-filters="taskFilter.colFilters.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜任务 / 项目 / 负责人…"
@@ -233,7 +323,7 @@ const editRow = computed<BaseRow | null>(() => row.value)
           :row-key="(t: BaseTaskRow) => t.id"
           :row-click="openTask"
           empty-text="该基地还没有任务"
-          @reset="taskKeyword = ''"
+          @reset="clearTaskFilters"
           @act="onTaskAct"
         >
           <template #empty>
@@ -241,7 +331,7 @@ const editRow = computed<BaseRow | null>(() => row.value)
           </template>
         </ListPane>
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <BaseEditModal
       v-model:open="editOpen"

@@ -6,7 +6,20 @@ import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useRoute } from 'vue-router'
 import { Download, Eye, Info, KeyRound, Lock, Package, TriangleAlert, Unlock } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useDetailHeader, useDetailRail } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import {
+  SUPPLIER_ACCT_COLS,
+  SUPPLIER_DETAIL_TABS,
+  SUPPLIER_MAT_SRC,
+  buildContactCols,
+  buildLogCols,
+  buildMatCols,
+  buildSupplierDetailSubTabs,
+  type MatRowView,
+  type SupplierDetailTabKey,
+} from '@/views/supplier/supplierDetailTabs'
 import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -23,6 +36,7 @@ import SupplierProjLogTab from '@/components/SupplierProjLogTab.vue'
 import SupplierTagsTab from '@/components/SupplierTagsTab.vue'
 import SupplierResendModal from '@/components/SupplierResendModal.vue'
 import { fileSizeOfKb } from '@/utils/format'
+import { isDiffAccountHolder } from '@/biz/settle'
 import { toast } from '@/stores/toast'
 import {
   SUPPLIERS,
@@ -33,16 +47,13 @@ import {
   toggleSupplierStatus,
   type Supplier,
   type SupplierAccount,
-  type SupplierContact,
   type SupplierFile,
-  type SupplierLog,
 } from '@/data/suppliers'
 import {
   MAT_LEAD_DAYS,
   matBadge,
   materialRows,
   supStatusBadge,
-  type SupMatKey,
 } from '@/biz/supplier';
 import { CHANGE_STATES } from '@/biz/state-texts.gen';
 import { SUPPLIER_STATES } from '@/biz/state-texts.gen';
@@ -100,20 +111,8 @@ onMounted(reloadRec)
 
 // 「合同」页签 2026-11-07 下线 (前端假台账: 发起/确认/作废只活在当前页、从不通知对方; 假入口清账), 12 → 11 签
 // 样式统一刀3: 详情页概览居首 (三详情同构) —— 原「基础与资质」改名「概览」, 顶上加 KpiStrip 成看板形态
-const TABS = [
-  { key: 'base', label: '概览' },
-  { key: 'materials', label: '材料有效期' },
-  { key: 'change', label: '信息变更' },
-  { key: 'contacts', label: '联系人' },
-  { key: 'accounts', label: '收款账户' },
-  { key: 'files', label: '资质附件' },
-  { key: 'settle', label: '承接与结算' },
-  { key: 'projlogs', label: '项目参与记录' },
-  { key: 'tags', label: '能力标签' },
-  { key: 'taxfiles', label: '完税凭证' },
-  { key: 'changelogs', label: '变更日志' },
-] as const
-type TabKey = typeof TABS[number]['key']
+const TABS = SUPPLIER_DETAIL_TABS
+type TabKey = SupplierDetailTabKey
 /**
  * 深链页签：定向消息的 jump_url 是 `/supplier/{id}?tab=change`（U02 / 甲方口头①），
  * 点进来就该落在「信息变更」上，而不是让人自己再找页签。认不出的值退回默认页签，不白屏。
@@ -182,57 +181,30 @@ async function runStatusToggle(): Promise<void> {
 // 合同行 2026-11-07 撤: 合同台账无后端表 (假台账判「合同已过期」会错锁在合作档),
 // 材料过期只看真材料 —— 与后端结算/加项目两闸 OaExpiryUtils(contractExpiry=null) 同口径。
 const REMIND_LEAD_DAYS = MAT_LEAD_DAYS
-/** 「到期时间来源」列 (合同行 2026-11-07 撤: 材料过期只看真材料, 与后端结算/加项目闸同口径) */
-const MAT_SRC: Record<SupMatKey, string> = {
-  credit: '上传日 + 3 个月（可改）',
-  license: '主档营业执照有效期',
-  legalId: '主档法人证件有效期',
-}
 
-/** 只读页签的字段行 (2026-10-30 并轨): 与抽屉同一条 fieldShown —— 2026-11-01 巨页续拆随「基础与资质」页签
- *  抽到 SupplierProfileTab, 这里只留材料有效期三行 (MAT_ROWS 喂受限/临近到期两条横幅, 必须留父)。 */
-
-interface MatRowView { mat: string, exp: string, left: number | null, src: string, badge: { cls: string, text: string } }
 const MAT_ROWS = computed<MatRowView[]>(() => {
   const s = rec.value
   if (!s) return []
-  // 三行(信用报告 / 营业执照 / 法人证件)的行名与个人类型不出营业执照, 都在 biz 那一份里
-  return materialRows(s).map((r) => {
-    return { mat: r.label, exp: r.exp, left: r.left, src: MAT_SRC[r.k], badge: matBadge(r.left) }
-  })
+  return materialRows(s).map((r) => ({
+    mat: r.label, exp: r.exp, left: r.left, src: SUPPLIER_MAT_SRC[r.k], badge: matBadge(r.left),
+  }))
 })
 
-// ──── 三张页签小表 (OaTable 刀3批2: 详情页不挂视口帽, 无分页小列表迁后带统一分页〔批2 详情子表先例〕) ────
+// ──── 页签只读子表列定义已收拢至 supplierDetailTabs.ts 守 800 行红线 ────
 const matPage = shallowRef(1)
 const matSize = shallowRef(20)
-const matCols: OaCol<MatRowView>[] = [
-  { key: 'mat', title: '材料', strong: true, filterType: 'enum' },
-  { key: 'exp', title: '到期日', num: true, filterType: 'date', filterValue: (r) => r.exp || '', sortValue: (r) => r.exp || '', text: (r) => r.exp || '—' },
-  { key: 'left', title: '剩余天数', num: true, filterType: 'num', filterValue: (r) => r.left, sortValue: (r) => r.left, text: (r) => String(r.left ?? '—') },
-  { key: 'lead', title: '提醒提前量', filterType: 'enum', text: () => `${REMIND_LEAD_DAYS} 天` },
-  { key: 'badge', title: '状态', filterType: 'enum', filterValue: (r) => r.badge.text, text: (r) => r.badge.text },
-  { key: 'src', title: '到期时间来源', filterType: 'enum' },
-]
+const matCols = buildMatCols(REMIND_LEAD_DAYS)
 
 const ctPage = shallowRef(1)
 const ctSize = shallowRef(20)
-const contactCols: OaCol<SupplierContact>[] = [
-  { key: 'name', title: '姓名', strong: true, filterType: 'text' },
-  { key: 'title', title: '职务', filterType: 'enum', filterValue: (c) => c.title || '', text: (c) => c.title || '—' },
-  { key: 'phone', title: '手机号 / 登录账号', num: true, filterType: 'text', filterValue: (c) => c.phone || '', text: (c) => c.phone || '—' },
-  { key: 'email', title: '邮箱', filterType: 'text', filterValue: (c) => c.email || '', text: (c) => c.email || '—' },
-  { key: 'role', title: '对接角色', strong: true, filterType: 'enum' },
-  { key: 'acct', title: '系统账号', filterType: 'enum', filterValue: (c) => contactAccount(c.name) || '未开通', text: (c) => contactAccount(c.name) || '未开通' },
-]
+const contactCols = buildContactCols((name) => contactAccount(name))
 
 const acctPage = shallowRef(1)
 const acctSize = shallowRef(20)
-const acctCols: OaCol<SupplierAccount>[] = [
-  { key: 'bank', title: '收款银行', strong: true, filterType: 'enum' },
-  { key: 'bankNo', title: '银行行号', num: true, filterType: 'text', filterValue: (a) => a.bankNo || '', text: (a) => a.bankNo || '—' },
-  { key: 'acct', title: '收款人账号', num: true, filterType: 'text' },
-  { key: 'holder', title: '开户名', filterType: 'enum' },
-]
+const acctCols = SUPPLIER_ACCT_COLS
+function isDiffHolder(a: SupplierAccount): boolean {
+  return isDiffAccountHolder({ supplierName: rec.value?.name, holder: a.holder })
+}
 
 // —— 账号受限横幅 (F59): 与「材料有效期」页签 MAT_ROWS 同源现算, 取已过期材料 ——
 // 本仓门户已裁「产量填报」(见 AGENTS), 故措辞去该字样只留「我的项目」
@@ -250,13 +222,7 @@ const tabBadges = computed(() => TABS.map((t) => (t.key === 'change' ? pendingCo
 const logsDesc = computed(() => [...(rec.value?.logs ?? [])].sort((a, b) => b.at.localeCompare(a.at)))
 const logPage = shallowRef(1)
 const logSize = shallowRef(20)
-const logCols: OaCol<SupplierLog>[] = [
-  { key: 'field', title: '字段', type: 'badge', filterType: 'enum', tone: () => 'plain' },
-  { key: 'from', title: '原值', filterType: 'text', filterValue: (l) => l.from || '', text: (l) => l.from || '—' },
-  { key: 'to', title: '新值', filterType: 'text', filterValue: (l) => l.to || '', text: (l) => l.to || '—' },
-  { key: 'at', title: '时间', num: true, filterType: 'date', filterValue: (l) => l.at || '', sortValue: (l) => l.at || '' },
-  { key: 'who', title: '操作人', filterType: 'enum', filterValue: (l) => (isSupplier && l.who ? '我方' : l.who) || '', text: (l) => (isSupplier && l.who ? '我方' : l.who) },
-]
+const logCols = buildLogCols(isSupplier)
 
 // —— 概览签 KPI 带 (样式统一刀3, 看板形态) ——
 // 数字全部取本页已有 computed (pendingCount / blockedMats / soonMats) 与行内字段, 不新造数据调用
@@ -356,6 +322,62 @@ function onTaxAct(f: SupplierFile, key: string): void {
   else if (key === 'dl') window.open(downloadLink(f), '_blank')
 }
 
+const hasDetailHeader = isSupplier
+  ? false
+  : useDetailHeader(() => {
+      const s = rec.value
+      if (!s) return null
+      return {
+        title: s.name,
+        backTo: '/suppliers',
+        badges: [
+          { label: s.status, tone: s.status === SUPPLIER_STATES.active ? 'up' : 'mute' },
+          ...(delPending.value ? [{ label: '删除审核中', tone: 'warn' }] : []),
+        ],
+      }
+    })
+
+const hasDetailRail = isSupplier
+  ? false
+  : useDetailRail(() => {
+      if (!rec.value) return null
+      return {
+        items: buildSupplierDetailSubTabs(pendingCount.value),
+        activeKey: active.value,
+        onSelect: (key: string) => { active.value = key as TabKey },
+      }
+    })
+
+if (!isSupplier) {
+  useTopbarActions(() => {
+    const s = rec.value
+    if (!s) return []
+    const items: TopbarActionItem[] = []
+    if (supAcct.value && auth?.hasPoint(PT['supplier.edit'])) {
+      items.push({ id: 'sup-resend', label: '重发门户口令', icon: KeyRound, disabled: delPending.value, onClick: openResend })
+    }
+    if (s.status !== SUPPLIER_STATES.pending && auth?.hasPoint(PT['supplier.edit'])) {
+      items.push({
+        id: 'sup-toggle',
+        label: s.status === SUPPLIER_STATES.disabled ? '启用' : '停用',
+        icon: s.status === SUPPLIER_STATES.disabled ? Unlock : Lock,
+        disabled: delPending.value,
+        secondary: true,
+        onClick: openStatusConfirm,
+      })
+    }
+    if (auth?.hasPoint(PT['supplier.delete']) && !delPending.value) {
+      items.push({
+        id: 'sup-delete',
+        label: '申请删除',
+        disabled: s.status !== SUPPLIER_STATES.disabled,
+        secondary: true,
+        onClick: () => { deleteOpen.value = true },
+      })
+    }
+    return items
+  })
+}
 </script>
 
 <template>
@@ -372,9 +394,9 @@ function onTaxAct(f: SupplierFile, key: string): void {
   </div>
 
   <div v-else>
-    <!-- 头部 (PageHeader 收编 2026-11-05; 返回链改小链接 2026-11-07): 按身份分流落 /portal 或 /suppliers, 状态徽标挂标题行 -->
-    <!-- 页面级动作迁页头默认槽钉最右 (页面模板统一线刀3: ToolRow 退役, 显隐条件与词面原样) -->
+    <!-- 头部: 主框架 admin 形态收敛至单行顶栏，门户与独立挂载保留 PageHeader -->
     <PageHeader
+      v-if="!hasDetailHeader"
       :title="rec.name"
       :back="isSupplier ? '/portal' : '/suppliers'"
       :back-text="isSupplier ? '返回门户' : '返回列表'"
@@ -497,7 +519,8 @@ function onTaxAct(f: SupplierFile, key: string): void {
     </div>
 
     <div class="mt-4">
-      <PageTabs
+      <OptionalPageTabs
+        :enabled="!hasDetailRail"
         :tabs="TABS"
         :active="active"
         :badges="tabBadges"
@@ -559,7 +582,7 @@ function onTaxAct(f: SupplierFile, key: string): void {
           </template>
         </ListPane>
 
-        <!-- 4 收款账户 -->
+        <!-- 4 收款账户 (主站严格只读; 供应商在门户经变更工单维护) -->
         <ListPane
           v-else-if="active === 'accounts'"
           v-model:page="acctPage"
@@ -568,7 +591,35 @@ function onTaxAct(f: SupplierFile, key: string): void {
           :cols="acctCols"
           :rows="rec?.accounts ?? []"
           empty-text="还没有收款账户"
-        />
+        >
+          <template #cell-def="{ row }">
+            <span
+              v-if="row.def"
+              class="badge ok"
+            >默认</span>
+            <span
+              v-else
+              class="text-ink-3"
+            >备用</span>
+          </template>
+          <template #cell-holder="{ row }">
+            <span>{{ row.holder || '—' }}</span>
+            <span
+              v-if="!isSupplier && isDiffHolder(row)"
+              class="badge danger ml-1.5"
+            >异名</span>
+          </template>
+          <template #cell-boundBills="{ row }">
+            <span
+              v-if="row.boundBills?.length"
+              class="badge warn"
+            >{{ row.boundBills.join('、') }}</span>
+            <span
+              v-else
+              class="text-ink-3"
+            >—</span>
+          </template>
+        </ListPane>
 
         <!-- 5 资质附件 (内容签: 附件清单, 不接筛选不接 OaTable) -->
         <div
@@ -686,7 +737,7 @@ function onTaxAct(f: SupplierFile, key: string): void {
           :rows="logsDesc"
           empty-text="暂无留痕"
         />
-      </PageTabs>
+      </OptionalPageTabs>
     </div>
 
 

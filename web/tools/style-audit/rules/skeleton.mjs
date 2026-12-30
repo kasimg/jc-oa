@@ -30,10 +30,10 @@ export const rules = [
   {
     id: 'page.header-exists',
     tier: 'hard',
-    // 每个路由页必须有 <PageHeader; 容器子页(页头归 TabCenter 壳)/Placeholder/login/entry/lab 除外
+    // 每个路由页必须有 <PageHeader (或详情页头桥接 useDetailHeader); 容器子页(页头归 TabCenter 壳)/Placeholder/login/entry/lab 除外
     // (universe.skeletonPages 已完成容器子页与排除名单的射程裁剪)
     pick: (u) => u.skeletonPages,
-    detect: (text) => (text.includes('<PageHeader') ? 0 : 1),
+    detect: (text) => (text.includes('<PageHeader') || text.includes('useDetailHeader(') ? 0 : 1),
     bite: {
       // 反例 (仓内实证形态): 路由页无 PageHeader (views/attendance 等存量)
       planted: '<template>\n  <div class="page-bounded">\n    <ListPane :filters="filters" />\n  </div>\n</template>\n',
@@ -128,7 +128,7 @@ export const rules = [
     // (带 PageTabs 的页签内容在子组件, 本页共现形态才可判)
     pick: (u) => u.skeletonPages,
     detect: (text) =>
-      !text.includes('<PageTabs') && text.includes('<KpiStrip') && (text.includes('<ListPane') || text.includes('<OaTable')) ? 1 : 0,
+      !text.includes('<PageTabs') && !text.includes('<OptionalPageTabs') && /<KpiStrip[\s/>]/.test(text) && (text.includes('<ListPane') || text.includes('<OaTable')) ? 1 : 0,
     bite: {
       // 反例 (刀4 实删形态): 列表上方手写统计带
       planted: '<template>\n  <div class="page-bounded">\n    <KpiStrip :items="kpis" />\n    <ListPane :filters="filters" />\n  </div>\n</template>\n',

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // 离职结算子页 — 自 PayrollArchivePanel 整块抽出 (表头合并排序筛选 + 服务端交叉分面)。
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import PayrollSettlementModal from '@/components/PayrollSettlementModal.vue'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
@@ -92,6 +93,19 @@ function onSettlementAct(row: SettlementRow, key: string): void {
   if (key === 'edit') openEditSettlement(row)
   else if (key === 'del') deleteSettlementId.value = row.id
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索员工姓名…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearAll,
+})))
 </script>
 
 <template>
@@ -101,6 +115,7 @@ function onSettlementAct(row: SettlementRow, key: string): void {
     v-model:sort="sort"
     v-model:page="page"
     v-model:page-size="pageSize"
+    :hide-top-bar="hasFilterRail"
     header-filter
     search-enabled
     search-placeholder="搜索员工姓名…"

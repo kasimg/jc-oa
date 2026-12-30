@@ -55,8 +55,11 @@ public class SettleBillEntity extends BaseEntity {
     /** 补结算 (二次生成; 本链恒 false) — 读侧不输出 */
     private Boolean isSupplement;
 
-    /** 合同编号 → 前端 agreementNo (可空, 读侧 "") */
+    /** 所选框架协议及成单时的编号、签署日期和日期来源 */
+    private Long agreementId;
     private String agreementNo;
+    private LocalDate agreementSignedOn;
+    private String agreementDateSource;
 
     /** 盖章件份数 → 前端不直读 (stampFiles 长度现算) */
     private Integer stampCount;
@@ -70,7 +73,7 @@ public class SettleBillEntity extends BaseEntity {
     /** 生成人显示名 → 前端 genBy (permit-issue 代生成时 = 「（待供应商生成）」照 mock) */
     private String generatedByName;
 
-    /** 收款账户 — 读侧不输出 */
+    /** 收款账户 id */
     private Long accountId;
 
     /** 银行快照 → 前端 bank */
@@ -78,6 +81,12 @@ public class SettleBillEntity extends BaseEntity {
 
     /** 账号快照 → 前端 acct */
     private String accountSnapshot;
+
+    /** 开户名快照 (V477) → 前端 holder */
+    private String accountHolderSnapshot;
+
+    /** 银行行号快照 (V477) → 前端 bankNo */
+    private String branchNoSnapshot;
 
     /** 月中批金额 → 前端 mid (财务确认时拆批) */
     private BigDecimal amountMid;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// 客户结算记录信息与更正面板 (ticket 07): 展示创建人/创建时间/历次更正历史,
-// 并提供独立的「调整归属月」(只迁至未录入月, 保留原实际期间与发票关系; 冲突/版本原句上屏).
-import { computed, shallowRef } from 'vue'
+// 客户结算记录信息与更正面板 (工单 03): 置底默认折叠为单行摘要条 (创建人/时间/更正条数/「调整归属月」入口),
+// 点击展开完整更正历史及迁月表单 (只迁至未录入月, 保留原实际期间与发票关系; 冲突/版本原句上屏).
+import { computed, shallowRef, watch } from 'vue'
 import OaDateField from '@/components/OaDateField.vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
 import { currentMonth, moveMonthInputError } from '@/biz/settleCustomer'
 import { timelineValueText } from '@/biz/bizTimeline'
 import { moveSettleCustomerMonth, type SettleCustomerPeriod } from '@/data/settleCustomer'
@@ -18,6 +19,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ moved: [] }>()
 const monthMax = currentMonth()
+const expanded = shallowRef(false)
 const moveOpen = shallowRef(false)
 const moveMonth = shallowRef('')
 const moveReason = shallowRef('')
@@ -25,9 +27,17 @@ const moveErr = shallowRef('')
 const moveBusy = shallowRef(false)
 const history = computed(() => props.period.history ?? [])
 
+watch(() => props.recordId, () => {
+  expanded.value = false
+  moveOpen.value = false
+  moveErr.value = ''
+})
+
 function toggleMove(): void {
   if (props.moveDisabled) return
-  moveOpen.value = !moveOpen.value
+  const next = !moveOpen.value
+  moveOpen.value = next
+  if (next) expanded.value = true
   moveErr.value = ''
 }
 
@@ -62,34 +72,38 @@ async function confirmMove(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-3 rounded border border-line px-3 py-2.5 text-[12.5px]">
-    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-ink-2">
-      <span>创建人：<b class="text-ink">{{ period.createdByName || '—' }}</b></span>
-      <span>创建时间：<b class="text-ink">{{ period.createdAt || '—' }}</b></span>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
+  <SettleModalCard
+    v-model:expanded="expanded"
+    tone="plain"
+    collapsible
+    expand-label="展开历史"
+    collapse-label="收起"
+    :force-body="moveOpen || !!moveErr"
+    header-class="flex-wrap gap-y-1.5"
+    body-class="space-y-3 px-3.5 py-2.5 text-[12.5px]"
+  >
+    <template #header>
+      <span class="font-semibold text-ink">记录与更正信息</span>
+      <span class="text-ink-2">创建人：<b class="text-ink">{{ period.createdByName || '—' }}</b></span>
+      <span class="text-ink-2">创建时间：<b class="text-ink">{{ period.createdAt || '—' }}</b></span>
+      <span class="rounded-full bg-panel-2 px-2 py-0.5 text-[11px] font-medium text-ink-2">更正记录 {{ history.length }} 条</span>
+      <span
+        v-if="moveDisabled"
+        class="text-[11.5px] text-warn"
+      >当前有未保存改动，暂不能调整归属月</span>
       <button
         type="button"
-        class="btn xs"
+        class="btn xs shrink-0 print:hidden"
         :disabled="moveBusy || moveDisabled"
-        @click="toggleMove"
+        @click.stop="toggleMove"
       >
         调整归属月
       </button>
-      <span
-        v-if="moveDisabled"
-        class="text-[12px] text-warn"
-      >当前有未保存改动，暂不能调整归属月</span>
-      <span
-        v-else
-        class="text-[12px] text-ink-3"
-      >仅迁至未录入月，保留原实际期间与发票关系</span>
-    </div>
+    </template>
 
     <div
       v-if="moveOpen"
-      class="flex flex-wrap items-end gap-2 rounded-sm bg-panel-2 p-2"
+      class="flex flex-wrap items-end gap-2 rounded-[8px] border border-line bg-page/70 p-2.5"
     >
       <label class="flex flex-col gap-1">
         <span class="font-semibold text-ink-2">目标归属月</span>
@@ -119,6 +133,7 @@ async function confirmMove(): Promise<void> {
       >
         {{ moveBusy ? '迁月中…' : '确认迁月' }}
       </button>
+      <span class="text-[11.5px] text-ink-3">仅迁至未录入月，保留原实际期间与发票关系</span>
       <div
         v-if="moveErr"
         class="basis-full text-[12px] font-semibold text-down"
@@ -127,7 +142,7 @@ async function confirmMove(): Promise<void> {
       </div>
     </div>
 
-    <div class="space-y-1">
+    <div class="space-y-1.5">
       <div class="font-semibold text-ink-2">
         更正历史
       </div>
@@ -140,7 +155,7 @@ async function confirmMove(): Promise<void> {
       <div
         v-for="h in history"
         :key="h.id"
-        class="oa-correction-history rounded-sm border border-line px-2 py-1.5 text-[12px] text-ink-2"
+        class="oa-correction-history rounded-[8px] border border-line px-2.5 py-1.5 text-[12px] text-ink-2"
       >
         <div class="flex flex-wrap items-center gap-x-2">
           <span class="badge">{{ h.actionText || h.action || '更正' }}</span>
@@ -157,5 +172,5 @@ async function confirmMove(): Promise<void> {
         </div>
       </div>
     </div>
-  </div>
+  </SettleModalCard>
 </template>

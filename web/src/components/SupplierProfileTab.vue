@@ -18,7 +18,7 @@ function val(s: Supplier, k: keyof Supplier): string {
   if (k === 'capital' || k === 'lastRevenue') return raw ? `${String(raw)} 万` : '—'
   if (typeof raw === 'number') return raw ? String(raw) : '—'
   const str = String(raw ?? '')
-  if (!str) return k === 'agreementNo' ? '未维护' : '—'
+  if (!str) return '—'
   return str
 }
 
@@ -30,6 +30,15 @@ const sections = computed<KvSectionData[]>(() => {
     rows.filter((f) => fieldShown(f, props.rec.type)).map((f) => ({ k: f.label, v: val(props.rec, f.k) }))
   return [
     { title: '基础信息', items: pick(BASE_KV_ROWS) },
+    {
+      title: '框架协议',
+      items: props.rec.agreements?.length
+        ? props.rec.agreements.map((a, i) => ({
+            k: a.def ? '默认协议' : `框架协议 ${i + 1}`,
+            v: [a.agreementNo || '编号待补', a.signedOn || '签署日期待补', a.remark].filter(Boolean).join(' · '),
+          }))
+        : [{ k: '框架协议号', v: '未维护' }],
+    },
     { title: '资质 / 税务', items: pick(QUAL_KV_ROWS) },
   ]
 })

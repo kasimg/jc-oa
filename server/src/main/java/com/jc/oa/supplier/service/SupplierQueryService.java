@@ -16,6 +16,7 @@ import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.permission.annotation.Masked;
 import com.jc.oa.supplier.SupplierErrorCode;
+import com.jc.oa.supplier.dto.SupplierAgreementView;
 import com.jc.oa.supplier.dto.SupplierRowView;
 import com.jc.oa.supplier.dto.SupplierSections;
 import com.jc.oa.supplier.entity.SupBankAccountEntity;
@@ -35,7 +36,9 @@ import com.jc.oa.supplier.mapper.SupExtDataMapper;
 import com.jc.oa.supplier.mapper.SupFileMapper;
 import com.jc.oa.supplier.mapper.SupSupplierMapper;
 import com.jc.oa.supplier.mapper.SupplierAccountRefMapper;
+import com.jc.oa.supplier.mapper.SupplierAccountRefMapper.SharedAccountRef;
 import com.jc.oa.supplier.mapper.SupplierDeleteRefMapper;
+import com.jc.oa.supplier.mapper.SupplierDeleteRefMapper.OpenBillAccountRef;
 import com.jc.oa.common.base.MasterDeleteSupport;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -77,6 +80,7 @@ public class SupplierQueryService {
     private final SupExtDataMapper extDataMapper;
     private final SupplierAccountRefMapper accountRefMapper;
     private final SupplierDeleteRefMapper deleteRefMapper;
+    private final SupplierAgreementQuery agreementQuery;
     private final PermissionPolicy policy;
     private final RoleViewSource roleViews;
 
@@ -85,9 +89,15 @@ public class SupplierQueryService {
         List<SupSupplierEntity> suppliers = supplierMapper.selectList(Wrappers.<SupSupplierEntity>lambdaQuery()
                 .orderByDesc(SupSupplierEntity::getCreatedAt).orderByDesc(SupSupplierEntity::getId));
         Set<Long> pending = pendingSupplierIds();
+        boolean supplierView = roleViews.current().supplierSession();
+        Map<Long, String> nicks = nicknames();
+        Map<Long, String> accts = accounts();
+        List<SharedAccountRef> activeAccounts = supplierView ? List.of() : accountRefMapper.activeBankAccounts();
+        Map<Long, List<OpenBillAccountRef>> openBillsBySup = groupOpenBills(deleteRefMapper.allOpenBillAccounts());
         List<SupplierRowView> out = new ArrayList<>(suppliers.size());
         for (SupSupplierEntity s : suppliers) {
-            out.add(rowOf(s, loaders(s.getId()), pending.contains(s.getId())));
+            out.add(rowOf(s, loaders(s.getId(), nicks, accts, activeAccounts,
+                    openBillsBySup.getOrDefault(s.getId(), List.of())), pending.contains(s.getId())));
         }
         return out;
     }
@@ -97,7 +107,10 @@ public class SupplierQueryService {
         SupSupplierEntity s = SupplierErrorCode.NOT_FOUND.require(supplierMapper.selectById(id));
         boolean pending = deleteRefMapper.existsPending(MasterDeleteSupport.FORM_TYPE,
                 MasterDeleteSupport.probe(MasterDeleteSupport.TARGET_SUPPLIER, String.valueOf(id)));
-        return rowOf(s, loaders(id), pending);
+        boolean supplierView = roleViews.current().supplierSession();
+        List<SharedAccountRef> activeAccounts = supplierView ? List.of() : accountRefMapper.activeBankAccounts();
+        return rowOf(s, loaders(id, nicknames(), accounts(), activeAccounts,
+                deleteRefMapper.openBillAccounts(id)), pending);
     }
 
     /** 按档案编号取主档 (缺/编号非法 → SUP-0002), 写服务共用入口 */
@@ -135,6 +148,8 @@ public class SupplierQueryService {
     /** 单行聚合 (私有装载器闭包, 供 rows/rowOf 共用) */
     private SupplierRowView rowOf(SupSupplierEntity s, Loaders l, boolean deletePending) {
         boolean pending = Integer.valueOf(SupplierConstants.ARCHIVE_STATUS_PENDING).equals(s.getStatus());
+        SupplierAgreementView primary = l.agreements.stream().filter(SupplierAgreementView::def)
+                .findFirst().orElse(l.agreements.isEmpty() ? null : l.agreements.getFirst());
         return new SupplierRowView(SupplierMapping.code(s.getId()),
                 OaTexts.text(s.getName()), SupplierMapping.stateText(s.getStatus()),
                 pending ? EMPTY : SupplierMapping.typeText(s.getTeamType()),
@@ -153,8 +168,8 @@ public class SupplierQueryService {
                 pending ? EMPTY : SupplierMapping.vatText(s.getVatRate()),
                 Boolean.TRUE.equals(s.getCoopAgreement()),
                 OaTexts.text(s.getTaxCreditLevel()),
-                OaTexts.text(s.getAgreementNo()),
-                SupplierMapping.date(s.getAgreementSignedOn()),
+                primary == null ? EMPTY : primary.agreementNo(),
+                primary == null ? EMPTY : primary.signedOn(),
                 OaTexts.text(firstNonBlank(s.getIdCardNo(), s.getPersonIdNo())),
                 SupplierMapping.date(s.getLegalIdExpiry()),
                 OaTexts.text(s.getPersonIdType()),
@@ -179,24 +194,19 @@ public class SupplierQueryService {
     private SupplierSections sections(SupSupplierEntity s, Map<String, Object> ext, Loaders l) {
         boolean supplierView = roleViews.current().supplierSession();
         SupplierRowAssembler.SupplierFileGroups files = SupplierRowAssembler.fileGroups(l.files);
+        Map<Long, List<String>> boundBills = SupplierBankAccountGuard.boundBillsByAccount(l.accounts, l.openBills);
         return new SupplierSections(tags(ext), SupplierRowAssembler.contacts(l.contacts),
-                SupplierRowAssembler.accounts(l.account, extras(ext)), files.bases(),
+                SupplierRowAssembler.accounts(l.accounts, boundBills), files.bases(),
                 files.licenseFiles(), files.legalIdFrontFiles(), files.legalIdBackFiles(),
                 files.creditFiles(), files.taxFiles(), files.otherFiles(),
                 SupplierRowAssembler.exps(l.exps),
-                SupplierRowAssembler.changeReqs(l.reqs, l.accts, diffFieldVisible(), supplierView),
+                SupplierRowAssembler.changeReqs(l.reqs, l.accts, diffFieldVisible(), supplierView,
+                        s.getId(), s.getName(), l.activeAccounts),
                 SupplierRowAssembler.logs(l.logs, l.nicks, logFieldVisible(), supplierView),
-                SupplierMapping.dateTime(s.getCreatedAt()));
+                SupplierMapping.dateTime(s.getCreatedAt()), l.agreements);
     }
 
-    /**
-     * 变更单 diff 行/留痕行的字段级收窄谓词 (2026-11-07 从严刀 D3②c 延伸, 总板 279 遗留④):
-     * 嵌套 JSONB (fields 旧值/新值、留痕 from/to) 不吃 Jackson filter, 装配层是唯一咽喉
-     * (rows 与写端点回读共用本服务) —— 判定与行上四格同源 resolve(suppliers.<k>):
-     * 行上 HIDE 的格, 变更单与留痕里的旧值/新值一并剔除。留痕 field 列存中文 label 非
-     * wire 键, 经 {@link SupplierDiffService#labelToKey} 反查同一词表; 未知键/label
-     * (动作名/联系人/附件组) 与身份缺失一律放行 (fail-open 与 FieldAclRules 同边)。
-     */
+    /** 变更单/留痕字段级收窄谓词 (嵌套 JSONB 不吃 Jackson filter, 装配层统一按 resolve 判定) */
     private Predicate<String> diffFieldVisible() {
         RoleView role = roleViews.current();
         return key -> policy.resolve(BootstrapKeys.SUPPLIERS, key, role) != Masked.Mode.HIDE;
@@ -210,14 +220,14 @@ public class SupplierQueryService {
         };
     }
 
-    /** 各子表一次装载 (rows 全量跑批不 N+1; rowOf 单档同形) */
-    private Loaders loaders(long id) {
+    /** 各子表一次装载 (rows 全量跑批共享 nicks/accts/activeAccounts/openBills; rowOf 单档同形) */
+    private Loaders loaders(long id, Map<Long, String> nicks, Map<Long, String> accts,
+            List<SharedAccountRef> activeAccounts, List<OpenBillAccountRef> openBills) {
         return new Loaders(
                 contactMapper.selectList(Wrappers.<SupContactEntity>lambdaQuery()
                         .eq(SupContactEntity::getSupplierId, id).orderByAsc(SupContactEntity::getId)),
-                accountMapper.selectOne(Wrappers.<SupBankAccountEntity>lambdaQuery()
-                        .eq(SupBankAccountEntity::getSupplierId, id).orderByAsc(SupBankAccountEntity::getId)
-                        .last(OaConstants.SQL_LIMIT_ONE)),
+                accountMapper.selectList(Wrappers.<SupBankAccountEntity>lambdaQuery()
+                        .eq(SupBankAccountEntity::getSupplierId, id).orderByAsc(SupBankAccountEntity::getId)),
                 fileMapper.selectList(Wrappers.<SupFileEntity>lambdaQuery()
                         .eq(SupFileEntity::getSupplierId, id).orderByAsc(SupFileEntity::getId)),
                 expMapper.selectList(Wrappers.<SupExpEntity>lambdaQuery()
@@ -229,7 +239,21 @@ public class SupplierQueryService {
                 changeLogMapper.selectList(Wrappers.<SupChangeLogEntity>lambdaQuery()
                         .eq(SupChangeLogEntity::getSupplierId, id)
                         .orderByDesc(SupChangeLogEntity::getCreatedAt).orderByAsc(SupChangeLogEntity::getId)),
-                nicknames(), accounts());
+                agreementQuery.views(id),
+                nicks, accts, activeAccounts, openBills);
+    }
+
+    private static Map<Long, List<OpenBillAccountRef>> groupOpenBills(List<OpenBillAccountRef> rows) {
+        Map<Long, List<OpenBillAccountRef>> out = new LinkedHashMap<>();
+        if (rows == null) {
+            return out;
+        }
+        for (OpenBillAccountRef r : rows) {
+            if (r.supplierId() != null) {
+                out.computeIfAbsent(r.supplierId(), k -> new ArrayList<>()).add(r);
+            }
+        }
+        return out;
     }
 
     /** 审批人账号反查 map (V61: reviewer_id→username, 同 nicknames 套路) */
@@ -267,16 +291,10 @@ public class SupplierQueryService {
         return ext.get(SupplierConstants.TAGS) instanceof List<?> list ? new ArrayList<>(list) : new ArrayList<>();
     }
 
-    /** 载体 extraAccounts (accounts[] 第 2 条起的溢出存储) */
-    public static List<Object> extras(Map<String, Object> ext) {
-        return ext.get(SupplierConstants.EXTRA_ACCOUNTS) instanceof List<?> list
-                ? new ArrayList<>(list) : new ArrayList<>();
-    }
-
-
-    /** 单档装载结果 (rowOf 传参用) */
-    private record Loaders(List<SupContactEntity> contacts, SupBankAccountEntity account,
+    private record Loaders(List<SupContactEntity> contacts, List<SupBankAccountEntity> accounts,
             List<SupFileEntity> files, List<SupExpEntity> exps, List<SupChangeReqEntity> reqs,
-            List<SupChangeLogEntity> logs, Map<Long, String> nicks, Map<Long, String> accts) {
+            List<SupChangeLogEntity> logs, List<SupplierAgreementView> agreements,
+            Map<Long, String> nicks, Map<Long, String> accts,
+            List<SharedAccountRef> activeAccounts, List<OpenBillAccountRef> openBills) {
     }
 }

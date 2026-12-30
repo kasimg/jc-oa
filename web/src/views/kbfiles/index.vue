@@ -8,6 +8,8 @@ import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Download, FileText, FolderOpen, Plus, Users } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -259,22 +261,36 @@ async function confirmDelete(): Promise<void> {
   delFor.value = null
   toast(`已删除「${title}」`)
 }
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: q.value,
+  searchPlaceholder: '搜索标题 / 说明 / 上传人…',
+  onUpdateSearch: (v) => { q.value = v },
+  cols: kbCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['cat', 'uploader', 'uploaderDept', 'createdAt', 'title'],
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilters,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => (
+  canEdit.value
+    ? [{
+        id: 'create',
+        label: '上传资料',
+        icon: Plus,
+        primary: true,
+        onClick: openCreate,
+      }]
+    : []
+)))
 </script>
 
 <template>
   <div class="page-bounded mb-[18px]">
-    <PageHeader
-      title="规章制度"
-    >
-      <!-- 按钮纯映射: act:kbfile.upload → 上传钮 (传改一把锁) -->
-      <button
-        v-if="canEdit"
-        class="btn primary"
-        @click="openCreate"
-      >
-        <Plus class="h-4 w-4" /> 上传资料
-      </button>
-    </PageHeader>
+    <PageHeader title="规章制度" />
     <DataLoadBanner
       tag="kbfiles"
       :retry="() => ensureKbfilesBoot()"
@@ -290,7 +306,8 @@ async function confirmDelete(): Promise<void> {
     v-model:page-size="pageSize"
     v-model:selected="selectedIds"
     header-filter
-    search-enabled
+    :search-enabled="!hasFilterRail"
+    :hide-top-bar="hasFilterRail"
     search-placeholder="搜索标题 / 说明 / 上传人…"
     :cols="kbCols"
     :rows="filtered"

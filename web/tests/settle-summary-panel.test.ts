@@ -19,6 +19,7 @@ import { createApp, nextTick } from 'vue'
 import type { App } from 'vue'
 import { createPinia } from 'pinia'
 import SettleSummaryPanel from '@/components/SettleSummaryPanel.vue'
+import SettleDetailBizBar from '@/components/SettleDetailBizBar.vue'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
 import { get } from '@/api/http'
 import { PROJECTS, type Project } from '@/data/projects'
@@ -91,20 +92,24 @@ const BIZ_SUMMARY = {
   projectName: 'X项目',
   month: '2026-12',
   supplierTotal: 1500,
+  pendingTotal: 600,
   customerEntered: true,
   customerTotal: 2000,
   diff: 500,
+  balance: 500,
   groups: [
     {
       customerStageId: '1',
       customerStageName: '数据采集+标注',
       supplierAmount: 1200,
+      pendingAmount: 450,
       customerAmount: 2000,
       diff: 800,
       stages: [
         {
           stage: '标注',
           supplierAmount: 1200,
+          pendingAmount: 450,
           customerAmount: 2000,
           diff: 800,
           supplierLines: [
@@ -119,18 +124,53 @@ const BIZ_SUMMARY = {
       customerStageId: '',
       customerStageName: '未归类',
       supplierAmount: 300,
+      pendingAmount: 150,
       customerAmount: 0,
       diff: -300,
       stages: [
         {
           stage: '抽检',
           supplierAmount: 300,
+          pendingAmount: 150,
           customerAmount: 0,
           diff: -300,
           supplierLines: [
             { sup: 'S-003', supplierName: '数点科技', applyCode: 'SA-3', type: '抽检', unit: '条', qty: 300, price: 1, amount: 300 },
           ],
           customerLines: [],
+        },
+      ],
+    },
+  ],
+}
+
+const PENDING_ONLY_SUMMARY = {
+  project: 'PRJ-X',
+  projectName: 'X项目',
+  month: '2026-12',
+  supplierTotal: 0,
+  pendingTotal: 553619.67,
+  customerEntered: true,
+  customerTotal: 285600,
+  diff: 285600,
+  balance: 285600,
+  groups: [
+    {
+      customerStageId: '5',
+      customerStageName: '标注+质检',
+      supplierAmount: 0,
+      pendingAmount: 553619.67,
+      customerAmount: 285600,
+      diff: 285600,
+      stages: [
+        {
+          stage: '标注',
+          supplierAmount: 0,
+          pendingAmount: 427012.85,
+          customerAmount: 285600,
+          diff: 285600,
+          supplierLines: [],
+          customerLines: [{ type: '关键帧抽取', unit: '帧', qty: 68000, ar: 4.2, amount: 285600, remark: '主线' }],
         },
       ],
     },
@@ -230,16 +270,28 @@ describe('SettleSummaryPanel 商务视角', () => {
     const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: true })
     await tick()
     expect(getMock.mock.calls.map((c) => String(c[0]))).toEqual(['/settleBizSummary?project=PRJ-X&month=2026-12'])
-    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '客户结算金额', '供应商结算金额', '差额', '操作'])
+    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '客户结算（应收）', '已结算（应付）', '待结算（审批中）', '含待结算合计', '双侧差额（应收−已结算）', '明细'])
+    const footText = el.querySelector('table.tbl > tfoot')?.textContent ?? ''
+    expect(footText).toContain('全月合计')
+    expect(footText).toContain('2,000.00')
+    expect(footText).toContain('1,500.00')
+    expect(footText).toContain('600.00')
+    expect(footText).toContain('2,100.00')
+    expect(footText).toContain('+500.00')
+    expect(textOf(el)).toContain('已结算（应付） 1,500.00')
+    expect(textOf(el)).toContain('待结算（审批中） 600.00')
+    expect(textOf(el)).toContain('含待结算合计 2,100.00')
     expect(textOf(rowWith(el, '数据采集+标注'))).toContain('2,000.00')
     expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,200.00')
+    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('450.00')
+    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,650.00')
     expect(textOf(rowWith(el, '数据采集+标注'))).toContain('+800.00')
     expect(textOf(rowWith(el, '未归类'))).toContain('未归类')
     expect(textOf(rowWith(el, '未归类'))).toContain('-300.00')
     await clickExpand(el, '标注')
     const expanded = el.querySelector('.oa-expand-row')
     expect(expanded?.textContent ?? '').toContain('客户明细')
-    expect(expanded?.textContent ?? '').toContain('供应商明细')
+    expect(expanded?.textContent ?? '').toContain('已结算供应商明细')
     expect(expanded?.textContent ?? '').toContain('成都云标')
     expect(expanded?.textContent ?? '').toContain('西安数联')
     expect(expanded?.textContent ?? '').toContain('SA-1')
@@ -289,15 +341,49 @@ describe('SettleSummaryPanel PM 视角', () => {
     const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: false })
     await tick()
     expect(getMock.mock.calls.map((c) => String(c[0]))).toEqual(['/settleProjectSummary?project=PRJ-X&month=2026-12'])
-    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '供应商结算金额', '操作'])
-    expect(headersOf(el)).not.toContain('客户结算金额')
-    expect(headersOf(el)).not.toContain('差额')
+    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '已结算（应付）', '待结算（审批中）', '含待结算合计', '明细'])
+    expect(headersOf(el)).not.toContain('客户结算（应收）')
+    expect(headersOf(el)).not.toContain('双侧差额（应收−已结算）')
     expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,500.00')
     await clickExpand(el, '标注')
     const expanded = el.querySelector('.oa-expand-row')
-    expect(expanded?.textContent ?? '').toContain('供应商明细')
+    expect(expanded?.textContent ?? '').toContain('已结算供应商明细')
     expect(expanded?.textContent ?? '').not.toContain('客户明细')
     expect(expanded?.textContent ?? '').toContain('成都云标')
+  })
+})
+
+describe('SettleDetailBizBar 拆分已结算/待结算/含待结算合计', () => {
+  it('仅有审批中待结算时: 顶栏与展开表均分列展示, 且空明细提示区分待结算与无数据', async () => {
+    getMock.mockImplementation(async (url: unknown) => summaryResponse(String(url), PENDING_ONLY_SUMMARY))
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp(SettleDetailBizBar, { project: 'PRJ-X', months: ['2026-12'] })
+    app.mount(el)
+    apps.push({ app, el })
+    await tick()
+    expect(textOf(el)).toContain('应收 285,600.00')
+    expect(textOf(el)).toContain('已结算 0.00')
+    expect(textOf(el)).toContain('待结算 553,619.67')
+    expect(textOf(el)).toContain('差额 +285,600.00')
+    // 顶栏精简为一行：与待结算相同的含待结算合计、与差额相同的结余不在顶栏重复展示
+    expect(textOf(el)).not.toContain('含待结算合计')
+    expect(textOf(el)).not.toContain('结余')
+    el.querySelector<HTMLElement>('[role="button"]')!.click()
+    await tick()
+    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '客户结算（应收）', '已结算（应付）', '待结算（审批中）', '含待结算合计', '双侧差额（应收−已结算）', '明细'])
+    const mainFoot = el.querySelector('table.tbl > tfoot')?.textContent ?? ''
+    expect(mainFoot).toContain('全月合计')
+    expect(mainFoot).toContain('285,600.00')
+    expect(mainFoot).toContain('0.00')
+    expect(mainFoot).toContain('553,619.67')
+    expect(mainFoot).toContain('+285,600.00')
+    expect(textOf(rowWith(el, '标注+质检'))).toContain('0.00')
+    expect(textOf(rowWith(el, '标注+质检'))).toContain('553,619.67')
+    await clickExpand(el, '标注')
+    const expandedEl = el.querySelector('.oa-expand-row')!
+    expect(expandedEl.textContent ?? '').toContain('客户侧合计')
+    expect(expandedEl.textContent ?? '').toContain('当前仅有审批中待结算金额，暂无已结算明细')
   })
 })
 

@@ -11,7 +11,8 @@
 //     (被配置引用拒删 SAL-1014 原句上屏; 模板无启停 —— 照后端实装只有 save/delete)。
 // 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel/approval/attendance)。
 import { computed, ref, shallowRef } from 'vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -42,6 +43,8 @@ const props = defineProps<{
   subs?: readonly PayrollSubTabDef[]
   /** 面板重挂键: 父层露面刷新时翻一位 —— 档案块随 :key 重挂自拉, 三列表走 reloadActive 按现筛选重查 */
   epoch: number
+  /** 主框架第二竖栏接管时隐去正文重复横向页签 */
+  hideSubTabs?: boolean
 }>()
 
 const emit = defineEmits<{ select: [key: string] }>()
@@ -245,6 +248,38 @@ function openArchiveFix(): void {
   archivePanel.value?.openFix()
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (props.active === 'items') {
+    return {
+      searchEnabled: true,
+      search: itemKeyword.value,
+      searchPlaceholder: '搜索项目名称…',
+      onUpdateSearch: (v) => { itemKeyword.value = v; itemPage.value = 1 },
+      cols: itemCols,
+      colFilters: itemFilter.colFilters.value,
+      conflictCols: itemFilter.conflictCols.value,
+      facetLoader: itemFilter.facetLoader,
+      onUpdateColFilters: (next) => { itemFilter.colFilters.value = next; itemPage.value = 1 },
+      onClearAll: clearItemFilter,
+    }
+  }
+  if (props.active === 'templates') {
+    return {
+      searchEnabled: true,
+      search: tplKeyword.value,
+      searchPlaceholder: '搜索模板名称…',
+      onUpdateSearch: (v) => { tplKeyword.value = v },
+      cols: tplFilter.visibleCols.value,
+      colFilters: tplFilter.colFilters.value,
+      conflictCols: tplFilter.conflictCols.value,
+      facetLoader: tplFilter.facetLoader,
+      onUpdateColFilters: (next) => { tplFilter.colFilters.value = next },
+      onClearAll: clearTplFilter,
+    }
+  }
+  return null
+}))
+
 function reloadActive(): void {
   if (props.active === 'items') void runItemsQuery()
   else if (props.active === 'templates') void tplFilter.reload()
@@ -254,7 +289,9 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
 
 <template>
   <div class="flex min-h-0 flex-col">
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!props.hideSubTabs"
+      wrapper-class="flex min-h-0 flex-col"
       :tabs="SUB_TABS"
       :active="props.active"
       bounded
@@ -268,6 +305,7 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
           v-model:sort="itemFilter.sort.value"
           v-model:page="itemPage"
           v-model:page-size="itemSize"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜索项目名称…"
@@ -298,6 +336,7 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
           v-model:sort="tplFilter.sort.value"
           v-model:page="tplFilter.page.value"
           v-model:page-size="tplFilter.pageSize.value"
+          :hide-top-bar="hasFilterRail"
           header-filter
           search-enabled
           search-placeholder="搜索模板名称…"
@@ -327,7 +366,7 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
         ref="archivePanel"
         view="archives"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 弹窗 / 抽屉 / 确认 -->
     <PayrollItemModal

@@ -15,6 +15,8 @@ import com.jc.oa.supplier.entity.SupChangeReqEntity;
 import com.jc.oa.supplier.entity.SupContactEntity;
 import com.jc.oa.supplier.entity.SupExpEntity;
 import com.jc.oa.supplier.entity.SupFileEntity;
+import com.jc.oa.supplier.mapper.SupplierAccountRefMapper.SharedAccountRef;
+import com.jc.oa.supplier.service.support.SupplierAccountDiffSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -57,29 +59,21 @@ final class SupplierRowAssembler {
         return out;
     }
 
-    /** accounts: 关系表首条 + 载体 extraAccounts (uk 单条约束的溢出位, 顺序=保存序) */
-    static List<SupplierAccountView> accounts(SupBankAccountEntity first, List<Object> extras) {
+    /** accounts: sup_bank_account 一对多全量 (id ASC, 带稳定 id / 备注 / 未付清绑定单号) */
+    static List<SupplierAccountView> accounts(List<SupBankAccountEntity> rows,
+            Map<Long, List<String>> boundBills) {
         List<SupplierAccountView> out = new ArrayList<>();
-        if (first != null) {
-            out.add(accountRow(first.getBankName(), first.getBranchNo(),
-                    first.getAccountNoEnc(), first.getAccountName(), first.getIsDefault()));
+        if (rows == null) {
+            return out;
         }
-        for (Object extra : extras) {
-            if (extra instanceof Map<?, ?> m) {
-                out.add(accountRow(OaTexts.textOrNull(m.get(SupplierConstants.BANK)),
-                        OaTexts.textOrNull(m.get(SupplierConstants.BANK_NO)),
-                        OaTexts.textOrNull(m.get(SupplierConstants.ACCT)),
-                        OaTexts.textOrNull(m.get(SupplierConstants.HOLDER)), m.get(SupplierConstants.ACCOUNT_DEF)));
-            }
+        for (SupBankAccountEntity r : rows) {
+            out.add(new SupplierAccountView(r.getId(), OaTexts.text(r.getBankName()),
+                    OaTexts.text(r.getBranchNo()), OaTexts.text(r.getAccountNoEnc()),
+                    OaTexts.text(r.getAccountName()), Boolean.TRUE.equals(r.getIsDefault()),
+                    OaTexts.text(r.getRemark()),
+                    boundBills.getOrDefault(r.getId(), List.of())));
         }
         return out;
-    }
-
-    private static SupplierAccountView accountRow(String bank, String bankNo, String acct,
-            String holder, Object def) {
-        return new SupplierAccountView(OaTexts.text(bank), OaTexts.text(bankNo),
-                OaTexts.text(acct), OaTexts.text(holder),
-                Boolean.TRUE.equals(def));
     }
 
     /** 附件分组: {name,size,path}, size 字节 → KB (mock 对齐; id ASC 组内序); path 空串 = 历史行无实体件 */
@@ -151,7 +145,8 @@ final class SupplierRowAssembler {
      * 旧值/新值一并剔除 (整行去掉, 与行级 HIDE「键不存在」同效果); 非 Map 脏形状原样保留不裁。)
      */
     static List<SupplierChangeReqView> changeReqs(List<SupChangeReqEntity> rows, Map<Long, String> accts,
-            Predicate<String> visible, boolean supplierView) {
+            Predicate<String> visible, boolean supplierView, long supplierId, String supplierName,
+            List<SharedAccountRef> activeAccounts) {
         List<SupplierChangeReqView> out = new ArrayList<>();
         for (SupChangeReqEntity r : rows) {
             Long rid = r.getReviewerId();
@@ -162,12 +157,17 @@ final class SupplierRowAssembler {
                 reviewedBy = OaTexts.hasText(reviewedBy) ? SELF_ACTOR : EMPTY;
                 reviewedByAcct = EMPTY;
             }
+            // 跨供应商同卡与异名收款账户警示仅对内部商务审核下发, 供应商端恒空表防信息泄露
+            List<String> warnings = supplierView ? List.of()
+                    : SupplierAccountDiffSupport.warnings(
+                            SupplierMapping.toProfile(r.getPayload()),
+                            supplierId, supplierName, activeAccounts);
             out.add(new SupplierChangeReqView(OaTexts.text(r.getCode()),
                     SupplierMapping.dateTime(r.getInitiatedAt()),
                     OaTexts.text(r.getInitiatedBy()), OaTexts.text(r.getState()),
                     diffRows(SupplierMapping.parseList(r.getFields()), visible),
                     reviewedBy, reviewedByAcct,
-                    SupplierMapping.dateTime(r.getReviewedAt()), OaTexts.text(r.getNote())));
+                    SupplierMapping.dateTime(r.getReviewedAt()), OaTexts.text(r.getNote()), warnings));
         }
         return out;
     }

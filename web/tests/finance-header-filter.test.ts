@@ -6,9 +6,12 @@
 // ④ 项目月度对账台账 & 对账异常中心: 字段 ACL hiddenColumns 隐藏列不可筛 + 多值标签拆分 + 仅看未关闭联动 + #foot 同口径;
 // ⑤ 报销管理 & 会计科目: #foot 合计随筛选更新 + 多值辅助核算拆单值.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick, type App } from 'vue'
+import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import FilterRail from '@/components/FilterRail.vue'
+import { provideFilterRail } from '@/components/filterRailBridge'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
 
@@ -69,7 +72,18 @@ async function mountView(comp: unknown, path: string): Promise<Host> {
   await router.isReady()
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(comp as never)
+  const Shell = defineComponent({
+    name: 'FinanceFilterTestShell',
+    setup() {
+      const filterRail = provideFilterRail()
+      provideTopbarActions()
+      return () => h('div', { class: 'flex' }, [
+        filterRail.config.value ? h(FilterRail, { config: filterRail.config.value }) : null,
+        h('div', { class: 'flex-1' }, [h(comp as never)]),
+      ])
+    },
+  })
+  const app = createApp(Shell)
   app.use(createPinia())
   app.use(router)
   app.directive('oa-tip', vOaTip)
@@ -81,7 +95,7 @@ async function mountView(comp: unknown, path: string): Promise<Host> {
 }
 
 function triggerOf(el: HTMLElement, colKey: string): HTMLElement {
-  const trg = el.querySelector<HTMLElement>(`[data-col-key="${colKey}"]`)
+  const trg = el.querySelector<HTMLElement>(`table [data-col-key="${colKey}"]`)
   if (!trg) throw new Error(`找不到列头触发器「${colKey}」`)
   return trg
 }
@@ -184,11 +198,11 @@ describe('AR 收款台账 · 极简顶栏、快捷开关与高精度数值/日�
     const { el } = await mountView(ArPage, '/ar')
     expect(bodyRowTexts(el)).toHaveLength(3)
 
-    // 点击快捷开关「已录入」→ 同步出现顶栏胶囊且收窄客户列候选
-    const chipBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '已录入')!
+    // 点击左侧筛选栏视角「已录入」→ 同步出现已选条件胶囊且收窄客户列候选
+    const chipBtn = [...el.querySelectorAll<HTMLButtonElement>('button[data-test="filter-rail-scope"]')].find((b) => b.textContent?.trim() === '已录入')!
     chipBtn.click()
     await tick()
-    expect(el.textContent).toContain('状态：已录入')
+    expect(el.textContent).toContain('状态: 已录入')
     expect(bodyRowTexts(el)).toHaveLength(1)
     triggerOf(el, 'cust').click()
     await tick()
@@ -199,7 +213,7 @@ describe('AR 收款台账 · 极简顶栏、快捷开关与高精度数值/日�
     const cancelBtn = [...popover().querySelectorAll('button')].find((b) => b.textContent?.trim() === '取消')!
     cancelBtn.click()
     await tick()
-    el.querySelector<HTMLButtonElement>('[data-testid="filter-chip-remove"]')!.click()
+    el.querySelector<HTMLButtonElement>('button[aria-label="清除状态筛选"]')!.click()
     await tick()
     expect(bodyRowTexts(el)).toHaveLength(3)
 
@@ -214,7 +228,7 @@ describe('AR 收款台账 · 极简顶栏、快捷开关与高精度数值/日�
     expect(rowsAfterSort[1]).toContain('AR-1')
 
     // 约定回款日按月双分签切换筛选
-    const clearAll = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('清空全部'))!
+    const clearAll = el.querySelector<HTMLButtonElement>('[data-test="filter-rail-clear"]')!
     clearAll.click()
     await tick()
     triggerOf(el, 'due').click()

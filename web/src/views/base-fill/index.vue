@@ -15,6 +15,8 @@ import OaRangeField from '@/components/OaRangeField.vue'
 import BaseSettleReconModal from '@/components/BaseSettleReconModal.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import FillMatrix from './FillMatrix.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
@@ -251,11 +253,35 @@ async function saveCell(taskId: string, empId: string, date: string, qty: number
   await saveBaseDaily({ taskId, empId, reportDate: date, qty })
   await load()
 }
+
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜成员姓名 / 任务…',
+  onUpdateSearch: (v: string) => { kw.value = v; page.value = 1 },
+  cols: listCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: clearFilters,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'base-fill-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: loading.value,
+    onClick: () => { void load() },
+  },
+]))
 </script>
 
 <template>
   <div class="page-bounded">
     <PageHeader
+      v-if="!hasFilterRail"
       title="填报总览"
       back="/bases"
       hide-title
@@ -278,6 +304,18 @@ async function saveCell(taskId: string, empId: string, date: string, qty: number
       {{ loadErr }}
     </Banner>
 
+    <div
+      v-if="hasFilterRail"
+      class="flex flex-none items-center justify-between gap-2 pb-1"
+    >
+      <OaRangeField
+        v-model:start="rangeFrom"
+        v-model:end="rangeTo"
+        kind="date"
+        class="iw-fill"
+      />
+    </div>
+
     <ListPane
       v-model:search="kw"
       v-model:col-filters="colFilters"
@@ -286,6 +324,7 @@ async function saveCell(taskId: string, empId: string, date: string, qty: number
       v-model:page-size="pageSize"
       v-model:expanded-keys="expanded"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜成员姓名 / 任务…"
       :cols="listCols"
@@ -300,7 +339,10 @@ async function saveCell(taskId: string, empId: string, date: string, qty: number
       @reset="clearFilters"
       @act="onAct"
     >
-      <template #top-left>
+      <template
+        v-if="!hasFilterRail"
+        #top-left
+      >
         <OaRangeField
           v-model:start="rangeFrom"
           v-model:end="rangeTo"

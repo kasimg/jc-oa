@@ -369,12 +369,7 @@ export function pendingGeneration(applies: SettleApply[], bills: SettleBill[] | 
   return [...map.values()].sort((x, y) => y.payMonth.localeCompare(x.payMonth) || x.payer.localeCompare(y.payer))
 }
 
-/** 供应商的默认收款账户（主账户优先）：发起弹窗的默认选中项（SRC defaultAcct）；
- *  账户发起时绑定到单，财务审批只读不改绑。
- *  形参取结构化类型 —— 规则层不 import 供应商档案，账户数组由调用方注入 */
-export function defaultAcct(accounts: { bank: string, acct: string, def?: boolean }[] | null | undefined): { bank: string, acct: string, def?: boolean } | null {
-  return (accounts ?? []).find((a) => a.def) ?? accounts?.[0] ?? null
-}
+
 
 /** 发起前的硬校验（与服务端 WriteGuard.checkBillApplies 同口径）: 每张申请必须已结算、
  *  属于这家供应商、没有挂在别的结算单上。返回理由，空串 = 可以发。 */
@@ -474,7 +469,7 @@ function mkBillLog(ctx: { by: string, at: string, byAcct?: string }, act: string
  *  原站服务端发号，门户只看得到自己的单）。状态落在「待财务审批」，财务批了才进入上传材料。 */
 export function buildBill(
   g: BillGenGroup,
-  ctx: { id: string, by: string, at: string, byAcct?: string, agreementNo?: string, acct?: { bank: string, acct: string } | null },
+  ctx: { id: string, by: string, at: string, byAcct?: string, agreementNo?: string, acct?: { id?: string, bank: string, bankNo?: string, acct: string, holder?: string } | null },
 ): SettleBill {
   const b = splitBatchGroup(g.applies, g.payMonth, ctx.at)
   return {
@@ -489,7 +484,9 @@ export function buildBill(
     payNote: '', payNoteLogs: [], costAt: '', costNode: '',
     ver: 1, rejectNote: '', released: [], rounds: [],
     agreementNo: String(ctx.agreementNo ?? '').trim(),
+    ...(ctx.acct?.id ? { accountId: ctx.acct.id } : {}),
     acct: ctx.acct?.acct ?? '', bank: ctx.acct?.bank ?? '',
+    bankNo: ctx.acct?.bankNo ?? '', holder: ctx.acct?.holder ?? '',
     mid: b.mid, end: b.end, batchNote: b.note,
     logs: [mkBillLog(ctx, '发起结算单', `聚合 ${g.applies.length} 张已结算申请${g.supplement ? '（补结算）' : ''}，待财务审批`)],
   }

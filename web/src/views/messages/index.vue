@@ -18,8 +18,11 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   MSG_AUDIENCE,
   messagesSorted, msgKindText, msgReadText, msgReadTone, msgTone,
@@ -83,13 +86,61 @@ const shown = computed(() => {
   return messagesSorted(MSGS).filter((m) => !kw || `${m.title}\n${m.body}`.toLowerCase().includes(kw))
 })
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => shown.value, () => cols, {
+  topFilterKey: () => keyword.value,
+})
+
 function keyOf(m: Msg): string | number {
   return m.id
 }
 
 function clearFilter(): void {
   keyword.value = ''
+  clearColFilters()
 }
+
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜标题 / 正文…',
+  onUpdateSearch: (v: string) => { keyword.value = v; page.value = 1 },
+  cols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: clearFilter,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    {
+      id: 'msg-read-all',
+      label: '全部已读',
+      icon: Check,
+      disabled: reading.value,
+      onClick: () => { void readAll() },
+    },
+  ]
+  if (auth.hasPoint(PT['notice'])) {
+    items.push({
+      id: 'msg-notice',
+      label: '发布公告',
+      icon: Send,
+      primary: true,
+      onClick: openNotice,
+    })
+  }
+  return items
+}))
 
 /** 这条消息能不能就地跳 —— link 有对应实页才是按钮 */
 function goable(m: Msg): boolean {
@@ -178,7 +229,10 @@ async function readAll(): Promise<void> {
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="消息中心">
+    <PageHeader
+      v-if="!hasFilterRail"
+      title="消息中心"
+    >
       <button
         class="btn"
         :disabled="reading"
@@ -203,13 +257,19 @@ async function readAll(): Promise<void> {
 
     <ListPane
       v-model:search="keyword"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜标题 / 正文…"
       :cols="cols"
-      :rows="shown"
+      :rows="filteredRows"
+      :conflict-cols="conflictCols"
+      :facet-loader="facetLoader"
+      :filter-epoch="filterEpoch"
       :row-key="keyOf"
       :row-click="openDetail"
       empty-text="没有符合条件的消息"

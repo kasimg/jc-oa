@@ -128,9 +128,10 @@ public enum SettleErrorCode implements ErrorCode {
      *  ProjSettleInitModal check 同源) */
     BATCH_SUP_DUP("STL-0033", "同一供应商在一批里只能有一条明细，请合并或删除重复项"),
 
-    /** STL-0034 成单前置: 供应商档案缺框架协议号或签署日期 (/bill-generate; 两者唯一维护口 =
-     *  供应商档案, 结算单协议段与乙方落款直接引用档案当前值) */
+    /** STL-0034 成单前置：供应商档案无可用框架协议 */
     AGREEMENT_REQUIRED("STL-0034", "请先在供应商档案维护框架协议号与签署日期，再发起结算单"),
+    /** STL-0079 待生成分组与所选框架协议不匹配 */
+    AGREEMENT_SELECTION_INVALID("STL-0079", "请刷新待发起结算单，为每张单选择本供应商可用的框架协议"),
 
     /** STL-0036 打款公司未在字典登记 (create/bill-generate 落 payer_id 用; 字典 payer 行是打款公司唯一
      *  维护入口, 短名查 settle_payer 与字典都无即拒 —— 无任何默认兜底,

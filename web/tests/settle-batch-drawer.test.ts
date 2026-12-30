@@ -83,12 +83,12 @@ function teardown(m: M): void {
   m.app.unmount()
   m.el.remove()
 }
-/** 页脚/抽屉可读按钮词面 (翻页器内建钮不算) */
+/** 底栏操作按钮词面 (剔除顶栏「打印汇总」与审批条「展开完整轨迹」) */
 function btnTexts(m: M): string[] {
   return [...m.el.querySelectorAll('button')]
     .filter((b) => !b.classList.contains('pager-nav') && !b.classList.contains('pager-num') && !b.classList.contains('pager-size'))
     .map((b) => (b.textContent ?? '').trim())
-    .filter(Boolean)
+    .filter((t) => Boolean(t) && t !== '打印汇总' && t !== '展开完整轨迹' && t !== '收起完整轨迹' && !/^\d{4}-\d{2}$/.test(t))
 }
 async function clickBtn(m: M, text: string): Promise<void> {
   const b = [...m.el.querySelectorAll('button')].find((x) => (x.textContent ?? '').trim() === text)
@@ -128,47 +128,47 @@ describe('biz/settleBatch 纯函数', () => {
   })
 })
 
-describe('W4 页脚按状态出钮', () => {
+describe('W4 底栏按状态出钮 (零多余输入框, 可审批态内联意见)', () => {
   const W4_ADMIN = { ...ADMIN, name: '沈枭雄' }
-  const cases: Array<[string, string[]]> = [
-    ['草稿', ['关闭', '编辑', '删除', '提交']],
-    ['已回退', ['关闭', '删除', '修改重提']],
-    ['待商务审批', ['关闭', '撤回', '删除', '驳回', '商务通过']],
-    ['待供应商确认', ['关闭', '删除', '驳回', '确认无误']],
-    ['待总经办审批', ['关闭', '删除', '驳回', '总经办通过']],
-    ['待财务审批', ['关闭', '删除', '驳回', '财务通过']],
-    ['已结算', ['关闭', '财务驳回']],
+  const cases: Array<[string, string[], boolean]> = [
+    ['草稿', ['撤回'.replace('撤回', '编辑'), '删除', '提交', '关闭'], false],
+    ['已回退', ['删除', '修改重提', '关闭'], false],
+    ['待商务审批', ['撤回', '删除', '驳回', '商务通过'], true],
+    ['待供应商确认', ['删除', '驳回', '确认无误'], true],
+    ['待总经办审批', ['删除', '驳回', '总经办通过'], true],
+    ['待财务审批', ['删除', '驳回', '财务通过'], true],
+    ['已结算', ['财务驳回'], true],
   ]
-  for (const [state, want] of cases) {
-    it(`${state} → ${want.join('/')}`, async () => {
+  for (const [state, want, hasOpinion] of cases) {
+    it(`${state} → ${want.join('/')} (opinion=${hasOpinion})`, async () => {
       const rows = batch({ state, pm: '沈枭雄' })
       const m = await mountModal({ rows }, W4_ADMIN)
       expect(btnTexts(m)).toEqual(want)
+      expect(!!m.el.querySelector('input[type="text"]')).toBe(hasOpinion)
       teardown(m)
     })
   }
 
-  it('单张记录页脚不写「家」字; 多家批页脚写家数', async () => {
+  it('单张与多家均保留统一 9 列供应商色块结构; 标题规模胶囊区分 1 家 / 2 家', async () => {
     const single = await mountModal({ rows: [mk('SA-2612-090')] }, W4_ADMIN)
-    expect(single.el.textContent).not.toContain(' 家')
-    expect(countOf(single.el.textContent ?? '', '家')).toBe(0)
+    expect(single.el.textContent).toContain('1 家 · 1 项')
+    expect(single.el.querySelector('table.sd-tbl thead th')?.textContent?.trim()).toBe('供应商（分组）')
+    expect(single.el.querySelector('tfoot')?.textContent).toContain('申请合计')
     teardown(single)
     const multi = await mountModal({ rows: batch() }, W4_ADMIN)
-    expect(multi.el.textContent).toContain('2 家')
+    expect(multi.el.textContent).toContain('2 家 · 2 项')
+    expect(multi.el.querySelector('table.sd-tbl thead th')?.textContent?.trim()).toBe('供应商（分组 · 小计）')
+    expect(multi.el.querySelector('tfoot')?.textContent).toContain('本批合计')
     teardown(multi)
   })
 })
 
-describe('详情抽屉固定页脚总额（全形态常驻）', () => {
-  function footerText(m: M): string {
-    const closeBtn = [...m.el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '关闭')
-    return closeBtn?.closest('div')?.parentElement?.textContent ?? closeBtn?.parentElement?.textContent ?? ''
-  }
-
-  it('单家主站、多家批次、全状态、只读态、分叉批与门户形态均在页脚常驻总额', async () => {
+describe('执行侧合计置底对齐 & 全列间竖线 & 内联意见', () => {
+  it('单家主站、多家批次、全状态、只读态、分叉批与门户形态均在 tfoot 纵向对齐总额，且带列间竖线', async () => {
     const single = await mountModal({ rows: [mk('SA-2612-090')] }, ADMIN)
-    expect(footerText(single)).toContain('结算申请总额：90.00')
-    expect(countOf(single.el.textContent ?? '', '家')).toBe(0)
+    expect(single.el.querySelector('tfoot')?.textContent).toContain('90.00')
+    expect(single.el.querySelectorAll('thead th.border-r').length).toBeGreaterThanOrEqual(8)
+    expect(single.el.querySelectorAll('tfoot td.border-r').length).toBeGreaterThanOrEqual(4)
     teardown(single)
 
     const multiRows = [
@@ -185,16 +185,15 @@ describe('详情抽屉固定页脚总额（全形态常驻）', () => {
         lines: [{ type: '违规归类', unit: '条', stage: '质检', qty: 200, price: 0.6, amount: 120, coef: 90, bonus: -2.7, note: '' }],
       }),
     ]
-    // 125 + 10.2 = 135.20; 120 * 0.9 - 2.7 = 105.30; 合计 = 240.50
     for (const state of ['草稿', '待商务审批', '待供应商确认', '待总经办审批', '待财务审批', '已结算', '已回退']) {
       const m = await mountModal({ rows: multiRows.map((r) => ({ ...r, state })) }, ADMIN)
-      expect(footerText(m), state).toContain('本批合计（2 家）：240.50')
+      expect(m.el.querySelector('tfoot')?.textContent, state).toContain('240.50')
       expect(countOf(m.el.textContent ?? '', '本批合计'), state).toBe(1)
       teardown(m)
     }
 
     const ro = await mountModal({ rows: multiRows, readonly: true }, PM)
-    expect(footerText(ro)).toContain('本批合计（2 家）：240.50')
+    expect(ro.el.querySelector('tfoot')?.textContent).toContain('240.50')
     expect(btnTexts(ro)).toEqual(['关闭'])
     teardown(ro)
 
@@ -204,13 +203,12 @@ describe('详情抽屉固定页脚总额（全形态常驻）', () => {
         { ...multiRows[1]!, state: '待财务审批' },
       ],
     }, ADMIN)
-    expect(footerText(fork)).toContain('本批合计（2 家）：240.50')
+    expect(fork.el.querySelector('tfoot')?.textContent).toContain('240.50')
     expect(btnTexts(fork)).toEqual(['关闭'])
     teardown(fork)
 
     const portal = await mountModal({ apply: multiRows[0]!, portal: true }, ADMIN)
-    const portalClose = [...portal.el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '关闭')
-    expect(portalClose?.parentElement?.textContent ?? '').toContain('结算申请总额：135.20')
+    expect(portal.el.querySelector('tfoot')?.textContent).toContain('135.20')
     teardown(portal)
   })
 })
@@ -223,21 +221,21 @@ describe('页脚权限负例 (后端 resolved.can 纯映射)', () => {
   })
   it('非发起人持 settle.reject: 显驳回, 不显撤回与商务通过', async () => {
     const m = await mountModal({ rows: batch({ pm: '沈枭雄' }) }, { ...OTHER, can: ['settle.apply', 'settle.reject'] })
-    expect(btnTexts(m)).toEqual(['关闭', '驳回'])
+    expect(btnTexts(m)).toEqual(['驳回'])
     teardown(m)
   })
   it('不持 settle.reject 的商务: 显商务通过, 不显驳回', async () => {
     const m = await mountModal({ rows: batch() }, { ...PM, can: ['settle.apply', 'settle.bizApprove'] })
-    expect(btnTexts(m)).toEqual(['关闭', '撤回', '商务通过'])
+    expect(btnTexts(m)).toEqual(['撤回', '商务通过'])
     teardown(m)
   })
   it('待供应商确认: 确认无误仅管理员; 非管理员即使持驳回点也不显确认无误', async () => {
     const rows = batch({ state: '待供应商确认' })
     const nonAdmin = await mountModal({ rows }, { ...PM, can: ['settle.apply', 'settle.reject'] })
-    expect(btnTexts(nonAdmin)).toEqual(['关闭', '驳回'])
+    expect(btnTexts(nonAdmin)).toEqual(['驳回'])
     teardown(nonAdmin)
     const admin = await mountModal({ rows }, ADMIN)
-    expect(btnTexts(admin)).toEqual(['关闭', '删除', '驳回', '确认无误'])
+    expect(btnTexts(admin)).toEqual(['删除', '驳回', '确认无误'])
     teardown(admin)
   })
   it('删除按钮权限分离: 草稿看 settle.apply, 提交后看 settle.delete', async () => {
@@ -251,7 +249,7 @@ describe('页脚权限负例 (后端 resolved.can 纯映射)', () => {
     expect(btnTexts(submittedPm)).not.toContain('删除')
     teardown(submittedPm)
     const submittedDeleter = await mountModal({ rows: batch({ state: '待财务审批' }) }, { ...PM, can: ['settle.delete'] })
-    expect(btnTexts(submittedDeleter)).toEqual(['关闭', '删除'])
+    expect(btnTexts(submittedDeleter)).toEqual(['删除', '关闭'])
     teardown(submittedDeleter)
   })
   it('分叉批只留关闭: 不显示删除', async () => {
@@ -282,7 +280,7 @@ describe('页脚权限负例 (后端 resolved.can 纯映射)', () => {
   })
 })
 
-describe('W6 商务聚合按周期分块', () => {
+describe('W6 商务聚合按周期胶囊切换 (置于明细表正下方)', () => {
   const proj: Project = { ...(PROJECTS.find((p) => p.id === 'PRJ-D101') as Project), id: 'PRJ-BATCH-T', name: '批次周期测试项目', bizOwners: ['白慧娟'] }
   beforeEach(() => { PROJECTS.push(proj) })
   afterEach(() => {
@@ -290,14 +288,17 @@ describe('W6 商务聚合按周期分块', () => {
     if (i >= 0) PROJECTS.splice(i, 1)
   })
 
-  it('商务视角: 两个结算周期 → 两块结算聚合, 周期小标降序', async () => {
+  it('商务视角: 单条聚合位于主明细表之后，多周期提供降序切换胶囊', async () => {
     const rows = batch({ proj: proj.id })
     const m = await mountModal({ rows }, BIZ)
-    expect(countOf(m.el.textContent ?? '', '结算聚合')).toBe(2)
-    const labels = [...m.el.querySelectorAll('div')]
-      .filter((d) => d.children.length === 0 && d.className.includes('font-semibold') && /^\d{4}-\d{2}$/.test(d.textContent?.trim() ?? ''))
-      .map((d) => d.textContent?.trim())
-    expect(labels).toEqual(['2026-12', '2026-11'])
+    const tbl = m.el.querySelector('table.sd-tbl')!
+    expect(m.el.textContent).toContain('结算聚合')
+    const aggEl = [...m.el.querySelectorAll('div')].find((d) => d.textContent?.includes('结算聚合') && d.className.includes('rounded-[10px]'))!
+    expect(tbl.compareDocumentPosition(aggEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const monthBtns = [...aggEl.querySelectorAll('button')]
+      .map((b) => b.textContent?.trim())
+      .filter((t): t is string => !!t && /^\d{4}-\d{2}$/.test(t))
+    expect(monthBtns).toEqual(['2026-12', '2026-11'])
     teardown(m)
   })
 
@@ -313,21 +314,18 @@ describe('W6 商务聚合按周期分块', () => {
 })
 
 describe('W7 待供应商确认批的确认徽标与进度', () => {
-  it('A 已确认 / B 待确认; 页脚「已确认 1/2」; 管理员点确认无误 emit pass', async () => {
+  it('A 已确认 / B 待确认; 头部状态带 1/2 进度; 管理员点确认无误 emit pass', async () => {
     const rows = [
       mk('SA-2612-101', { batch: 'BT-202612-001', state: '待供应商确认', sup: 'S001', supplierName: '成都云标数据服务有限公司', supplierConfirmed: true }),
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '待供应商确认', sup: 'S002', supplierName: '西安数联标注科技有限公司', supplierConfirmed: false }),
     ]
     const m = await mountModal({ rows }, ADMIN)
-    const blocks = [...m.el.querySelectorAll('div.card')]
-    // 2 张供应商块 + 抽屉底部唯一审批节点卡 (2026-12-21 唯一时间轴刀)
-    expect(blocks).toHaveLength(3)
-    expect(blocks[0]!.textContent).toContain('成都云标数据服务有限公司')
-    expect(blocks[0]!.textContent).toContain('已确认')
-    expect(blocks[0]!.textContent).not.toContain('待确认')
-    expect(blocks[1]!.textContent).toContain('西安数联标注科技有限公司')
-    expect(blocks[1]!.textContent).toContain('待确认')
-    expect(m.el.textContent).toContain('已确认 1/2')
+    expect(m.el.textContent).toContain('待供应商确认（1/2）')
+    const tbodyRows = [...m.el.querySelectorAll('table.sd-tbl tbody tr')]
+    expect(tbodyRows[0]!.textContent).toContain('成都云标数据服务有限公司')
+    expect(tbodyRows[0]!.textContent).toContain('已确认')
+    expect(tbodyRows[1]!.textContent).toContain('西安数联标注科技有限公司')
+    expect(tbodyRows[1]!.textContent).toContain('待确认')
     await clickBtn(m, '确认无误')
     expect(m.emit('pass')).toBe(1)
     teardown(m)
@@ -432,13 +430,6 @@ const B_NAME = '西安数联标注科技有限公司'
 function sstep(node: string, ok: boolean, note = ok ? '确认' : '驳回'): SettleStep {
   return { node, ok, who: '张云', at: '2026-12-09 10:00', role: '供应商', note }
 }
-function cards(m: M): HTMLElement[] {
-  return [...m.el.querySelectorAll<HTMLElement>('div.card')]
-}
-/** 抽屉底部唯一审批节点卡 = 最后一个 .card */
-function flowCard(m: M): HTMLElement {
-  return cards(m).at(-1)!
-}
 /** 时间轴内「供应商确认」那一行 */
 function supItem(host: HTMLElement): HTMLElement {
   const hit = [...host.querySelectorAll<HTMLElement>('.afl-item')]
@@ -449,29 +440,24 @@ function supItem(host: HTMLElement): HTMLElement {
 const supNames = (host: HTMLElement): string[] =>
   [...host.querySelectorAll<HTMLElement>('.afl-sup')].map((x) => (x.textContent ?? '').trim())
 
-describe('唯一时间轴: 主站块内零时间轴 + 抽屉底部唯一卡', () => {
-  it('T1 待供应商确认 A 已确认 / B 未确认: 逐家名字 + ✓ / 灰字, 节点审批中', async () => {
+describe('唯一时间轴: 横向审批条 + 按需展开完整轨迹 (单份唯一)', () => {
+  async function expandTrace(m: M): Promise<HTMLElement> {
+    await clickBtn(m, '展开完整轨迹')
+    return m.el.querySelector<HTMLElement>('.afl')!
+  }
+
+  it('T1 待供应商确认 A 已确认 / B 未确认: 横向条标 1/2家, 展开后逐家名字 + ✓ / 灰字, 节点审批中', async () => {
     const rows = [
       mk('SA-2612-101', { batch: 'BT-202612-001', state: '待供应商确认', sup: 'S001', supplierName: A_NAME, supplierConfirmed: true }),
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '待供应商确认', sup: 'S002', supplierName: B_NAME, supplierConfirmed: false }),
     ]
     const m = await mountModal({ rows }, ADMIN)
-    const cs = cards(m)
-    expect(cs).toHaveLength(3)
-    for (const c of cs.slice(0, 2)) {
-      expect(c.textContent).not.toContain('审批节点')
-      expect(c.textContent).not.toContain('已回退到发起人')
-    }
-    const fc = flowCard(m)
-    expect(fc.textContent).toContain('审批节点')
-    expect(fc.querySelector('.afl')).toBeTruthy()
+    expect(m.el.textContent).toContain('3. 供应商确认（1/2家）')
+    const fc = await expandTrace(m)
     const node = supItem(fc)
     expect(node.querySelectorAll('.afl-sups')).toHaveLength(1)
     expect([...node.querySelectorAll('.afl-sup.ok')].map((x) => (x.textContent ?? '').trim())).toEqual([`${A_NAME} ✓`])
     expect([...node.querySelectorAll('.afl-sup.wait')].map((x) => (x.textContent ?? '').trim())).toEqual([B_NAME])
-    expect(node.textContent).not.toContain('供应商 ·')
-    expect(node.textContent).not.toContain('已确认 1/2')
-    expect(node.textContent).not.toContain('✗')
     expect(node.classList.contains('cur')).toBe(true)
     expect(node.querySelector('.afl-act')?.textContent).toContain('审批中')
     teardown(m)
@@ -484,69 +470,57 @@ describe('唯一时间轴: 主站块内零时间轴 + 抽屉底部唯一卡', ()
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '待总经办审批', sup: 'S002', supplierName: B_NAME, supplierConfirmed: false, steps }),
     ]
     const m = await mountModal({ rows }, ADMIN)
-    expect(cards(m)).toHaveLength(3)
-    const node = supItem(flowCard(m))
+    const node = supItem(await expandTrace(m))
     expect(node.querySelector('.afl-act')?.textContent).toContain('通过')
     expect(node.querySelectorAll('.afl-sup.ok')).toHaveLength(2)
-    expect(node.querySelectorAll('.afl-sup.wait')).toHaveLength(0)
     expect(supNames(node)).toEqual([`${A_NAME} · 张云（s0012） ✓`, `${B_NAME} · 张云（s0012） ✓`])
     teardown(m)
   })
 
-  it('T3 单家申请: 唯一时间轴仍在抽屉底部 (明细/附件之后), 块内无时间轴', async () => {
+  it('T3 单家申请: 审批条在明细表之后, 展开后唯一一条时间轴', async () => {
     const m = await mountModal({ rows: [mk('SA-2612-090')] }, ADMIN)
-    const cs = cards(m)
-    expect(cs).toHaveLength(2)
-    expect(cs[0]!.textContent).not.toContain('审批节点')
-    const fc = flowCard(m)
-    expect(fc.textContent).toContain('审批节点')
+    const tbl = m.el.querySelector('table.sd-tbl')!
+    const fc = await expandTrace(m)
+    expect(m.el.querySelectorAll('.afl')).toHaveLength(1)
     expect(fc.querySelectorAll('.afl-item').length).toBeGreaterThan(0)
-    // 底部卡在明细卡之后 (DOM 序)
-    expect(cs[0]!.compareDocumentPosition(fc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tbl.compareDocumentPosition(fc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     teardown(m)
   })
 
-  it('T4 已回退批: 底部卡内一份回退意见, 块内零份, 供应商名均灰字无 ✓', async () => {
+  it('T4 已回退批: 整窗唯一一份回退意见横幅, 展开后供应商名均灰字无 ✓', async () => {
     const rows = [
       mk('SA-2612-101', { batch: 'BT-202612-001', state: '已回退', note: '数量不符', sup: 'S001', supplierName: A_NAME }),
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '已回退', note: '数量不符', sup: 'S002', supplierName: B_NAME }),
     ]
     const m = await mountModal({ rows }, ADMIN)
     expect(countOf(m.el.textContent ?? '', '已回退到发起人。意见：数量不符')).toBe(1)
-    for (const c of cards(m).slice(0, 2)) expect(c.textContent).not.toContain('已回退到发起人')
-    const fc = flowCard(m)
-    expect(fc.textContent).toContain('已回退到发起人。意见：数量不符')
-    const node = supItem(fc)
+    const node = supItem(await expandTrace(m))
     expect(node.querySelectorAll('.afl-sup.ok')).toHaveLength(0)
     expect(supNames(node)).toEqual([A_NAME, B_NAME])
     teardown(m)
   })
 
-  it('T5 历史分叉批: 警示条仍在, 底部仍只有一条时间轴 (取批内单号最小行推导)', async () => {
+  it('T5 历史分叉批: 警示条仍在, 展开后仍只有一条时间轴 (取批内单号最小行推导)', async () => {
     const rows = [
       mk('SA-2612-101', { batch: 'BT-202612-001', state: '待商务审批', sup: 'S001', supplierName: A_NAME }),
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '待供应商确认', sup: 'S002', supplierName: B_NAME, supplierConfirmed: true }),
     ]
     const m = await mountModal({ rows }, ADMIN)
     expect(m.el.textContent).toContain('批内状态不一致，不可整批操作')
+    const fc = await expandTrace(m)
     expect(m.el.querySelectorAll('.afl')).toHaveLength(1)
-    const node = supItem(flowCard(m))
-    // 代表行 = SA-2612-101 (待商务审批) → 供应商确认节点未到, 待审批
+    const node = supItem(fc)
     expect(node.classList.contains('wait')).toBe(true)
     expect(supNames(node)).toEqual([A_NAME, `${B_NAME} ✓`])
     teardown(m)
   })
 
-  it('T6 门户单家已回退: 时间轴与回退意见仍在块内原位置, 无底部独立卡', async () => {
-    // 门户不展示申请附件 (2026-12-21 禁看刀), 故只钉「时间轴/回退意见在块内 + 无底部卡」
+  it('T6 门户单家已回退: 仅单节点供应商确认 + 回退意见, 无展开完整轨迹钮', async () => {
     const apply = mk('SA-2612-090', { state: '已回退', note: '数量不符' })
     const m = await mountModal({ apply, portal: true }, ADMIN)
-    const cs = cards(m)
-    expect(cs).toHaveLength(1)
-    const block = cs[0]!
-    expect(block.querySelectorAll('.afl')).toHaveLength(1)
-    expect(block.textContent).toContain('审批节点')
-    expect(block.textContent).toContain('已退回我方发起人。意见：数量不符')
+    expect(m.el.textContent).toContain('供应商确认')
+    expect(m.el.textContent).toContain('已退回我方发起人。意见：数量不符')
+    expect(m.el.textContent).not.toContain('展开完整轨迹')
     teardown(m)
   })
 })
@@ -577,8 +551,9 @@ describe('唯一时间轴: ApprovalFlow 缺省零变化 + 负例', () => {
 
   it('T8 待商务审批批 (未到供应商确认): 节点状态待审批, 各家名字均灰字无 ✓', async () => {
     const m = await mountModal({ rows: batch({ state: '待商务审批' }) }, ADMIN)
+    await clickBtn(m, '展开完整轨迹')
     expect(m.el.querySelectorAll('.afl')).toHaveLength(1)
-    const node = supItem(flowCard(m))
+    const node = supItem(m.el.querySelector<HTMLElement>('.afl')!)
     expect(node.classList.contains('wait')).toBe(true)
     expect(node.querySelector('.afl-act')?.textContent).toContain('待审批')
     expect(node.querySelectorAll('.afl-sup.ok')).toHaveLength(0)
@@ -610,32 +585,29 @@ describe('唯一时间轴: ApprovalFlow 缺省零变化 + 负例', () => {
       .toEqual([{ name: A_NAME, ok: false, who: '', acct: '' }, { name: B_NAME, ok: false, who: '', acct: '' }])
   })
 
-  it('N2 主站 A/B 块内不含「审批节点」/回退意见, 整抽屉「审批节点」只出现 1 次', async () => {
+  it('N2 展开后全窗仍仅 1 条 .afl 时间轴，回退意见仅 1 份', async () => {
     const rows = [
       mk('SA-2612-101', { batch: 'BT-202612-001', state: '已回退', note: '数量不符', sup: 'S001', supplierName: A_NAME }),
       mk('SA-2612-102', { batch: 'BT-202612-001', state: '已回退', note: '数量不符', sup: 'S002', supplierName: B_NAME }),
     ]
     const m = await mountModal({ rows }, ADMIN)
-    expect(countOf(m.el.textContent ?? '', '审批节点')).toBe(1)
-    const fc = flowCard(m)
-    for (const c of cards(m)) {
-      if (c === fc) continue
-      expect(c.textContent).not.toContain('审批节点')
-      expect(c.textContent).not.toContain('已回退到发起人')
-    }
+    await clickBtn(m, '展开完整轨迹')
+    expect(m.el.querySelectorAll('.afl')).toHaveLength(1)
+    expect(countOf(m.el.textContent ?? '', '已回退到发起人。意见：数量不符')).toBe(1)
     teardown(m)
   })
 
-  it('N3 门户形态: 无底部独立时间轴卡, 整抽屉「审批节点」仍只 1 次', async () => {
+  it('N3 门户形态: 无内部展开轨, 仅显示供应商确认节点', async () => {
     const m = await mountModal({ apply: mk('SA-2612-090', { state: '已回退', note: '数量不符' }), portal: true }, ADMIN)
-    expect(cards(m)).toHaveLength(1)
-    expect(countOf(m.el.textContent ?? '', '审批节点')).toBe(1)
+    expect(m.el.textContent).not.toContain('展开完整轨迹')
+    expect(m.el.textContent).toContain('供应商确认')
     teardown(m)
   })
 
   it('N4 非供应商确认节点不渲染 .afl-sups / .afl-sup 标记', async () => {
     const m = await mountModal({ rows: batch({ state: '待供应商确认' }) }, ADMIN)
-    const items = [...flowCard(m).querySelectorAll<HTMLElement>('.afl-item')]
+    await clickBtn(m, '展开完整轨迹')
+    const items = [...m.el.querySelectorAll<HTMLElement>('.afl-item')]
     expect(items.length).toBeGreaterThan(1)
     for (const it of items) {
       if ((it.querySelector('.afl-name')?.textContent ?? '').trim() === '供应商确认') continue
@@ -650,14 +622,15 @@ describe('唯一时间轴: ApprovalFlow 缺省零变化 + 负例', () => {
     expect(batchApplyFlow([], null, { bizOwners: ['白慧娟'] })).toEqual([])
   })
 
-  it('N6 供应商确认关被驳: 节点行显示实际驳回人, 不被 sups 标记盖住', async () => {
+  it('N6 供应商确认关被驳: 展开后节点行显示实际驳回人, 不被 sups 标记盖住', async () => {
     const steps = [
       sstep('PM 提交', true, '提交'),
       sstep('商务审批', true, '通过'),
       { ...sstep('供应商确认', false, '数量对不上'), who: '王强', acct: 's0012' },
     ]
     const m = await mountModal({ rows: batch({ state: '已回退', note: '数量对不上', steps }) }, ADMIN)
-    const node = supItem(flowCard(m))
+    await clickBtn(m, '展开完整轨迹')
+    const node = supItem(m.el.querySelector<HTMLElement>('.afl')!)
     expect(node.classList.contains('no')).toBe(true)
     expect([...node.querySelectorAll('.afl-sup')].map((x) => (x.textContent ?? '').trim())).toEqual([A_NAME, B_NAME])
     expect((node.querySelector('.afl-sup-reject')?.textContent ?? '')).toContain('王强（s0012）')

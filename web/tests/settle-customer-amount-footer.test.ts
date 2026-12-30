@@ -16,8 +16,10 @@ vi.mock('@/api/http', () => ({
 
 import { createApp, h, nextTick, reactive } from 'vue'
 import type { App } from 'vue'
+import { createPinia } from 'pinia'
 import { get, post } from '@/api/http'
 import SettleCustomerDetailDrawer from '@/components/SettleCustomerDetailDrawer.vue'
+import { vOaTip } from '@/components/oaTip'
 import {
   currentMonth,
   customerLineAmount,
@@ -92,6 +94,8 @@ async function openWith(view: SettleCustomerView): Promise<HTMLElement> {
       month: CUR,
     }),
   })
+  app.use(createPinia())
+  app.directive('oa-tip', vOaTip)
   app.mount(el)
   hosts.push({ el, app })
   state.open = true
@@ -100,8 +104,13 @@ async function openWith(view: SettleCustomerView): Promise<HTMLElement> {
   return el
 }
 
-function heads(el: HTMLElement): string[] {
-  return [...el.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim())
+function tables(el: HTMLElement): HTMLTableElement[] {
+  return [...el.querySelectorAll<HTMLTableElement>('table')]
+}
+
+function heads(el: HTMLElement, tableIdx = 0): string[] {
+  const tbl = tables(el)[tableIdx]
+  return tbl ? [...tbl.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim()) : []
 }
 
 function customerRows(el: HTMLElement): HTMLTableRowElement[] {
@@ -112,20 +121,26 @@ function subRows(el: HTMLElement): HTMLTableRowElement[] {
   return [...el.querySelectorAll<HTMLTableRowElement>('tbody tr.oa-subrow')]
 }
 
-function footRow(el: HTMLElement): HTMLTableRowElement {
-  const row = el.querySelector<HTMLTableRowElement>('tfoot tr')
+function footRow(el: HTMLElement, tableIdx = 0): HTMLTableRowElement {
+  const tbl = tables(el)[tableIdx]
+  const row = tbl?.querySelector<HTMLTableRowElement>('tfoot tr')
   if (!row) throw new Error('表格缺少表尾合计行')
   return row
 }
 
 function cellAt(el: HTMLElement, row: HTMLTableRowElement, title: string): string {
-  const idx = heads(el).indexOf(title)
-  if (idx < 0) throw new Error(`表头无「${title}」: ${heads(el).join(' / ')}`)
+  const idx = heads(el, 0).indexOf(title)
+  if (idx < 0) throw new Error(`表头无「${title}」: ${heads(el, 0).join(' / ')}`)
   return (row.querySelectorAll('td')[idx]?.textContent ?? '').trim()
 }
 
 function footCell(el: HTMLElement, title: string): string {
-  return cellAt(el, footRow(el), title)
+  const row = footRow(el, 0)
+  const tds = [...row.querySelectorAll('td')]
+  if (title === '客户金额') return (tds[1]?.textContent ?? '').trim()
+  if (title === '奖惩金额') return (tds[3]?.textContent ?? '').trim()
+  if (title === '客户小计') return (tds[4]?.textContent ?? '').trim()
+  return cellAt(el, row, title)
 }
 
 function inputOf(row: HTMLTableRowElement, label: string): HTMLInputElement {
@@ -146,23 +161,18 @@ async function setRowInput(row: HTMLTableRowElement, label: string, value: strin
 
 async function clickButton(scope: HTMLElement, text: string): Promise<void> {
   const hit = [...scope.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => (b.textContent ?? '').trim() === text)
+    .find((b) => (b.textContent ?? '').trim() === text || b.getAttribute('aria-label') === text)
   if (!hit) throw new Error(`找不到按钮「${text}」`)
   hit.click()
   await tick()
 }
 
-async function pickSelect(scope: HTMLElement, label: string, word: string): Promise<void> {
-  const labelEl = [...scope.querySelectorAll('label')]
-    .find((l) => (l.textContent ?? '').trim().startsWith(label))
-  const box = labelEl?.querySelector<HTMLElement>('.oas')
-  if (!box) throw new Error(`找不到下拉「${label}」`)
-  box.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  await tick()
-  const opt = [...scope.querySelectorAll<HTMLElement>('.oa-opt')]
-    .find((o) => (o.textContent ?? '').trim() === word)
-  if (!opt) throw new Error(`找不到选项「${word}」`)
-  opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+async function pickMode(scope: HTMLElement, word: string): Promise<void> {
+  const group = scope.querySelector('[role="group"][aria-label="录入方式"]')
+  const btn = [...(group ?? scope).querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => (b.textContent ?? '').trim() === word)
+  if (!btn) throw new Error(`找不到录入方式按钮「${word}」`)
+  btn.click()
   await tick()
 }
 
@@ -224,11 +234,11 @@ describe('客户结算金额实时合计', () => {
     await setRowInput(customerRows(el)[0]!, '奖惩金额', '1.5')
     await setRowInput(customerRows(el)[1]!, '奖惩金额', '-0.5')
     const rows = customerRows(el)
-    expect(cellAt(el, rows[0]!, '小计（最终）')).toBe('5.50')
-    expect(cellAt(el, rows[1]!, '小计（最终）')).toBe('3.50')
+    expect(cellAt(el, rows[0]!, '客户小计')).toBe('5.50')
+    expect(cellAt(el, rows[1]!, '客户小计')).toBe('3.50')
     expect(footCell(el, '客户金额')).toBe('12.00')
     expect(footCell(el, '奖惩金额')).toBe('1.00')
-    expect(footCell(el, '小计（最终）')).toBe('9.00')
+    expect(footCell(el, '客户小计')).toBe('9.00')
     expect(el.textContent).toContain('客户金额：12.00 元')
     expect(el.textContent).toContain('×系数后：8.00 元')
     expect(el.textContent).toContain('奖惩：+1.00 元')
@@ -253,30 +263,35 @@ describe('客户结算金额实时合计', () => {
     }))
     const rows = customerRows(el)
     expect(cellAt(el, rows[0]!, '客户金额')).toBe('1.01')
-    expect(cellAt(el, rows[0]!, '小计（最终）')).toBe('0.50')
+    expect(cellAt(el, rows[0]!, '客户小计')).toBe('0.50')
     expect(el.textContent).toContain('最终客户合计：1.00 元')
 
     await setRowInput(rows[0]!, '系数', '100')
     await setRowInput(customerRows(el)[1]!, '系数', '100')
     expect(footCell(el, '客户金额')).toBe('2.02')
-    expect(footCell(el, '小计（最终）')).toBe('2.02')
+    expect(footCell(el, '客户小计')).toBe('2.02')
     expect(el.textContent).toContain('最终客户合计：2.02 元')
   })
 
-  it('含税总额模式只显示并计入确认总额; 切换方式不重复累计', async () => {
+  it('含税总额模式只显示并计入确认总额, 保留 9 列对齐骨架并隐藏加行列; 切换方式不重复累计', async () => {
     const el = await openWith(mkView({
       lines: [mkLine(1, { ar: 2, qty: 1, amount: 2 })],
     }))
     expect(footCell(el, '客户金额')).toBe('2.00')
-    await pickSelect(el, '录入方式', '含税总额')
+    expect(heads(el)).toHaveLength(10)
+    await pickMode(el, '含税总额')
     await setInput(el.querySelector<HTMLInputElement>('input[aria-label="含税总额"]')!, '88.88')
     expect(el.textContent).toContain('含税总额：88.88 元')
     expect(cellAt(el, customerRows(el)[0]!, '客户金额')).toBe('—')
-    expect(footCell(el, '客户金额')).toBe('88.88')
+    expect(cellAt(el, customerRows(el)[0]!, '客户小计')).toBe('—')
+    expect(footCell(el, '客户金额')).toBe('—')
+    expect(footCell(el, '客户小计')).toBe('88.88')
     expect(el.textContent).not.toContain('客户金额：2.00 元')
-    expect(heads(el)).not.toContain('小计（最终）')
+    expect(heads(el)).toHaveLength(9)
+    expect(heads(el)).toContain('客户小计')
 
-    await pickSelect(el, '录入方式', '按明细')
+    await pickMode(el, '按明细')
+    expect(heads(el)).toHaveLength(10)
     expect(el.textContent).toContain('客户金额：2.00 元')
     expect(footCell(el, '客户金额')).toBe('2.00')
     expect(el.textContent).not.toContain('88.88')
@@ -296,9 +311,9 @@ describe('客户结算金额实时合计', () => {
     const el = await openWith(mkView({ exists: true, entered: true, total: 2.02, lines, periods: [period] }))
     const rows = customerRows(el)
     expect(cellAt(el, rows[0]!, '客户金额')).toBe('1.01')
-    expect(cellAt(el, rows[0]!, '小计（最终）')).toBe('1.01')
+    expect(cellAt(el, rows[0]!, '客户小计')).toBe('1.01')
     expect(footCell(el, '客户金额')).toBe('2.02')
-    expect(footCell(el, '小计（最终）')).toBe('2.02')
+    expect(footCell(el, '客户小计')).toBe('2.02')
     expect(el.textContent).toContain('最终客户合计：2.02 元')
   })
 
@@ -310,7 +325,7 @@ describe('客户结算金额实时合计', () => {
     await clickButton(el, '下一页')
     expect(customerRows(el)).toHaveLength(5)
     expect(footCell(el, '客户金额')).toBe('25.00')
-    expect(footCell(el, '小计（最终）')).toBe('25.00')
+    expect(footCell(el, '客户小计')).toBe('25.00')
   })
 
   it('执行明细子行不参与客户金额与奖惩合计', async () => {
@@ -328,11 +343,9 @@ describe('客户结算金额实时合计', () => {
       apply: { key: 'BT-1', state: '待商务审批', supplierCount: 1, rows: [] },
     }))
     expect(customerRows(el)).toHaveLength(2)
-    expect(subRows(el)).toHaveLength(0)
-    await clickButton(customerRows(el)[0]!, '展开执行明细')
     expect(subRows(el).length).toBeGreaterThanOrEqual(1)
     expect(footCell(el, '客户金额')).toBe('5.00')
     expect(footCell(el, '奖惩金额')).toBe('1.00')
-    expect(footCell(el, '小计（最终）')).toBe('6.00')
+    expect(footCell(el, '客户小计')).toBe('6.00')
   })
 })

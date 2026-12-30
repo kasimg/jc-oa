@@ -713,32 +713,72 @@ describe('OaTable 页面模板统一刀 (操作列表头 / showHeader / pager)',
   })
 })
 
-describe('OaTable 选中条 (勾选 >0 才出现: 已选 N 项 + 批量钮槽 + 清除选择)', () => {
+describe('OaTable 底部悬浮批量操作栏 (勾选 >0 才在底部分页区居中出现: 已选 N 项 + 批量钮槽 + 清除选择)', () => {
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('勾选 1 行出现「已选 1 项」+ #batch-actions 槽; 点「清除选择」清空且整条消失', async () => {
+  it('勾选 1 行在底部分页区出现居中悬浮栏「已选 1 项」+ #batch-actions 槽（表头上方不再占位）; 点「清除选择」清空且整条消失', async () => {
     const m = mountTable(
       { cols: colsWith(TWO_ACTS), rows: ROWS.slice(0, 3), rowKey: (r) => r.id, selectable: true },
       { 'batch-actions': () => h('button', { class: 'batch-hit' }, '批量导出') },
     )
-    /** 选中条 = 滚动区前一个兄弟 (在表头之上, 不随表体滚); 未勾选时无该兄弟 */
-    const barText = (): string => (m.host.querySelector('.oa-scroll')?.previousElementSibling as HTMLElement | null)?.textContent ?? ''
-    // 未勾选整条不占位
-    expect(barText()).not.toContain('已选')
+    const scrollEl = m.host.querySelector('.oa-scroll')!
+    const barEl = (): HTMLElement | null => m.host.querySelector('[data-test="floating-batch-bar"]')
+    const topBarText = (): string => (scrollEl.previousElementSibling as HTMLElement | null)?.textContent ?? ''
+
+    // 未勾选: 无悬浮栏、无占位
+    expect(barEl()).toBeNull()
+    expect(topBarText()).not.toContain('已选')
     expect(m.host.querySelector('.batch-hit')).toBeNull()
+
+    // 单选 1 行: 悬浮栏出现在滚动区之后（底部分页区），表头上方无选中条
     bodyRows(m.host)[1]!.querySelector<HTMLInputElement>('td input[type="checkbox"]')!.click()
     await nextTick()
-    expect(barText()).toContain('已选 1 项')
-    expect(m.host.querySelector('.batch-hit')!.textContent).toBe('批量导出')
-    // 清除选择: 回写空集, 条整条消失
-    const clearBtn = [...m.host.querySelectorAll('button')].find((b) => b.textContent?.includes('清除选择'))!
+    expect(topBarText()).not.toContain('已选')
+    expect(barEl()).not.toBeNull()
+    expect(scrollEl.compareDocumentPosition(barEl()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(barEl()!.textContent).toContain('已选 1 项')
+    expect(barEl()!.querySelector('.batch-hit')!.textContent).toBe('批量导出')
+    // 分页区紧随悬浮栏之后，保证总数与翻页控件独立可见
+    const pagerEl = barEl()!.nextElementSibling as HTMLElement
+    expect(pagerEl.textContent).toContain('共 3 条')
+    expect(pagerEl.textContent).toContain('上一页')
+
+    // 清除选择: 回写空集，悬浮栏与占位全部消失
+    const clearBtn = [...barEl()!.querySelectorAll('button')].find((b) => b.textContent?.includes('清除选择'))!
     clearBtn.click()
     await nextTick()
     expect(m.selected.value).toEqual([])
-    expect(barText()).not.toContain('已选')
+    expect(barEl()).toBeNull()
     expect(m.host.querySelector('.batch-hit')).toBeNull()
+    m.unmount()
+  })
+
+  it('单选 → 全选 → 逐条取消 → 清空: 数量与勾选态始终同步', async () => {
+    const m = mountTable({ cols: colsWith(TWO_ACTS), rows: ROWS.slice(0, 3), rowKey: (r) => r.id, selectable: true })
+    const rowChecks = (): HTMLInputElement[] => bodyRows(m.host).map((tr) => tr.querySelector<HTMLInputElement>('td input[type="checkbox"]')!)
+    const barText = (): string => m.host.querySelector('[data-test="floating-batch-bar"]')?.textContent ?? ''
+
+    rowChecks()[0]!.click()
+    await nextTick()
+    expect(barText()).toContain('已选 1 项')
+
+    m.host.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click()
+    await nextTick()
+    expect(barText()).toContain('已选 3 项')
+
+    rowChecks()[1]!.click()
+    await nextTick()
+    expect(m.selected.value).toEqual([1, 3])
+    expect(barText()).toContain('已选 2 项')
+
+    rowChecks()[0]!.click()
+    await nextTick()
+    rowChecks()[2]!.click()
+    await nextTick()
+    expect(m.selected.value).toEqual([])
+    expect(m.host.querySelector('[data-test="floating-batch-bar"]')).toBeNull()
     m.unmount()
   })
 
@@ -754,14 +794,105 @@ describe('OaTable 选中条 (勾选 >0 才出现: 已选 N 项 + 批量钮槽 + 
     await nextTick()
     rowChecks()[1]!.click()
     await nextTick()
-    expect(m.host.textContent).toContain('已选 2 项')
+    expect(m.host.querySelector('[data-test="floating-batch-bar"]')?.textContent).toContain('已选 2 项')
     m.page.value = 2
     await nextTick()
     expect(bodyRows(m.host)).toHaveLength(5) // 当页切片
     rowChecks()[0]!.click()
     await nextTick()
-    expect(m.host.textContent).toContain('已选 3 项')
+    expect(m.host.querySelector('[data-test="floating-batch-bar"]')?.textContent).toContain('已选 3 项')
     m.unmount()
+  })
+
+  it('selectionBar=false 或非 selectable 表格不出悬浮栏（门户/自绘选中条不重复）', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const page = ref(1)
+    const pageSize = ref(20)
+    const selected = ref<number[]>([1, 2])
+    const app = createApp(defineComponent(() => () => h(OaTable as Component, {
+      cols: colsWith(TWO_ACTS),
+      rows: ROWS.slice(0, 3),
+      rowKey: (r: Row) => r.id,
+      selectable: true,
+      selectionBar: false,
+      page: page.value,
+      pageSize: pageSize.value,
+      selected: selected.value,
+    })))
+    app.mount(host)
+    await nextTick()
+    expect(host.querySelector('[data-test="floating-batch-bar"]')).toBeNull()
+    app.unmount()
+    host.remove()
+
+    const plain = mountTable({ cols: colsWith(TWO_ACTS), rows: ROWS.slice(0, 2) })
+    expect(plain.host.querySelector('[data-test="floating-batch-bar"]')).toBeNull()
+    plain.unmount()
+  })
+
+  it('卸载后不向 document.body 残留悬浮栏（切换页面不误操作上一列表）', async () => {
+    const m = mountTable({ cols: colsWith(TWO_ACTS), rows: ROWS.slice(0, 3), rowKey: (r) => r.id, selectable: true })
+    bodyRows(m.host)[0]!.querySelector<HTMLInputElement>('td input[type="checkbox"]')!.click()
+    await nextTick()
+    expect(document.querySelector('[data-test="floating-batch-bar"]')).not.toBeNull()
+    m.unmount()
+    expect(document.querySelector('[data-test="floating-batch-bar"]')).toBeNull()
+  })
+})
+
+describe('OaTable 悬浮栏与筛选/排序联动 (headerFilter)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('筛选变更回第 1 页并清空勾选（悬浮栏撤去）; 仅改排序回第 1 页并保留勾选（悬浮栏仍在）', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const page = ref(2)
+    const pageSize = ref(10)
+    const selected = ref<number[]>([1, 2])
+    const colFilters = ref<Record<string, { values?: string[] }>>({})
+    const sort = ref<{ key: string; dir: 'asc' | 'desc' | '' }>({ key: '', dir: '' })
+    const app = createApp(defineComponent(() => () => h(OaTable as Component, {
+      cols: colsWith(TWO_ACTS),
+      rows: ROWS,
+      rowKey: (r: Row) => r.id,
+      selectable: true,
+      headerFilter: true,
+      page: page.value,
+      pageSize: pageSize.value,
+      selected: selected.value,
+      colFilters: colFilters.value,
+      sort: sort.value,
+      'onUpdate:page': (v: number) => { page.value = v },
+      'onUpdate:pageSize': (v: number) => { pageSize.value = v },
+      'onUpdate:selected': (v: number[]) => { selected.value = v },
+      'onUpdate:colFilters': (v: Record<string, { values?: string[] }>) => { colFilters.value = v },
+      'onUpdate:sort': (v: { key: string; dir: 'asc' | 'desc' | '' }) => { sort.value = v },
+    })))
+    app.mount(host)
+    await nextTick()
+    expect(host.querySelector('[data-test="floating-batch-bar"]')?.textContent).toContain('已选 2 项')
+
+    // 仅排序: 回第 1 页，保留勾选与悬浮栏
+    sort.value = { key: 'amount', dir: 'desc' }
+    await nextTick()
+    expect(page.value).toBe(1)
+    expect(selected.value).toEqual([1, 2])
+    expect(host.querySelector('[data-test="floating-batch-bar"]')?.textContent).toContain('已选 2 项')
+
+    // 切回第 2 页后改筛选: 回第 1 页，清空勾选并撤去悬浮栏
+    page.value = 2
+    await nextTick()
+    colFilters.value = { status: { values: ['on'] } }
+    await nextTick()
+    expect(page.value).toBe(1)
+    expect(selected.value).toEqual([])
+    expect(host.querySelector('[data-test="floating-batch-bar"]')).toBeNull()
+
+    app.unmount()
+    host.remove()
   })
 })
 

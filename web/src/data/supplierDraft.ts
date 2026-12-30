@@ -48,10 +48,13 @@ function draftFromBody(b: Record<string, unknown>): SupEditDraft {
     main: c.main === true,
   }))
   const accounts: SupplierAccount[] = objRows(b.accounts).map((a) => ({
+    ...(a.id !== null && a.id !== undefined && String(a.id).trim() !== '' ? { id: String(a.id) } : {}),
     bank: text(a.bank),
     bankNo: text(a.bankNo),
     acct: text(a.acct),
     holder: text(a.holder),
+    ...(typeof a.def === 'boolean' ? { def: a.def } : {}),
+    ...(a.remark !== null && a.remark !== undefined && String(a.remark) !== '' ? { remark: String(a.remark) } : {}),
   }))
   const files: Partial<Record<SupFileKey, SupplierFile[]>> = {}
   for (const g of SUP_FILE_GROUPS) {
@@ -59,7 +62,14 @@ function draftFromBody(b: Record<string, unknown>): SupEditDraft {
       files[g.k] = objRows(b[g.k]).map((f) => ({ name: text(f.name), size: Number(f.size) || 0, path: text(f.path) }))
     }
   }
-  return { scalars, contacts, accounts, files }
+  const agreements = Array.isArray(b.agreements) ? objRows(b.agreements).map((a) => ({
+    id: text(a.id) || undefined,
+    agreementNo: text(a.agreementNo),
+    signedOn: text(a.signedOn),
+    remark: text(a.remark),
+    def: a.def === true,
+  })) : undefined
+  return { scalars, contacts, accounts, files, agreements }
 }
 
 /**

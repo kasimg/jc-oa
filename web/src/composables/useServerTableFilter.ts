@@ -206,10 +206,13 @@ export function useServerTableFilter<T>(
     if (keyword.trim() === '') {
       const countMap = new Map(res.items.map((item) => [item.value, item.count]))
       const hasZero = selectedVals.some((v) => (countMap.get(v) ?? 0) === 0)
-      const nextZero = new Set(zeroCountFacetCols.value)
-      if (hasZero) nextZero.add(colKey)
-      else nextZero.delete(colKey)
-      zeroCountFacetCols.value = nextZero
+      const prevHasZero = zeroCountFacetCols.value.has(colKey)
+      if (hasZero !== prevHasZero) {
+        const nextZero = new Set(zeroCountFacetCols.value)
+        if (hasZero) nextZero.add(colKey)
+        else nextZero.delete(colKey)
+        zeroCountFacetCols.value = nextZero
+      }
     }
 
     return {

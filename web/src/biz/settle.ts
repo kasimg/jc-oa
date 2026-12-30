@@ -211,7 +211,7 @@ export function applyStepPlan(a: SettleApply, act: SettleAct, ctx: SettleActionC
     return {
       state: next,
       patch: {},
-      step: mkStep(cur[0], cur[1], ctx, ''),
+      step: mkStep(cur[0], cur[1], ctx, note),
       notify: done ? '已结算' : next,
       msg: done ? '已通过，状态：已结算' : `已通过，转「${nextNode}」`,
     }
@@ -769,7 +769,7 @@ export {
   BILL_VOID_FROM, BILL_REVERSE_FROM,
   billNodeIdx, billNextText, billFlowActiveState, billPaid, billOnWay, billPaySplit,
   BILL_NODES, billSteps, billFlow, billTone, billRowActs, billMatchLine,
-  pendingGeneration, defaultAcct, checkBillApplies,
+  pendingGeneration, checkBillApplies,
   MID_DAY, payDates, splitBatch, splitBatchNote, splitBatchGroup,
   buildBill, billApprovePatch, BILL_WITHDRAW_NOTE, withdrawPatch, checkBillApprove, nonPdf, uploadWhy, uploadPatch,
   finConfirmPatch, checkFinConfirm, payNotePatch, payFailPatch, checkRepay, repayTargetState, repayPatch,
@@ -777,5 +777,6 @@ export {
   payProgress, checkPayRegister, payRegisterPatch, billUnpaid,
   billPayNoteText, buildFlow,
 } from './settleBill'
+export { defaultAcct, isDiffAccountHolder, diffHolderWarningText } from './settleAccount'
 export type { BillDocRow } from './settleDocs'
 export { billContact, billDocRows, billDocName } from './settleDocs'

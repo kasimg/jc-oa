@@ -1,15 +1,29 @@
 <script setup lang="ts">
 // 主框架 — 对照原站 rail/topbar 结构与样式 (docs/reference/original.css)
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { Bell, ChevronDown, LogOut } from 'lucide-vue-next'
-import { filterMenuGroups, visibleMenuCount, type MenuGroup, type MenuItem } from '@/menus'
-import { groupOpen, readRailCollapsed, readRailSaved, writeRailCollapsed, writeRailSaved, type RailSaved } from '@/layouts/railCollapse'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
+import { ArrowLeft, Bell, Filter } from 'lucide-vue-next'
+import { filterMenuGroups, visibleMenuCount } from '@/menus'
+import {
+  nextRailToggleMode,
+  readRailLayoutMode,
+  writeRailLayoutMode,
+  type RailLayoutMode,
+} from '@/layouts/railCollapse'
+import { resolveSubTabs } from '@/layouts/railLayout'
+import DualRailNav from '@/components/DualRailNav.vue'
+import FilterRail from '@/components/FilterRail.vue'
+import { hasFilterRailContent, provideFilterRail } from '@/components/filterRailBridge'
+import { provideDetailHeader, provideDetailRail } from '@/components/detailRailBridge'
 import BellPop from '@/components/BellPop.vue'
 import MenuSearch from '@/components/MenuSearch.vue'
 import NotifyBadge from '@/components/NotifyBadge.vue'
 import RailCollapseBtn from '@/components/RailCollapseBtn.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import TopbarAccountMenu from '@/components/TopbarAccountMenu.vue'
+import TopbarActionsBar from '@/components/TopbarActionsBar.vue'
+import { provideSubTabs } from '@/components/subTabsBridge'
+import { provideTopbarActions } from '@/components/topbarActionsBridge'
 import Watermark from '@/components/Watermark.vue'
 import { useAuthStore } from '@/stores/auth'
 import { hasRoute } from '@/utils/routes'
@@ -63,82 +77,65 @@ const menuGroups = computed(() => filterMenuGroups(auth.account?.menus))
 /** 脚注那句「可见 N 个模块」的真数（原来硬编码「全部」是明写的谎） */
 const moduleCount = computed(() => visibleMenuCount(auth.account?.menus))
 
-/**
- * 分组折叠（F150 / 甲方 0923-2#7）：口径在 railCollapse.groupOpen —— 主业务默认展开、
- * 其余默认折叠、当前页所在组总是展开；人手 toggle 的记 localStorage（键带本仓域前缀）。
- */
-const railSaved = ref<RailSaved>(readRailSaved())
+/** 三态布局偏好：expanded(278px) / rails(96px) / minimal(48px)，持久化并同步兼容旧 RAIL_COLLAPSED_KEY */
+const layoutMode = ref<RailLayoutMode>(readRailLayoutMode())
+const lastNonMinimalMode = ref<'expanded' | 'rails'>(
+  layoutMode.value === 'rails' ? 'rails' : 'expanded',
+)
+const railCollapsed = computed(() => layoutMode.value === 'minimal')
 
-/** 整栏收起/展开（2026-12-29 UI 优化: 完全收起 0px，状态持久化） */
-const railCollapsed = ref<boolean>(readRailCollapsed())
+function setLayoutMode(next: RailLayoutMode): void {
+  if (next !== 'minimal') lastNonMinimalMode.value = next
+  layoutMode.value = next
+  writeRailLayoutMode(next)
+}
 
 function toggleRailCollapsed(): void {
-  railCollapsed.value = !railCollapsed.value
-  writeRailCollapsed(railCollapsed.value)
+  const { mode, lastNonMinimal } = nextRailToggleMode(layoutMode.value, lastNonMinimalMode.value)
+  lastNonMinimalMode.value = lastNonMinimal
+  layoutMode.value = mode
+  writeRailLayoutMode(mode)
+}
+
+function collapseFilterRail(): void {
+  setLayoutMode('rails')
+}
+
+function expandFilterRail(): void {
+  setLayoutMode('expanded')
 }
 
 /** 当前路由的菜单键: 页签容器子页带 meta.menu (容器菜单名), 其余即 route.name */
 const menuKey = computed(() => String(route.meta.menu ?? route.name ?? ''))
+const routeName = computed(() => String(route.name ?? ''))
 
-/** 当前页所在分组名（与 RouterLink 选中态同口径 menuKey），没有命中的页面（登录跳转瞬间）为空串 */
-const activeGroup = computed(
-  () => menuGroups.value.find(g =>
-    g.items.some(m => menuKey.value === m.name)
-    || (g.children ?? []).some(c => c.items.some(m => menuKey.value === m.name)))?.title ?? '')
+const subTabsCtx = provideSubTabs()
+/** 第二条竖栏功能页签（优先页内注入，无则回落路由级；空数组不留空栏） */
+const subTabs = computed(() => (subTabsCtx.items.value.length ? subTabsCtx.items.value : resolveSubTabs(routeName.value)))
 
-const isOpen = (title: string): boolean => groupOpen(title, {
-  saved: railSaved.value,
-  groups: menuGroups.value.map(x => x.title),
-})
+const topbarCtx = provideTopbarActions()
+const filterRailCtx = provideFilterRail()
+const detailRailCtx = provideDetailRail()
+const detailHeaderCtx = provideDetailHeader()
+const filterRailHasContent = computed(() => hasFilterRailContent(filterRailCtx.config.value))
+const showFilterRail = computed(() => filterRailHasContent.value && layoutMode.value === 'expanded')
+const showTopbarFilterToggle = computed(() => filterRailHasContent.value && layoutMode.value !== 'expanded')
 
-function toggleGroup(title: string): void {
-  railSaved.value = { ...railSaved.value, [title]: !isOpen(title) }
-  writeRailSaved(railSaved.value)
+/** 第二竖栏有效页签与激活键：详情页动态注入优先，否则按中心容器路由解析 */
+const effectiveSubTabs = computed(() => detailRailCtx.config.value?.items ?? subTabs.value)
+const effectiveSubTabActive = computed(() => detailRailCtx.config.value?.activeKey ?? routeName.value)
+function onSelectSubTab(key: string): void {
+  detailRailCtx.config.value?.onSelect(key)
 }
 
-// 面包屑可点 (2026-11-07 体验统一刀): 组名 → 该组第一个可见菜单页 (权限内; 无权组照旧是死文案);
-// crumb → 详情路由 meta.crumbTo 点名的列表页 (未点名不渲染点击态)。标题级不点 —— 详情页自带返回链。
-const crumbGroupTo = computed(() => {
-  const g = menuGroups.value.find((x) => x.title === String(route.meta.group ?? ''))
-  return g?.items[0]?.path ?? g?.children?.[0]?.items[0]?.path ?? ''
-})
-const crumbListTo = computed(() => String(route.meta.crumbTo ?? ''))
-function goCrumb(path: string): void {
-  if (path && path !== route.path) void router.push(path)
-}
-
-// 跳到哪组自动展开哪组(2026-11-04 railCollapse 放开「当前组强制展开」后的兜底):
-// 从消息/面包屑跳进折叠组的页面, 左边要看得见自己在哪; 手动收起当前组不触发
-// (activeGroup 没变), 收了就保持收着 —— 这正是放开要的效果。
-watch(activeGroup, (title) => {
-  if (!title || isOpen(title)) return
-  railSaved.value = { ...railSaved.value, [title]: true }
-  writeRailSaved(railSaved.value)
-})
-
-/** 侧栏行: 二级分组标题 / 菜单项混排 (人事域二级树); 一级组折叠时整块收起 */
-interface RailEntry {
-  key: string
-  label?: string
-  menu?: MenuItem
-}
-
-function railEntries(group: MenuGroup): RailEntry[] {
-  const out: RailEntry[] = []
-  for (const child of group.children ?? []) {
-    out.push({ key: `label:${child.title}`, label: child.title })
-    for (const menu of child.items) out.push({ key: menu.name, menu })
+// 面包屑全段只读不可点；详情页通过独立返回按钮返回 detailHeader.backTo 或 meta.crumbTo 指向的列表页
+const crumbListTo = computed(() => detailHeaderCtx.meta.value?.backTo ?? String(route.meta.crumbTo ?? ''))
+const topbarTitle = computed(() => detailHeaderCtx.meta.value?.title ?? String(route.meta.title ?? ''))
+const topbarBadges = computed(() => detailHeaderCtx.meta.value?.badges ?? [])
+function goBack(): void {
+  if (crumbListTo.value && crumbListTo.value !== route.path) {
+    void router.push(crumbListTo.value)
   }
-  for (const menu of group.items) out.push({ key: menu.name, menu })
-  return out
-}
-
-/** 消息中心的菜单键 (未读红点挂这一行) */
-const MSG_MENU = 'messages'
-
-/** 分组收起时红点上移到分组标题: 「消息中心」所在组默认收起, 只挂菜单行等于看不见 */
-function groupHoldsUnread(group: MenuGroup): boolean {
-  return unread() > 0 && railEntries(group).some((e) => e.menu?.name === MSG_MENU)
 }
 
 function logout(): void {
@@ -169,148 +166,115 @@ onMounted(async () => {
   void import('@/data/realtime').then((r) => r.ensureRealtime())
 })
 
+const mainEl = ref<HTMLElement | null>(null)
+const scrollPositions = new Map<string, number>()
+const stopScrollGuard = router.beforeEach((_to, from) => {
+  if (mainEl.value) {
+    scrollPositions.set(from.fullPath, mainEl.value.scrollTop)
+  }
+})
+watch(
+  () => route.fullPath,
+  (fullPath) => {
+    void nextTick(() => {
+      if (mainEl.value) {
+        mainEl.value.scrollTop = scrollPositions.get(fullPath) ?? 0
+      }
+    })
+  },
+)
+
 // 卸载即停连 (登出/换壳): 不停会带着失效 Cookie 被 EventSource 一直重连打 401
 onUnmounted(() => {
+  stopScrollGuard()
   void import('@/data/realtime').then((r) => r.stopRealtime())
 })
 </script>
 
 <template>
   <div class="flex min-h-screen">
-    <aside
-      v-show="!railCollapsed"
-      class="sticky top-0 flex h-screen w-rail shrink-0 flex-col overflow-y-auto border-r border-line bg-bg px-[14px] pb-[26px] pt-5"
-    >
-      <div class="flex items-center gap-[10px] px-2 pb-5">
-        <img
-          src="/logo-mark.png"
-          alt="嘉创科技"
-          class="h-[30px] w-8 object-contain"
-        >
-        <div>
-          <div class="text-[15px] font-bold leading-[1.2] tracking-[-.01em] text-ink">
-            嘉创 OA
-          </div>
-          <div class="text-[10.5px] uppercase tracking-[.06em] text-ink-3">
-            Gatron Data
-          </div>
-        </div>
-      </div>
-      <nav class="flex-1">
-        <div
-          v-for="group in menuGroups"
-          :key="group.title"
-          role="group"
-          :aria-label="group.title"
-        >
-          <button
-            type="button"
-            class="mt-[14px] flex w-full cursor-pointer items-center justify-between border-0 bg-transparent p-0 text-left text-[13px] font-medium tracking-[.2px] text-ink-2 transition-colors hover:text-ink"
-            :class="isOpen(group.title) ? 'mb-[6px]' : 'pb-[4px]'"
-            :aria-expanded="isOpen(group.title)"
-            data-test="rail-group-toggle"
-            @click="toggleGroup(group.title)"
-          >
-            <span class="flex items-center gap-[6px]">
-              <span>{{ group.title }}</span>
-              <NotifyBadge
-                v-if="!isOpen(group.title) && groupHoldsUnread(group)"
-                aria-label="有未读消息"
-                data-test="group-dot"
-              />
-            </span>
-            <ChevronDown
-              class="h-3 w-3 shrink-0 opacity-70 transition-transform duration-150"
-              :class="{ '-rotate-90': !isOpen(group.title) }"
-            />
-          </button>
-          <template v-if="isOpen(group.title)">
-            <template
-              v-for="entry in railEntries(group)"
-              :key="entry.key"
-            >
-              <div
-                v-if="entry.label"
-                class="mb-[2px] mt-[10px] px-[10px] text-[12px] tracking-[.3px] text-ink-3/80"
-              >
-                {{ entry.label }}
-              </div>
-              <RouterLink
-                v-else-if="entry.menu"
-                :to="entry.menu.path"
-                class="relative flex h-[38px] items-center gap-[10px] rounded-sm px-[10px] text-[13.5px] text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink"
-                :class="{
-                  'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent':
-                    menuKey === entry.menu.name,
-                }"
-              >
-                <span
-                  v-if="menuKey === entry.menu.name"
-                  class="absolute -left-[14px] top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-accent-2 to-accent"
-                />
-                <component
-                  :is="entry.menu.icon"
-                  class="h-[17px] w-[17px] shrink-0 opacity-75"
-                />
-                <span class="whitespace-nowrap">{{ entry.menu.title }}</span>
-                <!-- U02 / 甲方口头①: 有待商务确认变更单的档案家数（气泡只给持有 supplier.edit 的人画） -->
-                <NotifyBadge
-                  v-if="entry.menu.name === 'suppliers' && supBadge"
-                  class="ml-auto"
-                  :count="supBadge"
-                  :aria-label="`${supBadge} 家供应商的信息变更等你确认`"
-                  data-test="sup-badge"
-                />
-                <NotifyBadge
-                  v-else-if="entry.menu.name === MSG_MENU && unread()"
-                  class="ml-auto"
-                  aria-label="有未读消息"
-                  data-test="msg-dot"
-                />
-              </RouterLink>
-            </template>
-          </template>
-        </div>
-      </nav>
-      <div
-        class="mt-auto border-t border-line pt-[14px] text-[12px] leading-[1.8] text-ink-3"
-        data-test="visible-modules"
-      >
-        {{ auth.account?.name }} · 可见 {{ moduleCount }} 个模块
-      </div>
-    </aside>
+    <DualRailNav
+      :menu-groups="menuGroups"
+      :active-menu-key="menuKey"
+      :active-route-name="effectiveSubTabActive"
+      :sub-tabs="effectiveSubTabs"
+      :secondary-collapsed="railCollapsed"
+      :unread-count="unread()"
+      :sup-badge="supBadge"
+      :account-name="auth.account?.name"
+      :module-count="moduleCount"
+      @select-sub-tab="onSelectSubTab"
+    />
+
+    <FilterRail
+      v-if="showFilterRail && filterRailCtx.config.value"
+      :config="filterRailCtx.config.value"
+      @collapse="collapseFilterRail"
+    />
 
     <div class="flex min-w-0 flex-1 flex-col">
       <header
-        class="sticky top-0 z-30 flex h-topbar items-center gap-[14px] border-b border-line bg-page/88 px-[26px] backdrop-blur-md"
+        class="sticky top-0 z-30 flex h-topbar flex-nowrap items-center gap-[12px] whitespace-nowrap border-b border-line bg-page/88 px-[20px] backdrop-blur-md"
       >
         <RailCollapseBtn
           :rail-hidden="railCollapsed"
           @toggle="toggleRailCollapsed"
         />
-        <div class="flex min-w-0 items-center gap-[7px] text-[13px] text-ink-3">
+        <button
+          v-if="crumbListTo"
+          type="button"
+          class="icon-btn shrink-0"
+          aria-label="返回"
+          data-test="topbar-back-btn"
+          @click="goBack"
+        >
+          <ArrowLeft class="h-4 w-4" />
+        </button>
+        <div
+          class="flex min-w-0 flex-1 items-center gap-[7px] overflow-hidden text-[13px] text-ink-3"
+          data-test="topbar-breadcrumb"
+        >
           <template v-if="route.meta.group">
-            <span
-              :class="crumbGroupTo && 'cursor-pointer transition-colors hover:text-accent'"
-              @click="goCrumb(crumbGroupTo)"
-            >{{ String(route.meta.group) }}</span>
-            <span class="opacity-50">/</span>
+            <span class="shrink-0">{{ String(route.meta.group) }}</span>
+            <span class="shrink-0 opacity-50">/</span>
           </template>
           <template v-if="route.meta.crumb">
-            <span
-              :class="crumbListTo && 'cursor-pointer transition-colors hover:text-accent'"
-              @click="goCrumb(crumbListTo)"
-            >{{ String(route.meta.crumb) }}</span>
-            <span class="opacity-50">/</span>
+            <span class="shrink-0">{{ String(route.meta.crumb) }}</span>
+            <span class="shrink-0 opacity-50">/</span>
           </template>
-          <b class="truncate font-semibold text-ink">{{ String(route.meta.title ?? '') }}</b>
+          <b class="truncate font-semibold text-ink">{{ topbarTitle }}</b>
+          <span
+            v-for="b in topbarBadges"
+            :key="b.label"
+            :class="['badge shrink-0', b.tone]"
+            data-test="topbar-status-badge"
+          >{{ b.label }}</span>
         </div>
-        <div class="ml-auto flex items-center gap-[10px]">
+        <div class="ml-auto flex shrink-0 items-center gap-[10px]">
+          <button
+            v-if="showTopbarFilterToggle"
+            type="button"
+            data-test="topbar-filter-toggle"
+            class="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-[7px] border border-line bg-bg px-2.5 text-[12px] text-ink-2 transition-colors hover:border-accent hover:text-accent"
+            @click="expandFilterRail"
+          >
+            <Filter class="h-3.5 w-3.5" />
+            <span v-if="filterRailCtx.scopeLabel.value">{{ filterRailCtx.scopeLabel.value }}</span>
+            <span v-else>筛选</span>
+            <span
+              v-if="filterRailCtx.activeCount.value > 0"
+              class="rounded bg-accent-soft px-1 text-[11px] font-semibold text-accent"
+            >{{ filterRailCtx.activeCount.value }}</span>
+          </button>
+          <TopbarActionsBar
+            v-if="topbarCtx.actions.value.length"
+            :actions="topbarCtx.actions.value"
+          />
           <!-- 全局功能搜索 (2026-11-12): 吃已按权限过滤的 menuGroups, 与侧栏同口径;
                2026-11-07 撤掉的三枚装饰钮里那颗「搜索 ⌘K」是死按钮, 这枚是真的 -->
           <MenuSearch :groups="menuGroups" />
           <button
-            class="icon-btn relative"
+            class="icon-btn relative shrink-0"
             :aria-label="unread() ? `消息中心，${unread()} 条未读` : '消息中心'"
             data-test="bell-btn"
             @click.stop="bellOpen = !bellOpen"
@@ -321,31 +285,11 @@ onUnmounted(() => {
               class="absolute right-[7px] top-[6px] border-[1.5px] border-bg"
             />
           </button>
-          <div
+          <TopbarAccountMenu
             v-if="auth.account"
-            class="flex items-center gap-2 rounded-[10px] border border-line bg-bg py-1 pl-3 shadow-card"
-          >
-            <div class="text-right leading-tight">
-              <div class="text-[12px] font-semibold text-ink">
-                {{ auth.account.name }}
-              </div>
-              <div class="text-[10.5px] text-ink-3">
-                {{ auth.account.role }}
-              </div>
-            </div>
-            <div
-              class="grid h-[34px] w-[34px] place-items-center rounded-[30%] bg-gradient-to-br from-accent-2 to-accent text-[12.5px] font-semibold text-white"
-            >
-              {{ auth.account.name.slice(0, 1) }}
-            </div>
-          </div>
-          <button
-            class="icon-btn rounded-full"
-            aria-label="退出登录"
-            @click="logout"
-          >
-            <LogOut />
-          </button>
+            :account="auth.account"
+            @logout="logout"
+          />
         </div>
         <!-- 浮层挂在 header 上定位（header 是 sticky，天然当 absolute 的包含块） -->
         <BellPop
@@ -358,7 +302,10 @@ onUnmounted(() => {
       </header>
       <!-- KeepAlive 全缓存(多标签刀的缓存语义保留, 页签栏 2026-11-04 裁撤), 键吃 layoutTabKey
            —— 中心容器按容器 path 单实例(内层子页键归 TabCenter), 平级列表按 name, 详情按 fullPath 每记录一实例 -->
-      <main class="flex-1 px-[16px] pb-[20px] pt-[14px]">
+      <main
+        ref="mainEl"
+        class="flex-1 px-[16px] pb-[20px] pt-[14px]"
+      >
         <div class="w-full">
           <RouterView v-slot="{ Component, route: viewRoute }">
             <KeepAlive>

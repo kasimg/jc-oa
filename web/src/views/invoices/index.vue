@@ -9,6 +9,8 @@ import { AlertTriangle, ArrowLeftRight, FileText, Plus, X } from 'lucide-vue-nex
 import PageHeader from '@/components/PageHeader.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import InvoiceSummaryPanel from '@/components/InvoiceSummaryPanel.vue'
 import CustMapPanel from '@/components/CustMapPanel.vue'
@@ -142,26 +144,49 @@ const custMapRef = ref<InstanceType<typeof CustMapPanel> | null>(null)
 useKeepAliveRefresh(() => {
   void Promise.all([refreshArs(), refreshSettles()]).then(() => bump())
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'invoices-cust-map', label: '客户名称映射', icon: ArrowLeftRight, onClick: () => { mapOpen.value = true } },
+  { id: 'invoices-parse-pdf', label: '上传 PDF 发票并解析', icon: FileText, primary: true, onClick: () => { parseOpen.value = true } },
+]))
+
+useFilterRail(computed(() => {
+  if (tab.value !== 'detail') return null
+  const dirVals = colFilters.value.dir?.values ?? []
+  const activeScope = dirVals.length === 1 ? dirVals[0]! : ''
+  return {
+    scopes: [
+      { key: '', label: '全部方向', shortLabel: '全部' },
+      { key: '销项', label: '销项', shortLabel: '销项' },
+      { key: '进项', label: '进项', shortLabel: '进项' },
+    ],
+    activeScope,
+    onSelectScope: (k: string) => {
+      const next = { ...colFilters.value }
+      if (!k) delete next.dir
+      else next.dir = { values: [k] }
+      colFilters.value = next
+    },
+    searchEnabled: true,
+    search: kw.value,
+    searchPlaceholder: '搜索发票号码 / 购方 / 销方…',
+    onUpdateSearch: (v: string) => { kw.value = v },
+    cols: invCols,
+    priorityCols: ['dir', 'date', 'pay', 'who', 'type', 'amount', 'tax', 'deduct', 'proj', 'no'],
+    colFilters: colFilters.value,
+    conflictCols: conflictCols.value,
+    facetLoader,
+    onUpdateColFilters: (next) => { colFilters.value = next },
+    onClearAll: resetFilters,
+  }
+}))
 </script>
 
 <template>
   <!-- 刀3批4 视口帽: 页根 page-bounded 收缩链, 明细卡 flex-1 内滚 -->
   <div class="page-bounded">
     <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀6: ToolRow 退役, 两钮无闸原样) -->
-    <PageHeader title="票据管理">
-      <button
-        class="btn"
-        @click="mapOpen = true"
-      >
-        <ArrowLeftRight class="h-[15px] w-[15px]" /> 客户名称映射
-      </button>
-      <button
-        class="btn primary"
-        @click="parseOpen = true"
-      >
-        <FileText class="h-[15px] w-[15px]" /> 上传 PDF 发票并解析
-      </button>
-    </PageHeader>
+    <PageHeader title="票据管理" />
 
     <PageTabs
       :tabs="TABS"
@@ -178,6 +203,7 @@ useKeepAliveRefresh(() => {
           v-model:page="page"
           v-model:page-size="pageSize"
           header-filter
+          hide-top-bar
           search-enabled
           search-placeholder="搜索发票号码 / 购方 / 销方…"
           :cols="invCols"

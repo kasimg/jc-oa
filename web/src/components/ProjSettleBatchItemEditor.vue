@@ -4,14 +4,14 @@
 // item 由父层传入 reactive 引用, 组件内直写生效 (OaTable cell 槽先例); 重提/编辑形态 = 单条目复用
 // 同一路径 (供应商锁定、组合扣自己、mismatch 提示照原), 行为与旧版单供应商表单一致。
 import { computed, ref, shallowRef, toRef, watch } from 'vue'
-import { AlertTriangle } from 'lucide-vue-next'
+import { AlertTriangle, Trash2 } from 'lucide-vue-next'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { PROJECTS, type Project } from '@/data/projects'
 import {
   coefBad, comboKeyOf, defaultPayMonth, expandRows, lineBonus, lineCoef, lineEff, lineScaled,
-  linesTotal, resubmitMismatch, retimeRows, sameCombo, splitBatchNote, touchRow,
+  lineTotal, linesTotal, resubmitMismatch, retimeRows, sameCombo, splitBatchNote, touchRow,
 } from '@/biz/settle'
 import type { FormLine, SettleBatchItem, SettleCombo } from '@/biz/settle'
 import {
@@ -206,24 +206,64 @@ function qtyShown(l: FormLine): string {
   return !l.qtyTouched && l.qty.trim() !== '' && Number(l.qty) === 0 ? '' : l.qty
 }
 
-// ──── 结算明细编辑表 (OaTable): 弹窗抽屉内表不挂视口帽, 滚动归抽屉壳; combos 与 lines
-// 平行数组按下标对位 → 展平 LineVM 带下标 (cell 槽只有 row 无下标); 合计行迁 foot 恒显 ────
+// ──── 4 色语义循环分组卡 + 9 列定宽对齐编辑表 (.sd-grid + OaTable) ────
+const SUP_CARD_THEMES = [
+  {
+    border: 'border-accent/35',
+    bar: 'bg-accent',
+    headBg: 'border-b border-accent/20 bg-accent/[0.08]',
+    badge: 'bg-accent text-on-accent',
+    footBg: 'bg-accent/[0.06]',
+  },
+  {
+    border: 'border-up/35',
+    bar: 'bg-up',
+    headBg: 'border-b border-up/20 bg-up/[0.08]',
+    badge: 'bg-up text-on-accent',
+    footBg: 'bg-up/[0.06]',
+  },
+  {
+    border: 'border-chart-line/35',
+    bar: 'bg-chart-line',
+    headBg: 'border-b border-chart-line/20 bg-chart-line/[0.09]',
+    badge: 'bg-chart-line text-on-accent',
+    footBg: 'bg-chart-line/[0.06]',
+  },
+  {
+    border: 'border-info/35',
+    bar: 'bg-info',
+    headBg: 'border-b border-info/20 bg-info/[0.09]',
+    badge: 'bg-info text-on-accent',
+    footBg: 'bg-info/[0.06]',
+  },
+] as const
+const theme = computed(() => SUP_CARD_THEMES[props.index % SUP_CARD_THEMES.length]!)
+const hasSplitPrice = computed(() => combos.value.some((c) => c.split))
+
+// 弹窗抽屉内表不挂视口帽也不分页 (:cap="false" :pager="false"); combos 与 lines
+// 平行数组按下标对位 → 展平 LineVM 带下标 (cell 槽只有 row 无下标); 合计行迁 foot 与列对齐
 type LineVM = { line: FormLine, combo: SettleCombo | undefined, n: number }
 const linePage = shallowRef(1)
-const linePageSize = shallowRef(20)
+const linePageSize = shallowRef(500)
 watch(() => item.value.lines, () => { linePage.value = 1 })
 const lineVMs = computed<LineVM[]>(() => item.value.lines.map((l, n) => ({ line: l, combo: combos.value[n], n })))
 const lineCols: OaCol<LineVM>[] = [
-  { key: 'type', title: '数据类型 · 结算单位' },
-  { key: 'stage', title: '执行环节', text: (r) => r.line.stage || '—' },
-  { key: 'queue', title: '队列', width: 'w-[90px]', text: (r) => r.combo?.queue || '—' },
-  { key: 'pricingRemark', title: '计价备注', width: 'w-[140px]', tdClass: 'max-w-[170px] truncate', tip: (r) => r.combo?.pricingRemark ?? '', text: (r) => r.combo?.pricingRemark || '—' },
-  { key: 'qty', title: '结算数量', width: 'w-[110px]' },
-  { key: 'price', title: '定价（含税）', width: 'w-[110px]' },
-  { key: 'amount', title: '结算金额', width: 'w-[120px]' },
-  { key: 'coef', title: '系数（%）', width: 'w-[90px]' },
-  { key: 'reward', title: '奖惩金额', width: 'w-[120px]' },
-  { key: 'note', title: '备注', width: 'w-[110px]' },
+  { key: 'stageQueue', title: '执行环节 / 队列', width: 'w-[140px]' },
+  { key: 'type', title: '数据类型 / 单位 · 日报参考', width: 'w-[190px]' },
+  { key: 'qty', title: '结算数量', num: true, width: 'w-[124px]' },
+  { key: 'price', title: '定价（含税）', num: true, width: 'w-[118px]' },
+  { key: 'amount', title: '结算金额', num: true, width: 'w-[136px]' },
+  { key: 'coef', title: '系数（%）', num: true, width: 'w-[74px]' },
+  { key: 'reward', title: '奖惩金额', num: true, width: 'w-[114px]' },
+  {
+    key: 'subtotal',
+    title: '结算小计',
+    num: true,
+    width: 'w-[150px]',
+    thClass: 'sub-col',
+    tdClass: 'sub-cell font-mono font-bold tabular-nums text-ink',
+  },
+  { key: 'note', title: '备注', width: 'w-[104px]' },
 ]
 
 /** 系数输入框是 type=number，v-model 会把值自动转成 number（清空则回 ''），故两边都要收 */
@@ -260,6 +300,10 @@ const sumAmount = computed(() => decSum(draftLines.value.map((l) => lineEff(l)))
 const sumScaled = computed(() => decSum(draftLines.value.map((l) => lineScaled(l))))
 const sumReward = computed(() => decSum(draftLines.value.map((l) => lineBonus(l))))
 const sumTotal = computed(() => linesTotal(draftLines.value))
+function lineSubtotal(n: number): number {
+  const l = draftLines.value[n]
+  return l ? lineTotal(l) : 0
+}
 
 /** 条目级校验 (父层逐条目调, 文案与旧弹窗逐字): 一次只报一条 */
 function check(submit: boolean): string {
@@ -314,154 +358,200 @@ defineExpose({ check, packLines, sumTotal })
 </script>
 
 <template>
-  <div class="rounded border border-line bg-paper-1/60 p-4">
-    <div class="flex items-center justify-between">
-      <div class="text-[13px] font-bold text-ink">
-        明细 {{ index + 1 }}<span
-          v-if="item.sup"
-          class="ml-2 font-normal text-ink-3"
-        >{{ supName(item.sup) }}</span>
-      </div>
-      <button
-        v-if="removable"
-        class="btn btn-xs danger"
-        @click="emit('remove')"
-      >
-        删除
-      </button>
-    </div>
+  <div
+    class="relative rounded-[12px] border bg-bg pl-[5px]"
+    :class="theme.border"
+  >
+    <!-- 左侧 5px 语义色粗竖条 -->
+    <span
+      class="absolute bottom-0 left-0 top-0 w-[5px] rounded-l-[11px]"
+      :class="theme.bar"
+      aria-hidden="true"
+    />
 
-    <div class="mt-3 grid grid-cols-2 gap-x-8 gap-y-4">
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          供应商 <span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="item.sup"
-          class="mt-1.5 w-full"
-          size="md"
-          :disabled="editing"
-          :options="supSelectOptions"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          结算周期 <span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="item.period"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="monthSelectOptions"
-          placeholder="请选择结算周期"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          打款公司 <span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="item.company"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="companySelectOptions"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          付款方式 <span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="item.method"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="methodSelectOptions"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          付款月份 <span class="text-down">*</span>
-        </div>
-        <OaSelect
-          :model-value="item.payMonth"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="monthSelectOptions"
-          placeholder="请选择付款月份"
-          @update:model-value="onPayMonth"
-        />
-      </div>
-    </div>
-
+    <!-- 卡片头部：实底白字序号徽标 + 5 字段单行横排 + 竖线分隔实时本家小计 -->
     <div
-      v-if="payDates"
-      class="mt-3 text-[12.5px] text-ink-2"
+      class="flex flex-wrap items-center gap-3 rounded-tr-[11px] px-3.5 py-2.5"
+      :class="theme.headBg"
     >
-      付款日：{{ payDates }}
-    </div>
-    <div
-      v-if="mismatch"
-      class="mt-3 flex items-start gap-2.5 rounded-btn bg-warn-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
-    >
-      <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
-      <span>{{ mismatch }}</span>
-    </div>
-    <div
-      v-else-if="unavailableMsg"
-      class="mt-3 flex items-start gap-2.5 rounded-btn bg-warn-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
-    >
-      <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
-      <span>{{ unavailableMsg }}</span>
-    </div>
-    <div
-      v-else-if="snapshotStaleMsg"
-      class="mt-3 flex items-start gap-2.5 rounded-btn bg-warn-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
-    >
-      <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
-      <span>{{ snapshotStaleMsg }}</span>
-    </div>
-    <div
-      v-else-if="item.sup"
-      class="mt-2 flex flex-wrap items-center gap-3 text-[12.5px] text-ink-2"
-    >
-      <span>该供应商可结算的计价明细：<b>{{ combos.length }}</b> 条<template v-if="combos.length">（{{
-        combos.map((c) => `${c.type}/${c.unit}`).join('、') }}）</template><template v-else>，尚未维护</template></span>
       <span
-        v-if="supNoAcct"
-        class="rounded-full border border-warn/40 bg-warn-soft px-2.5 py-[3px] text-[12px] font-semibold text-warn"
+        class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold"
+        :class="theme.badge"
       >
-        该供应商还没开通门户账号（可先存草稿，正式提交审批前须先开通）
+        供应商 {{ index + 1 }}
       </span>
+
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2.5 lg:grid-cols-[minmax(160px,1.25fr)_minmax(110px,0.85fr)_minmax(185px,1.4fr)_minmax(125px,1fr)_minmax(110px,0.85fr)]">
+        <div>
+          <div class="text-[11.5px] font-semibold text-ink-2">
+            供应商 <span class="text-down">*</span>
+          </div>
+          <OaSelect
+            v-model="item.sup"
+            class="mt-1 w-full"
+            size="md"
+            :disabled="editing"
+            :options="supSelectOptions"
+          />
+        </div>
+        <div>
+          <div class="text-[11.5px] font-semibold text-ink-2">
+            结算周期 <span class="text-down">*</span>
+          </div>
+          <OaSelect
+            v-model="item.period"
+            class="mt-1 w-full"
+            size="md"
+            :options="monthSelectOptions"
+            placeholder="请选择结算周期"
+          />
+        </div>
+        <div>
+          <div class="text-[11.5px] font-semibold text-ink-2">
+            打款公司 <span class="text-down">*</span>
+          </div>
+          <OaSelect
+            v-model="item.company"
+            class="mt-1 w-full"
+            size="md"
+            :options="companySelectOptions"
+          />
+        </div>
+        <div>
+          <div class="text-[11.5px] font-semibold text-ink-2">
+            付款方式 <span class="text-down">*</span>
+          </div>
+          <OaSelect
+            v-model="item.method"
+            class="mt-1 w-full"
+            size="md"
+            :options="methodSelectOptions"
+          />
+        </div>
+        <div>
+          <div class="text-[11.5px] font-semibold text-ink-2">
+            付款月份 <span class="text-down">*</span>
+          </div>
+          <OaSelect
+            :model-value="item.payMonth"
+            class="mt-1 w-full"
+            size="md"
+            :options="monthSelectOptions"
+            placeholder="请选择付款月份"
+            @update:model-value="onPayMonth"
+          />
+        </div>
+      </div>
+
+      <div class="shrink-0 border-l border-line-2 pl-3.5 text-right">
+        <div class="text-[11px] font-medium text-ink-3">
+          本家小计
+        </div>
+        <div class="mt-0.5 font-mono text-[15px] font-extrabold tabular-nums text-ink">
+          {{ money(sumTotal) }}
+        </div>
+      </div>
     </div>
 
-    <div class="mt-3">
+    <!-- 次行细条：付款日预显 + 可结算计价明细数 + 未开户/跨档价/停用/变更提示 -->
+    <div
+      v-if="payDates || item.sup || mismatch || unavailableMsg || snapshotStaleMsg"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-page/60 px-3.5 py-1.5 text-[12px] text-ink-2"
+    >
+      <span v-if="payDates">
+        付款日：{{ payDates }}
+      </span>
+
+      <span
+        v-if="mismatch"
+        class="inline-flex items-center gap-1.5 font-medium text-warn"
+      >
+        <AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+        <span>{{ mismatch }}</span>
+      </span>
+      <span
+        v-else-if="unavailableMsg"
+        class="inline-flex items-center gap-1.5 font-medium text-warn"
+      >
+        <AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+        <span>{{ unavailableMsg }}</span>
+      </span>
+      <span
+        v-else-if="snapshotStaleMsg"
+        class="inline-flex items-center gap-1.5 font-medium text-warn"
+      >
+        <AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+        <span>{{ snapshotStaleMsg }}</span>
+      </span>
+      <template v-else-if="item.sup">
+        <span>
+          该供应商可结算的计价明细：<b>{{ combos.length }}</b> 条<template v-if="combos.length">（{{
+            combos.map((c) => `${c.type}/${c.unit}`).join('、') }}）</template><template v-else>，尚未维护</template>
+        </span>
+        <span
+          v-if="hasSplitPrice"
+          class="rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn"
+        >
+          含跨档价格区间
+        </span>
+        <span
+          v-if="supNoAcct"
+          class="rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-[11.5px] font-semibold text-warn"
+        >
+          该供应商还没开通门户账号（可先存草稿，正式提交审批前须先开通）
+        </span>
+      </template>
+    </div>
+
+    <!-- 9 列定宽对齐编辑表 (.sd-grid + OaTable) -->
+    <div class="sd-grid overflow-hidden rounded-br-[11px]">
       <OaTable
         v-model:page="linePage"
         v-model:page-size="linePageSize"
         :cols="lineCols"
         :rows="lineVMs"
         :row-key="(r: LineVM) => `${r.line.key}#${r.n}`"
+        :cap="false"
+        :pager="false"
+        min-width="tbl-wide min-w-[1150px]"
         empty-text="该供应商还没有计价明细"
       >
+        <template #cell-stageQueue="{ row }">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="font-medium text-ink-2">{{ row.line.stage || '—' }}</span>
+            <span
+              v-if="row.combo?.queue"
+              class="rounded bg-panel-2 px-1.5 py-0.5 text-[10.5px] leading-none text-ink-2"
+            >{{ row.combo.queue }}</span>
+          </div>
+        </template>
+
         <template #cell-type="{ row }">
           <div
-            v-oa-tip="row.line.type"
-            class="max-w-[220px] truncate font-semibold text-ink"
+            v-oa-tip="row.combo?.pricingRemark ? `${row.line.type} · ${row.combo.pricingRemark}` : row.line.type"
+            class="truncate font-semibold text-ink"
           >
             {{ row.line.type }}
           </div>
-          <div class="text-[12px] text-ink-3">
+          <div class="text-[11.5px] text-ink-3">
             {{ row.line.unit }} · 本月日报 {{ row.combo?.monthDaily || 0 }}<template v-if="row.combo?.monthSettled">
               · 已结 / 在途 {{ row.combo?.monthSettled }}
             </template> · 累计 {{ row.combo?.done || 0 }}
           </div>
           <div
+            v-if="row.combo?.pricingRemark"
+            v-oa-tip="row.combo.pricingRemark"
+            class="truncate text-[11px] text-ink-3"
+          >
+            {{ row.combo.pricingRemark }}
+          </div>
+          <div
             v-if="row.combo?.unavailable"
-            class="mt-1 flex items-center gap-2 text-[12px] text-down"
+            class="mt-1 flex items-center gap-2 text-[11.5px] text-down"
           >
             <span>已停用 · 不可原样提交</span>
             <button
-              class="btn btn-xs danger"
+              class="btn xs danger"
               type="button"
               @click="removeUnavailable(row.n)"
             >
@@ -470,41 +560,45 @@ defineExpose({ check, packLines, sumTotal })
           </div>
           <div
             v-else-if="row.combo?.noPrice"
-            class="mt-0.5 max-w-[26ch] text-[12px] leading-[1.5] text-ink-3"
+            class="mt-0.5 text-[11.5px] leading-[1.4] text-ink-3"
           >
             当期无参考价，请手动填写执行结算单价
           </div>
           <div
             v-else-if="row.combo?.split"
-            class="mt-0.5 max-w-[30ch] text-[12px] leading-[1.5] text-warn"
+            class="mt-0.5 text-[11.5px] leading-[1.4] text-warn"
           >
             本月跨两档价，已按覆盖天数最多的那档带出（{{ row.combo?.rangeText }}）
           </div>
         </template>
+
         <template #cell-qty="{ row }">
           <input
             :value="qtyShown(row.line)"
-            class="inp h-9 w-full text-right text-[13px]"
+            class="inp h-9 w-full text-right font-mono text-[13px] tabular-nums"
             placeholder="0"
             @input="onCell(row.n, 'qty', ($event.target as HTMLInputElement).value)"
           >
         </template>
+
         <template #cell-price="{ row }">
           <input
             :value="row.line.price"
-            class="inp h-9 w-full text-right text-[13px]"
+            class="inp h-9 w-full text-right font-mono text-[13px] tabular-nums"
             :placeholder="pricePh(row.combo)"
             @input="onCell(row.n, 'price', ($event.target as HTMLInputElement).value)"
           >
         </template>
+
         <template #cell-amount="{ row }">
           <input
             :value="row.line.amount"
-            class="inp h-9 w-full text-right text-[13px]"
+            class="inp h-9 w-full text-right font-mono text-[13px] tabular-nums"
             placeholder="自动计算"
             @input="onCell(row.n, 'amount', ($event.target as HTMLInputElement).value)"
           >
         </template>
+
         <template #cell-coef="{ row }">
           <input
             v-model="row.line.coef"
@@ -512,30 +606,83 @@ defineExpose({ check, packLines, sumTotal })
             min="0"
             max="100"
             step="any"
-            class="inp h-9 w-full text-right text-[13px]"
+            class="inp h-9 w-full text-right font-mono text-[13px] tabular-nums"
             placeholder="100"
           >
         </template>
+
         <template #cell-reward="{ row }">
           <input
             v-model="row.line.reward"
-            class="inp h-9 w-full text-right text-[13px]"
+            class="inp h-9 w-full text-right font-mono text-[13px] tabular-nums"
             placeholder="0（罚填负数）"
           >
         </template>
+
+        <template #cell-subtotal="{ row }">
+          {{ money(lineSubtotal(row.n)) }}
+        </template>
+
         <template #cell-note="{ row }">
           <input
             v-model="row.line.note"
-            class="inp h-9 w-full text-[13px]"
+            v-oa-tip="row.line.note || ''"
+            class="inp h-9 w-full truncate text-[12.5px]"
             placeholder="备注"
           >
         </template>
-        <template #summary>
-          <span class="text-ink-3">结算金额 × 系数 + 奖惩</span>
-          <span class="tabular-nums">结算金额 <span class="font-semibold text-ink">{{ money(sumAmount) }}</span></span>
-          <span class="tabular-nums">乘系数后 <span class="text-ink-2">{{ money(sumScaled) }}</span></span>
-          <span class="tabular-nums">奖惩 <span class="font-semibold text-ink">{{ sumReward > 0 ? '+' : '' }}{{ money(sumReward) }}</span></span>
-          <span class="ml-auto font-bold text-ink tabular-nums">金额合计 {{ money(sumTotal) }}</span>
+
+        <template #foot>
+          <tr class="text-[12.5px]">
+            <td
+              colspan="4"
+              class="px-[9px] py-2"
+              :class="theme.footBg"
+            >
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <span class="font-bold text-ink">本家合计</span>
+                <span class="text-[11.5px] text-ink-3">结算金额 × 系数 + 奖惩</span>
+              </div>
+            </td>
+            <td
+              class="num whitespace-nowrap px-[9px] py-2 font-mono font-bold tabular-nums text-ink"
+              :class="theme.footBg"
+            >
+              {{ money(sumAmount) }}
+            </td>
+            <td
+              class="num whitespace-nowrap px-[9px] py-2 font-mono text-[11.5px] tabular-nums text-ink-2"
+              :class="theme.footBg"
+            >
+              <span v-if="sumScaled !== sumAmount">×后 {{ money(sumScaled) }}</span>
+              <span
+                v-else
+                class="text-ink-3"
+              >—</span>
+            </td>
+            <td
+              class="num whitespace-nowrap px-[9px] py-2 font-mono font-bold tabular-nums"
+              :class="[theme.footBg, sumReward < 0 ? 'text-down' : (sumReward > 0 ? 'text-up' : 'text-ink-3')]"
+            >
+              {{ sumReward ? `${sumReward > 0 ? '+' : ''}${money(sumReward)}` : '—' }}
+            </td>
+            <td class="sub-foot num whitespace-nowrap px-[9px] py-2">
+              {{ money(sumTotal) }}
+            </td>
+            <td
+              class="px-[9px] py-2 text-right"
+              :class="theme.footBg"
+            >
+              <button
+                v-if="removable"
+                type="button"
+                class="btn xs danger whitespace-nowrap"
+                @click="emit('remove')"
+              >
+                <Trash2 class="h-3 w-3" /> 删除此家
+              </button>
+            </td>
+          </tr>
         </template>
       </OaTable>
     </div>

@@ -15,6 +15,7 @@ import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import OaDateField from '@/components/OaDateField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -235,6 +236,22 @@ function clearGridFilters(): void {
   gridDeptId.value = ''
   resetAll()
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (currentView.value !== 'archives' || !periodReady.value) return null
+  return {
+    searchEnabled: true,
+    search: gridKeyword.value,
+    searchPlaceholder: '搜索姓名…',
+    onUpdateSearch: (v) => { gridKeyword.value = v },
+    cols: visibleCols.value,
+    colFilters: colFilters.value,
+    conflictCols: conflictCols.value,
+    facetLoader,
+    onUpdateColFilters: (next) => { colFilters.value = next },
+    onClearAll: clearGridFilters,
+  }
+}))
 
 function onGridAct(row: ArchiveFlatRow, key: string): void {
   if (key === 'detail') void openDetail(row)
@@ -471,6 +488,49 @@ function printAdjustment(employee: PayrollArchiveDetail, version: PayrollArchive
       >
         该组模板里没有基准值项目
       </p>
+      <!-- 接入左侧筛选栏后：保留专用录入表的组/月/部门与编辑切换/导出（无重复搜索筛选条） -->
+      <div
+        v-if="hasFilterRail && periodReady"
+        class="flex flex-wrap items-center gap-2"
+      >
+        <OaSelect
+          :model-value="groupId"
+          size="md"
+          class="iw-m"
+          placeholder="选择薪资组"
+          :options="groupOptions"
+          @update:model-value="onGroupChange"
+        />
+        <OaDateField
+          :model-value="month"
+          kind="month"
+          class="h-9 iw-m text-[13px]"
+          @update:model-value="onMonthChange"
+        />
+        <OaSelect
+          :model-value="gridDeptId"
+          size="md"
+          class="iw-m"
+          placeholder="全部部门"
+          :options="deptFilterOptions"
+          @update:model-value="onDeptChange"
+        />
+        <span class="flex-1" />
+        <button
+          v-if="canEdit"
+          class="btn h-9"
+          @click="toggleEditing"
+        >
+          {{ editing ? '查看' : '编辑' }}
+        </button>
+        <button
+          class="btn h-9"
+          :disabled="!periodReady || !gridReady"
+          @click="exportGrid"
+        >
+          <Download class="h-3.5 w-3.5" /> 导出
+        </button>
+      </div>
       <!-- 单行极简顶栏 + 编辑形态四开关经 ListPane 透传 -->
       <ListPane
         v-if="periodReady"
@@ -480,6 +540,7 @@ function printAdjustment(employee: PayrollArchiveDetail, version: PayrollArchive
         v-model:page="gridPage"
         v-model:page-size="gridSize"
         v-model:selected="selected"
+        :hide-top-bar="hasFilterRail"
         header-filter
         search-enabled
         search-placeholder="搜索姓名…"

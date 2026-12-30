@@ -33,8 +33,8 @@ public interface SettleRefMapper {
     record UserNameRef(Long uid, String uname) {
     }
 
-    /** 收款账户快照行 (aid = sup_bank_account 关系行 id; 载体备用账户无关系行, 占 0 快照为准) */
-    record DefAcct(Long aid, String bank, String acct) {
+    /** 收款账户快照行 (sup_bank_account 一对多全四要素) */
+    record DefAcct(Long aid, String bank, String branchNo, String acct, String holder, Long sid) {
     }
 
     /** 按供应商编号字面定位 (create 写侧状态+材料两闸; 查无返回 null → STL-0005) */
@@ -60,29 +60,20 @@ public interface SettleRefMapper {
     @Select("select name from sup_supplier where id = #{id} and deleted = false limit 1")
     String supplierNameById(@Param(SettleConstants.ID) Long id);
 
-    /** 结算单 Word 文档所需供应商投影 (乙方三行 + 协议段 + 成单前置闸): 主对接人电话按
+    /** 结算单 Word 文档所需供应商投影 (乙方三行): 主对接人电话按
      *  「主对接人(contact_role=1) → main → 首条」取, 与前端 billContact 同判据; 悬空档案 → null */
-    record DocSupRef(Long sid, String sname, String addr, String ano, LocalDate signedOn, String phone) {
+    record DocSupRef(Long sid, String sname, String addr, String phone) {
     }
 
-    /** 供应商文档字段 (软删行不进; 缺号/缺日期由成单前置闸拒) */
+    /** 供应商文档字段 (软删行不进) */
     @Select("""
         select s.id as sid, s.name as sname, s.register_address as addr,
-        s.agreement_no as ano, s.agreement_signed_on as signed_on,
         (select c.phone from sup_contact c where c.supplier_id = s.id and c.deleted = false
          order by case when c.contact_role = 1 then 0 else 1 end,
          case when c.is_main then 0 else 1 end, c.id limit 1) as phone
         from sup_supplier s where s.id = #{id} and s.deleted = false limit 1
         """)
     DocSupRef docSupplierById(@Param(SettleConstants.ID) Long id);
-
-    /** 供应商框架协议号当前值窄投影 (结算单读侧 D16: 行内 agreementNo 改读档案当前值,
-     *  主档缺值回退单据快照; 全量装载量级小) */
-    record SupAgreeRef(Long sid, String ano) {
-    }
-
-    @Select("select id as sid, agreement_no as ano from sup_supplier where deleted = false")
-    List<SupAgreeRef> supplierAgreements();
 
     /** 全量供应商显示名投影 (B6, Q-C 跨域显示铁律: settleApplies/settleBills 行内 supplierName
      *  服务端解析进行, 前端禁拉供应商主档拼显示); 软删行不进, 悬空 id → 行字段空串 (B5 同律) */
@@ -150,19 +141,33 @@ public interface SettleRefMapper {
         """)
     List<String> billApplyCodes(@Param(SettleConstants.BILL_ID) Long billId);
 
-    /** 按供应商+账号精确查收款账户 (bill-generate 发起所选; 不回落, 查无 → null → 载体备用账户再查) */
+    /** 按供应商+账户主键精确查收款账户 (bill-generate 按组所选) */
     @Select("""
-        select id as aid, bank_name as bank, account_no_enc as acct from sup_bank_account
+        select id as aid, bank_name as bank, branch_no as branchNo,
+               account_no_enc as acct, account_name as holder, supplier_id as sid
+        from sup_bank_account
+        where supplier_id = #{sid} and id = #{id} and deleted = false limit 1
+        """)
+    DefAcct accountById(@Param(SettleConstants.SID) Long sid, @Param(SettleConstants.ID) Long id);
+
+    /** 按供应商+账号精确查收款账户 (bill-generate 兼容字面 / 旧单快照回补) */
+    @Select("""
+        select id as aid, bank_name as bank, branch_no as branchNo,
+               account_no_enc as acct, account_name as holder, supplier_id as sid
+        from sup_bank_account
         where supplier_id = #{sid} and account_no_enc = #{acct} and deleted = false limit 1
         """)
     DefAcct accountByAcct(@Param(SettleConstants.SID) Long sid, @Param(SettleConstants.ACCT) String acct);
 
-    /** 供应商扩展载体 data 文本 (biz_object='supplier'; extraAccounts 备用账户反查, service 解析) */
+    /** 全量生效供应商收款账户 (结算单读侧历史旧单缺 holder/bankNo 快照时回查补显) */
     @Select("""
-        select data::text from sys_field_data where biz_object = 'supplier'
-        and biz_id = #{sid} and deleted = false order by id limit 1
+        select id as aid, bank_name as bank, branch_no as branchNo,
+               account_no_enc as acct, account_name as holder, supplier_id as sid
+        from sup_bank_account
+        where deleted = false
+        order by id
         """)
-    String supplierCarrier(@Param(SettleConstants.SID) Long sid);
+    List<DefAcct> allSupplierAccounts();
 
     /** 载体行 (bid + data JSONB 文本, service 解析) */
     record CarrierRef(Long bid, String data) {

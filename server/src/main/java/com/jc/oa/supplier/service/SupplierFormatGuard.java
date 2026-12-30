@@ -68,6 +68,9 @@ public class SupplierFormatGuard {
         for (SupplierProfileRequest.Account a : accounts) {
             checkDigits(a.acct(), SupplierConstants.ACCT_MIN_LEN, SupplierConstants.ACCT_MAX_LEN);
             checkDigits(a.bankNo(), SupplierConstants.BANK_NO_LEN, SupplierConstants.BANK_NO_LEN);
+            if (hasText(a.remark()) && OaTexts.trim(a.remark()).length() > SupplierConstants.ACCOUNT_REMARK_MAX_LEN) {
+                throw SupplierErrorCode.FORMAT_BAD.of();
+            }
         }
     }
 

@@ -12,7 +12,7 @@
 
 ```
 pnpm dev:app / build:app        # App 端编译（产物 dist/；云打包走 uniapp-test.sh pack）
-pnpm lint / type-check / test   # 门禁三板斧（harness app 作用域，pre-commit 自动分流）
+pnpm lint / type-check / test   # 门禁三板斧（harness app 作用域，finish.sh 自动分流）
 bash app/tools/uniapp-test.sh   # 真机链唯一入口（skill uniapp-test：铁律与实测坑见彼，此处不抄）
 ```
 

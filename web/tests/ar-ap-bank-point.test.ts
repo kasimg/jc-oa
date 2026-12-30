@@ -23,12 +23,12 @@ function hasPointWith(can: string[] | undefined, point: string): boolean {
 
 describe('/ar 收款管理 (views/ar/index.vue + CustMapPanel 共用组件)', () => {
   const view = src('views/ar/index.vue')
-  it('页头: 手动录入=ar.entry、开票=ar.invoice (manual-entry/invoice-launch)', () => {
-    expect(view).toContain('v-if="auth.hasPoint(PT[\'ar.entry\'])"')
-    expect(view).toContain('v-if="auth.hasPoint(PT[\'ar.invoice\'])"')
+  it('页头(顶栏动作): 手动录入=ar.entry、开票=ar.invoice (manual-entry/invoice-launch)', () => {
+    expect(view).toContain("auth.hasPoint(PT['ar.entry'])")
+    expect(view).toContain("auth.hasPoint(PT['ar.invoice'])")
   })
   it('行内: 客户结算单/录入完成=ar.entry (upload-settle/finish-entry), 确认收款=ar.receipt, 催收=dunning (writeAcl 单点)', () => {
-    expect(view.match(/v-if="auth\.hasPoint\(PT\['ar\.entry'\]\)"/g)?.length).toBe(4) // 页头+客户结算单+录入完成+新增映射
+    expect(view.match(/auth\.hasPoint\(PT\['ar\.entry'\]\)/g)?.length).toBe(4) // 顶栏手动录入+客户结算单+录入完成+新增映射
     expect(view).toContain('v-if="auth.hasPoint(PT[\'ar.receipt\'])"')
     expect(view.match(/v-if="auth\.hasPoint\(PT\['dunning'\]\)"/g)?.length).toBe(2) // 整理中/已录入两态各一枚
   })
@@ -57,25 +57,27 @@ describe('/ap 付款管理 (views/ap/index.vue + ApPayDetailDrawer 共判据)', 
 describe('/bank 银行流水 (views/bank/index.vue + 三子面板)', () => {
   it('页头三钮 (导入/手工录入/解析流程) = bank.import (batch-add/flow-add/flow-exclude)', () => {
     const v = src('views/bank/index.vue')
-    expect(v.match(/v-if="auth\.hasPoint\(PT\['bank\.import'\]\)"/g)?.length).toBe(3)
+    expect(v).toContain("if (auth.hasPoint(PT['bank.import']))")
+    expect(v).toContain("id: 'bank-import'")
+    expect(v).toContain("id: 'bank-manual'")
   })
   it('流水行核销 = flow.match (writeoff)', () => {
     // 刀3批3 迁 OaTable: 核销钮走 cell-proj 槽, 行变量随槽名 row (判据词面不变)
     expect(src('views/bank/index.vue')).toContain("row.state === RECON_STATES.toWrite && auth.hasPoint(PT['flow.match'])")
   })
-  it('BankBatchPanel 确认落表/剔除 = bank.import (batch-settle); 上传钮迁页头同闸', () => {
+  it('BankBatchPanel 确认落表/剔除 = bank.import (batch-settle); 上传钮迁顶栏同闸', () => {
     const p = src('components/BankBatchPanel.vue')
-    // 刀4 卡头退役: 上传 label 迁 /bank 页头 #tab-actions, 面板只余行内确认/剔除组
+    // 刀4 卡头退役: 上传 label 迁 /bank 顶栏 useTopbarActions, 面板只余行内确认/剔除组
     expect(p.match(/auth\.hasPoint\(PT\['bank\.import'\]\)/g)?.length).toBe(1)
     const v = src('views/bank/index.vue')
-    expect(v).toContain('v-if="tab === \'batch\' && auth.hasPoint(PT[\'bank.import\'])"')
+    expect(v).toContain("if (tab.value === 'batch' && auth.hasPoint(PT['bank.import']))")
   })
-  it('BankRulesPanel 编辑/启停 = bank.rule (rule-save/rule-toggle); 新增规则钮迁页头同闸', () => {
+  it('BankRulesPanel 编辑/启停 = bank.rule (rule-save/rule-toggle); 新增规则钮迁顶栏同闸', () => {
     const p = src('components/BankRulesPanel.vue')
-    // 刀4 卡头退役: 新增规则钮迁 /bank 页头 #tab-actions, 面板只余行内操作组
+    // 刀4 卡头退役: 新增规则钮迁 /bank 顶栏 useTopbarActions, 面板只余行内操作组
     expect(p.match(/auth\.hasPoint\(PT\['bank\.rule'\]\)/g)?.length).toBe(1)
     const v = src('views/bank/index.vue')
-    expect(v).toContain('v-if="tab === \'rules\' && auth.hasPoint(PT[\'bank.rule\'])"')
+    expect(v).toContain("if (tab.value === 'rules' && auth.hasPoint(PT['bank.rule']))")
   })
   it('BankWriteoffPanel 核销候选 = flow.match; 导出 CSV 纯前端不闸', () => {
     const p = src('components/BankWriteoffPanel.vue')

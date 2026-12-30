@@ -6,6 +6,8 @@ import { Plus, Save, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -298,6 +300,44 @@ function openCreate(): void {
   editRow.value = null
   modalOpen.value = true
 }
+
+watch(() => props.baseId, () => {
+  modalOpen.value = false
+  editRow.value = null
+  memberOpen.value = false
+  memberGroup.value = null
+  members.value = []
+  picked.value = []
+  delTarget.value = null
+})
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索基地考勤组名称…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: groupFilter.visibleCols.value,
+  colFilters: groupFilter.colFilters.value,
+  conflictCols: groupFilter.conflictCols.value,
+  facetLoader: groupFilter.facetLoader,
+  onUpdateColFilters: (next) => { groupFilter.colFilters.value = next },
+  onClearAll: () => {
+    keyword.value = ''
+    groupFilter.resetAll()
+  },
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
+  props.canWrite
+    ? [{
+      id: 'bo-att-group-create',
+      label: '新建基地考勤组',
+      icon: Plus,
+      primary: true,
+      onClick: openCreate,
+    }]
+    : []
+)))
 </script>
 
 <template>
@@ -309,7 +349,8 @@ function openCreate(): void {
       v-model:col-filters="groupFilter.colFilters.value"
       v-model:sort="groupFilter.sort.value"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索基地考勤组名称…"
       :cols="groupFilter.visibleCols.value"
       :rows="BASE_GROUPS.rows"
@@ -321,9 +362,11 @@ function openCreate(): void {
       empty-text="当前基地尚未创建考勤组"
       @act="onAct"
     >
-      <template #top-right>
+      <template
+        v-if="!hasTopbarActions && canWrite"
+        #top-right
+      >
         <button
-          v-if="canWrite"
           class="btn primary sm"
           data-test="bo-att-group-create"
           @click="openCreate"

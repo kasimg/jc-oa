@@ -9,7 +9,6 @@
 import { onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -223,8 +222,6 @@ function onNeedAct(row: NeedRow, key: string): void {
         <Plus class="h-4 w-4" />签订合同
       </button>
     </PageHeader>
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelContract"

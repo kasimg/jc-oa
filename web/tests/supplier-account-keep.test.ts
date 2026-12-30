@@ -10,7 +10,7 @@ import { createApp, nextTick, type App as VueApp } from 'vue'
 
 const h = vi.hoisted(() => {
   vi.stubEnv('VITE_API_DOMAINS', 'sup')
-  const second = { bank: '招商银行成都分行', bankNo: '', acct: '7712000000003345', holder: '成都云标数据服务有限公司', def: false }
+  const second = { bank: '招商银行成都分行', bankNo: '308651000123', acct: '7712000000003345', holder: '成都云标数据服务有限公司', def: false }
   /** 一条能原样通过 draftErrs 的启用档 (值取修复后的云标演示档) */
   const row = (): Record<string, unknown> => ({
     id: 'S-0004',
@@ -122,8 +122,8 @@ describe('供应商形态提交的收款账户集合', () => {
     }, { timeout: 5000 })
     const body = h.calls.find((c) => c.url.endsWith('/api/supplier/change-submit'))!.body
     expect(body.accounts).toEqual([
-      { bank: '工商银行成都分行', bankNo: '102651000123', acct: '4402200000009981', holder: '成都云标数据服务有限公司', def: true },
-      h.second,
+      { bank: '工商银行成都分行', bankNo: '102651000123', acct: '4402200000009981', holder: '成都云标数据服务有限公司', def: true, remark: '' },
+      { ...h.second, remark: '' },
     ])
   })
 })

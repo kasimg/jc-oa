@@ -5,7 +5,7 @@
 // 审批动作在抽屉 footer (仅商务+待确认), 驳回仍走 F106 双形态弹窗收必填原因。
 // pendingCount (页签角标/横幅/fillState 判据) 留父页 —— 同一公式两处现算, 数据同源 rec.changeReqs。
 import { computed, ref, shallowRef, watch } from 'vue'
-import { Ban, Check, Package, X } from 'lucide-vue-next'
+import { Ban, Check, Package, TriangleAlert, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ApprovalFlow from '@/components/ApprovalFlow.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
@@ -293,6 +293,24 @@ async function runReqAct(): Promise<void> {
           <span class="shrink-0 text-ink-3">驳回原因</span>
           <span class="text-right font-semibold text-down">{{ cur.rejectNote || REJECT_NOTE_FALLBACK }}</span>
         </div>
+      </div>
+
+      <!-- 商务审核可见的收款账户警示 (异名收款 / 跨供应商同卡; 供应商端恒空不下发) -->
+      <div
+        v-if="!isSupplier && cur.accountWarnings?.length"
+        class="mt-4 rounded-[10px] border border-down/30 bg-down-soft px-4 py-3 text-[12.5px] leading-[1.7] text-down"
+      >
+        <div class="flex items-center gap-1.5 font-semibold">
+          <TriangleAlert class="h-4 w-4 shrink-0" /> 收款账户风险提醒（请商务复核确认）
+        </div>
+        <ul class="mt-1 list-disc space-y-0.5 pl-5">
+          <li
+            v-for="(w, wi) in cur.accountWarnings"
+            :key="wi"
+          >
+            {{ w }}
+          </li>
+        </ul>
       </div>
 
       <div class="mt-5 text-[12.5px] font-semibold text-ink-2">

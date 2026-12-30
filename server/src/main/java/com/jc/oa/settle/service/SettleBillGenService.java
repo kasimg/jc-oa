@@ -7,6 +7,7 @@ import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.settle.SettleConstants;
 import com.jc.oa.settle.SettleErrorCode;
 import com.jc.oa.settle.dto.SettleBillGenerateRequest;
+import com.jc.oa.settle.dto.SettleBillGenerateRequest.GroupAccount;
 import com.jc.oa.settle.dto.SettleBillView;
 import com.jc.oa.settle.dto.SettleGenerateView;
 import com.jc.oa.settle.entity.SettleApplyEntity;
@@ -32,16 +33,18 @@ import com.jc.oa.settle.mapping.SettleMapping;
 import com.jc.oa.settle.factory.SettleFactory;
 import com.jc.oa.settle.enums.SettleBillLogActionEnum;
 import com.jc.oa.project.service.ProjectNoQuery;
+import com.jc.oa.supplier.service.SupplierAgreementQuery.Choice;
+import static com.jc.oa.settle.service.SettleBillGenValidator.groupKey;
 
 /**
- * 结算单生成 (/F78①, 0924-01 供应商发起): /bill-generate {sup, acct}。
+ * 结算单生成 (/F78①, 0924-01 供应商发起): /bill-generate。
  * 服务端跑 pendingGeneration 同口径 —— 把这家公司「已结算且未挂进任何结算单」的申请按
  * 「付款月 × 打款公司」各成一张; 补结算标记 = 同键已有非「已退回」在用单; 拆批在生成时算死
  * (BR-STL-16.4 只看付款月 15 号过没过, 确认时沿用不再重算); 金额 = Σ申请 amount_total
  * (coef 新口径落库值, 与前端 applyTotal 同源)。
  * 发号照前端 nextBillCode: 首张 SB-YYMM-Sxxxx、补单 -B/-B2…、带尾巴的号参与判重
  * (原站 /api/next-code parseInt 认不出 -B 的撞号缺陷, 此处全量扫前缀规避)。
- * 协议号/签署日期唯一维护口 = 供应商档案 (缺任一即 STL-0034), 成单仅按档案当前号快照留档。
+ * 每组独立选择一份本供应商可用协议，编号与签署日期在成单时固化。
  */
 @Service
 @RequiredArgsConstructor
@@ -63,7 +66,7 @@ public class SettleBillGenService {
     private final SettleTrailWriter trailWriter;
     private final SettleRefMapper refMapper;
 
-    /** /bill-generate: data = {created: [结算单聚合]}; 收款账户 = 发起所选 (必选, 本次成单全部共用) */
+    /** /bill-generate: 按组独立选协议与账户，兼容旧调用共用 acct */
     @Transactional
     public SettleGenerateView generate(SettleBillGenerateRequest req) {
         Long supId = selfGenGuard.requireSupplier(req.sup());
@@ -76,13 +79,26 @@ public class SettleBillGenService {
         selfGenGuard.requireGroups(groups);
         selfGenGuard.requireStillSettledUnbound(groups);
         selfGenGuard.checkPositiveGroups(groups);
-        String agreementNo = selfGenGuard.checkAgreementReady(supId);
-        SettleRefMapper.DefAcct acct = selfGenGuard.checkAcctReady(supId, req.acct());
-        List<SettleBillView> created = new ArrayList<>();
+        List<Choice> agreements = selfGenGuard.requireAvailableAgreements(supId);
+        Map<String, GroupAccount> choices = selfGenGuard.indexGroupSelections(req.groupAccounts(), groups);
+        boolean legacy = choices.values().stream().noneMatch(choice -> choice.agreementId() != null);
+        List<BillSelection> selections = new ArrayList<>(groups.size());
         for (Group g : groups) {
-            created.add(insertBill(g, agreementNo, acct));
+            GroupAccount choice = choices.get(groupKey(g.payMonth, g.payerName));
+            Choice agreement = selfGenGuard.requireAgreement(agreements, choice == null ? null : choice.agreementId(), legacy);
+            SettleRefMapper.DefAcct account = choice == null
+                    ? selfGenGuard.checkAcctReady(supId, null, req.acct())
+                    : selfGenGuard.checkAcctReady(supId, choice.accountId(), choice.acct());
+            selections.add(new BillSelection(g, agreement, account));
+        }
+        List<SettleBillView> created = new ArrayList<>(groups.size());
+        for (BillSelection selection : selections) {
+            created.add(insertBill(selection.group(), selection.agreement(), selection.account()));
         }
         return new SettleGenerateView(created);
+    }
+
+    private record BillSelection(Group group, Choice agreement, SettleRefMapper.DefAcct account) {
     }
 
     // ---------- pendingGeneration 服务端版 ----------
@@ -135,8 +151,8 @@ public class SettleBillGenService {
 
     // ---------- 成单落库 ----------
 
-    private SettleBillView insertBill(Group g, String agreementNo, SettleRefMapper.DefAcct acct) {
-        SettleBillEntity row = factory.billFromGroup(nextCode(g), g, agreementNo, acct);
+    private SettleBillView insertBill(Group g, Choice agreement, SettleRefMapper.DefAcct acct) {
+        SettleBillEntity row = factory.billFromGroup(nextCode(g), g, agreement, acct);
         DupKeyGuard.guard(() -> billMapper.insert(row), SettleErrorCode.DUP_UKS);
         for (SettleApplyEntity a : g.applies) {
             DupKeyGuard.guard(() -> billApplyMapper.insert(factory.billApplyLink(row.getId(), a.getId())),

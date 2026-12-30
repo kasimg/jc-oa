@@ -45,7 +45,10 @@ describe('K7 · SettleBillActModal 贴边自绘壳 → 通用 Drawer', () => {
     expect(src).not.toContain('v-model="markResult"')
     for (const t of [
       '收款账户（供应商发起时绑定）',
-      "{{ bill.bank || '—' }} · {{ bill.acct || '—' }}",
+      '收款银行：',
+      '银行行号：',
+      '收款账号：',
+      '开户名：',
       'v-model="note"',
       '`bill-act-${g.k}-input`',
       '@change="onFiles($event, g.k)"',
@@ -98,7 +101,9 @@ describe('K7 · SettleBillActModal 贴边自绘壳 → 通用 Drawer', () => {
     const html = el.innerHTML
     expect(html).toContain('财务审批结算单')
     expect(html).toContain('收款账户（供应商发起时绑定）')
-    expect(el.textContent).toContain(`${bill.bank} · ${bill.acct}`)
+    expect(el.textContent).toContain('收款银行：')
+    expect(el.textContent).toContain(bill.bank)
+    expect(el.textContent).toContain(bill.acct)
     expect(html).not.toContain('绑定收款账户') // 旧选账户格清零
     app.unmount()
     el.remove()
@@ -141,11 +146,11 @@ describe('K7 · ProjEditDrawer 自绘主壳收编(K1 登记候选核实)', () =>
 })
 
 describe('K7 · bank 签级钮图标漏 import 暗病修 (刀4 钮迁页头后)', () => {
-  it('页头 batch/rules 两签钮: <Upload>/<Plus> 在 views/bank/index.vue 有 lucide import 且使用 (漏 import 渲染空元素)', () => {
+  it('页头 batch/rules 两签钮: <Upload>/<Plus> 在 views/bank/index.vue 有 lucide import 且经 useTopbarActions 使用', () => {
     const src = read('src/views/bank/index.vue')
     expect(src).toContain("import { Crosshair, Plus, Upload } from 'lucide-vue-next'")
-    expect(src).toContain('<Upload class="h-4 w-4" /> 上传银行流水')
-    expect(src).toContain('<Plus class="h-4 w-4" /> 新增规则')
+    expect(src).toContain("label: '上传银行流水', icon: Upload")
+    expect(src).toContain("label: '新增规则', icon: Plus")
     // 面板内手拼搜索退役 (ListPane 化), <Search> 手拼放大镜与漏 import 面不再回来
     const rules = read('src/components/BankRulesPanel.vue')
     expect(rules).not.toContain('<Search class="absolute left-2.5')

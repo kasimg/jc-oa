@@ -106,7 +106,9 @@ export interface BillRow {
   mid: number;
   end: number;
   bank: string;
+  bankNo?: string;
   acct: string;
+  holder?: string;
   applies: string[];
   genAt: string;
   genBy: string;
@@ -117,6 +119,8 @@ export interface BillRow {
   costAt: string;
   costNode: string;
   agreementNo: string;
+  agreementSignedOn?: string;
+  agreementDateSource?: string;
   periods: string[];
   stampFiles: BillFile[];
   invFiles: BillFile[];

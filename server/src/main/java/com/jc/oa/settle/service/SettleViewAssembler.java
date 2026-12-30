@@ -95,42 +95,123 @@ public class SettleViewAssembler {
     }
     /** 单行结算单聚合 (契约 §1 逐键; month=periods 首月, costNode 编码反查, JSONB 具名直出; supplierName=B6 Q-C;
      *  V319: paidAmount 直出 / unpaidAmount=amount-paid 派生 / payments 台账正序) */
-    SettleBillView billView(SettleBillEntity r, Map<Long, String> sups, Map<Long, String> agrees,
+    SettleBillView billView(SettleBillEntity r, Map<Long, String> sups,
             Map<Long, List<SettleBillLogView>> logs, FinMatchedTotalsView flowMatched,
-Map<Long, List<SettleBillPaymentView>> payments, List<String> projectIds) {
+            Map<Long, List<SettleBillPaymentView>> payments, List<String> projectIds,
+            List<SettleRefMapper.DefAcct> supplierAccounts) {
         List<String> periods = OaJsonb.readStrList(r.getPeriods());
+        BillBankInfo bank = resolveBankInfo(r, supplierAccounts);
         SettleBillView view = new SettleBillView(r.getCode(), projectNoQuery.supNo(r.getSupplierId()),
                 r.getSupplierId() == null ? EMPTY : sups.getOrDefault(r.getSupplierId(), EMPTY),
                 OaTexts.text(r.getPayerName()),
                 periods.isEmpty() ? OaTexts.text(r.getPayMonth()) : periods.get(0),
                 OaTexts.text(r.getPayMonth()), SettleMapping.moneyOut(r.getAmount()),
                 SettleMapping.billStateText(r.getStatus()),
-                // 补单链读侧: ver (驳回/重传轮次) / rejectNote (退回·驳回意见) / supplement (补结算标)
                 r.getVersion() == null ? 1 : r.getVersion(), OaTexts.text(r.getRejectNote()),
                 Boolean.TRUE.equals(r.getIsSupplement()), SettleMapping.moneyOut(r.getAmountMid()),
-                SettleMapping.moneyOut(r.getAmountEnd()), OaTexts.text(r.getBankSnapshot()),
-                OaTexts.text(r.getAccountSnapshot()),
+                SettleMapping.moneyOut(r.getAmountEnd()),
+                r.getAccountId(), bank.bank(), bank.bankNo(), bank.acct(), bank.holder(),
                 new ArrayList<>(refMapper.billApplyCodes(r.getId())),
                 SettleMapping.date(r.getCreatedAt() == null ? null : r.getCreatedAt().toLocalDate()),
                 OaTexts.text(r.getGeneratedByName()), lookup.accountName(r.getGeneratedBy()),
                 OaTexts.text(r.getBatchNote()), OaTexts.text(r.getPayNote()),
-                // 审批账号: 结算单键上 acct 早被「收款账号」占了, 生成人的登录名另起 genAcct
                 OaJsonb.readList(r.getPayNoteLogs(), SettlePayNoteLogView.class),
                 SettleMapping.date(r.getCostAt()),
                 r.getCostNodeId() == null ? EMPTY
                         : OaTexts.text(refMapper.expNodeCodeById(r.getCostNodeId())),
-                // D16: 协议号展示与下载件同源 = 供应商档案当前值; 主档缺值回退单据快照
-                firstNonBlank(agrees.get(r.getSupplierId()), r.getAgreementNo()), periods,
+                OaTexts.text(r.getAgreementNo()), SettleMapping.date(r.getAgreementSignedOn()),
+                OaTexts.text(r.getAgreementDateSource()), periods,
                 OaJsonb.readList(r.getStampFiles(), SettleFileItemView.class),
                 OaJsonb.readList(r.getInvFiles(), SettleFileItemView.class),
                 logs.getOrDefault(r.getId(), new ArrayList<>()),
-SettleMapping.moneyOut(flowMatched.of(r.getCode())),
+                SettleMapping.moneyOut(flowMatched.of(r.getCode())),
                 SettleMapping.moneyOut(r.getPaidAmount()),
                 SettleMapping.moneyOut(OaTexts.nvl(r.getAmount()).subtract(OaTexts.nvl(r.getPaidAmount()))),
                 payments.getOrDefault(r.getId(), new ArrayList<>()),
                 roundsOf(r), projectIds);
         return projector.projectBill(view);
     }
+
+    private record BillBankInfo(String bank, String bankNo, String acct, String holder) {
+    }
+
+    private static BillBankInfo resolveBankInfo(SettleBillEntity r,
+            List<SettleRefMapper.DefAcct> accounts) {
+        String bank = OaTexts.text(r.getBankSnapshot());
+        String acct = OaTexts.text(r.getAccountSnapshot());
+        String holder = OaTexts.text(r.getAccountHolderSnapshot());
+        String bankNo = OaTexts.text(r.getBranchNoSnapshot());
+        if (hasText(holder) && hasText(bankNo)) {
+            return new BillBankInfo(bank, bankNo, acct, holder);
+        }
+        SettleRefMapper.DefAcct fallback = findAccountFallback(r, accounts);
+        if (fallback == null) {
+            return new BillBankInfo(bank, bankNo, acct, holder);
+        }
+        return new BillBankInfo(bank, firstNonBlank(bankNo, fallback.branchNo()),
+                acct, firstNonBlank(holder, fallback.holder()));
+    }
+
+    /** 历史旧单缺开户名/银行行号快照时按 accountId → (supplierId + accountSnapshot) 回查补显 */
+    private static SettleRefMapper.DefAcct findAccountFallback(SettleBillEntity r,
+            List<SettleRefMapper.DefAcct> accounts) {
+        if (accounts == null || accounts.isEmpty() || r.getSupplierId() == null) {
+            return null;
+        }
+        SettleRefMapper.DefAcct hit = findByAccountId(r.getSupplierId(), r.getAccountId(), accounts);
+        return hit != null ? hit : findByAccountSnapshot(r.getSupplierId(), r.getAccountSnapshot(), accounts);
+    }
+
+    private static SettleRefMapper.DefAcct findByAccountId(Long supId, Long accountId,
+            List<SettleRefMapper.DefAcct> accounts) {
+        if (accountId == null || accountId <= 0L) {
+            return null;
+        }
+        for (SettleRefMapper.DefAcct a : accounts) {
+            if (supId.equals(a.sid()) && accountId.equals(a.aid())) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    private static SettleRefMapper.DefAcct findByAccountSnapshot(Long supId, String rawSnap,
+            List<SettleRefMapper.DefAcct> accounts) {
+        String snap = OaTexts.trim(OaTexts.text(rawSnap));
+        if (!hasText(snap)) {
+            return null;
+        }
+        String maskRegex = snap.contains("*") ? maskToRegex(snap) : null;
+        for (SettleRefMapper.DefAcct a : accounts) {
+            if (!supId.equals(a.sid())) {
+                continue;
+            }
+            String acct = OaTexts.trim(OaTexts.text(a.acct()));
+            if (snap.equals(acct) || (maskRegex != null && acct.matches(maskRegex))) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    private static String maskToRegex(String mask) {
+        StringBuilder regex = new StringBuilder("^");
+        int i = 0;
+        while (i < mask.length()) {
+            char c = mask.charAt(i);
+            if (c == '*') {
+                while (i < mask.length() && mask.charAt(i) == '*') {
+                    i++;
+                }
+                regex.append(".*");
+            } else {
+                regex.append(java.util.regex.Pattern.quote(String.valueOf(c)));
+                i++;
+            }
+        }
+        return regex.append('$').toString();
+    }
+
     /** 轮次归档 JSONB 直出 (缺键/空 → 空表) */
     private static List<SettleBillRoundView> roundsOf(SettleBillEntity r) {
         return OaJsonb.readList(r.getRounds(), SettleBillRoundView.class);

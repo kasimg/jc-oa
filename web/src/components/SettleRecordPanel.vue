@@ -4,16 +4,16 @@
 // (勾选列/批量提交/批量删除, 规则见 useSettleBatchOps/settleBatchOps); 行内与抽屉动作保留。
 // 记录模式按发起人隔离 (我发起的/待我处理/我负责的商务/全部), 项目详情保持旧口径 (已回退默认隐藏, 筛选可查);
 // 发起弹窗留在父页, 走 emit('edit') 交回。
-import { computed, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { Ban, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
-import SettleBatchBar from '@/components/SettleBatchBar.vue'
 import SettleBatchSubmitModal from '@/components/SettleBatchSubmitModal.vue'
 import SettleNoAccountModal from '@/components/SettleNoAccountModal.vue'
 import SettleWithdrawConfirm from '@/components/SettleWithdrawConfirm.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
 import SettleProjectLink from '@/components/SettleProjectLink.vue'
 import SettleApplyDeleteModal from '@/components/SettleApplyDeleteModal.vue'
@@ -21,6 +21,9 @@ import SettleRecordBanner from '@/components/SettleRecordBanner.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useSettleBatchOps } from '@/composables/useSettleBatchOps'
+import { useSettleDetailNav } from '@/composables/useSettleDetailNav'
+import { useSettleRecordScope } from '@/components/useSettleRecordScope'
+import { SETTLE_CUSTOMER_DETAIL_Z } from '@/biz/settleCustomer'
 import { useSettleRecordFilters } from '@/composables/useSettleRecordFilters'
 import { money } from '@/utils/format'
 import { moneySum } from '@/biz/money'
@@ -28,24 +31,19 @@ import { submitWithToast, toast } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import { PROJECTS, type Project } from '@/data/projects'
 import {
-  NODE_ROLE, SETTLE_FLOW, SETTLE_RETURNED, appliesNewestFirst, applyActionable,
-  applyPassLabels, applyTone, applyTotal, checkSettleAction, rejectModalTitle, supHasAccountOf,
+  NODE_ROLE, SETTLE_FLOW, applyPassLabels, applyTone, applyTotal, checkSettleAction, rejectModalTitle, supHasAccountOf,
 } from '@/biz/settle'
 import { SETTLE_SEARCH_PLACEHOLDER } from '@/biz/settleSearch'
 import { APPLY_STATES } from '@/biz/state-texts.gen'
 import { isDraftApplyRows } from '@/biz/settleDelete'
 import { applyBatchKey, batchLabel, groupApplyBatches, type ApplyBatchRow } from '@/biz/settleBatch'
-import { MOCK_PENDING_STATES, bizRowsOf, recordTabsOf, type RecordTab } from '@/biz/settleTabs'
+import { batchSelectionSummary } from '@/biz/settleBatchOps'
+import type { RecordTab } from '@/biz/settleTabs'
 import { SYS_ACCOUNTS } from '@/data/sysadmin'
 import {
-  SETTLE_API_ON, SETTLE_APPLIES, SETTLE_BILLS, deleteSettleApplies, passApply, projName, rejectApply, submitDraft, submitDraftBatch, supName, withdrawApply,
+  SETTLE_API_ON, SETTLE_BILLS, deleteSettleApplies, passApply, projName, rejectApply, submitDraft, submitDraftBatch, supName, withdrawApply,
 } from '@/data/settles'
-import {
-  MY_SETTLE_BIZ, MY_SETTLE_MINE, MY_SETTLE_PENDING, MY_SETTLE_TAB_ROWS,
-  ensureMySettlesBoot, refreshMySettles,
-} from '@/data/settleStore'
-import { bootErrorText } from '@/data/helpers'
-import { PT } from '@/permPoints'
+import { ensureMySettlesBoot } from '@/data/settleStore'
 import type { SettleApply } from '@/data/settles'
 
 const props = defineProps<{ /** 项目详情入口传该项目 (内置项目筛选, 隐项目列); 缺省 = 结算管理全量 */ project?: Project | null }>()
@@ -58,88 +56,17 @@ const auth = useAuthStore()
 /** 会话人显示名: 撤回 (单张/整批) 收紧发起人本人 (V236 刀③), mock 轨留痕也吃它 */
 const by = computed(() => auth.account?.name ?? '')
 
-const tick = ref(0)
-function bump(): void { tick.value += 1 }
-
-// —— 「结算记录」四标签 (2026-12-23 商务签): 每签 GET /api/mySettleApplies?tab=, rows 直渲染不前端过滤; mock 轨本地同口径裁行 ——
-const mockMine = computed(() => new Set(SETTLE_APPLIES.filter((a) => a.pm === by.value).map((a) => a.id)))
-const mockPending = computed(() => new Set(SETTLE_APPLIES
-  .filter((a) => a.pm !== by.value && MOCK_PENDING_STATES.has(a.state))
-  .map((a) => a.id)))
-const mockBiz = computed(() => new Set(bizRowsOf(SETTLE_APPLIES, PROJECTS, by.value).map((a) => a.id)))
-const mineIds = computed(() => (SETTLE_API_ON ? MY_SETTLE_MINE : mockMine.value))
-const pendingIds = computed(() => (SETTLE_API_ON ? MY_SETTLE_PENDING : mockPending.value))
-const bizIds = computed(() => (SETTLE_API_ON ? MY_SETTLE_BIZ : mockBiz.value))
-const allVisible = computed(() => (SETTLE_API_ON ? auth.hasPoint(PT['settle.record.all']) : auth.account?.role === '管理员'))
-const recordTabs = computed(() => recordTabsOf(allVisible.value))
-const recordTab = shallowRef<RecordTab>('mine')
-let recordTabTouched = false
-/** 默认标签: pending 非空开「待我处理」, 否则「我发起的」; 用户点过就不再抢回 */
-watch(() => pendingIds.value.size, (n) => {
-  if (!recordTabTouched) recordTab.value = n ? 'pending' : 'mine'
-}, { immediate: true })
-function selectRecordTab(k: RecordTab): void {
-  recordTabTouched = true
-  recordTab.value = k
-}
-
-const mockTabRows = computed<SettleApply[]>(() => {
-  if (recordTab.value === 'mine') return SETTLE_APPLIES.filter((a) => mockMine.value.has(a.id))
-  if (recordTab.value === 'pending') return SETTLE_APPLIES.filter((a) => mockPending.value.has(a.id))
-  if (recordTab.value === 'biz') return SETTLE_APPLIES.filter((a) => mockBiz.value.has(a.id))
-  return [...SETTLE_APPLIES]
+// —— 「结算记录」四标签数据口径、聚合、角标与写后闭环（抽出至 useSettleRecordScope 守 800 行红线） ——
+const {
+  recordTabs, recordTab, selectRecordTab, recordBadges,
+  union, allBatches, actionRows, actionKeys, todo,
+  hasMineRow, liveRowOf, liveRows, afterWrite,
+} = useSettleRecordScope({
+  project: () => props.project,
+  by,
+  hasPoint: auth.hasPoint,
+  role: () => auth.account?.role,
 })
-const sourceRows = computed<SettleApply[]>(() => {
-  void tick.value
-  const pid = props.project?.id
-  if (pid) return SETTLE_APPLIES.filter((a) => a.proj === pid)
-  return SETTLE_API_ON ? MY_SETTLE_TAB_ROWS[recordTab.value] : mockTabRows.value
-})
-const union = computed<SettleApply[]>(() => {
-  if (props.project || !SETTLE_API_ON) return (props.project ? sourceRows.value : SETTLE_APPLIES).map((a) => ({ ...a }))
-  const seen = new Map<string, SettleApply>() // 当前签最新先入: 防别的签陈旧缓存盖住列表新状态
-  for (const a of sourceRows.value) if (!seen.has(a.id)) seen.set(a.id, { ...a })
-  for (const k of ['mine', 'pending', 'biz', 'all'] as const) if (k !== recordTab.value) for (const a of MY_SETTLE_TAB_ROWS[k]) if (!seen.has(a.id)) seen.set(a.id, { ...a })
-  return [...seen.values()]
-})
-const all = computed<SettleApply[]>(() => sourceRows.value.map((a) => ({ ...a })))
-const allBatches = computed<ApplyBatchRow[]>(() => groupApplyBatches(appliesNewestFirst(all.value)))
-/** 签角标按记录计 (批): 集合里的行号归到批键后去重计数 */
-const recordCountOf = (ids: Set<string>): number => new Set(
-  union.value.filter((a) => ids.has(a.id)).map((a) => applyBatchKey(a)),
-).size
-const recordBadges = computed(() => (allVisible.value
-  ? [recordCountOf(mineIds.value), recordCountOf(pendingIds.value), recordCountOf(bizIds.value), groupApplyBatches(union.value).length]
-  : [recordCountOf(mineIds.value), recordCountOf(pendingIds.value), recordCountOf(bizIds.value)]))
-/** 有动作的单 (横幅/行标同一判据): pending 全部 + mine 里草稿/已回退, 单号去重 */
-const actionIds = computed(() => {
-  if (props.project) return new Set<string>()
-  const ids = new Set<string>(pendingIds.value)
-  for (const a of union.value) {
-    if (mineIds.value.has(a.id) && (a.state === APPLY_STATES.draft || a.state === SETTLE_RETURNED)) ids.add(a.id)
-  }
-  return ids
-})
-/** 横幅按记录计: 有动作的批各取一张代表行 (批内单号最小) */
-const actionRows = computed<SettleApply[]>(() => groupApplyBatches(appliesNewestFirst(union.value)
-  .filter((a) => actionIds.value.has(a.id))).map((b) => b.rows[0]).filter((r): r is SettleApply => !!r))
-const actionKeys = computed(() => new Set(actionRows.value.map((r) => applyBatchKey(r))))
-/** 项目详情入口保持旧横幅口径 (全量里 actionable), 记录模式走 actionIds 新判据; 均按记录计 */
-const todo = computed<SettleApply[]>(() => (props.project
-  ? groupApplyBatches(appliesNewestFirst(all.value))
-    .filter((b) => b.rows.some(applyActionable))
-    .map((b) => b.rows[0]).filter((r): r is SettleApply => !!r)
-  : []))
-function isMineRow(a: SettleApply): boolean { return mineIds.value.has(a.id) }
-function hasMineRow(b: ApplyBatchRow): boolean { return b.rows.some(isMineRow) }
-/** 记录模式 = PageTabs 壳; 项目详情入口 = 普通列容器 (旧横幅+裸列表零变化) */
-const panelShell = computed<Component | string>(() => (props.project ? 'div' : PageTabs))
-function loadRecordTab(k: RecordTab): void {
-  if (props.project || !SETTLE_API_ON) return
-  void ensureMySettlesBoot(k).catch((e: unknown) => { toast(bootErrorText(e), 'err') })
-}
-onMounted(() => { loadRecordTab(recordTab.value) })
-watch(recordTab, (k) => { loadRecordTab(k) })
 
 // —— ① 表头合并排序筛选与交叉分面联动 (ADR 0018) ——
 // 批量操作选中集: 键 = 批次键 (一批一行), 仅改排序保留; 改筛选或切记录标签自动清空
@@ -173,19 +100,33 @@ const {
 
 const totalAmount = computed(() => moneySum(filtered.value.map((b) => b.total)))
 
-/** 写动作回源行: 记录模式 API 轨在新读口, mock 轨/项目详情轨仍在老台账 */
-function liveRowOf(id: string): SettleApply | undefined {
-  const rows = props.project || !SETTLE_API_ON ? SETTLE_APPLIES : [...MY_SETTLE_TAB_ROWS.mine, ...MY_SETTLE_TAB_ROWS.pending, ...MY_SETTLE_TAB_ROWS.biz, ...MY_SETTLE_TAB_ROWS.all]
-  return rows.find((x) => x.id === id)
-}
-function liveRows(rows: SettleApply[]): SettleApply[] {
-  return rows.map((r) => liveRowOf(r.id) ?? r)
-}
-/** 写后闭环: API 轨记录模式重拉当前签; mock 轨写函数已原地改 SETTLE_APPLIES, tick 触发重算 */
-async function afterWrite(): Promise<void> {
-  if (!props.project && SETTLE_API_ON) await refreshMySettles(recordTab.value)
-  bump()
-}
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
+  props.project
+    ? null
+    : {
+      scopes: recordTabs.value.map((t, i) => {
+        const count = recordBadges.value[i] ?? 0
+        return {
+          key: t.key,
+          label: count > 0 ? `${t.label} (${count})` : t.label,
+          shortLabel: t.label,
+        }
+      }),
+      activeScope: recordTab.value,
+      onSelectScope: (k) => selectRecordTab(k as RecordTab),
+      searchEnabled: true,
+      search: keyword.value,
+      searchPlaceholder: SETTLE_SEARCH_PLACEHOLDER,
+      onUpdateSearch: (v) => { keyword.value = v },
+      cols: applyCols.value,
+      colFilters: colFilters.value,
+      conflictCols: conflictCols.value,
+      facetLoader,
+      priorityCols: ['payMonth', 'state', 'proj', 'sup', 'pm'],
+      onUpdateColFilters: (next) => { colFilters.value = next },
+      onClearAll: resetFilters,
+    }
+)))
 
 /** 明细抽屉目标 = 整批行 (按批键定位, 写后原地重算各块状态) */
 const detailKey = ref('')
@@ -216,6 +157,7 @@ const {
   selectedKeys, allBatches, saving, listErr, holds: auth.hasPoint, bills: SETTLE_BILLS,
   supHasAcct, liveRows, submitDraft: submitDraftBatch, afterWrite, askDelete,
 })
+const batchSummary = computed(() => batchSelectionSummary(selectedBatches.value))
 const passId = ref('')
 const passTarget = computed(() => union.value.find((a) => a.id === passId.value) ?? null)
 /** 通过目标所属整批 (批内单号升序); 待供应商确认多家时管理员逐家代确认 */
@@ -231,9 +173,14 @@ const passHead = computed(() => {
   return !t ? '' : passBatch.value.length > 1 ? `${batchLabel(applyBatchKey(t))}（${passBatch.value.length} 家）` : t.id
 })
 const passErr = ref('')
+const passNote = ref('')
+const passGoNext = ref(false)
 const rejectId = ref('')
 const rejectNote = ref('')
 const rejectMsg = ref('')
+const forceReturnConfirmId = ref('')
+const forceReturnErr = ref('')
+const forceReturnTarget = computed(() => union.value.find((a) => a.id === forceReturnConfirmId.value) ?? null)
 const rejectTarget = computed(() => union.value.find((a) => a.id === rejectId.value) ?? null)
 /** 驳回确认框列受影响供应商 (整批) */
 const rejectRows = computed<SettleApply[]>(() => {
@@ -245,6 +192,15 @@ const { isDirty: rejectDirty } = useFormDirty(
   () => ({ rejectNote: rejectNote.value }),
   () => !!rejectTarget.value,
 )
+
+/** 上下翻单与连审队列（抽出至 useSettleDetailNav 守 800 行线） */
+const { detailNav, nextApprovableKey, stepDetail, advanceAfterPass } = useSettleDetailNav({
+  detailKey,
+  filtered,
+  hasPoint: auth.hasPoint,
+  meName: () => auth.account?.name ?? '',
+  isAdmin: () => auth.isAdminSession(),
+})
 
 /** 供应商有没有开号 —— 结算确认、上传盖章件与发票都要他本人操作(判据口径见 diff-R13 §1.7)。
  *  服务端下发的行值优先: SYS_ACCOUNTS 要 /sysadmin/users (user.manage 才可读), PM 拿到的是空表,
@@ -263,15 +219,41 @@ function nextRole(a: SettleApply | null): string {
   return NODE_ROLE[SETTLE_FLOW[SETTLE_FLOW.indexOf(a.state) + 1] ?? '']?.[1] ?? '财务'
 }
 
-function startPass(rows: SettleApply[]): void {
+function startPass(rows: SettleApply[], note = '', goNext = false): void {
   const raw = rows[0]
   if (!raw) return
-  passId.value = liveRowOf(raw.id)?.id ?? raw.id
+  const live = liveRowOf(raw.id) ?? raw
+  passNote.value = note
+  passGoNext.value = goNext
+  // 高风险终审（财务通过 → 已结算）保留二次确认；其余节点直接内联通过
+  if (live.state === APPLY_STATES.fin) {
+    passId.value = live.id
+    passErr.value = ''
+    return
+  }
+  void executePass(rows, note, goNext)
 }
-function startReject(rows: SettleApply[]): void {
+function startReject(rows: SettleApply[], note = ''): void {
   const raw = rows[0]
   if (!raw) return
-  rejectId.value = liveRowOf(raw.id)?.id ?? raw.id
+  const live = liveRowOf(raw.id) ?? raw
+  if (live.state === APPLY_STATES.done) {
+    if (note.trim()) {
+      rejectNote.value = note.trim()
+      forceReturnConfirmId.value = live.id
+      forceReturnErr.value = ''
+      return
+    }
+    rejectId.value = live.id
+    rejectNote.value = ''
+    rejectMsg.value = ''
+    return
+  }
+  if (note.trim()) {
+    void executeReject(live, note.trim())
+    return
+  }
+  rejectId.value = live.id
   rejectNote.value = ''
   rejectMsg.value = ''
 }
@@ -359,48 +341,59 @@ async function confirmDel(): Promise<void> {
   await afterWrite()
 }
 
-async function confirmPass(): Promise<void> {
+async function executePass(rows: SettleApply[], note: string, goNext: boolean): Promise<void> {
   if (saving.value) return
-  const raw = liveRowOf(passId.value)
+  const raw = rows[0] ? (liveRowOf(rows[0].id) ?? rows[0]) : undefined
   if (!raw) return
   const bad = checkSettleAction(raw, 'pass')
   if (bad) { passErr.value = bad; toast(bad, 'err'); return }
-  // 待供应商确认: 管理员「确认无误」= 对批内未确认行按单号升序逐家代确认; 其它节点只对锚行调一次
-  const batch = passBatch.value.map((r) => liveRowOf(r.id) ?? r).sort((a, b) => String(a.id).localeCompare(String(b.id)))
+  const nextKey = goNext ? nextApprovableKey.value : ''
+  const batch = rows.map((r) => liveRowOf(r.id) ?? r).sort((a, b) => String(a.id).localeCompare(String(b.id)))
   const targets = raw.state === APPLY_STATES.sup ? batch.filter((r) => !r.supplierConfirmed) : [raw]
-  saving.value = true
-  passErr.value = ''
+  saving.value = true; passErr.value = ''
   try {
-    for (const r of targets) await passApply(r)
-    passId.value = ''
-    toast('已通过')
+    for (const r of targets) await passApply(r, '', note)
+    passId.value = ''; passNote.value = ''; passGoNext.value = false
     await afterWrite()
+    toast('已通过')
+    if (goNext) {
+      toast(advanceAfterPass(nextKey) ? '已通过，已切换至下一条待审' : '已通过，待审单据已处理完')
+    }
   } catch (e) {
     passErr.value = e instanceof Error ? e.message : String(e)
     toast(passErr.value, 'err')
+  } finally { saving.value = false }
+}
+const confirmPass = (): Promise<void> => (passTarget.value ? executePass(passBatch.value, passNote.value, passGoNext.value) : Promise.resolve())
+async function executeReject(raw: SettleApply, note: string): Promise<boolean> {
+  if (saving.value) return false
+  const bad = checkSettleAction(raw, 'reject', { note })
+  if (bad) { rejectMsg.value = bad; forceReturnErr.value = bad; toast(bad, 'err'); return false }
+  saving.value = true; forceReturnErr.value = ''
+  try {
+    await rejectApply(raw, note)
+    rejectId.value = ''; forceReturnConfirmId.value = ''
+    toast('已驳回，退回发起人')
+    await afterWrite()
+    return true
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    rejectMsg.value = msg
+    forceReturnErr.value = msg
+    toast(msg, 'err')
+    return false
   } finally {
     saving.value = false
   }
 }
 async function confirmReject(): Promise<void> {
-  if (saving.value) return
   const raw = liveRowOf(rejectId.value)
   if (!raw) return
   const bad = checkSettleAction(raw, 'reject', { note: rejectNote.value })
   if (bad) { rejectMsg.value = bad; toast(bad, 'err'); return }
-  saving.value = true
-  try {
-    await rejectApply(raw, rejectNote.value.trim())
-    rejectId.value = ''
-    toast('已驳回，退回发起人')
-    await afterWrite()
-  } catch (e) {
-    rejectMsg.value = e instanceof Error ? e.message : String(e)
-    toast(rejectMsg.value, 'err')
-  } finally {
-    saving.value = false
-  }
+  await executeReject(raw, rejectNote.value.trim())
 }
+const confirmForceReturn = (): Promise<boolean> => { const r = liveRowOf(forceReturnConfirmId.value); return r ? executeReject(r, rejectNote.value.trim()) : Promise.resolve(false) }
 // ③④ 月报下钻跳明细由父页转交进来 (recordRef.openDetail)
 defineExpose({ openDetail })
 </script>
@@ -408,11 +401,14 @@ defineExpose({ openDetail })
 <template>
   <!-- 记录模式: 双/三标签 PageTabs (flush, 页内二级签); 项目详情入口复用 SettleRecordBanner (量词「条」)+ 裸列表。
        Banner 位置 = PageTabs 默认槽第一子 (banner-pos: 签行下、列表之上) -->
-  <component
-    :is="panelShell"
-    v-bind="project
-      ? { class: 'contents' }
-      : { tabs: recordTabs, active: recordTab, badges: recordBadges, flush: true, onSelect: selectRecordTab }"
+  <OptionalPageTabs
+    :enabled="!project && !hasFilterRail"
+    :wrapper-class="project ? 'contents' : 'flex min-h-0 flex-1 flex-col gap-3'"
+    :tabs="recordTabs"
+    :active="recordTab"
+    :badges="recordBadges"
+    flush
+    @select="selectRecordTab"
   >
     <!-- 项目详情入口横幅 (全量 actionable, 按记录计; 复用 SettleRecordBanner 折叠压缩) -->
     <SettleRecordBanner
@@ -436,20 +432,7 @@ defineExpose({ openDetail })
       {{ listErr }}
     </div>
 
-    <!-- 批量操作条: 状态驱动的提交/删除, 不可用动作禁用并写明原因 -->
-    <SettleBatchBar
-      v-if="selectedBatches.length"
-      :batches="selectedBatches"
-      :saving="saving"
-      :submit-block="submitBlock"
-      :delete-block="deleteBlock"
-      @submit="askSubmitBatch"
-      @remove="askDeleteBatch"
-      @clear="selectedKeys = []"
-    />
-
-    <!-- 一卡两段 (ListPane, ADR 0018): 单行极简顶栏 + 表头合并排序筛选;
-         一批一行: 一次申请一行, 状态驱动批量操作条 + 勾选列; 行内动作仍只保留明细/删除 -->
+    <!-- 一卡两段 (ListPane, ADR 0018): 记录模式筛选迁至左侧筛选栏 (hide-top-bar), 批量操作统一收编底部悬浮栏 -->
     <ListPane
       v-model:search="keyword"
       v-model:col-filters="colFilters"
@@ -458,7 +441,8 @@ defineExpose({ openDetail })
       v-model:page-size="pageSize"
       v-model:selected="selectedKeys"
       header-filter
-      search-enabled
+      :search-enabled="!!project || !hasFilterRail"
+      :hide-top-bar="!project && hasFilterRail"
       :search-placeholder="SETTLE_SEARCH_PLACEHOLDER"
       :cols="applyCols"
       :rows="filtered"
@@ -467,12 +451,42 @@ defineExpose({ openDetail })
       :filter-epoch="filterEpoch"
       :row-key="(b: ApplyBatchRow) => b.key"
       selectable
-      :selection-bar="false"
       :empty-text="applyEmpty"
       :row-click="(b: ApplyBatchRow) => openRow(b.rows[0]?.id ?? b.key)"
       @act="onApplyAct"
       @reset="resetFilters"
     >
+      <template #batch-actions>
+        <span class="whitespace-nowrap text-[12px] font-normal text-ink-2">
+          {{ batchSummary.applyCount }} 张申请 · 合计 ¥{{ money(batchSummary.total) }}
+        </span>
+        <button
+          type="button"
+          class="btn primary xs"
+          :disabled="saving || !!submitBlock"
+          :title="submitBlock || undefined"
+          @click="askSubmitBatch"
+        >
+          批量提交
+        </button>
+        <button
+          type="button"
+          class="btn danger xs"
+          :disabled="saving || !!deleteBlock"
+          :title="deleteBlock || undefined"
+          @click="askDeleteBatch"
+        >
+          批量删除
+        </button>
+        <span
+          v-if="submitBlock || deleteBlock"
+          class="text-[11.5px] font-semibold text-down"
+        >
+          <span v-if="submitBlock">批量提交：{{ submitBlock }}</span>
+          <span v-if="submitBlock && deleteBlock"> · </span>
+          <span v-if="deleteBlock">批量删除：{{ deleteBlock }}</span>
+        </span>
+      </template>
       <template
         v-if="project"
         #top-left
@@ -567,16 +581,22 @@ defineExpose({ openDetail })
         </tr>
       </template>
     </ListPane>
-  </component>
+  </OptionalPageTabs>
 
-  <!-- 明细 (整批 rows 传入, 页脚动作事件全接; 单家申请同一抽屉) -->
+  <!-- 明细 (整批 rows 传入, 大居中宽弹窗; 内联意见 + 上下翻单 + 连审) -->
   <SettleDetailModal
     :apply="detail"
     :rows="detailRows"
+    :crumb="project ? '项目详情 / 结算申请' : '结算管理'"
+    :nav="detailNav"
+    :has-next-approvable="!!nextApprovableKey"
+    :busy="saving"
     @close="detailKey = ''"
-    @pass="startPass(detailRows)"
-    @reject="startReject(detailRows)"
-    @force-return="startReject(detailRows)"
+    @prev="stepDetail(-1)"
+    @next="stepDetail(1)"
+    @pass="(note, goNext) => startPass(detailRows, note, goNext)"
+    @reject="(note) => startReject(detailRows, note)"
+    @force-return="(note) => startReject(detailRows, note)"
     @submit="runSubmit(drawerRows())"
     @edit="emit('edit', drawerRows())"
     @edit-draft="emit('editBatch', drawerRows())"
@@ -584,9 +604,31 @@ defineExpose({ openDetail })
     @withdraw="askWithdraw(drawerRows())"
   />
 
-  <!-- 通过确认 (K3: 自绘居中壳收编 ConfirmBox, 单号与后果段走默认 slot; 关闭走取消钮, 原 × 退役) -->
+  <!-- 已结算后驳回二次确认 (盖在详情宽弹窗之上) -->
+  <ConfirmBox
+    v-if="forceReturnTarget"
+    :z-index="SETTLE_CUSTOMER_DETAIL_Z"
+    :title="rejectModalTitle(forceReturnTarget.state)"
+    :consequence="`将「${forceReturnTarget.id}」从已结算退回给发起人，改完须重走全链。原因：${rejectNote}`"
+    ok-text="确认驳回"
+    cancel-text="取消"
+    ok-variant="danger"
+    :busy="saving"
+    @close="forceReturnConfirmId = ''"
+    @ok="confirmForceReturn"
+  >
+    <div
+      v-if="forceReturnErr"
+      class="mt-2 text-[12.5px] font-semibold text-down"
+    >
+      {{ forceReturnErr }}
+    </div>
+  </ConfirmBox>
+
+  <!-- 通过确认 (仅财务终审触发, 盖在详情宽弹窗之上) -->
   <ConfirmBox
     v-if="passTarget"
+    :z-index="SETTLE_CUSTOMER_DETAIL_Z"
     :title="applyPassLabels(passTarget.state).title"
     :ok-text="applyPassLabels(passTarget.state).ok"
     cancel-text="取消"

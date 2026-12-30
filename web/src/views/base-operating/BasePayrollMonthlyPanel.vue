@@ -8,6 +8,8 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { AlertTriangle, Calculator, CheckCircle2, Download, FileSpreadsheet, Lock, RefreshCw, Unlock, Upload } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -233,6 +235,12 @@ function resetMonthlyFilters(): void {
 
 watch(() => props.baseId, () => {
   filterValues.groupId = ''
+  confirmSealOpen.value = false
+  unsealOpen.value = false
+  detailOpen.value = false
+  detail.value = null
+  perfDrawerOpen.value = false
+  selectedPerfEmpId.value = ''
   void initGroups()
 }, { immediate: true })
 
@@ -411,6 +419,36 @@ async function saveColumn(col: BasePayrollMonthlyColumn): Promise<void> {
   }
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (!selectedGroupId.value) return null
+  return {
+    cols: visibleCols.value,
+    colFilters: colFilters.value,
+    conflictCols: conflictCols.value,
+    facetLoader,
+    onUpdateColFilters: (next) => { colFilters.value = next },
+    onClearAll: resetMonthlyFilters,
+  }
+}))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'bo-pm-calc', label: '执行算薪', icon: Calculator, primary: true, disabled: busy.value || !selectedGroupId.value || allSealed.value, onClick: () => { void runCalculate() } },
+  ]
+  if (BASE_PAYROLL_MONTHLY_GRID.length > 0 && !allSealed.value) {
+    items.push({ id: 'bo-pm-seal', label: '封账锁定', icon: CheckCircle2, disabled: busy.value, onClick: () => { confirmSealOpen.value = true } })
+  }
+  if (BASE_PAYROLL_MONTHLY_GRID.length > 0 && allSealed.value) {
+    items.push({ id: 'bo-pm-unseal', label: '反封账', icon: Unlock, disabled: busy.value, onClick: () => { unsealOpen.value = true } })
+  }
+  items.push(
+    { id: 'bo-pm-export', label: '导出计薪单', icon: Download, disabled: busy.value || !selectedGroupId.value, onClick: () => { void onExport() } },
+    { id: 'bo-pm-reconcile', label: '导出绩效核对表', icon: Download, disabled: busy.value || !selectedGroupId.value || !BASE_PAYROLL_PERF_SNAPSHOT.snapshotExists, onClick: () => { void onExportReconcile() } },
+    { id: 'bo-pm-tpl', label: '下载手填模板', icon: FileSpreadsheet, disabled: busy.value || !selectedGroupId.value, onClick: () => { void onDownloadTemplate() } },
+    { id: 'bo-pm-import', label: '导入个税/补贴/扣款', icon: Upload, disabled: busy.value || !selectedGroupId.value || allSealed.value, onClick: triggerImport },
+  )
+  return items
+}))
 </script>
 
 <template>
@@ -454,7 +492,10 @@ async function saveColumn(col: BasePayrollMonthlyColumn): Promise<void> {
         </span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="!hasTopbarActions"
+        class="flex flex-wrap items-center gap-2"
+      >
         <button
           type="button"
           class="btn"
@@ -513,6 +554,32 @@ async function saveColumn(col: BasePayrollMonthlyColumn): Promise<void> {
         >
           <Unlock class="h-3.5 w-3.5" />反封账
         </button>
+      </div>
+      <div
+        v-else
+        class="flex flex-wrap items-center gap-2"
+      >
+        <OaSelect
+          v-model="filterValues.groupId"
+          class="w-[190px]"
+          size="sm"
+          placeholder="选择基地薪资组"
+          :options="groupOptions"
+        />
+        <OaSelect
+          v-model="filterValues.year"
+          class="w-[96px]"
+          size="sm"
+          placeholder="年份"
+          :options="yearOptions"
+        />
+        <OaSelect
+          v-model="filterValues.month"
+          class="w-[82px]"
+          size="sm"
+          placeholder="月份"
+          :options="monthOptions"
+        />
       </div>
     </div>
 
@@ -573,6 +640,7 @@ async function saveColumn(col: BasePayrollMonthlyColumn): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       :cols="visibleCols"
       :rows="BASE_PAYROLL_MONTHLY_GRID"
       :facet-loader="facetLoader"

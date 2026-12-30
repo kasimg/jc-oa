@@ -11,9 +11,11 @@ import MultiSelect from '@/components/MultiSelect.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { mergeLabelPicks } from '@/biz/orgLabelBind'
 import {
   ORG_DEPT_TREE, ORG_EMPLOYEE_LABELS, addEmployeeLabel, bindEmployeeLabel, deptSubtreeIds,
@@ -221,21 +223,56 @@ async function confirmBind(): Promise<void> {
   }
   bindBusy.value = false
 }
+
+const {
+  colFilters: labelColFilters,
+  sort: labelSort,
+  filteredRows: labelFilteredRows,
+  conflictCols: labelConflictCols,
+  facetLoader: labelFacetLoader,
+  filterEpoch: labelFilterEpoch,
+  clearColFilters: clearLabelColFilters,
+} = useTableHeaderFilter(() => searchedLabels.value, () => labelCols, {
+  topFilterKey: () => [keyword.value],
+})
+
+function clearLabelFilters(): void {
+  keyword.value = ''
+  clearLabelColFilters()
+}
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'orglabels-create',
+    label: '新增标签',
+    icon: Plus,
+    primary: true,
+    onClick: () => {
+      createOpen.value = true
+      createName.value = ''
+    },
+  },
+]))
+
+useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索标签名称…',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: labelCols,
+  priorityCols: ['labelName', 'disabled', 'employeeNumber', 'addDt'],
+  colFilters: labelColFilters.value,
+  conflictCols: labelConflictCols.value,
+  facetLoader: labelFacetLoader,
+  onUpdateColFilters: (next) => { labelColFilters.value = next },
+  onClearAll: clearLabelFilters,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="组织架构">
-      <button
-        class="btn primary"
-        @click="createOpen = true; createName = ''"
-      >
-        <Plus class="h-4 w-4" />新增标签
-      </button>
-    </PageHeader>
-
-    <CenterTabs center="org" />
+    <PageHeader title="组织架构" />
 
     <div
       v-if="loadError"
@@ -263,13 +300,20 @@ async function confirmBind(): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       v-model:search="keyword"
+      v-model:col-filters="labelColFilters"
+      v-model:sort="labelSort"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索标签名称…"
       :cols="labelCols"
-      :rows="searchedLabels"
+      :rows="labelFilteredRows"
+      :facet-loader="labelFacetLoader"
+      :conflict-cols="labelConflictCols"
+      :filter-epoch="labelFilterEpoch"
       :row-key="rowIdOf"
       empty-text="还没有员工标签"
+      @reset="clearLabelFilters"
       @act="onRowAct"
     />
 

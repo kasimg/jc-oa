@@ -77,12 +77,13 @@ public class SettleBillSupplementTest extends SettleTestSupport {
         assertThat(bill).containsEntry("id", "SB-2607-S9101").containsEntry("state", "待财务审批")
                 .containsEntry("amount", "105920.00") // Σ amount_total (coef 口径已落库)
                 .containsEntry("payMonth", "2026-07").containsEntry("agreementNo", "HT-9101")
+                .containsEntry("agreementSignedOn", "2025-01-01").containsEntry("agreementDateSource", "AT_GENERATION")
                 .containsEntry("genBy", SUP_SMOKE_NAME)
                 .containsEntry("bank", "工商银行桩分行").containsEntry("acct", "4402****9101"); // 账户 = 发起所选
         assertThat(bill.get("applies")).isEqualTo(List.of("SA-2607-901", "SA-2607-902"));
         // 协议号单一维护口 = 供应商档案 (桩默认 HT-9101; 生成不再回写)
         assertThat(jdbc.queryForObject(
-                "select agreement_no from sup_supplier where id = 9101", String.class)).isEqualTo("HT-9101");
+                "select agreement_no from sup_framework_agreement where supplier_id = 9101", String.class)).isEqualTo("HT-9101");
         // 明细 coef/list_price 落库 + bootstrap 读回 (前端明细弹窗消费)
         Map<String, Object> line = ((List<Map<String, Object>>) rows("settleApplies"))
                 .stream().filter(r -> "SA-2607-901".equals(((Map<String, Object>) r).get("id")))

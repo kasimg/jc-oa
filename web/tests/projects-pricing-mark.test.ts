@@ -53,21 +53,19 @@ describe('详情未配价提示条两态 (project/index.vue)', () => {
     expect(page).toContain('toast(NO_PRICING_NOTICE, \'err\')')
     expect(page).toContain('@add="onAddSup"')
     expect(page).toContain('@fill="openDaily"')
-    // settle 两入口: 供应商行 @settle + 结算页签头发起钮 @click (ProjSettleTab 退役后, V236 刀③ 列表共用 SettleRecordPanel)
+    // settle 两入口: 供应商行 @settle + 顶栏 useTopbarActions 发起钮 openSettle('')
     expect(page.match(/@settle="openSettle/g)?.length).toBe(1)
-    expect(page).toContain('@click="openSettle(\'\')"')
+    expect(page).toContain("openSettle('')")
   })
 
   it('两态按钮接线 = drawerOpen = true (跳页签 gotoPricing 已退役, 不许回潮)', () => {
     expect(page).not.toContain('gotoPricing')
-    expect(page.match(/@click="drawerOpen = true"/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(page.match(/drawerOpen = true/g)?.length).toBeGreaterThanOrEqual(3)
   })
 
-  it('提示条位置 = PageTabs 默认槽第一子 (banner-pos §14 归位 2026-11-16: 签行下、签内容之首, 不再漂在页签区上方)', () => {
-    // 锚 <Banner 标签 (词面「未配价提示条两态」在 script 区 :93 的 computed 注释里也出现, indexOf 会被它抢先命中)
+  it('提示条位置 = 内容区顶部、位于总览面板之前', () => {
     const bannerAt = page.indexOf('<Banner')
     expect(bannerAt).toBeGreaterThan(-1)
-    expect(bannerAt).toBeGreaterThan(page.indexOf('<PageTabs'))
     expect(bannerAt).toBeLessThan(page.indexOf('<ProjOverviewTab'))
   })
 })

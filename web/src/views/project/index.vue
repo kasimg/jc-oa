@@ -7,11 +7,12 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { usePaneJump } from '@/composables/usePaneJump'
-import { ArrowLeft, ChevronRight, Pencil, Plus, RotateCcw, X } from 'lucide-vue-next'
+import { ArrowLeft, ChevronRight, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next'
 import { RouterLink, useRoute } from 'vue-router'
 import { moneyMax as money, monthText, todayText } from '@/utils/format'
-import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import { useDetailHeader, useDetailRail, type DetailHeaderBadge } from '@/components/detailRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { buildProjectDetailSubTabs, type ProjectDetailTabKey } from '@/views/project/projectDetailTabs'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaTable from '@/components/OaTable.vue'
@@ -38,7 +39,7 @@ import ProjRecycleDrawer from '@/views/project/ProjRecycleDrawer.vue'
 import { toast } from '@/stores/toast'
 import { SETTLE_APPLIES, draftDelete, projPaidCash, projPaidRows, supName, type ProjPaidRow, type SettleApply } from '@/data/settles'
 import { buildProjectBaseKv, PROJECT_PAID_COLS } from '@/views/project/projBaseKv'
-import { CUSTOMER_DANGLING, NO_PRICING_NOTICE, PROJECTS, TERMINATED, advanceProject, ensureProjectsBoot, fetchProjectRow, nextState, pmText, terminateProject, type ProjState, type Project } from '@/data/projects'
+import { CUSTOMER_DANGLING, NO_PRICING_NOTICE, PROJECTS, TERMINATED, advanceProject, ensureProjectsBoot, fetchProjectRow, nextState, terminateProject, type ProjState, type Project } from '@/data/projects'
 import { PROJECT_BADGE, canAdvanceEdge, canRecycleEdge, recycleTimesThisMonth } from '@/biz/proj'
 import { projSettleLocked, SETTLE_DRAFT, settleLockReason } from '@/biz/settle'
 import { terminalProjConfirmText } from '@/biz/settleBatch'
@@ -49,7 +50,7 @@ import { applyMasterDelete } from '@/data/masterDelete'
 const route = useRoute()
 const auth = useAuthStore() // P2 按钮闸: 写按钮按后端写端点挂的权限点判可见, 配错了不再照显 (点了才 403)
 const tick = ref(0) // 状态推进/维护保存后重算派生数据
-const tab = shallowRef<TabKey>('overview')
+const tab = shallowRef<ProjectDetailTabKey>('overview')
 
 // 首屏双轨 (读模型 K2): 内存有该行 → computed 立即渲染 (0 等待不变), 同时后台发详情单行端点
 // 重取 → applyProjectRow 定点重注 (照写后重注同路径), 失败静默 —— 刷新是锦上添花, 旧数据照显示;
@@ -87,24 +88,8 @@ function onDeleteSubmitted(): void {
 function submitDelete(id: string, reason: string): Promise<void> {
   return applyMasterDelete('project', id, reason)
 }
-type TabKey = 'overview' | 'daily' | 'pricing' | 'parties' | 'basetasks' | 'baseInternalSettle' | 'settle' | 'members' | 'logs'
-// 页签标题带计数 (SRC pages/ProjectDetail.vue:94-100 tabs computed: 日报按「天」、结算申请按「条」，0 时不带尾巴)
-const TABS = computed<{ key: TabKey, label: string }[]>(() => {
-  const v = p.value
-  const days = v ? dailyRows(v).length : 0
-  const applies = v ? SETTLE_APPLIES.filter((a) => a.proj === v.id).length : 0
-  return [
-    { key: 'overview', label: '概览' },
-    { key: 'daily', label: days ? `日报 · ${days} 天` : '日报' },
-    { key: 'pricing', label: '计价配置' },
-    { key: 'parties', label: '供应商与量' },
-    { key: 'basetasks', label: '基地任务' },
-    { key: 'baseInternalSettle', label: '基地内部结算' },
-    { key: 'settle', label: applies ? `结算申请 · ${applies}` : '结算申请' },
-    { key: 'members', label: '项目成员' },
-    { key: 'logs', label: '变更留痕' },
-  ]
-})
+const dailyDays = computed(() => (p.value ? dailyRows(p.value).length : 0))
+const settleCount = computed(() => (p.value ? SETTLE_APPLIES.filter((a) => a.proj === p.value!.id).length : 0))
 
 // 未配价提示条两态 (J3→环节闸定案 6, 2026-10-18): 两态互斥 (无环节必然无计价行, 后端闸已保证),
 // stages 空优先判无环节态; 两态按钮都直接打开维护抽屉 (J3 的跳页签机制已退役) ——
@@ -126,13 +111,6 @@ const custFull = computed(() => {
 const baseKv = computed(() => (p.value ? buildProjectBaseKv(p.value, custFull.value) : []))
 const next = computed(() => (p.value ? nextState(p.value.state) : ''))
 
-// —— 头部 (ProjDetailHeader 退役并入 PageHeader 详情形态 2026-11-15): 徽标进 #title-side 与标题同行,
-// 推进/终止钮归页面级工具行。原头部自带的「状态机卡」是手搓步骤条 (§3.1 禁绝基线), 本页不再另立卡:
-// 当前态由标题徽标呈现, 链序压成工具行一行事实文案 (信息不丢, 形态归位) ——
-/** 标题下副文案: 编号 · 客户 · 负责人 · 起止 */
-const subLine = computed(() => (p.value
-  ? `${p.value.id}${custFull.value ? ` · ${custFull.value}` : ''} · 负责人 ${pmText(p.value)} · ${p.value.started} → ${p.value.deadline || '未定'}`
-  : ''))
 /** 状态徽标色档 (PROJECT_BADGE 单源, 试标中无档 = 灰牌) */
 function stateClass(s: string): string {
   return PROJECT_BADGE[s as ProjState] || 'plain'
@@ -331,6 +309,56 @@ async function onSettleSaved(): Promise<void> {
 /** 发起钮封锁 (BR-STL-11): 已终止/已完结不能新发起, 在途的照常走完 —— 横幅与钮 title 同一句 */
 const settleLocked = computed(() => projSettleLocked(p.value))
 const settleLockWhy = computed(() => settleLockReason(p.value))
+
+useDetailHeader(computed(() => {
+  const v = p.value
+  if (!v) return null
+  const badges: DetailHeaderBadge[] = [{ label: v.state, tone: stateClass(v.state) }]
+  if (delPending.value) badges.push({ label: '删除审核中', tone: 'warn' })
+  return { title: v.name, backTo: '/projects', badges }
+}))
+
+useDetailRail(computed(() => ({
+  items: buildProjectDetailSubTabs(dailyDays.value, settleCount.value),
+  activeKey: tab.value,
+  onSelect: (k: string) => { tab.value = k as ProjectDetailTabKey },
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const v = p.value
+  if (!v) return []
+  const items: TopbarActionItem[] = []
+  const t = tab.value
+  if (t === 'daily' && auth.hasPoint(PT['project.daily'])) {
+    items.push({ id: 'tab-fill-daily', label: '填写日报', icon: Plus, primary: true, disabled: delPending.value || !v.parties.length, onClick: () => dailyTabRef.value?.fill() })
+  } else if (t === 'pricing' && auth.hasPoint(PT['project.price'])) {
+    items.push({ id: 'tab-maintain-pricing', label: '维护计价配置', icon: Pencil, primary: true, disabled: delPending.value, onClick: () => pricingTabRef.value?.maintain() })
+  } else if (t === 'parties' && auth.hasPoint(PT['project.party'])) {
+    items.push({ id: 'tab-add-supplier', label: '新增供应商', icon: Plus, primary: true, disabled: delPending.value, onClick: () => partiesTabRef.value?.addSupplier() })
+  } else if (t === 'basetasks' && auth.hasPoint(PT['basetask.manage'])) {
+    items.push({ id: 'tab-handout-task', label: '下发任务给基地', icon: Plus, primary: true, disabled: delPending.value, onClick: () => baseTasksRef.value?.handOut() })
+  } else if (t === 'settle' && auth.hasPoint(PT['settle.apply'])) {
+    items.push({ id: 'tab-new-settle', label: '发起结算申请', icon: Plus, primary: true, disabled: delPending.value, onClick: () => openSettle('') })
+  } else if (t === 'members' && auth.hasPoint(PT['project.party'])) {
+    items.push({ id: 'tab-add-member', label: '添加成员', icon: Plus, primary: true, disabled: delPending.value, onClick: () => membersTabRef.value?.addMember() })
+  }
+  if (next.value && canAdvance.value) {
+    items.push({ id: 'proj-advance', label: `推进至 ${next.value}`, icon: ChevronRight, primary: items.length === 0, disabled: delPending.value, onClick: () => { advanceOpen.value = true } })
+  }
+  if (canRecycle.value) {
+    items.push({ id: 'proj-recycle', label: '回到执行中', icon: RotateCcw, primary: items.length === 0, disabled: delPending.value, onClick: () => { recycleOpen.value = true } })
+  }
+  if (canMaintain.value) {
+    items.push({ id: 'proj-maintain', label: '维护基础信息', icon: Pencil, secondary: true, disabled: delPending.value, onClick: () => { drawerOpen.value = true } })
+  }
+  if (next.value && canTerminate.value) {
+    items.push({ id: 'proj-terminate', label: '终止项目', icon: X, secondary: true, disabled: delPending.value, onClick: () => { terminateOpen.value = true } })
+  }
+  if (auth.hasPoint(PT['project.delete']) && !delPending.value) {
+    items.push({ id: 'proj-delete', label: '申请删除', icon: Trash2, secondary: true, disabled: v.state !== TERMINATED, onClick: () => { deleteOpen.value = true } })
+  }
+  return items
+}))
 </script>
 
 <template>
@@ -339,124 +367,7 @@ const settleLockWhy = computed(() => settleLockReason(p.value))
     :retry="reloadProject"
   />
   <div v-if="p">
-    <!-- 详情页头 (PageHeader detail 形态 2026-11-18): ← 返回钮与标题同行最左, 徽标同行, subtitle 一行;
-         右侧两组: 默认槽 = 页面级 (维护/推进/终止, 常驻钉最右) / #tab-actions = 签级 (结算签发起申请) -->
-    <PageHeader
-      class="mb-4"
-      :title="p.name"
-      back="/projects"
-      :subtitle="subLine"
-      detail
-    >
-      <template #title-side>
-        <span :class="['badge', stateClass(p.state)]">
-          {{ p.state }}
-        </span>
-        <span
-          v-if="delPending"
-          class="badge warn"
-        >删除审核中</span>
-      </template>
-      <template #tab-actions>
-        <button
-          v-if="tab === 'daily' && auth.hasPoint(PT['project.daily'])"
-          class="btn primary"
-          :disabled="delPending || !p.parties.length"
-          :title="delPending ? '删除审核中，暂不可修改' : (p.parties.length ? '' : '该项目尚未配好供应商与计价明细')"
-          @click="dailyTabRef?.fill()"
-        >
-          <Plus class="h-4 w-4" />填写日报
-        </button>
-        <button
-          v-if="tab === 'pricing' && auth.hasPoint(PT['project.price'])"
-          class="btn primary"
-          :disabled="delPending"
-          @click="pricingTabRef?.maintain()"
-        >
-          <Pencil class="h-4 w-4" />维护计价配置
-        </button>
-        <button
-          v-if="tab === 'parties' && auth.hasPoint(PT['project.party'])"
-          class="btn primary"
-          :disabled="delPending"
-          @click="partiesTabRef?.addSupplier()"
-        >
-          <Plus class="h-4 w-4" />新增供应商
-        </button>
-        <button
-          v-if="tab === 'basetasks' && auth.hasPoint(PT['basetask.manage'])"
-          class="btn primary"
-          :disabled="delPending"
-          @click="baseTasksRef?.handOut()"
-        >
-          <Plus class="h-4 w-4" />下发任务给基地
-        </button>
-        <button
-          v-if="tab === 'settle' && auth.hasPoint(PT['settle.apply'])"
-          class="btn primary"
-          :disabled="delPending"
-          :title="delPending ? '删除审核中，暂不可修改' : (settleLocked ? settleLockWhy : '')"
-          @click="openSettle('')"
-        >
-          <Plus class="h-4 w-4" />发起结算申请
-        </button>
-        <button
-          v-if="tab === 'members' && auth.hasPoint(PT['project.party'])"
-          class="btn primary"
-          :disabled="delPending"
-          @click="membersTabRef?.addMember()"
-        >
-          <Plus class="h-4 w-4" />添加成员
-        </button>
-      </template>
-      <button
-        v-if="canMaintain"
-        class="btn"
-        :disabled="delPending"
-        @click="drawerOpen = true"
-      >
-        <Pencil class="h-4 w-4" /> 维护基础信息
-      </button>
-      <button
-        v-if="next && canAdvance"
-        class="btn primary"
-        :disabled="delPending"
-        @click="advanceOpen = true"
-      >
-        <ChevronRight class="h-4 w-4" /> 推进至 {{ next }}
-      </button>
-      <button
-        v-if="canRecycle"
-        class="btn primary"
-        :disabled="delPending"
-        @click="recycleOpen = true"
-      >
-        <RotateCcw class="h-4 w-4" /> 回到执行中
-      </button>
-      <button
-        v-if="next && canTerminate"
-        class="btn"
-        :disabled="delPending"
-        @click="terminateOpen = true"
-      >
-        <X class="h-4 w-4" /> 终止项目
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['project.delete']) && !delPending"
-        v-oa-tip="p.state !== TERMINATED ? '项目须先终止才能申请删除' : ''"
-        class="btn danger"
-        :disabled="p.state !== TERMINATED"
-        @click="deleteOpen = true"
-      >
-        申请删除
-      </button>
-    </PageHeader>
-
-    <PageTabs
-      :tabs="TABS"
-      :active="tab"
-      @select="tab = $event"
-    >
+    <div class="flex flex-col gap-3">
       <Banner
         v-if="delPending"
         tone="warn"
@@ -614,7 +525,7 @@ const settleLockWhy = computed(() => settleLockReason(p.value))
         v-else-if="tab === 'logs'"
         :project="p"
       />
-    </PageTabs>
+    </div>
 
     <!-- 推进确认 (K2: 自绘居中壳收编 ConfirmBox, 三段后果走默认 slot) -->
     <ConfirmBox

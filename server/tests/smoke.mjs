@@ -540,29 +540,36 @@ console.log('\n— 供应商信息变更 → 定向通知商务 (U02, 甲方口�
 // 本段登记的不是新端点, 是 /supplier/change-submit 新增的**写副作用**: 同一事务内给商务总监投一条定向
 // sys_message (零 migration —— V6 起 receiver_id 本就每人一行)。断言只看得到「商务视角读得到这条」,
 // 正是甲方要的: 不用点进供应商主页翻「信息变更」页签也能知道谁提了变更。
-const supAcc = await login('s0003', PASS_);    // 贵州言构 (seed role 4 自助维护, 持 act:supplier.selfEdit)
+const supAcc = await login('sunyi', PASS_);   // 通过联系人绑定供应商 S-0005
 const bizdir = await login('bizdir', PASS_);   // 李强 (seed role 7 商务总监 → role_key bdirector, 投递收件人)
 const bizT = await tables(bizdir.cookie);
 const PROFILE_KEYS = ['name', 'type', 'cat', 'overseas', 'legal', 'regAddr', 'addrDetail', 'capital',
   'foundedAt', 'firstCoop', 'lastRevenue', 'revShare', 'people', 'usci', 'licenseExp', 'special',
-  'taxRate', 'agreement', 'credit', 'agreementNo', 'legalIdNo', 'idType', 'idExp', 'creditExp'];
-// 变更校验闸在提交前面: 联系人≥2、恰一位主对接人、每人 name+phone、账户 bank+acct —— 挑一条满足的档案
-const supRow = (bizT.suppliers || []).find(x => (x.contacts || []).length >= 2
-  && (x.contacts || []).filter(c => c.main).length === 1
-    && (x.contacts || []).every(c => c.name && c.phone)
-    && (x.accounts || []).some(a => a.bank && a.acct));
+  'taxRate', 'agreement', 'credit', 'legalIdNo', 'idType', 'idExp', 'creditExp'];
+const supRow = (bizT.suppliers || []).find(x => x.id === 'S-0005');
 if (!supRow) {
   console.log('  ✗ seed 里没有满足变更校验的供应商档案 —— 先跑 db/reset-dev.sh');
   process.exit(1);
 }
-const profile = { id: supRow.id, contacts: supRow.contacts, accounts: supRow.accounts };
+const newAgreementNo = `SMOKE-${Date.now()}`;
+const profile = {
+  id: supRow.id,
+  contacts: supRow.contacts,
+  accounts: supRow.accounts,
+  agreements: [
+    ...(supRow.agreements || []),
+    { agreementNo: newAgreementNo, signedOn: '2025-01-01', remark: '冒烟', def: false },
+  ],
+};
 for (const k of PROFILE_KEYS) profile[k] = supRow[k];
-profile.addrDetail = `${supRow.addrDetail || ''}·冒烟${Date.now()}`;   // 唯一改动 = 详细地址
 r = await j(supAcc.cookie, 'supplier/change-submit', { method: 'POST', body: JSON.stringify(profile) });
 const newest = (r.body.data?.changeReqs || [])[0];
 ok('供应商提交变更 → 新变更单「待商务确认」置顶',
    r.body.code === 'OK' && newest?.state === '待商务确认',
    `HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+ok('待确认协议出现在工单差异，档案仍使用已生效协议',
+   JSON.stringify(newest?.fields || []).includes(newAgreementNo)
+   && !r.body.data?.agreements?.some(a => a.agreementNo === newAgreementNo));
 const got = ((await tables(bizdir.cookie)).messages || [])
   .find(m => m.link === `/supplier/${supRow.id}?tab=change`);
 ok('商务总监收件箱出现定向消息 (深链到「信息变更」页签)', !!got, JSON.stringify(got || {}).slice(0, 200));
@@ -1377,11 +1384,21 @@ const l12Seed = (l12admT.settleApplies || []).find(x => x.id === 'SA-2607-002');
 ok('seed SA-2607-002 就位且 coef 口径金额=39,920 (批2·2 seed 修正)',
    !!l12Seed && l12Seed.state === '已结算' && JSON.stringify(l12Seed.lines?.[0] || {}).includes('"coef":80'),
    JSON.stringify(l12Seed).slice(0, 160));
-r = await j(adm.cookie, 'settle/bill-generate', { method: 'POST', body: JSON.stringify({ sup: 'S-0005' }) });
-ok('bill-generate 首张 → SB-2607-S0005, state=待财务审批, 金额=Σ amount_total (39,920)',
+// ADR 0019 / 0020：每组收款账户和框架协议独立选择，成单保存快照。
+const l12Agreement = (l12admT.suppliers || []).find(x => x.id === 'S-0005')
+  ?.agreements?.find(a => a.def);
+r = await j(adm.cookie, 'settle/bill-generate', { method: 'POST', body: JSON.stringify({
+   sup: 'S-0005',
+   groupAccounts: [{ payMonth: '2026-07', payer: '镇江嘉创', acct: '6210000000004432',
+     agreementId: l12Agreement?.id }] }) });
+ok('bill-generate 首张 → SB-2607-S0005, state=待财务审批, 金额=Σ amount_total (39,920) + 四要素快照',
    r.body.code === 'OK' && r.body.data?.created?.[0]?.id === 'SB-2607-S0005'
-   && r.body.data?.created?.[0]?.state === '待财务审批' && r.body.data?.created?.[0]?.amount === '39920.00',
+   && r.body.data?.created?.[0]?.state === '待财务审批' && r.body.data?.created?.[0]?.amount === '39920.00'
+   && 'bankNo' in (r.body.data?.created?.[0] || {}) && 'holder' in (r.body.data?.created?.[0] || {}),
    `HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+ok('成单固定所选框架协议号和签署日期',
+   !!l12Agreement && r.body.data?.created?.[0]?.agreementNo === l12Agreement.agreementNo
+   && r.body.data.created[0].agreementSignedOn === l12Agreement.signedOn);
 ok('首张挂单 + 拆批随成单 (mid+end=amount, BR-STL-16.4)',
    Number(r.body.data?.created?.[0]?.mid || 0) + Number(r.body.data?.created?.[0]?.end || 0) === 39920,
    JSON.stringify(r.body.data?.created?.[0]).slice(0, 160));

@@ -1,12 +1,13 @@
-// 临时 Git 仓行为自测：统一比较起点/中文原文路径/收工报告覆盖/检查脚本跨提交比较。
-// 不调用 verify/meta-check/finish，避免递归；由 meta-check 在 harness 或检查脚本/finish.sh 改动时触发。
+// 临时 Git 仓行为自测：统一比较起点/中文原文路径/检查脚本跨提交比较/triggerPaths 分流/轻量收工链。
+// 不调用 verify/meta-check/finish 的真实门禁，避免递归；由 meta-check 在 harness 或检查脚本/finish.sh 改动时触发。
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { loadRules } from "./core.mjs";
 import { resolveChangeBase, changedFiles } from "./change-base.mjs";
-import { expectedFastRuleIds, validateFastReport } from "./finish-report.mjs";
+import { scopeTouched } from "./rule-scope.mjs";
 import { touchesHarness } from "../verify.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -15,6 +16,13 @@ const failures = [];
 const check = (cond, name) => {
   if (!cond) failures.push(name);
 };
+
+function expectedFastRuleIds(paths) {
+  return loadRules()
+    .filter((rule) => rule.tier === "fast" && scopeTouched(rule, paths))
+    .map((rule) => rule.id)
+    .sort();
+}
 
 const GIT_ENV = { ...process.env };
 delete GIT_ENV.GIT_DIR;
@@ -95,7 +103,7 @@ try {
     check(!bad.ok, "基线解析失败应直接报错不放行");
   }
 
-  // 3. 检查脚本覆盖已提交改动 + 基线错误不放行
+  // 2. 检查脚本覆盖已提交改动 + 基线错误不放行
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scope-scripts-"));
     tmpRoots.push(tmp);
@@ -122,84 +130,13 @@ try {
     check(badBase.status === 2, `基线无效时 check-web 应拒绝放行（得到 ${badBase.status}）`);
   }
 
-  // 4. 收工报告复用：共同祖先覆盖 + 预期规则逐项成功，拒绝脏树/缺项/失败/仅网页抵后端
+  // 3. touchesHarness 与 triggerPaths 分流：harness 等门禁路径触发 meta/integrity，业务代码与文档跳过
   {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scope-report-"));
-    tmpRoots.push(tmp);
-    initRepo(tmp);
-    write(tmp, "web/src/a.ts", "export const a = 1;\n");
-    write(tmp, "server/src/main/resources/db/migration/V1__base.sql", "-- base\n");
-    write(tmp, "scripts/finish.sh", fs.readFileSync(path.join(REPO, "scripts/finish.sh"), "utf8"));
-    commitAll(tmp, "base");
-    git(tmp, "checkout", "-q", "-b", "feat/demo");
-    write(tmp, "web/src/a.ts", "export const a = 2;\n");
-    write(tmp, "server/src/main/resources/db/migration/V2__feature.sql", "-- feature\n");
-    commitAll(tmp, "feature");
-    const branch = "feat/demo";
-    const base = resolveChangeBase("main", { cwd: tmp });
-    const changed = changedFiles(base.commit, { cwd: tmp });
-    const headTree = git(tmp, "rev-parse", "HEAD^{tree}");
-    const baseTree = git(tmp, "rev-parse", `${base.commit}^{tree}`);
-    const expected = expectedFastRuleIds(changed.files);
-    check(expected.includes("server.full.integration") === false, "fast 预期规则不应包含 full 规则");
-    check(expected.some((id) => id.startsWith("server.")), "后端改动应要求后端 fast 规则");
-    check(expected.some((id) => id.startsWith("web.")), "网页改动应要求网页 fast 规则");
-    const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), "scope-report-state-"));
-    tmpRoots.push(reportDir);
-    const reportFile = path.join(reportDir, "fast.json");
-    const baseReport = {
-      schemaVersion: 1,
-      mode: "fast",
-      branch,
-      base: "main",
-      baseCommit: base.commit,
-      headTree,
-      baseTree,
-      indexTree: headTree,
-      changedFiles: changed.files,
-      scopes: null,
-      only: [],
-      ok: true,
-      results: expected.map((id) => ({ id, ok: true, code: 0 })),
-    };
-    const writeReport = (report) => fs.writeFileSync(reportFile, JSON.stringify(report));
-    const validate = () => validateFastReport({ reportFile, branch, root: tmp, mainRef: "main" });
-
-    writeReport(baseReport);
-    check(validate().ok, `完整新鲜报告应复用: ${validate().reason}`);
-    writeReport({ ...baseReport, ok: false });
-    check(!validate().ok, "失败报告应拒绝");
-    writeReport({ ...baseReport, results: baseReport.results.map((item, i) => (i === 0 ? { ...item, ok: false, code: 2 } : item)) });
-    check(!validate().ok, "含失败结果的报告应拒绝");
-    writeReport({ ...baseReport, indexTree: null });
-    check(!validate().ok, "脏树报告（indexTree 空）应拒绝");
-    writeReport({ ...baseReport, baseCommit: "0000000000000000000000000000000000000000" });
-    check(!validate().ok, "比较起点不一致的报告应拒绝");
-    writeReport({ ...baseReport, changedFiles: changed.files.filter((file) => !file.startsWith("server/")) });
-    check(!validate().ok, "缺后端改动文件的报告应拒绝");
-    writeReport({ ...baseReport, results: baseReport.results.filter((item) => !item.id.startsWith("server.")) });
-    const webOnly = validate();
-    check(!webOnly.ok && webOnly.reason.includes("server."), "仅网页通过不能抵后端，应点名缺后端规则");
-    writeReport({ ...baseReport, results: baseReport.results.filter((item, i) => i !== 0) });
-    check(!validate().ok, "缺规则通过项的报告应拒绝");
-    writeReport(baseReport);
-    write(tmp, "dirty.txt", "dirty\n");
-    check(!validate().ok, "当前工作树脏时应拒绝复用报告");
-    fs.rmSync(path.join(tmp, "dirty.txt"));
-    check(validate().ok, "清理脏文件后完整报告可复用");
-    fs.writeFileSync(reportFile, "null");
-    check(!validate().ok, "JSON null 报告应规范拒绝而非抛错");
-
-    const finishText = fs.readFileSync(path.join(tmp, "scripts/finish.sh"), "utf8");
-    check(finishText.includes("harness/lib/finish-report.mjs"), "finish.sh 应调用收工报告校验器");
     check(touchesHarness(["scripts/finish.sh"]), "改 scripts/finish.sh 应触发 harness 自测");
     check(touchesHarness(["server/.agents/scripts/check-standards.sh"]), "改后端检查脚本应触发 harness 自测");
     check(touchesHarness(["web/.agents/scripts/check-web.sh"]), "改前端检查脚本应触发 harness 自测");
     check(!touchesHarness(["docs/任务计划-x.md"]), "纯文档改动不应触发 harness 自测");
-  }
 
-  // 5. triggerPaths 分流：harness 等门禁路径触发 meta/integrity，业务代码与文档跳过
-  {
     const cases = [
       ["harness/checks/branch-name.mjs", true, "harness 改动应触发 meta/integrity"],
       [".githooks/pre-commit", true, ".githooks 改动应触发 meta/integrity"],
@@ -218,25 +155,23 @@ try {
     }
   }
 
-  // 6. finish 链 step 4.5 远端合并后补验：顺序/未合并跳过/补验红重置（临时 bare 远端 + 桩 verify 记录调用）
+  // 4. 轻量收工链：fetch/ff → merge --no-ff → main 单次 fast+migration-hygiene → push（失败回滚）→ 按改动面精准重启槽 1
   {
     const realFinish = fs.readFileSync(path.join(REPO, "scripts/finish.sh"), "utf8");
-    const realSensitiveGate = fs.readFileSync(path.join(REPO, "harness/lib/sensitive-gate.mjs"), "utf8");
-    // 桩 verify：只记录「谁在哪个目录以什么参数跑了什么、当时远端 main 在哪、自己的退出码」
     const verifyStub = [
       'import fs from "node:fs";',
       'import { execFileSync } from "node:child_process";',
       "const args = process.argv.slice(2);",
       "const cwd = fs.realpathSync(process.cwd());",
       "const mainDir = fs.realpathSync(process.env.MAIN_DIR_PATH);",
-      'const code = args[0] === "fast" && cwd === mainDir ? Number(process.env.FAST_BEFORE_RC || 0) : 0;',
+      'const code = args[0] === "fast" && cwd === mainDir ? Number(process.env.FAST_RC || 0) : 0;',
       'let originMain = "";',
       'try { originMain = execFileSync("git", ["--git-dir", process.env.ORIGIN_BARE, "rev-parse", "main"], { encoding: "utf8" }).trim(); } catch {}',
       'fs.appendFileSync(process.env.VERIFY_LOG, JSON.stringify({ cwd, args, originMain, code }) + "\\n");',
       "process.exit(code);",
     ].join("\n");
 
-    const scenario = ({ remoteAhead, fastRc = 0 }) => {
+    const scenario = ({ remoteAhead = false, fastRc = 0, failPush = false, featureFiles = { "README.md": "feature\n" } }) => {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scope-finish-"));
       tmpRoots.push(tmp);
       const origin = path.join(tmp, "origin.git");
@@ -245,10 +180,7 @@ try {
       fs.mkdirSync(seed);
       initRepo(seed);
       write(seed, "README.md", "base\n");
-      write(seed, "server/dev-env.local", "# stub\n");
       write(seed, "scripts/finish.sh", realFinish);
-      write(seed, "harness/lib/sensitive-gate.mjs", realSensitiveGate);
-      write(seed, "harness/lib/finish-report.mjs", "process.exit(1);\n");
       write(seed, "harness/verify.mjs", verifyStub);
       commitAll(seed, "base");
       git(seed, "remote", "add", "origin", origin);
@@ -259,7 +191,9 @@ try {
       git(mainDir, "config", "user.name", "t");
       const root = path.join(tmp, "root");
       git(mainDir, "worktree", "add", "-q", root, "-b", "feat/demo");
-      write(root, "README.md", "feature\n");
+      for (const [rel, content] of Object.entries(featureFiles)) {
+        write(root, rel, content);
+      }
       commitAll(root, "feature");
       let remoteTip = git(origin, "rev-parse", "main");
       if (remoteAhead) {
@@ -272,9 +206,14 @@ try {
         git(other, "push", "-q", "origin", "main");
         remoteTip = git(origin, "rev-parse", "main");
       }
-      const mainBefore = git(mainDir, "rev-parse", "HEAD");
+      if (failPush) {
+        const preReceive = path.join(origin, "hooks", "pre-receive");
+        fs.writeFileSync(preReceive, "#!/usr/bin/env bash\necho 'simulated push reject' >&2\nexit 1\n");
+        fs.chmodSync(preReceive, 0o755);
+      }
       const state = path.join(tmp, "state");
       const logFile = path.join(tmp, "verify.log");
+      const sshLogFile = path.join(tmp, "ssh.log");
       const binDir = path.join(tmp, "bin");
       fs.mkdirSync(binDir, { recursive: true });
       write(
@@ -282,7 +221,6 @@ try {
         "orca",
         [
           "#!/usr/bin/env bash",
-          // 桩 orca：照 step 8 真实语义移除工作树但不删分支，让 finish 链能走到尾（分支删除由脚本自己做）",
           'if [[ "$*" == *"worktree rm"* ]]; then',
           '  for a in "$@"; do',
           '    case "$a" in path:*) git -C "$PWD" worktree remove --force "${a#path:}" ;; esac',
@@ -292,20 +230,30 @@ try {
         ].join("\n") + "\n",
       );
       fs.chmodSync(path.join(binDir, "orca"), 0o755);
-      // 桩 ssh：finish step 7 后台重启槽 1，不碰真远端
-      write(binDir, "ssh", "#!/usr/bin/env bash\nexit 0\n");
+      write(
+        binDir,
+        "ssh",
+        `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> ${JSON.stringify(sshLogFile)}\nexit 0\n`,
+      );
       fs.chmodSync(path.join(binDir, "ssh"), 0o755);
       const result = run("bash", [path.join(root, "scripts/finish.sh")], {
         cwd: root,
         env: {
           HARNESS_STATE_DIR: state,
+          OA_FINISH_SSH: "dev-box",
+          OA_FINISH_DIR: "/srv/jc-oa",
           PATH: `${binDir}:${process.env.PATH}`,
           MAIN_DIR_PATH: mainDir,
           ORIGIN_BARE: origin,
           VERIFY_LOG: logFile,
-          FAST_BEFORE_RC: String(fastRc),
+          FAST_RC: String(fastRc),
         },
       });
+      // 等后台 ssh 桩落盘（毫秒级）
+      const waitStart = Date.now();
+      while (result.status === 0 && !fs.existsSync(sshLogFile) && Date.now() - waitStart < 2000) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
       const calls = fs.existsSync(logFile)
         ? fs
             .readFileSync(logFile, "utf8")
@@ -314,62 +262,89 @@ try {
             .filter(Boolean)
             .map((line) => JSON.parse(line))
         : [];
-      const out = {
+      const sshCmd = fs.existsSync(sshLogFile) ? fs.readFileSync(sshLogFile, "utf8") : "";
+      const mainDirReal = fs.realpathSync(mainDir);
+      return {
         result,
         calls,
-        mainBefore,
+        sshCmd,
+        state,
         remoteTip,
         mainAfter: git(mainDir, "rev-parse", "HEAD"),
         originAfter: git(origin, "rev-parse", "main"),
-        mainDirReal: fs.realpathSync(mainDir),
+        mainFastCalls: calls.filter((c) => c.cwd === mainDirReal && c.args[0] === "fast"),
+        hygieneCalls: calls.filter((c) => c.cwd === mainDirReal && c.args.includes("server.git.migration-hygiene")),
+        branchWorktreeExists: fs.existsSync(root),
       };
-      out.mainFastCalls = calls.filter((c) => c.cwd === out.mainDirReal && c.args[0] === "fast");
-      return out;
     };
 
-    // R1: 远端前进 → 4.5 合并 → step 5 push 前在 MAIN_DIR 跑 fast --changed MAIN_BEFORE
-    const r1 = scenario({ remoteAhead: true });
+    // R1: 远端前进 + 纯文档改动 → 快进 main → 单次 fast --changed <remoteTip> + migration-hygiene → push → 仅 pull 不重启服务
+    const r1 = scenario({ remoteAhead: true, featureFiles: { "docs/note.md": "doc\n" } });
     check(r1.result.status === 0, `远端前进时收工链应跑通 (exit ${r1.result.status}: ${(r1.result.stderr || "").trim().slice(-400)})`);
-    check(r1.mainFastCalls.length === 1, `4.5 合并远端后应在 MAIN_DIR 补验 fast 一次（得到 ${r1.mainFastCalls.length} 次）`);
-    const r1Call = r1.mainFastCalls[0];
+    check(r1.mainFastCalls.length === 1, `应在 MAIN_DIR 跑一次 fast（得到 ${r1.mainFastCalls.length} 次）`);
+    check(r1.hygieneCalls.length === 1, `应在 MAIN_DIR 跑一次 migration-hygiene（得到 ${r1.hygieneCalls.length} 次）`);
     check(
-      !!r1Call && r1Call.args.includes("--changed") && r1Call.args.includes(r1.mainBefore),
-      `补验应以 --changed MAIN_BEFORE 对比（实际参数 ${JSON.stringify(r1Call?.args ?? [])}）`,
+      r1.mainFastCalls[0]?.args.includes(r1.remoteTip),
+      `fast 应以快进后的 MAIN_BEFORE (${r1.remoteTip}) 为基线（实际 ${JSON.stringify(r1.mainFastCalls[0]?.args ?? [])}）`,
     );
+    check(r1.mainFastCalls[0]?.originMain === r1.remoteTip && r1.originAfter === r1.mainAfter, "门禁应在 push 之前执行，通过后推送 origin/main");
+    check(!r1.sshCmd.includes("dev.sh restart"), `纯文档改动不应重启槽 1 服务（实际 ssh: ${r1.sshCmd.trim()}）`);
+    check(fs.existsSync(path.join(r1.state, "finish-restart-last.log")), "重启日志应写单文件 finish-restart-last.log");
+    check(!r1.branchWorktreeExists, "收工后应移除分支工作树");
+
+    // R2: 仅改 server/ + web/portal/ → 精准重启 api 与 portal，不重启 web
+    const r2 = scenario({
+      featureFiles: {
+        "server/src/main/java/Demo.java": "class Demo {}\n",
+        "web/portal/src/App.vue": "<template/>\n",
+      },
+    });
+    check(r2.result.status === 0, `后端+门户改动收工应跑通 (exit ${r2.result.status})`);
     check(
-      !!r1Call && r1Call.originMain === r1.remoteTip && r1.originAfter === r1.mainAfter && r1.originAfter !== r1.remoteTip,
-      `补验应发生在 step 5 push 之前（补验时远端=${r1Call?.originMain}，远端前进前=${r1.remoteTip}，收尾后远端=${r1.originAfter}）`,
+      r2.sshCmd.includes("dev.sh restart api") &&
+        r2.sshCmd.includes("dev.sh restart portal") &&
+        !r2.sshCmd.includes("dev.sh restart web"),
+      `仅改 server+portal 应精准重启 api+portal 不重启 web（实际 ssh: ${r2.sshCmd.trim()}）`,
     );
-    check(r1.originAfter === r1.mainAfter, "补验绿后应完成 push origin main");
 
-    // R2: 远端未前进 → 4.5 未合并 → 不重复跑补验
-    const r2 = scenario({ remoteAhead: false });
-    check(r2.result.status === 0, `远端未前进时收工链应跑通 (exit ${r2.result.status}: ${(r2.result.stderr || "").trim().slice(-400)})`);
-    check(r2.mainFastCalls.length === 0, `远端未前进（4.5 未合并）不应补验 fast（得到 ${r2.mainFastCalls.length} 次）`);
-    check(r2.originAfter === r2.mainAfter, "未合并远端时 push 仍应完成");
+    // R3: 改 web/src/ 共享代码 → 重启 web + portal，不重启 api
+    const r3 = scenario({ featureFiles: { "web/src/App.vue": "<template/>\n" } });
+    check(r3.result.status === 0, `前端改动收工应跑通 (exit ${r3.result.status})`);
+    check(
+      r3.sshCmd.includes("dev.sh restart web") &&
+        r3.sshCmd.includes("dev.sh restart portal") &&
+        !r3.sshCmd.includes("dev.sh restart api"),
+      `改 web/src 应重启 web+portal 不重启 api（实际 ssh: ${r3.sshCmd.trim()}）`,
+    );
 
-    // R4: 补验红 → main reset 回 MAIN_BEFORE 并 die，不 push
+    // R4: fast 门禁红 → main reset 回快进后的 remoteTip，不 push，保留分支工作树
     const r4 = scenario({ remoteAhead: true, fastRc: 2 });
-    check(r4.result.status !== 0, `补验红时收工链应 die（得到 exit ${r4.result.status}）`);
-    check(r4.mainFastCalls.length === 1, `补验红场景也应先跑过 MAIN_DIR fast 补验（得到 ${r4.mainFastCalls.length} 次）`);
-    check(r4.mainAfter === r4.mainBefore, `补验红时 main 应 reset 回 MAIN_BEFORE（实际 ${r4.mainAfter}，期望 ${r4.mainBefore}）`);
-    check(r4.originAfter === r4.remoteTip, `补验红时不应 push（远端 ${r4.originAfter}，期望停在 ${r4.remoteTip}）`);
+    check(r4.result.status !== 0, `fast 红时收工链应 die（得到 exit ${r4.result.status}）`);
+    check(r4.mainAfter === r4.remoteTip, `fast 红时 main 应 reset 回 MAIN_BEFORE（实际 ${r4.mainAfter}，期望 ${r4.remoteTip}）`);
+    check(r4.originAfter === r4.remoteTip, "fast 红时不应推送 origin/main");
+    check(r4.branchWorktreeExists, "fast 红时应保留分支工作树");
 
-    // R5: 其余链不变 — 语法、4.6 迁移卫生、无角色/配置读取、远端固定；full 分流已删
+    // R5: push 被拒 → main 自动 reset 回 MAIN_BEFORE，保留分支工作树，重跑幂等
+    const r5 = scenario({ failPush: true });
+    check(r5.result.status !== 0, `push 被拒时收工链应 die（得到 exit ${r5.result.status}）`);
+    check(r5.mainAfter === r5.remoteTip, `push 失败时 main 应 reset 回 MAIN_BEFORE（实际 ${r5.mainAfter}，期望 ${r5.remoteTip}）`);
+    check(r5.branchWorktreeExists, "push 失败时应保留分支工作树");
+
+    // R6: 静态不变量
     const syntax = run("bash", ["-n", path.join(REPO, "scripts/finish.sh")]);
     check(syntax.status === 0, `bash -n scripts/finish.sh 应通过: ${(syntax.stderr || "").trim()}`);
-    check(!realFinish.includes("不本地重验"), "finish.sh 4.5 文案应去掉「不本地重验」");
-    check(realFinish.includes("migration-hygiene") && !realFinish.includes("--shadow"), "既有 4.6 迁移卫生保持且 full 分流已删");
-    check(!/OA_ROLE|OA_OWNER|OA_GITEA|OA_REMOTE|contributor|integrator/.test(realFinish), "finish.sh 不应再读角色/配置变量");
+    check(realFinish.includes("migration-hygiene") && !realFinish.includes("--shadow"), "保留迁移卫生闸且无 shadow 分流");
+    check(!/sensitive-gate|finish-review|finish-report|provision_worktree|FINISH_REEXEC/.test(realFinish), "finish.sh 不应残留已瘦身环节");
     check(
       realFinish.includes('REMOTE_SSH="${OA_FINISH_SSH:-}"') &&
         realFinish.includes('REMOTE_DIR="${OA_FINISH_DIR:-}"'),
       "finish.sh 远端目标应通过 OA_FINISH_SSH/OA_FINISH_DIR 注入",
     );
     check(
-      realFinish.includes("OA_PLATFORM=linux bash scripts/dev.sh restart api"),
-      "finish.sh 重启远端槽 1 须带 OA_PLATFORM=linux（dev.sh 已不读 oa.local）",
+      realFinish.includes("OA_PLATFORM=linux bash scripts/dev.sh restart"),
+      "finish.sh 重启远端槽 1 须带 OA_PLATFORM=linux",
     );
+    check(realFinish.includes("finish-restart-last.log"), "重启日志应覆写单文件 finish-restart-last.log");
   }
 } catch (error) {
   failures.push(`异常: ${error.stack || error.message}`);
@@ -383,4 +358,4 @@ if (failures.length > 0) {
   console.error(`临时 Git 仓行为自测失败 ${failures.length} 项:\n- ${failures.join("\n- ")}`);
   process.exit(1);
 }
-console.log("临时 Git 仓行为自测通过：共同祖先/中文路径/计划增删改归档/检查脚本跨提交/收工报告覆盖");
+console.log("临时 Git 仓行为自测通过：共同祖先/中文路径/检查脚本跨提交/triggerPaths/轻量收工链");

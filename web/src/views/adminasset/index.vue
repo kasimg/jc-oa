@@ -5,11 +5,13 @@
 // 非法流转拒 ADM-1005 带「当前状态」词面、报废终态三拒 ADM-1006 —— 按钮不做前端显隐预判
 // (红线 G 划界, 照 org/personnel/payroll), 拒因原句经 submitWithToast 门面弹回原地可见。
 // 归还/报废走 ConfirmBox 二次确认 (报废为终态); 领用是「闲置→在用挂员工」带选人动作, 自成一窗。
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { PackagePlus, RefreshCw } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import AdminAssetFormModal from '@/components/AdminAssetFormModal.vue'
 import AdminAssetReceiveModal from '@/components/AdminAssetReceiveModal.vue'
@@ -152,27 +154,42 @@ function onAdmAct(row: AdmRow, key: string): void {
   else if (key === 'return') askAct('return', row.id)
   else if (key === 'scrap') askAct('scrap', row.id)
 }
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索编号 / 名称',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['categoryText', 'status', 'holderName', 'assetNo', 'assetName'],
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: onReset,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'reload',
+    label: '重新拉取',
+    icon: RefreshCw,
+    disabled: loading.value,
+    loading: loading.value,
+    onClick: () => { void reload() },
+  },
+  {
+    id: 'create',
+    label: '登记资产',
+    icon: PackagePlus,
+    primary: true,
+    onClick: openCreate,
+  },
+]))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="行政资产台账">
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀4: ToolRow 退役, 重新拉取 disabled=busy / 登记资产语义原样;
-           行内编辑/领用/归还/报废钮无 v-if = 前置判据全在后端 (红线 G), 原样不动) -->
-      <button
-        class="btn"
-        :disabled="loading"
-        @click="reload"
-      >
-        <RefreshCw class="h-4 w-4" /> 重新拉取
-      </button>
-      <button
-        class="btn primary"
-        @click="openCreate"
-      >
-        <PackagePlus class="h-4 w-4" /> 登记资产
-      </button>
-    </PageHeader>
+    <PageHeader title="行政资产台账" />
 
     <ListPane
       v-model:search="keyword"
@@ -181,7 +198,8 @@ function onAdmAct(row: AdmRow, key: string): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜索编号 / 名称"
       :cols="visibleCols"
       :rows="ADM_ROWS.rows"

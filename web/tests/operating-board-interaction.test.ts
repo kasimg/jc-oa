@@ -53,10 +53,14 @@ describe('operating 看板页签切换全区域刷新', () => {
       return envelope({ rows: [] })
     }))
 
-    const { createApp } = await import('vue')
+    const { createApp, defineComponent, h } = await import('vue')
     const { createPinia } = await import('pinia')
     const { createMemoryHistory, createRouter } = await import('vue-router')
     const Index = (await import('@/views/operating/index.vue')).default
+    const { provideTopbarActions } = await import('@/components/topbarActionsBridge')
+    const TopbarActionsBar = (await import('@/components/TopbarActionsBar.vue')).default
+    const { provideFilterRail } = await import('@/components/filterRailBridge')
+    const FilterRail = (await import('@/components/FilterRail.vue')).default
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/operating', name: 'operating', component: Index }],
@@ -65,17 +69,32 @@ describe('operating 看板页签切换全区域刷新', () => {
     await router.isReady()
     const el = document.createElement('div')
     document.body.appendChild(el)
-    const app = createApp(Index)
+    const Shell = defineComponent({
+      setup() {
+        const topbar = provideTopbarActions()
+        const rail = provideFilterRail()
+        return () => h('div', [
+          h(TopbarActionsBar, { actions: topbar.actions.value }),
+          rail.config.value ? h(FilterRail, { config: rail.config.value }) : null,
+          h(Index),
+        ])
+      },
+    })
+    const app = createApp(Shell)
     app.use(createPinia())
     app.use(router)
     app.mount(el)
     await flushPromises()
-    ;(el.querySelector('[data-test="operating-refresh"]') as HTMLButtonElement).click()
+    const refreshBtn = [...el.querySelectorAll('[data-test="topbar-action-btn"]')]
+      .find((b) => (b.textContent ?? '').includes('刷新')) as HTMLButtonElement
+    refreshBtn.click()
     await flushPromises()
     await flushPromises()
     calls.length = 0
 
-    ;(el.querySelector('[data-test="tab-projectPnl"]') as HTMLButtonElement).click()
+    const scopeBtn = (label: string) => [...el.querySelectorAll('[data-test="filter-rail-scope"]')]
+      .find((b) => (b.textContent ?? '').includes(label)) as HTMLButtonElement
+    scopeBtn('项目盈亏').click()
     await flushPromises()
     await flushPromises()
     const analysisCall = calls.find((u) => u.includes('/api/operatingAnalysis')
@@ -87,7 +106,7 @@ describe('operating 看板页签切换全区域刷新', () => {
     expect(calls.some((u) => u.includes('/api/operatingAnalysis') && u.includes('view=trend'))).toBe(true)
 
     calls.length = 0
-    ;(el.querySelector('[data-test="tab-customerContribution"]') as HTMLButtonElement).click()
+    scopeBtn('客户贡献').click()
     await flushPromises()
     await flushPromises()
     expect(calls.some((u) => u.includes('/api/operatingAnalysis')

@@ -8,7 +8,8 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { BookOpen, Download, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -262,44 +263,64 @@ function openSummary(): void {
 
 const detail = computed(() => RECONCILE_DETAIL.value)
 const summary = computed(() => RECONCILE_SUMMARY.value)
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    {
+      id: 'refresh',
+      label: '刷新',
+      icon: RefreshCw,
+      onClick: () => { void reloadReconcile() },
+    },
+    {
+      id: 'summary',
+      label: '主体汇总',
+      icon: BookOpen,
+      onClick: openSummary,
+    },
+    {
+      id: 'unit',
+      label: unit.value === 'wan' ? '切换为元' : '切换为万元',
+      secondary: true,
+      onClick: () => { unit.value = unit.value === 'wan' ? 'yuan' : 'wan' },
+    },
+  ]
+  if (auth.hasPoint(PT['reconcile.export'])) {
+    items.unshift({
+      id: 'export',
+      label: '导出',
+      icon: Download,
+      primary: true,
+      onClick: () => { void exportFiltered() },
+    })
+  }
+  return items
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  const isLedger = tab.value === 'ledger'
+  return {
+    scopes: TABS.map((t) => ({ key: t.key, label: t.label })),
+    activeScope: tab.value,
+    onSelectScope: (key) => { selectTab(key as TabKey) },
+    searchEnabled: isLedger,
+    search: kw.value,
+    searchPlaceholder: '搜索项目编号 / 名称 / 客户 / 负责人…',
+    onUpdateSearch: (v) => { kw.value = v },
+    cols: isLedger ? columns.value : [],
+    priorityCols: ['month', 'customerShort', 'owner', 'pm', 'customerSettlementState', 'pendingVerify', 'projectReceivable', 'supplierPayable', 'projectBalance'],
+    colFilters: isLedger ? colFilters.value : {},
+    conflictCols: isLedger ? conflictCols.value : [],
+    facetLoader: isLedger ? facetLoader : undefined,
+    onUpdateColFilters: isLedger ? (next) => { colFilters.value = next } : undefined,
+    onClearAll: isLedger ? resetFilter : undefined,
+  }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="项目月度对账台账">
-      <button
-        class="btn ghost"
-        type="button"
-        data-test="reconcile-unit"
-        :title="unit === 'wan' ? '切回元展示（原始入账金额不变）' : '切换为万元展示（仅展示换算，不参与计算）'"
-        @click="unit = unit === 'wan' ? 'yuan' : 'wan'"
-      >
-        {{ unit === 'wan' ? '切换为元' : '切换为万元' }}
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['reconcile.export'])"
-        class="btn"
-        type="button"
-        data-test="reconcile-export"
-        @click="exportFiltered"
-      >
-        <Download class="mr-1 h-3.5 w-3.5" />导出
-      </button>
-      <button
-        class="btn ghost"
-        type="button"
-        @click="openSummary"
-      >
-        <BookOpen class="mr-1 h-3.5 w-3.5" />主体汇总
-      </button>
-      <button
-        class="btn ghost"
-        type="button"
-        @click="reloadReconcile"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />刷新
-      </button>
-    </PageHeader>
+    <PageHeader title="项目月度对账台账" />
 
     <DataLoadBanner
       tag="reconcile"
@@ -310,12 +331,7 @@ const summary = computed(() => RECONCILE_SUMMARY.value)
       :retry="() => void reloadReconcile()"
     />
 
-    <PageTabs
-      :tabs="TABS"
-      :active="tab"
-      bounded
-      @select="selectTab"
-    >
+    <template v-if="true">
       <div
         v-if="tab === 'board'"
         class="flex min-h-0 flex-1 flex-col gap-4 overflow-auto pr-1"
@@ -373,68 +389,71 @@ const summary = computed(() => RECONCILE_SUMMARY.value)
         />
       </div>
 
-      <ListPane
+      <div
         v-else
-        v-model:search="kw"
-        v-model:col-filters="colFilters"
-        v-model:sort="sort"
-        v-model:page="page"
-        v-model:page-size="pageSize"
-        header-filter
-        search-enabled
-        search-placeholder="搜索项目编号 / 名称 / 客户 / 负责人…"
-        :has-extra-active="Boolean(filters.from || filters.to || filters.month)"
-        :cols="columns"
-        :rows="filteredLedgerRows"
-        :facet-loader="facetLoader"
-        :conflict-cols="conflictCols"
-        :filter-epoch="filterEpoch"
-        :row-key="(r: ReconcileRow) => `${r.month}|${r.proj}`"
-        :row-click="openDetail"
-        min-width="min-w-[2300px]"
-        empty-text="暂无项目月度对账台账行"
-        @reset="resetFilter"
-        @act="onAct"
+        class="space-y-2"
       >
-        <template #top-left>
-          <div class="flex flex-wrap items-center gap-2">
-            <OaDateField
-              v-model="filters.from"
-              class="inp h-9 w-[140px]"
-            />
-            <span class="text-ink-3">~</span>
-            <OaDateField
-              v-model="filters.to"
-              class="inp h-9 w-[140px]"
-            />
-            <input
-              v-model="filters.month"
-              class="inp h-9 w-[140px]"
-              placeholder="统计月 YYYY-MM"
-              @keydown.enter="applyFilter"
-            >
-            <button
-              type="button"
-              class="btn h-9"
-              @click="applyFilter"
-            >
-              查询
-            </button>
-          </div>
-        </template>
-        <template #foot>
-          <tr v-if="filteredLedgerRows.length">
-            <td
-              v-for="c in columns"
-              :key="c.key"
-              :class="c.num ? 'num font-bold' : 'font-bold'"
-            >
-              {{ footCell(c.key) }}
-            </td>
-          </tr>
-        </template>
-      </ListPane>
-    </PageTabs>
+        <div class="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-2">
+          <OaDateField
+            v-model="filters.from"
+            class="inp h-9 w-[140px]"
+          />
+          <span class="text-ink-3">~</span>
+          <OaDateField
+            v-model="filters.to"
+            class="inp h-9 w-[140px]"
+          />
+          <input
+            v-model="filters.month"
+            class="inp h-9 w-[140px]"
+            placeholder="统计月 YYYY-MM"
+            @keydown.enter="applyFilter"
+          >
+          <button
+            type="button"
+            class="btn h-9"
+            @click="applyFilter"
+          >
+            查询
+          </button>
+        </div>
+        <ListPane
+          v-model:search="kw"
+          v-model:col-filters="colFilters"
+          v-model:sort="sort"
+          v-model:page="page"
+          v-model:page-size="pageSize"
+          header-filter
+          hide-top-bar
+          search-enabled
+          search-placeholder="搜索项目编号 / 名称 / 客户 / 负责人…"
+          :has-extra-active="Boolean(filters.from || filters.to || filters.month)"
+          :cols="columns"
+          :rows="filteredLedgerRows"
+          :facet-loader="facetLoader"
+          :conflict-cols="conflictCols"
+          :filter-epoch="filterEpoch"
+          :row-key="(r: ReconcileRow) => `${r.month}|${r.proj}`"
+          :row-click="openDetail"
+          min-width="min-w-[2300px]"
+          empty-text="暂无项目月度对账台账行"
+          @reset="resetFilter"
+          @act="onAct"
+        >
+          <template #foot>
+            <tr v-if="filteredLedgerRows.length">
+              <td
+                v-for="c in columns"
+                :key="c.key"
+                :class="c.num ? 'num font-bold' : 'font-bold'"
+              >
+                {{ footCell(c.key) }}
+              </td>
+            </tr>
+          </template>
+        </ListPane>
+      </div>
+    </template>
 
     <Drawer
       v-if="detailOpen"

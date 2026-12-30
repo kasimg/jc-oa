@@ -8,9 +8,9 @@
 // onMounted 重拉 → 闪现), 同会话切走再切回不重复请求; 有二级签的签每个二级签各占一格缓存位。
 import { computed, onMounted, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plus } from 'lucide-vue-next'
+import { Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import Tabs from '@/components/Tabs.vue'
 import ApprovalApplyModal from '@/components/ApprovalApplyModal.vue'
 import MyAiKeyPanel from '@/components/MyAiKeyPanel.vue'
@@ -19,6 +19,8 @@ import MyAttendance from '@/components/MyAttendancePanel.vue'
 import MyPayslip from '@/components/MyPayslipPanel.vue'
 import MyRequests from '@/components/MyRequestsPanel.vue'
 import MyTodo from '@/components/MyTodoPanel.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   DEFAULT_NAV, MINE_APPROVAL_SUBS, MINE_TABS, resolveMineNav,
   type MineApprovalSubKey, type MineSubKey, type MineSubTabDef, type MineTabKey,
@@ -31,6 +33,15 @@ import { useSelfQueryWatch } from '@/composables/useSelfQueryWatch'
 
 /** 一级签行 (key/label 直传 PageTabs, 一级签不带角标) */
 const TABS = MINE_TABS.map(({ key, label }) => ({ key, label }))
+function mineShortLabel(key: MineTabKey): string {
+  switch (key) {
+    case 'approval': return '审批'
+    case 'attendance': return '考勤'
+    case 'payslip': return '工资'
+    case 'asset': return '资产'
+    case 'aikey': return '密钥'
+  }
+}
 /** 一级签 → 二级签清单 (从签表单源派生; 无二级签的签是空数组) */
 const SUBS_OF = Object.fromEntries(MINE_TABS.map((t) => [t.key, t.subs])) as Record<MineTabKey, readonly MineSubTabDef[]>
 /** 审批签二级签行词面 (Tabs 吃 string[]) */
@@ -142,12 +153,46 @@ const assetRef = shallowRef<MyAssetHandle | null>(null)
 const attendanceRef = shallowRef<MyAttendanceHandle | null>(null)
 const aiKeyRef = shallowRef<MyAiKeyHandle | null>(null)
 
+const hasSubTabsRail = useSubTabs(computed(() =>
+  MINE_TABS.map((t) => ({
+    name: `mine:${t.key}`,
+    title: t.label,
+    shortLabel: mineShortLabel(t.key),
+    active: tab.value === t.key,
+    onSelect: () => selectTab(t.key),
+  })),
+))
+
+const topbarActions = computed<TopbarActionItem[]>(() => {
+  if (tab.value === 'approval') {
+    return [{ id: 'mine-apply', label: '发起审批', icon: Plus, primary: true, onClick: () => { applyOpen.value = true } }]
+  }
+  if (tab.value === 'attendance') {
+    return [{ id: 'mine-att-reload', label: '刷新', icon: RefreshCw, onClick: () => { attendanceRef.value?.reload() } }]
+  }
+  if (tab.value === 'asset') {
+    return [
+      { id: 'mine-asset-issue', label: '领用', primary: true, onClick: () => { assetRef.value?.openApply(ASSET_ISSUE_FORM_TYPE) } },
+      { id: 'mine-asset-loan', label: '租借', onClick: () => { assetRef.value?.openApply(ASSET_LOAN_FORM_TYPE) } },
+    ]
+  }
+  if (tab.value === 'aikey') {
+    return [{ id: 'mine-aikey-create', label: '新建密钥', icon: Plus, primary: true, onClick: () => { aiKeyRef.value?.openCreate() } }]
+  }
+  return []
+})
+
+useTopbarActions(topbarActions)
+
 onMounted(() => { navSynced = true })
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="员工中心">
+    <PageHeader
+      v-if="!hasSubTabsRail"
+      title="员工中心"
+    >
       <!-- 签级动作 (ToolRow 退役): 仅审批签出「发起审批」; 面板级动作 (资产领用/租借、汇报填报) 由
            各面板经 defineExpose 把手暴露, 由本槽按签渲染 —— 页头是唯一动作位, 面板不渲染页头 -->
       <template #tab-actions>
@@ -193,7 +238,9 @@ onMounted(() => { navSynced = true })
       </template>
     </PageHeader>
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -219,7 +266,7 @@ onMounted(() => { navSynced = true })
           }"
         />
       </KeepAlive>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 发起审批抽屉 (直接内嵌, 不经审批中心路由) -->
     <ApprovalApplyModal v-model:open="applyOpen" />

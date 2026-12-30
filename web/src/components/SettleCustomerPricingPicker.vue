@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// 客户结算「添加计价项」触发器与候选面板 (ticket 09): 默认仅展示启用项, 更正时可主动勾选显示已停用项
-// 补录历史工作; 已出现在当前记录的计价项不重复列出 (同项增加一行走「同项加一行」)。
-import { computed, ref } from 'vue'
+// 客户结算「添加计价项」候选面板 (工单 03): 按钮已移至标题行右侧, 本件承载原地展开的候选区;
+// 默认仅展示启用项, 更正时可主动勾选显示已停用项补录历史工作; 已在当前记录的计价项不重复列出。
+import { computed, shallowRef } from 'vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
 import type { SettleCustomerPricingOption } from '@/data/settleCustomer'
 
+const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
   options: SettleCustomerPricingOption[]
   used: string[]
@@ -13,8 +15,7 @@ const emit = defineEmits<{
   pick: [option: SettleCustomerPricingOption]
 }>()
 
-const open = ref(false)
-const showDisabled = ref(false)
+const showDisabled = shallowRef(false)
 const usedSet = computed(() => new Set(props.used))
 const visibleOptions = computed(() => props.options.filter((o) => {
   if (usedSet.value.has(keyOf(o))) return false
@@ -39,21 +40,13 @@ function pick(o: SettleCustomerPricingOption): void {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
-    <button
-      type="button"
-      class="btn xs"
-      @click="open = !open"
-    >
-      添加计价项
-    </button>
-  </div>
-  <div
+  <SettleModalCard
     v-if="open"
-    class="rounded border border-line bg-panel-2 p-2"
+    tone="plain"
+    body-class="space-y-2 bg-page/60 px-3.5 py-2.5"
     aria-label="计价项候选"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="text-[12.5px] font-semibold text-ink">选择计价项</span>
       <div class="flex items-center gap-3">
         <label
@@ -92,9 +85,9 @@ function pick(o: SettleCustomerPricingOption): void {
     </div>
     <div
       v-else
-      class="px-1 py-1 text-[12.5px] text-ink-3"
+      class="py-0.5 text-[12.5px] text-ink-3"
     >
       暂无可添加的计价项
     </div>
-  </div>
+  </SettleModalCard>
 </template>

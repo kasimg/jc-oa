@@ -8,6 +8,8 @@ import { computed, ref, shallowRef } from 'vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { Check, Copy, Plus, X } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import Banner from '@/components/Banner.vue'
@@ -204,9 +206,36 @@ const {
   conflictCols,
   facetLoader,
   filterEpoch,
+  clearColFilters,
 } = useTableHeaderFilter(() => baseView.value, () => supCols, {
   defaultCompare: (a, b) => (b.s.createdAt || '').localeCompare(a.s.createdAt || ''),
   topFilterKey: () => keyword.value,
+})
+
+const hasFilterRail = useFilterRail(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索供应商名称 / 法人 / 统一社会信用代码…',
+  onUpdateSearch: (val: string) => { keyword.value = val; page.value = 1 },
+  cols: supCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['status', 'mat', 'type', 'tags'],
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: () => {
+    keyword.value = ''
+    clearColFilters()
+    page.value = 1
+  },
+}))
+
+useTopbarActions(() => {
+  const items: TopbarActionItem[] = []
+  if (auth.hasPoint(PT['supplier.edit'])) {
+    items.push({ id: 'supplier-invite', label: '邀请供应商入驻', icon: Plus, primary: true, onClick: openInvite })
+  }
+  return items
 })
 
 /** 三类风险+待确认变更按**筛选后**的行现算 (含关键字与表头全部列筛选) */
@@ -386,7 +415,10 @@ function subLine(s: Supplier): string {
   <div class="page-bounded">
     <div>
       <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀3: ToolRow 退役, 同钮同闸词面原样) -->
-      <PageHeader title="供应商管理">
+      <PageHeader
+        v-if="!hasFilterRail"
+        title="供应商管理"
+      >
         <button
           v-if="auth.hasPoint(PT['supplier.edit'])"
           class="btn primary"
@@ -443,6 +475,7 @@ function subLine(s: Supplier): string {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜索…"
       :cols="supCols"

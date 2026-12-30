@@ -104,4 +104,17 @@ public interface SupplierAccountRefMapper {
      *  与 {@link #nicknames} 同套路、同含已删账号) */
     @Select("select id as uid, username as acct from sys_user")
     List<AcctRef> accounts();
+
+    /** 有效供应商收款账号索引 (仅内部商务审核跨供应商同卡提醒用, 禁下发供应商端) */
+    record SharedAccountRef(Long sid, String sname, String acct) {
+    }
+
+    @Select("""
+        select ba.supplier_id as sid, s.name as sname, ba.account_no_enc as acct
+          from sup_bank_account ba
+          join sup_supplier s on s.id = ba.supplier_id and s.deleted = false
+         where ba.deleted = false
+         order by ba.supplier_id, ba.id
+        """)
+    List<SharedAccountRef> activeBankAccounts();
 }

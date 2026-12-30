@@ -18,10 +18,10 @@ const src = (f: string): string => readFileSync(resolve(import.meta.dirname, '..
 describe('sysadmin 页容器 (views/sysadmin/index.vue) 逐钮对族点', () => {
   const view = src('views/sysadmin/index.vue')
   it('页头四钮: 新建账号 user.manage / 新建角色 role / 新建字典类型 dict / 新增渠道 channel', () => {
-    expect(view).toContain('v-if="active === \'accounts\' && auth.hasPoint(PT[\'user.manage\'])"')
-    expect(view).toContain('v-else-if="active === \'roles\' && auth.hasPoint(PT[\'role\'])"')
-    expect(view).toContain('v-else-if="active === \'dicts\' && auth.hasPoint(PT[\'dict\'])"')
-    expect(view).toContain('v-else-if="active === \'channels\' && auth.hasPoint(PT[\'channel\'])"')
+    expect(view).toContain("if (active.value === 'accounts' && auth.hasPoint(PT['user.manage']))")
+    expect(view).toContain("if (active.value === 'roles' && auth.hasPoint(PT['role']))")
+    expect(view).toContain("if (active.value === 'dicts' && auth.hasPoint(PT['dict']))")
+    expect(view).toContain("if (active.value === 'channels' && auth.hasPoint(PT['channel']))")
   })
   it('账号行操作组整组闸 user.manage (user-create/update/toggle/reset-password 四端点一族)', () => {
     // 2026-11-01 巨页续拆: 账号页签整拆 SysAccountTab, 行操作组钉词随迁改挂新文件 (意图不变)

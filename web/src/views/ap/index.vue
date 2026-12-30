@@ -16,7 +16,10 @@ import ApFundPlan from '@/components/ApFundPlan.vue'
 import ApInvoiceTab from '@/components/ApInvoiceTab.vue'
 import ApReimList from '@/components/ApReimList.vue'
 import ApSchedule from '@/components/ApSchedule.vue'
+import { useRouter } from 'vue-router'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import Tabs from '@/components/Tabs.vue'
 import PageTabs from '@/components/PageTabs.vue'
@@ -43,6 +46,7 @@ import { PT } from '@/permPoints'
 // settle.pay、报销行 /api/reim/mark-paid = reim.pay, 多点 any-of (工资行本地置态无端点随行); 导出两枚
 // (前端拼 CSV, 列与页面表格同源 data/settleExport) 与票面预览/下载纯前端不闸。seed 树点 act:settle.pay/act:reim.pay 同名对齐。
 const auth = useAuthStore()
+const router = useRouter()
 const canMarkPay = auth.hasAnyPoint([PT['settle.pay'], PT['reim.pay']])
 const canAccessBaseExpenseAp = computed(() => auth.hasAnyPoint([
   PT['baseoperating.payment'],
@@ -105,7 +109,6 @@ const subBadges = computed<(number | undefined)[]>(() => [
 const todoKw = ref('')
 const todoGroup = ref('') // 快捷状态组开关: '' = 全部 / 待付款 / 已付款 (与表头状态列联动收窄)
 const BIZ_OPTIONS: string[] = PAY_KIND_LIST
-const GROUP_CHIPS = ['待付款', '已付款'] as const
 
 const todoBaseRows = computed(() => {
   let rows = [...todoAll.value]
@@ -264,55 +267,56 @@ const invRows = computed(() => {
   void tick.value
   return inputInvoiceRows()
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (mainTab.value !== 'payledger') return []
+  return [
+    {
+      id: 'ap-export-summary',
+      label: '导出打款汇总表',
+      icon: Download,
+      onClick: exportPaySummary,
+    },
+    {
+      id: 'ap-go-settle',
+      label: '前往结算管理',
+      icon: FileDown,
+      primary: true,
+      onClick: () => { void router.push('/settle') },
+    },
+  ]
+}))
+
+useFilterRail(computed(() => {
+  if (mainTab.value !== 'payledger' || subTab.value !== 0 || todoMode.value !== 'general') return null
+  return {
+    scopes: [
+      { key: '', label: '全部状态', shortLabel: '全部' },
+      { key: '待付款', label: '待付款', shortLabel: '待付' },
+      { key: '已付款', label: '已付款', shortLabel: '已付' },
+    ],
+    activeScope: todoGroup.value,
+    onSelectScope: (g: string) => { todoGroup.value = g },
+    searchEnabled: true,
+    search: todoKw.value,
+    searchPlaceholder: '搜索单号 / 收款方 / 摘要…',
+    onUpdateSearch: (v: string) => { todoKw.value = v },
+    cols: todoCols.value,
+    priorityCols: ['kind', 'state', 'payee', 'amount', 'id', 'summary'],
+    colFilters: todoColFilters.value,
+    conflictCols: todoConflictCols.value,
+    facetLoader: todoFacetLoader,
+    onUpdateColFilters: (next) => { todoColFilters.value = next },
+    onClearAll: clearTodoFilters,
+  }
+}))
 </script>
 
 <template>
   <!-- 刀3批4 视口帽: 页根 page-bounded 收缩链, 主表卡 flex-1 内滚, 上方筛选/操作钮钉住 -->
   <div class="page-bounded">
     <!-- 页头在上 (2026-11-05 修序): 标题固定不随签换字, 页签挪标题下方与全站骨架对齐 -->
-    <PageHeader
-      title="付款管理 AP"
-    >
-      <!-- 签级动作 (刀6: 原付款待办签内 ToolRow tight 退役进页头 #tab-actions; 批量/导出逻辑原样) -->
-      <template #tab-actions>
-        <template v-if="mainTab === 'payledger' && subTab === 0 && todoMode === 'general'">
-          <button
-            v-if="canMarkPay"
-            class="btn primary sm"
-            :disabled="!selected.length"
-            :title="selected.length ? '' : '未勾选要标记的行'"
-            @click="openMark([...selected], 'bulk')"
-          >
-            批量标记支付成功<template v-if="selected.length">
-              · {{ selected.length }}
-            </template>
-          </button>
-          <button
-            class="btn sm"
-            :disabled="!selected.length"
-            :title="selected.length ? '' : '未勾选要导出的行'"
-            @click="exportSelected"
-          >
-            导出所选
-          </button>
-        </template>
-      </template>
-      <!-- 页面级动作钉页头默认槽最右 (刀6: ToolRow 退役, 两钮词面/class/图标原样) -->
-      <button
-        v-if="mainTab === 'payledger'"
-        class="btn"
-        @click="exportPaySummary"
-      >
-        <Download class="h-[15px] w-[15px]" /> 导出打款汇总表
-      </button>
-      <RouterLink
-        v-if="mainTab === 'payledger'"
-        class="btn primary"
-        to="/settle"
-      >
-        <FileDown class="h-[15px] w-[15px]" /> 前往结算管理
-      </RouterLink>
-    </PageHeader>
+    <PageHeader title="付款管理 AP" />
 
     <DataLoadBanner
       tag="settles"
@@ -380,6 +384,7 @@ const invRows = computed(() => {
               v-model:selected="selected"
               selectable
               header-filter
+              hide-top-bar
               search-enabled
               search-placeholder="搜索单号 / 收款方 / 摘要…"
               :has-extra-active="Boolean(todoGroup)"
@@ -393,19 +398,26 @@ const invRows = computed(() => {
               @reset="clearTodoFilters"
               @act="onTodoAct"
             >
-              <template #top-left>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <button
-                    v-for="g in GROUP_CHIPS"
-                    :key="g"
-                    type="button"
-                    class="tag-chip cursor-pointer font-semibold transition-colors"
-                    :class="todoGroup === g ? 'border-accent bg-accent-soft text-accent' : 'hover:border-line-2'"
-                    @click="todoGroup = todoGroup === g ? '' : g"
-                  >
-                    {{ g }}
-                  </button>
-                </div>
+              <template #batch-actions>
+                <button
+                  v-if="canMarkPay"
+                  class="btn primary sm"
+                  :disabled="!selected.length"
+                  :title="selected.length ? '' : '未勾选要标记的行'"
+                  @click="openMark([...selected], 'bulk')"
+                >
+                  批量标记支付成功<template v-if="selected.length">
+                    · {{ selected.length }}
+                  </template>
+                </button>
+                <button
+                  class="btn sm"
+                  :disabled="!selected.length"
+                  :title="selected.length ? '' : '未勾选要导出的行'"
+                  @click="exportSelected"
+                >
+                  导出所选
+                </button>
               </template>
               <template #cell-state="{ row }">
                 <span class="flex items-center gap-1.5">

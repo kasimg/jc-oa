@@ -91,8 +91,8 @@ public class SettleQueryTest extends SettleTestSupport {
                 .containsEntry("amount", "165000.00").containsEntry("state", "支付成功")
                 .containsEntry("mid", "165000.00").containsEntry("end", "0.00")
                 .containsEntry("costAt", "2026-07-15").containsEntry("costNode", "E2-4")
-                // D16: 行内协议号读供应商档案当前值 (桩默认 HT-9101), 老单快照为空也显档案值
-                .containsEntry("genBy", "张云").containsEntry("agreementNo", "HT-9101")
+                .containsEntry("genBy", "张云").containsEntry("agreementNo", "")
+                .containsEntry("agreementSignedOn", "").containsEntry("agreementDateSource", "")
                 .containsEntry("payNote", "").containsEntry("batchNote", "");
         assertThat(bill.get("applies")).isEqualTo(List.of("SA-2607-001"));
         assertThat(bill.get("periods")).isEqualTo(List.of("2026-06"));

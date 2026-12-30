@@ -185,7 +185,7 @@ describe('B6b 读口: 本地无草稿时向服务端副本要 (假 fetch)', () =
     // legal 为 null (隐藏行/未送键) 不进 scalars —— 抽屉叠在主档种子上, 不该把种子值抹成空串
     expect(d?.scalars).not.toHaveProperty('legal')
     expect(d?.contacts).toEqual([{ name: '王五', title: '', phone: '13800001234', email: '', wechat: '', role: '主对接人', main: true }])
-    expect(d?.accounts).toEqual([{ bank: '招商银行', bankNo: '308', acct: '6225000012345678', holder: '换了电脑的草稿' }])
+    expect(d?.accounts).toEqual([{ bank: '招商银行', bankNo: '308', acct: '6225000012345678', holder: '换了电脑的草稿', def: true }])
     expect(d?.files?.bases).toEqual([{ name: 'site.png', size: 8, path: 'supplier/2026/11/site.png' }])
     expect(d?.files).not.toHaveProperty('licenseFiles')
   })

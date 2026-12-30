@@ -3,11 +3,11 @@
 // 提醒表吃 GET /employee/probations (应转正日距今 <= 30 天, 含已逾期, 按到期日升序);
 // 全量表吃 GET /employees?workStatus=1 服务端分页 (keyword 模糊姓名/工号/手机)。
 // 转正经 PersonnelFormalizeModal (1 试用 → 2 正式, 日期留空 = 当天), 写后重拉本页两份名单。
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail } from '@/components/filterRailBridge'
 import ProbationStatStrip from './ProbationStatStrip.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PersonnelFormalizeModal from '@/components/PersonnelFormalizeModal.vue'
@@ -210,14 +210,26 @@ async function reloadAll(): Promise<void> {
     readWithToast(() => loadProbationStats(), '读取转正统计失败，请重试'),
   ])
 }
+
+useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索姓名 / 工号 / 手机号',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: visibleCols.value,
+  priorityCols: ['departmentName', 'positionName', 'workTypeText', 'status', 'hireDate', 'empName', 'empNo'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 -->
     <PageHeader title="员工管理" />
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelProbation"
@@ -272,6 +284,7 @@ async function reloadAll(): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索姓名 / 工号 / 手机号"
       :cols="visibleCols"

@@ -14,13 +14,11 @@ import {
 } from "./lib/core.mjs";
 import { acquireVerifyLock } from "./lib/verify-lock.mjs";
 import { changedFiles, resolveChangeBase } from "./lib/change-base.mjs";
-import { dropCompositeCovered, isNonDoc, scopeTouched } from "./lib/rule-scope.mjs";
+import { isNonDoc, scopeTouched } from "./lib/rule-scope.mjs";
 
 const MODES = new Set(["fast", "full", "push", "hook"]);
 const STATE_DIR = process.env.HARNESS_STATE_DIR || path.join(os.homedir(), ".local", "state", "jc-oa-dev");
 const REPORT_FILE = path.join(STATE_DIR, "harness-last.json");
-// fast 绿单独留痕 (hook 模式会覆盖 harness-last.json): finish.sh step 2 同分支同树可复用，免重复跑
-const FAST_REPORT_FILE = path.join(STATE_DIR, "harness-fast-last.json");
 const DEFAULT_FAST_BASE = "main";
 const OUTPUT_LIMIT = 12000;
 
@@ -33,9 +31,9 @@ function usage(message) {
       "用法: node harness/verify.mjs <fast|full|push|hook> [选项]",
       "",
       "模式:",
-      "  fast   提交前快门禁（root 全跑；server/web/app 按改动路径分流）",
+      "  fast   收工快门禁（root 全跑；server/web/app 按改动路径分流）",
       "  full   数据安全 + 发版界限 + diff 业务流门禁（默认精准范围；加 --all 跑全量集成测试兜底）",
-      "  push   pre-push：远端安全规则 + 快门禁（full 只在发版链或手动按需跑）",
+      "  push   pre-push：远端安全规则（remote 白名单 / 禁直推 main / 迁移卫生）",
       "  hook   钩子点规则（分支位/分支名/提交信息，配合 --only）",
       "",
       "选项:",
@@ -132,27 +130,14 @@ function parseArgs(argv) {
 }
 
 function tierMatches(rule, mode) {
-  if (mode === "hook") {
-    return rule.tier === "hook";
-  }
-  if (mode === "fast") {
-    return rule.tier === "fast";
-  }
   if (mode === "full") {
     // full 只跑慢层 + 保留 migration-ddl 兜底（migration-ddl 已前移 fast，发版 full 仍同步校验）
     return rule.tier === "full" || rule.id === "server.full.migration-ddl";
   }
-  if (mode === "push") {
-    if (process.env.FINISH_PUSH === "1") {
-      return rule.tier === "push";
-    }
-    return rule.tier === "push" || rule.tier === "fast";
-  }
-  return false;
+  return rule.tier === mode;
 }
 
 function changedPaths(base) {
-  // 统一比较起点 = 基线与 HEAD 的共同祖先（不可变 commit），diff 到工作区（含已提交/暂存/未暂存）再补未跟踪文件
   const baseInfo = resolveChangeBase(base);
   if (!baseInfo.ok) {
     console.error(`✘ ${baseInfo.error}（先 git fetch 或检查基线）`);
@@ -168,27 +153,17 @@ function changedPaths(base) {
 
 export { isNonDoc };
 
-// 2026-12-24 full 精准化后放开手动/日常按 diff 跑（保留隧道防误跑闸 OA_ALLOW_TUNNEL）；此导出保持兼容不再拦
-export function fullGateError() {
-  return null;
-}
-
 function selectRules(opts, all) {
   const selected = opts.only.length
     ? all.filter((rule) => opts.only.includes(rule.id))
-    : all.filter((rule) => rule.kind !== "judgment" && tierMatches(rule, opts.mode));
+    : all.filter((rule) => tierMatches(rule, opts.mode));
   if (opts.only.length) {
     const missing = opts.only.filter((id) => !all.some((rule) => rule.id === id));
     if (missing.length > 0) {
       usage(`未知规则: ${missing.join(", ")}`);
     }
-    const judgment = selected.filter((rule) => rule.kind === "judgment");
-    if (judgment.length > 0) {
-      usage(`判断项不能机器执行（走 harness/generated/checklist.md）: ${judgment.map((rule) => rule.id).join(", ")}`);
-    }
   }
-  const scoped = opts.scopes ? selected.filter((rule) => opts.scopes.includes(rule.scope)) : selected;
-  return opts.only.length ? scoped : dropCompositeCovered(scoped);
+  return opts.scopes ? selected.filter((rule) => opts.scopes.includes(rule.scope)) : selected;
 }
 
 function truncate(text) {
@@ -200,19 +175,19 @@ function truncate(text) {
 }
 
 function commandLine(rule) {
-  if (rule.kind === "legacy") {
-    return rule.check.join(" ");
+  if (rule.kind === "cmd") {
+    return `${rule.cwd ? `(${rule.cwd}) ` : ""}${rule.check.join(" ")}`;
   }
-  return `node ${rule.check[0]}`;
+  return `node ${rule.check.join(" ")}`;
 }
 
-function writeReport(report, file = REPORT_FILE) {
+function writeReport(report) {
   try {
     fs.mkdirSync(STATE_DIR, { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+    fs.writeFileSync(REPORT_FILE, `${JSON.stringify(report, null, 2)}\n`);
     return true;
   } catch (error) {
-    console.error(`⚠ 报告写入失败（${file}）: ${error.message}`);
+    console.error(`⚠ 报告写入失败（${REPORT_FILE}）: ${error.message}`);
     return false;
   }
 }
@@ -220,7 +195,7 @@ function writeReport(report, file = REPORT_FILE) {
 function listRules(all) {
   console.log("id\t层级\t作用域\t类型\t检查");
   for (const rule of all) {
-    console.log([rule.id, rule.tier, rule.scope, rule.kind, rule.kind === "judgment" ? "-" : commandLine(rule)].join("\t"));
+    console.log([rule.id, rule.tier, rule.scope, rule.kind, commandLine(rule)].join("\t"));
   }
 }
 
@@ -230,9 +205,6 @@ function explainRule(all, id) {
     usage(`未知规则: ${id}`);
   }
   console.log(JSON.stringify(rule, null, 2));
-  if (rule.doc) {
-    console.log(`\n文档: ${rule.doc}`);
-  }
 }
 
 export function touchesHarness(paths) {
@@ -242,17 +214,6 @@ export function touchesHarness(paths) {
     file === "scripts/finish.sh" ||
     /^(server|web|app)\/\.agents\/scripts\//.test(file)
   );
-}
-
-// 仅当工作区=暂存区且无未跟踪文件时，index 树才是即将提交/已提交的树，可留给 finish 复用 fast 结论
-function indexTreeIfClean() {
-  if (gitOutput(["diff", "--quiet"]) !== "") {
-    return null;
-  }
-  if ((gitOutput(["ls-files", "--others", "--exclude-standard"]) ?? "").trim() !== "") {
-    return null;
-  }
-  return gitOutput(["write-tree"]);
 }
 
 function depsStale(scope) {
@@ -299,21 +260,12 @@ async function main() {
     return;
   }
   opts.mode = opts.mode ?? "fast";
-  const gateError = fullGateError(opts.mode);
-  if (gateError) {
-    console.error(`✘ ${gateError}`);
-    process.exit(2);
-  }
-  if (process.env.FINISH_PUSH === "1" && opts.mode !== "push") {
-    console.error("⚠ FINISH_PUSH=1 只用于 finish 的 push 步骤，当前模式照常执行");
-  }
   if (opts.mode === "fast" && opts.changed === null && !opts.scopes && opts.only.length === 0) {
     opts.changed = DEFAULT_FAST_BASE;
   }
 
   const changedResult = opts.changed ? changedPaths(opts.changed) : null;
   const changed = changedResult ? changedResult.files : null;
-  // harness/检查脚本/finish.sh 未改时 meta-check fixtures 结论不变，跳过省重复耗时
   let harnessUnchanged = false;
   if (changed) {
     harnessUnchanged = !touchesHarness(changed);
@@ -330,7 +282,6 @@ async function main() {
     console.log(`===== harness verify [${opts.mode}] 无适用规则 =====`);
     return;
   }
-  // 同 worktree 互斥：两根棒/残留进程同时跑会并发写 target 与 vite 临时文件；hook 模式快且不写构建目录，不拿锁
   if (opts.mode !== "hook") {
     let release;
     try {
@@ -358,11 +309,9 @@ async function main() {
     ? path.join(os.tmpdir(), `oa-full-merged-${process.pid}-${Date.now()}.json`)
     : "";
   const branch = currentBranch() ?? "HEAD";
-  const indexTree = indexTreeIfClean();
   const startedAt = new Date().toISOString();
   const started = performance.now();
   let stdinText;
-  const wantStdin = rules.some((rule) => rule.stdin === true);
   const results = new Array(rules.length);
   const slotOf = new Map(rules.map((rule, idx) => [rule.id, idx]));
 
@@ -371,7 +320,7 @@ async function main() {
   const runOne = async (rule) => {
     const [command, ...args] = rule.check;
     const checkArgs = [...args];
-    if (rule.kind !== "legacy" && opts.arg !== null) {
+    if (rule.kind === "node" && opts.arg !== null) {
       checkArgs.push("--arg", opts.arg);
     }
     let input;
@@ -381,26 +330,27 @@ async function main() {
       }
       input = stdinText;
     }
-    const relativeCommand = rule.kind === "legacy" ? command : `node ${command}`;
-    console.log(`▶ [${rule.id}] ${relativeCommand} ${checkArgs.filter((arg) => arg !== "--arg").join(" ")}`.trimEnd());
-    const result = await runCommandAsync(
-      command === "bash" ? "bash" : process.execPath,
-      command === "bash" ? checkArgs : [command, ...checkArgs],
-      {
-        input,
-        env: {
-          HARNESS_RULE_ID: rule.id,
-          HARNESS_MODE: opts.mode,
-          HARNESS_UNCHANGED: harnessUnchanged ? "1" : "0",
-          HARNESS_MATRIX_COVERED: matrixCovered ? "1" : "0",
-          HARNESS_BASE: changedResult?.baseCommit ?? "",
-          HARNESS_FULL_ALL: opts.all ? "1" : "0",
-          HARNESS_FULL_MERGED: mergeFullServer ? "1" : "0",
-          HARNESS_FULL_MERGED_FILE: mergedStateFile,
-        },
-        timeoutMs: rule.timeoutMs ?? 120000,
+    const execCmd = rule.kind === "cmd" ? command : process.execPath;
+    const execArgs = rule.kind === "cmd" ? checkArgs : [command, ...checkArgs];
+    const execCwd = rule.cwd ? path.resolve(ROOT, rule.cwd) : ROOT;
+    const useShell = rule.kind === "cmd" && command !== "bash" && process.platform === "win32";
+    console.log(`▶ [${rule.id}] ${commandLine(rule)}`);
+    const result = await runCommandAsync(execCmd, execArgs, {
+      cwd: execCwd,
+      input,
+      shell: useShell,
+      env: {
+        HARNESS_RULE_ID: rule.id,
+        HARNESS_MODE: opts.mode,
+        HARNESS_UNCHANGED: harnessUnchanged ? "1" : "0",
+        HARNESS_MATRIX_COVERED: matrixCovered ? "1" : "0",
+        HARNESS_BASE: changedResult?.baseCommit ?? "",
+        HARNESS_FULL_ALL: opts.all ? "1" : "0",
+        HARNESS_FULL_MERGED: mergeFullServer ? "1" : "0",
+        HARNESS_FULL_MERGED_FILE: mergedStateFile,
       },
-    );
+      timeoutMs: rule.timeoutMs ?? 120000,
+    });
     const overBudget = result.durationMs > (rule.budgetMs ?? Infinity);
     const ok = result.code === 0;
     if (ok) {
@@ -431,7 +381,6 @@ async function main() {
   };
 
   if (opts.mode === "hook" || opts.mode === "full" || rules.length === 1) {
-    // 钩子/单规则/full 串行（full 含多条 server Maven 规则，串行避免并发写 target 与争抢 CPU/内存）
     try {
       for (const [idx, rule] of rules.entries()) {
         results[idx] = await runOne(rule);
@@ -441,15 +390,11 @@ async function main() {
         try {
           fs.unlinkSync(mergedStateFile);
         } catch {
-          // 临时状态文件清理失败不影响门禁结论
+          // ignore
         }
       }
     }
   } else {
-    // 规则并发池：各检查互不写同一构建目录（Maven target / vite dist 各只属一条规则），
-    // 并发上限 4 防 CPU 争抢；重规则（budget 大）先入池减少尾部等待，墙钟 = 最慢规则而非串行总和。
-    // OA_VERIFY_CONCURRENCY 环境变量可降并发（Windows 满载假红时收工重跑用，如 =2/1 消争抢；
-    // 2026-12-17 固资数据权限刀；缺省仍 4 不变）。
     const CONCURRENCY = Number(process.env.OA_VERIFY_CONCURRENCY) > 0
       ? Number(process.env.OA_VERIFY_CONCURRENCY) : 4;
     console.log(`↕ 规则并发（上限 ${CONCURRENCY}）`);
@@ -468,17 +413,15 @@ async function main() {
   const failed = results.filter((item) => !item.ok);
   const over = results.filter((item) => item.overBudget);
   const ok = failed.length === 0;
-  const report = {
+  writeReport({
     schemaVersion: 1,
     mode: opts.mode,
     shadow: opts.shadow,
     branch,
     base: opts.changed,
     baseCommit: changedResult?.baseCommit ?? null,
-    // 跑门禁时的分支树哈希: finish 新鲜度闸用它判定「确认前预跑的 full 是否仍覆盖当前树」
     headTree: gitOutput(["rev-parse", "HEAD^{tree}"]),
     baseTree: changedResult ? gitOutput(["rev-parse", `${changedResult.baseCommit}^{tree}`]) : null,
-    indexTree,
     changedFiles: changed,
     scopes: opts.scopes,
     only: opts.only,
@@ -486,11 +429,7 @@ async function main() {
     durationMs,
     ok,
     results,
-  };
-  writeReport(report);
-  if (opts.mode === "fast" && ok) {
-    writeReport(report, FAST_REPORT_FILE);
-  }
+  });
 
   if (!ok) {
     console.error(`===== 门禁未通过: ${failed.length}/${results.length} 项失败 (${durationMs}ms) =====`);

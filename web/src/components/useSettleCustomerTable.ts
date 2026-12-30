@@ -1,6 +1,7 @@
-// 客户结算明细表格派生 (自 SettleCustomerDetailDrawer 抽出, 控制抽屉行数; 域前缀件共置):
-// 客户计价行 + 执行侧明细子行 + 未匹配供应商行; 列集合按是否有申请切换; 行内金额/差额实时现算。
-import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+// 客户结算明细双表派生 (工单 03 自单表重构为客/执独立双表 + 9 列像素级垂直对齐):
+// 上表 = 纯客户侧应收录入 (10 列: 9 核心列 + 36px 加行列; 含税总额态保留 9 列骨架隐藏加行列);
+// 下表 = 纯执行侧供应商应付对照 (9 列与上表前 9 列对齐, 末列跨占 140px 保持右缘齐平)。
+import { computed, type ComputedRef, type Ref } from 'vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
   customerDiff,
@@ -19,22 +20,29 @@ import type {
   SettleCustomerView,
 } from '@/data/settleCustomer'
 import { centsAdd, centsSub, centsSum } from '@/biz/money'
-import { money } from '@/utils/format'
+import { decText } from '@/biz/decimal'
 
-export interface TableRow {
+export interface ExecTableRow {
   key: string
-  kind: 'customer' | 'detail' | 'supplier' | 'unmatched-title'
-  customer: SettleCustomerLine | null
-  detail?: SettleCustomerDetail | null
-  supplier: SettleCustomerSupplierLine | null
-  /** 同客户计价行多行时仅首行挂执行成本与差额 */
-  firstInGroup?: boolean
-}
-
-export interface TableFootCell {
-  key: string
-  text: string
-  num: boolean
+  kind: 'supplier' | 'detail'
+  pricingKey: string
+  stage: string
+  queue: string
+  customerStageName: string
+  type: string
+  unit: string
+  pricingRemark: string
+  supplierLabel: string
+  qtyText: string
+  priceText: string
+  rawAmount: number | null
+  coefText: string
+  bonus: number
+  amount: number
+  unmatched: boolean
+  firstInGroup: boolean
+  groupDiff: number | null
+  tipText: string
 }
 
 export function useSettleCustomerTable(opts: {
@@ -42,30 +50,11 @@ export function useSettleCustomerTable(opts: {
   lines: Ref<SettleCustomerLine[]>
   customerEntered: ComputedRef<boolean>
   gross?: Ref<boolean>
-  grossTotal?: ComputedRef<number>
   period?: ComputedRef<SettleCustomerPeriod | null>
 }) {
   const { view, lines, customerEntered, gross, period } = opts
-  const hasApply = computed(() => !!view.value?.apply)
   const supplierGroups = computed(() => groupSupplierLines(view.value?.supplierLines ?? []))
-  /** 展开状态按客户计价行归集 (默认全部折叠; 同计价行多行共享一次执行明细) */
-  const expanded = ref<Record<string, boolean>>({})
-  watch(view, () => { expanded.value = {} })
-  function hasExecRows(l: SettleCustomerLine): boolean {
-    if (gross?.value || !view.value?.apply) return false
-    const key = customerLineKeyOf(l)
-    if ((l.details?.length ?? 0) > 0) return true
-    if ((supplierGroups.value.get(key)?.length ?? 0) > 0) return true
-    return view.value.lines.some((v) => customerLineKeyOf(v) === key
-      && (v.details?.length ?? 0) > 0)
-  }
-  function isExecExpanded(l: SettleCustomerLine): boolean {
-    return expanded.value[customerLineKeyOf(l)] === true
-  }
-  function toggleExec(l: SettleCustomerLine): void {
-    const key = customerLineKeyOf(l)
-    expanded.value = { ...expanded.value, [key]: expanded.value[key] !== true }
-  }
+
   function detailsByKey(): Map<string, SettleCustomerDetail[]> {
     const out = new Map<string, SettleCustomerDetail[]>()
     for (const l of [...lines.value, ...(view.value?.lines ?? [])]) {
@@ -78,65 +67,22 @@ export function useSettleCustomerTable(opts: {
     }
     return out
   }
-  const rows = computed<TableRow[]>(() => {
-    const out: TableRow[] = []
-    const v = view.value
-    if (!v) return out
-    const customerKeys = new Set<string>()
-    const linkedKeys = new Set<string>()
-    const firstKeys = new Set<string>()
-    const detailsMap = detailsByKey()
-    let seqNo = 0
-    lines.value.forEach((l, i) => {
-      const key = customerLineKeyOf(l)
-      customerKeys.add(key)
-      const firstInGroup = !firstKeys.has(key)
-      firstKeys.add(key)
-      out.push({
-        key: `c:${l.rowKey ?? `${i}:${key}`}`, kind: 'customer', customer: l, supplier: null,
-        firstInGroup,
-      })
-      if (!v.apply || gross?.value) return
-      // 同一客户计价行多条明细时, 执行成本只挂一次 (默认折叠, 展开才出执行子行)
-      if (linkedKeys.has(key)) return
-      linkedKeys.add(key)
-      if (expanded.value[key] !== true) return
-      for (const d of detailsMap.get(key) ?? []) {
-        out.push({ key: `d:${seqNo++}:${d.detailId ?? d.stage}`, kind: 'detail', customer: null, detail: d, supplier: null })
-      }
-      for (const s of supplierGroups.value.get(key) ?? []) {
-        out.push({ key: `s:${seqNo++}`, kind: 'supplier', customer: null, supplier: s })
-      }
-    })
-    if (v.apply) {
-      const unmatched = v.supplierLines.filter((s) => !customerKeys.has(customerLineKeyOf(s)))
-      if (unmatched.length) {
-        out.push({ key: 'u:title', kind: 'unmatched-title', customer: null, supplier: null })
-        for (const s of unmatched) {
-          out.push({ key: `s:${seqNo++}`, kind: 'supplier', customer: null, supplier: s })
-        }
-      }
-    }
-    return out
-  })
-  function diffText(n: number): string {
-    return `${n > 0 ? '+' : ''}${money(n)}`
+
+  function sumFinalOf(
+    rows: ReadonlyArray<{
+      finalAmount?: number
+      qty: number
+      ar: number | '' | string | null | undefined
+      coef?: number | '' | string | null
+      bonus?: number | '' | string | null
+    }>,
+  ): number {
+    return rows.reduce(
+      (sum, l) => centsAdd(sum, typeof l.finalAmount === 'number' ? l.finalAmount : customerLineFinal(l)),
+      0,
+    )
   }
-  /** 客户计价行归集的执行成本: 供应商行优先, 缺失时回退聚合视图行 (同项多行只计一次) */
-  function supplierAmountOfKey(key: string): number | null {
-    const matched = supplierGroups.value.get(key) ?? []
-    if (matched.length) return supplierAmountByKey(view.value?.supplierLines ?? [], key)
-    const aggregated = (view.value?.lines ?? []).filter((l) => customerLineKeyOf(l) === key)
-    if (aggregated.some((l) => typeof l.supplierTotal === 'number'
-      && (l.supplierTotal > 0 || (l.details?.length ?? 0) > 0))) {
-      return centsSum(aggregated.map((l) => Number(l.supplierTotal) || 0))
-    }
-    return null
-  }
-  function sumFinalOf(rows: ReadonlyArray<{ finalAmount?: number, qty: number, ar: number | '' | string | null | undefined, coef?: number | '' | string | null, bonus?: number | '' | string | null }>): number {
-    return rows.reduce((sum, l) => centsAdd(sum,
-      typeof l.finalAmount === 'number' ? l.finalAmount : customerLineFinal(l)), 0)
-  }
+
   /** 客户计价行归集后的客户最终金额: 编辑已存记录时仅替换当前记录一次 */
   function groupFinalOf(key: string): number {
     const current = sumFinalOf(lines.value.filter((l) => customerLineKeyOf(l) === key))
@@ -146,105 +92,217 @@ export function useSettleCustomerTable(opts: {
     const stored = sumFinalOf(editing.lines.filter((l) => customerLineKeyOf(l) === key))
     return centsAdd(centsSub(base, stored), current)
   }
-  function supplierAmountCell(row: TableRow): string {
-    if (row.supplier) return money(row.supplier.amount)
-    if (row.kind === 'detail') return money(Number(row.detail?.supplierTotal) || 0)
-    if (!row.customer) return '—'
-    if (row.firstInGroup === false) return '—'
-    const amount = supplierAmountOfKey(customerLineKeyOf(row.customer))
-    return amount === null ? '未结算' : money(amount)
-  }
-  function diffCell(row: TableRow): string {
-    if (row.kind === 'detail') return '—'
-    if (!row.customer) return '—'
-    if (gross?.value) return '—'
-    if (row.firstInGroup === false) return '—'
-    if (!customerEntered.value) return '—'
-    if (!view.value?.apply && !view.value?.supplierTotal) return '—'
-    const key = customerLineKeyOf(row.customer)
-    const sup = supplierAmountOfKey(key) ?? 0
-    return diffText(customerDiff(groupFinalOf(key), sup))
-  }
-  const cols = computed<OaCol<TableRow>[]>(() => {
-    const list: OaCol<TableRow>[] = [
-      { key: 'stage', title: '客户环节 / 执行环节', width: 'w-[190px]' },
-    ]
-    if (hasApply.value) {
-      list.push({
-        key: 'supplier',
-        title: '供应商 / 申请单号',
-        width: 'w-[190px]',
-        text: (r) => (r.supplier ? `${r.supplier.supplierName || r.supplier.sup} · ${r.supplier.applyCode}` : '—'),
-      })
-    }
-    list.push(
-      { key: 'type', title: '数据类型', strong: true, text: (r) => (r.kind === 'detail' ? (r.detail?.type ?? '') : r.customer ? r.customer.type : r.supplier ? r.supplier.type : '') },
-      { key: 'unit', title: '单位', width: 'w-[70px]', text: (r) => (r.kind === 'detail' ? (r.detail?.unit ?? '') : r.customer ? r.customer.unit : r.supplier ? r.supplier.unit : '') },
-      {
-        key: 'queue',
-        title: '队列',
-        width: 'w-[94px]',
-        text: (r) => (r.kind === 'detail' ? (r.detail?.queue ?? '') : r.customer ? r.customer.queue : r.supplier ? r.supplier.queue : '') || '—',
-      },
-      {
-        key: 'pricingRemark',
-        title: '计价备注',
-        width: 'w-[120px]',
-        tdClass: 'max-w-[140px] truncate',
-        text: (r) => (r.kind === 'detail' ? (r.detail?.pricingRemark ?? '') : r.customer ? r.customer.pricingRemark : r.supplier ? r.supplier.pricingRemark : '') || '—',
-      },
-      { key: 'qty', title: '数量', num: true, width: 'w-[110px]' },
-      // 单价列可能同行挂「曾调价」徽标 (~63px + gap 6px + td 内边距 28px), 需为输入框留足可视宽
-      { key: 'price', title: '单价', num: true, width: 'w-[190px]' },
+
+  /** 上表 · 纯客户侧录入列定义 (与下表严格共享前 8 列像素宽度 + 第 9/10 列齐平) */
+  const customerCols = computed<OaCol<SettleCustomerLine>[]>(() => {
+    const isGross = gross?.value === true
+    const list: OaCol<SettleCustomerLine>[] = [
+      { key: 'stageQueue', title: '客户环节 / 队列', width: 'w-[146px]' },
+      { key: 'typeSpec', title: '数据类型 / 单位 · 计价备注', width: 'w-[182px]' },
+      { key: 'qty', title: '结算数量', num: true, width: 'w-[124px]' },
+      { key: 'price', title: '客户结算单价', num: true, width: 'w-[118px]' },
       {
         key: 'customerAmount',
         title: '客户金额',
         num: true,
-        width: 'w-[120px]',
-        strong: true,
-        text: (r) => (r.kind === 'detail' ? '—' : r.customer
-          ? (gross?.value ? '—' : money(customerLineAmount(r.customer.qty, r.customer.ar))) : '—'),
+        width: 'w-[136px]',
+        tdClass: 'font-mono font-semibold tabular-nums text-ink',
       },
-    )
-    if (!gross?.value) {
-      list.push(
-        { key: 'coef', title: '系数（%）', num: true, width: 'w-[86px]' },
-        { key: 'bonus', title: '奖惩金额', num: true, width: 'w-[136px]' },
-        {
-          key: 'finalAmount',
-          title: '小计（最终）',
-          num: true,
-          width: 'w-[128px]',
-          strong: true,
-          text: (r) => (r.kind === 'detail' ? '—' : r.customer ? money(customerLineFinal(r.customer)) : '—'),
-        },
-      )
+      { key: 'coef', title: '系数（%）', num: true, width: 'w-[74px]' },
+      { key: 'bonus', title: '奖惩金额', num: true, width: 'w-[114px]' },
+      {
+        key: 'finalAmount',
+        title: '客户小计',
+        num: true,
+        width: 'w-[150px]',
+        thClass: 'sub-col',
+        tdClass: 'sub-cell font-mono font-bold tabular-nums text-ink',
+      },
+      { key: 'remark', title: '备注', width: isGross ? 'w-[140px]' : 'w-[104px]' },
+    ]
+    if (!isGross) {
+      list.push({
+        key: 'addRow',
+        title: '',
+        width: 'w-[36px]',
+        thClass: 'text-center',
+        tdClass: 'text-center',
+      })
     }
-    if (hasApply.value) {
-      list.push(
-        { key: 'supplierAmount', title: '供应商金额', num: true, width: 'w-[120px]', text: (r) => supplierAmountCell(r) },
-        { key: 'diff', title: '差额', num: true, width: 'w-[110px]', text: (r) => diffCell(r) },
-      )
-    }
-    list.push({ key: 'remark', title: '备注', width: 'w-[180px]' })
     return list
   })
-  function rowClassOf(row: TableRow): string {
-    if (row.kind === 'supplier' || row.kind === 'detail') return 'oa-subrow text-ink-2'
-    if (row.kind === 'unmatched-title') return 'oa-unmatched-title bg-panel-2 font-semibold'
-    return 'oa-customer-row'
-  }
-  // 表尾合计按全部客户明细行算 (跨页一致; 执行明细/供应商子行不参与)
+
+  // 表尾合计按全部客户明细行算 (跨页一致)
   const totals = computed(() => customerTotals(lines.value))
-  const footCells = computed<TableFootCell[]>(() => cols.value.map((col, i) => {
-    let text = i === 0 ? '合计' : ''
-    if (col.key === 'customerAmount') text = money(gross?.value ? (opts.grossTotal?.value ?? 0) : totals.value.amount)
-    else if (!gross?.value && col.key === 'bonus') text = money(totals.value.bonus)
-    else if (!gross?.value && col.key === 'finalAmount') text = money(totals.value.final)
-    return { key: col.key, text, num: col.num === true }
-  }))
+
+  function supplierRowTip(s: SettleCustomerSupplierLine, customerStageName: string, unmatched: boolean): string {
+    const parts = [
+      unmatched ? '未匹配计价行（计入应付，不强行分摊）' : `归属客户环节：${customerStageName}`,
+      `${s.supplierName || s.sup} · ${s.applyCode}`,
+      s.pricingRemark ? `计价备注：${s.pricingRemark}` : '',
+    ].filter(Boolean)
+    return parts.join(' ｜ ')
+  }
+
+  function buildSupplierExecRow(opts: {
+    rowKey: string
+    pricingKey: string
+    s: SettleCustomerSupplierLine
+    customerStageName: string
+    unmatched: boolean
+    firstInGroup: boolean
+    groupDiff: number | null
+  }): ExecTableRow {
+    const { rowKey, pricingKey, s, customerStageName, unmatched, firstInGroup, groupDiff } = opts
+    const rawAmount = s.price === '' ? null : customerLineAmount(s.qty, s.price)
+    return {
+      key: rowKey,
+      kind: 'supplier',
+      pricingKey,
+      stage: s.stage || '—',
+      queue: s.queue || '',
+      customerStageName,
+      type: s.type || '—',
+      unit: s.unit || '',
+      pricingRemark: s.pricingRemark || '',
+      supplierLabel: [s.supplierName || s.sup, s.applyCode].filter(Boolean).join(' · '),
+      qtyText: decText(s.qty),
+      priceText: s.price === '' ? '—' : decText(s.price),
+      rawAmount,
+      coefText: s.coef == null || s.coef === '' ? '100' : String(s.coef),
+      bonus: Number(s.bonus) || 0,
+      amount: s.amount,
+      unmatched,
+      firstInGroup,
+      groupDiff,
+      tipText: supplierRowTip(s, customerStageName, unmatched),
+    }
+  }
+
+  /** 下表 · 执行侧供应商应付对照行 (同计价行仅挂一次执行成本; 未匹配行置表尾独立展示) */
+  const execRows = computed<ExecTableRow[]>(() => {
+    const v = view.value
+    if (!v || !v.apply) return []
+    const out: ExecTableRow[] = []
+    const hasEditLines = lines.value.length > 0
+    // 含税总额月 (period.lines=[]) 或存量多笔未选原记录态, 回退 view.lines 构造匹配键与归属环节标签
+    const refLines = hasEditLines ? lines.value : (v.lines ?? [])
+    const customerKeys = new Set<string>()
+    const stageNameByKey = new Map<string, string>()
+    for (const l of refLines) {
+      const k = customerLineKeyOf(l)
+      customerKeys.add(k)
+      if (!stageNameByKey.has(k)) stageNameByKey.set(k, l.customerStageName || l.stage || '—')
+    }
+    const detailsMap = detailsByKey()
+    const linkedKeys = new Set<string>()
+    let seqNo = 0
+
+    for (const l of refLines) {
+      const key = customerLineKeyOf(l)
+      if (linkedKeys.has(key)) continue
+      linkedKeys.add(key)
+      const stageName = stageNameByKey.get(key) ?? '—'
+      const matched = supplierGroups.value.get(key) ?? []
+      if (matched.length) {
+        const groupSupTotal = supplierAmountByKey(v.supplierLines, key)
+        const groupDiff = hasEditLines && customerEntered.value && !gross?.value
+          ? customerDiff(groupFinalOf(key), groupSupTotal)
+          : null
+        matched.forEach((s, idx) => {
+          out.push(buildSupplierExecRow({
+            rowKey: `s:${seqNo++}:${s.applyCode}:${s.sup}`,
+            pricingKey: key,
+            s,
+            customerStageName: stageName,
+            unmatched: false,
+            firstInGroup: idx === 0,
+            groupDiff,
+          }))
+        })
+      } else {
+        for (const d of detailsMap.get(key) ?? []) {
+          const amount = Number(d.supplierTotal) || 0
+          out.push({
+            key: `d:${seqNo++}:${d.detailId ?? d.stage ?? ''}`,
+            kind: 'detail',
+            pricingKey: key,
+            stage: d.stage || '—',
+            queue: d.queue || '',
+            customerStageName: stageName,
+            type: d.type || '—',
+            unit: d.unit || '',
+            pricingRemark: d.pricingRemark || '',
+            supplierLabel: '执行聚合汇总',
+            qtyText: '—',
+            priceText: '—',
+            rawAmount: null,
+            coefText: '—',
+            bonus: 0,
+            amount,
+            unmatched: false,
+            firstInGroup: true,
+            groupDiff: hasEditLines && customerEntered.value && !gross?.value ? customerDiff(groupFinalOf(key), amount) : null,
+            tipText: `归属客户环节：${stageName}${d.pricingRemark ? ` ｜ 计价备注：${d.pricingRemark}` : ''}`,
+          })
+        }
+      }
+    }
+
+    for (const s of v.supplierLines) {
+      const key = customerLineKeyOf(s)
+      if (customerKeys.has(key)) continue
+      out.push(buildSupplierExecRow({
+        rowKey: `u:${seqNo++}:${s.applyCode}:${s.sup}`,
+        pricingKey: key,
+        s,
+        customerStageName: '未匹配计价行',
+        unmatched: true,
+        firstInGroup: false,
+        groupDiff: null,
+      }))
+    }
+
+    return out
+  })
+
+  const execCols: OaCol<ExecTableRow>[] = [
+    { key: 'stageQueue', title: '执行环节 / 队列', width: 'w-[146px]' },
+    { key: 'typeSpec', title: '数据类型 / 单位 · 供应商', width: 'w-[182px]' },
+    { key: 'qty', title: '执行数量', num: true, width: 'w-[124px]' },
+    { key: 'price', title: '执行结算单价', num: true, width: 'w-[118px]' },
+    { key: 'execAmount', title: '执行金额', num: true, width: 'w-[136px]' },
+    { key: 'coef', title: '系数（%）', num: true, width: 'w-[74px]' },
+    { key: 'bonus', title: '奖惩金额', num: true, width: 'w-[114px]' },
+    {
+      key: 'supplierAmount',
+      title: '供应商小计',
+      num: true,
+      width: 'w-[150px]',
+      thClass: 'sub-col',
+      tdClass: 'sub-cell font-mono font-bold tabular-nums text-ink',
+    },
+    { key: 'diffNote', title: '双侧差额 / 备注', num: true, width: 'w-[140px]' },
+  ]
+
+  const execTotals = computed(() => {
+    const list = execRows.value
+    const rawItems = list.filter((r) => r.rawAmount !== null)
+    return {
+      count: list.length,
+      unmatchedCount: list.filter((r) => r.unmatched).length,
+      hasRawAmount: rawItems.length > 0,
+      rawAmount: centsSum(rawItems.map((r) => r.rawAmount!)),
+      bonus: centsSum(list.map((r) => r.bonus)),
+      amount: centsSum(list.map((r) => r.amount)),
+    }
+  })
+
   return {
-    rows, cols, rowClassOf, diffText, supplierGroups, totals, footCells,
-    hasExecRows, isExecExpanded, toggleExec,
+    customerCols,
+    totals,
+    execRows,
+    execCols,
+    execTotals,
   }
 }

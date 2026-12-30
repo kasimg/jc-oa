@@ -6,11 +6,11 @@
 // 定价按结算周期月落价格区间带出(不是今天的价); 明细全列出、手改的格子换月也不覆盖
 import { computed, reactive, ref, watch } from 'vue'
 import { AlertTriangle, Plus, Save, Send, X } from 'lucide-vue-next'
-import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import SettleBatchItemEditor from '@/components/ProjSettleBatchItemEditor.vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
+import SettleWideModal from '@/components/SettleWideModal.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import OaTextarea from '@/components/OaTextarea.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import type { AttachFile } from '@/biz/attach'
@@ -63,6 +63,14 @@ const isResubmit = computed(() => editing.value || resubmitBatch.value)
 const batchKey = computed(() => (batchRows.value[0] ? applyBatchKey(batchRows.value[0]) : ''))
 /** 上一轮意见复述: 单张重提吃 exist.note, 整批重提吃批内行 note (整批共用同一份) */
 const prevNote = computed(() => (editing.value ? (props.exist?.note ?? '') : (batchRows.value[0]?.note ?? '')))
+const modalTitle = computed(() => {
+  if (editing.value) return `修改并重新提交：${props.exist?.id ?? ''}`
+  if (resubmitBatch.value) return `修改并重新提交：${batchKey.value}`
+  if (batchRows.value.length === 1 && batchRows.value[0]) return `编辑草稿：${batchRows.value[0].id}`
+  if (batchRows.value[0]) return `编辑结算批次：${applyBatchKey(batchRows.value[0])}`
+  return '发起结算申请'
+})
+const resubmitVer = computed(() => (editing.value ? (props.exist?.ver || 1) : (batchRows.value[0]?.ver || 1)))
 /** 项目锁死：项目详情入口、重提与编辑批次都锁 —— 换项目等于把一张已核过明细的单挪到别的项目下 */
 const lockProj = computed(() => !!props.project || editing.value || batchRows.value.length > 0)
 const state = reactive({
@@ -132,6 +140,7 @@ const itemRefs = ref<Array<InstanceType<typeof SettleBatchItemEditor> | null>>([
 watch(() => state.items.length, (n) => { itemRefs.value.length = n })
 /** Σ总价 (核对用): 各条目合计之和 —— 合计与提交共用子组件那一份 draftLines 构造, 不另算一套 */
 const sumTotal = computed(() => decSum(itemRefs.value.map((r) => r?.sumTotal ?? 0)))
+const totalLinesCount = computed(() => state.items.reduce((n, it) => n + it.lines.length, 0))
 
 /** 空条目 (period/payMonth/company/method 缺省照旧弹窗口径) */
 function blankItem(sup = ''): SettleBatchItem {
@@ -310,138 +319,156 @@ async function write(submit: boolean): Promise<void> {
 </script>
 
 <template>
-  <!-- 壳收编通用 Drawer (Z2d): 宽 1000 / z-50 缺省 / 内容区自滚 (max-h-full 内滚, header·footer 定住) -->
-  <Drawer
+  <!-- 结算申请发起/重提宽弹窗：复用 SettleWideModal 统一顶栏/滚体/底栏及遮罩 Esc 判脏协议 -->
+  <SettleWideModal
     v-if="open"
     :open="true"
-    :title="editing ? `修改并重新提交：${exist?.id}` : resubmitBatch ? `修改并重新提交：${batchKey}` : (batchRows.length === 1 && batchRows[0] ? `编辑草稿：${batchRows[0].id}` : batchRows[0] ? `编辑结算批次：${applyBatchKey(batchRows[0])}` : '发起结算申请')"
-    size="lg"
+    :title="modalTitle"
     :z-index="zIndex"
     :dirty="isDirty"
     :busy="saving"
     @close="emit('close')"
   >
-    <template
-      v-if="isResubmit"
-      #subtitle
-    >
-      同一实例重提，版本 v{{ editing ? (exist?.ver || 1) : (batchRows[0]?.ver || 1) }} · 五个审批节点全部重走
+    <template #crumb>
+      <span>结算管理</span>
+      <span>/</span>
+      <b class="text-[12.5px] text-ink">{{ modalTitle }}</b>
+      <span class="rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-semibold text-accent">
+        {{ state.items.length }} 家 · {{ totalLinesCount }} 项
+      </span>
+      <span
+        v-if="isResubmit"
+        class="rounded-full bg-warn-soft px-2 py-0.5 text-[11.5px] font-semibold text-warn"
+      >
+        同一实例重提，版本 v{{ resubmitVer }} · 五个审批节点全部重走
+      </span>
     </template>
 
-    <div class="max-h-full overflow-y-auto">
+    <template #tools>
       <div
-        v-if="isResubmit && prevNote"
-        class="mt-4 flex items-start gap-2.5 rounded-[9px] bg-warn-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
+        v-if="state.proj"
+        class="flex items-center gap-1.5 text-[12px]"
       >
-        <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
-        <span>上一轮意见：{{ prevNote }}</span>
+        <span class="text-ink-3">商务负责人：</span>
+        <span
+          v-if="bizOwner"
+          class="font-semibold text-ink-2"
+        >{{ bizOwner }}</span>
+        <span
+          v-else
+          class="font-semibold text-down"
+        >未指定</span>
       </div>
+    </template>
 
-      <div class="mt-6 grid grid-cols-2 gap-x-8 gap-y-5">
-        <div>
-          <div class="text-[12.5px] font-semibold text-ink-2">
+    <!-- 修改重提态的上一轮驳回意见警示横幅置主头上方 -->
+    <div
+      v-if="isResubmit && prevNote"
+      class="flex items-start gap-2.5 rounded-[9px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-ink"
+    >
+      <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+      <span>上一轮意见：{{ prevNote }}</span>
+    </div>
+
+    <!-- 主头同行：左侧项目选择与说明，右侧「添加供应商」 -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5">
+      <div class="flex min-w-[280px] flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div class="flex min-w-[300px] max-w-[520px] flex-1 items-center gap-2">
+          <span class="shrink-0 text-[12.5px] font-semibold text-ink-2">
             项目 <span class="text-down">*</span>
-          </div>
+          </span>
           <OaSelect
             :model-value="state.proj"
-            class="mt-1.5 w-full"
+            class="min-w-0 flex-1"
             size="md"
             :disabled="lockProj"
             :options="settleProjOptions"
             placeholder="请选择项目"
             @update:model-value="onProjPick"
           />
-          <div
-            v-if="!projOpts.length"
-            class="mt-1 text-[12px] text-down"
-          >
-            {{ noProj }}
-          </div>
         </div>
-        <div class="flex items-end pb-1 text-[12.5px] leading-[1.6] text-ink-3">
-          一批可为多家供应商各立一条明细，逐条填各自的周期与打款口径，一次提交
-        </div>
-      </div>
-
-      <div
-        v-if="state.proj && !bizOwner"
-        class="mt-3 flex items-start gap-2.5 rounded-[9px] border border-down/30 bg-down/5 px-4 py-3 text-[12.5px] leading-[1.7] text-down"
-      >
-        <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-down" />
-        <span>该项目尚未指定<b>商务负责人</b> —— 保存草稿与提交审批前需在项目详情补充。</span>
-      </div>
-
-      <div class="mt-4 space-y-4">
-        <SettleBatchItemEditor
-          v-for="(it, i) in state.items"
-          :key="itemKeys[i] ?? i"
-          :ref="(el) => { itemRefs[i] = el as InstanceType<typeof SettleBatchItemEditor> | null }"
-          :proj="state.proj"
-          :index="i"
-          :item="it"
-          :removable="!isResubmit && state.items.length > 1"
-          :editing="isResubmit"
-          :exist="resubmitBatch ? (batchRows[i] ?? null) : exist"
-          :prefill-lines="prefill[i] ?? null"
-          :taken-sups="state.items.filter((_, j) => j !== i).map((x) => x.sup).filter(Boolean)"
-          :today="today"
-          @remove="removeItem(i)"
-        />
-      </div>
-
-      <!-- 弹窗内动作行 (刀4: ToolRow 退役换 div 壳): 合计统一收进固定页脚, 右「添加供应商」 -->
-      <div
-        v-if="!isResubmit"
-        class="mt-3 flex items-center justify-end"
-      >
-        <button
-          class="btn"
-          :disabled="!state.proj"
-          @click="addItem"
+        <span
+          v-if="!projOpts.length"
+          class="text-[12px] text-down"
         >
-          <Plus class="h-[14px] w-[14px]" /> 添加供应商
-        </button>
+          {{ noProj }}
+        </span>
+        <span
+          v-else
+          class="text-[12px] text-ink-3"
+        >
+          一批可为多家供应商各立一条明细，逐条填各自的周期与打款口径，一次提交
+        </span>
       </div>
-
-      <div class="mt-4">
-        <OaTextarea
-          v-model="state.note"
-          placeholder="补充说明（整批共用，随每张申请落库）"
-        />
-      </div>
-
-      <div class="mt-4">
-        <AttachPicker
-          v-model="state.attachments"
-          :api-on="SETTLE_API_ON"
-          biz="settle"
-          :limit="5"
-          label="附件（整批共用，可空，至多 5 个，单个不超过 30MB）"
-        />
-        <div class="mt-1.5 text-[12px] text-ink-3">
-          pdf / 图片 / Word / Excel / PPT 可在线预览，其它格式下载查看
-        </div>
-      </div>
-
-      <!-- 校验与写库失败的话都落这一格（弹窗不关，改完再点）；用 p 而不是 div：行内红注与
-             未开号 badge 也是 text-down，那一格要能被测试稳定选中 -->
-      <p
-        v-if="err.msg"
-        class="mt-3 text-[12.5px] font-semibold text-down"
+      <button
+        v-if="!isResubmit"
+        type="button"
+        class="btn shrink-0"
+        :disabled="!state.proj"
+        @click="addItem"
       >
-        {{ err.msg }}
-      </p>
+        <Plus class="h-[14px] w-[14px]" /> 添加供应商
+      </button>
     </div>
 
+    <div
+      v-if="state.proj && !bizOwner"
+      class="flex items-start gap-2.5 rounded-[9px] border border-down/30 bg-down/5 px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-down"
+    >
+      <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-down" />
+      <span>该项目尚未指定<b>商务负责人</b> —— 保存草稿与提交审批前需在项目详情补充。</span>
+    </div>
+
+    <div class="space-y-3">
+      <SettleBatchItemEditor
+        v-for="(it, i) in state.items"
+        :key="itemKeys[i] ?? i"
+        :ref="(el) => { itemRefs[i] = el as InstanceType<typeof SettleBatchItemEditor> | null }"
+        :proj="state.proj"
+        :index="i"
+        :item="it"
+        :removable="!isResubmit && state.items.length > 1"
+        :editing="isResubmit"
+        :exist="resubmitBatch ? (batchRows[i] ?? null) : exist"
+        :prefill-lines="prefill[i] ?? null"
+        :taken-sups="state.items.filter((_, j) => j !== i).map((x) => x.sup).filter(Boolean)"
+        :today="today"
+        @remove="removeItem(i)"
+      />
+    </div>
+
+    <!-- 整批共用附件收为表下独立细灰框卡片 -->
+    <SettleModalCard
+      tone="plain"
+      body-class="px-3.5 py-2.5"
+    >
+      <AttachPicker
+        v-model="state.attachments"
+        :api-on="SETTLE_API_ON"
+        biz="settle"
+        :limit="5"
+        label="附件（整批共用，可空，至多 5 个，单个不超过 30MB）"
+      />
+      <div class="mt-1.5 text-[12px] text-ink-3">
+        pdf / 图片 / Word / Excel / PPT 可在线预览，其它格式下载查看
+      </div>
+    </SettleModalCard>
+
     <template #footer>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <div class="mr-auto flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span class="tabular-nums text-[13.5px] font-bold text-ink">
-            {{ state.items.length > 1 ? `本批合计（${state.items.length} 家）：` : '结算申请总额：' }}{{ money(sumTotal) }}
-          </span>
-          <span class="text-[12px] text-ink-3">提交后明细就锁定了，只有被退回时才能改</span>
+      <input
+        v-model="state.note"
+        type="text"
+        class="h-[36px] min-w-[220px] flex-1 rounded-[9px] border border-line-2 bg-bg px-3 text-[12.5px] text-ink outline-none transition-colors focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+        :disabled="saving"
+        placeholder="补充说明（整批共用，随每张申请落库）"
+      >
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <div class="mr-1 flex items-baseline whitespace-nowrap">
+          <span class="text-[12.5px] font-semibold text-ink-2">{{ state.items.length > 1 ? `本批合计（${state.items.length} 家）：` : '结算申请总额：' }}</span>
+          <span class="font-mono text-[17px] font-extrabold tabular-nums tracking-[-0.02em] text-chart-line">{{ money(sumTotal) }}</span>
         </div>
         <button
+          type="button"
           class="btn"
           @click="emit('close')"
         >
@@ -449,6 +476,7 @@ async function write(submit: boolean): Promise<void> {
         </button>
         <button
           v-if="!isResubmit"
+          type="button"
           class="btn"
           :disabled="saving || (!!state.proj && !bizOwner)"
           @click="write(false)"
@@ -456,6 +484,7 @@ async function write(submit: boolean): Promise<void> {
           <Save class="h-[14px] w-[14px]" /> 存草稿
         </button>
         <button
+          type="button"
           class="btn primary"
           :disabled="saving || (!!state.proj && !bizOwner)"
           @click="write(true)"
@@ -464,15 +493,29 @@ async function write(submit: boolean): Promise<void> {
         </button>
       </div>
     </template>
-  </Drawer>
 
-  <ConfirmBox
-    v-if="pendingProj !== null"
-    title="项目状态确认"
-    :consequence="pendingProjDesc"
-    ok-text="确认继续"
-    cancel-text="取消"
-    @close="pendingProj = null"
-    @ok="confirmProjPick"
-  />
+    <template #footer-hint>
+      <!-- 校验与写库失败的话都落这一格（弹窗不关，改完再点）；用 p 而不是 div：行内红注与
+           未开号 badge 也是 text-down，那一格要能被测试稳定选中 -->
+      <p
+        v-if="err.msg"
+        class="text-[12.5px] font-semibold text-down"
+      >
+        {{ err.msg }}
+      </p>
+      <span class="ml-auto text-ink-3">提交后明细就锁定了，只有被退回时才能改 · Esc 关闭</span>
+    </template>
+
+    <template #extra>
+      <ConfirmBox
+        v-if="pendingProj !== null"
+        title="项目状态确认"
+        :consequence="pendingProjDesc"
+        ok-text="确认继续"
+        cancel-text="取消"
+        @close="pendingProj = null"
+        @ok="confirmProjPick"
+      />
+    </template>
+  </SettleWideModal>
 </template>

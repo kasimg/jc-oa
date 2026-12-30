@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   facetLoader?: FacetLoader
   filterEpoch?: number
   hasExtraActive?: boolean
+  hideTopBar?: boolean
 }>(), {
   headerFilter: true,
   searchEnabled: false,
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<{
   facetLoader: undefined,
   filterEpoch: 0,
   hasExtraActive: false,
+  hideTopBar: false,
 })
 
 const Table = OaTable as Component
@@ -65,7 +67,7 @@ const hasActiveCol = computed(() => Object.values(colFilters.value).some((f) => 
 const hasSearch = computed(() => search.value.trim() !== '')
 const hasAnyActive = computed(() => (props.headerFilter && hasActiveCol.value) || hasSearch.value || props.hasExtraActive)
 const showMinimalTopBar = computed(() =>
-  props.searchEnabled || Boolean(slots['top-left']) || Boolean(slots['top-right']) || hasAnyActive.value)
+  !props.hideTopBar && (props.searchEnabled || Boolean(slots['top-left']) || Boolean(slots['top-right']) || hasAnyActive.value))
 
 function onRemoveColFilter(key: string): void {
   const next = { ...colFilters.value }

@@ -8,6 +8,8 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { Crosshair, Plus, Upload } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -213,65 +215,56 @@ async function doWriteOffNoDoc(): Promise<void> {
   if (await submitWithToast(() => confirmWriteOffNoDoc(id, { proj: woProj.value, note: woNote.value }), '流水已核销')) woFlow.value = null
 }
 
+const batchFileInput = ref<HTMLInputElement | null>(null)
+function pickBatchFile(): void {
+  batchFileInput.value?.click()
+}
+function clearAllFlowFilters(): void {
+  clearFilters()
+  page.value = 1
+}
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (tab.value === 'ledger') {
+    items.push({ id: 'bank-export', label: '导出流水统计表', onClick: exportFlows })
+  }
+  if (tab.value === 'batch' && auth.hasPoint(PT['bank.import'])) {
+    items.push({ id: 'bank-batch-upload', label: '上传银行流水', icon: Upload, primary: true, onClick: pickBatchFile })
+  }
+  if (tab.value === 'rules' && auth.hasPoint(PT['bank.rule'])) {
+    items.push({ id: 'bank-rule-new', label: '新增规则', icon: Plus, primary: true, onClick: () => rulesRef.value?.openRuleNew() })
+  }
+  if (auth.hasPoint(PT['bank.import'])) {
+    items.push(
+      { id: 'bank-import', label: '导入流水', icon: Upload, primary: tab.value === 'ledger', onClick: pickFile },
+      { id: 'bank-manual', label: '手工录入', icon: Plus, onClick: openManual },
+      { id: 'bank-parse-flow', label: '支出解析流程', icon: Crosshair, onClick: () => { parseModal.value = true } },
+    )
+  }
+  return items
+}))
+
+useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value !== 'ledger') return null
+  return {
+    searchEnabled: true,
+    search: q.value,
+    searchPlaceholder: '搜索摘要 / 对方户名 / 对公账户…',
+    onUpdateSearch: (v) => { q.value = v; page.value = 1 },
+    cols: flowCols,
+    colFilters: flowColFilters.value,
+    conflictCols: flowConflictCols.value,
+    facetLoader: flowFacetLoader,
+    onUpdateColFilters: (next) => { flowColFilters.value = next; page.value = 1 },
+    onClearAll: clearAllFlowFilters,
+  }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader
-      title="银行流水"
-    >
-      <!-- 签级动作 (刀4: ledger 签级动作行「导出流水统计表」退役进页头, 导出函数原样; batch 上传钮 /
-           rules 新增规则钮同批迁入 —— 逻辑留各面板经 defineExpose 把手直调, 事件对象原样透传) -->
-      <template #tab-actions>
-        <button
-          v-if="tab === 'ledger'"
-          class="btn"
-          @click="exportFlows"
-        >
-          导出流水统计表
-        </button>
-        <label
-          v-if="tab === 'batch' && auth.hasPoint(PT['bank.import'])"
-          class="btn primary cursor-pointer"
-        >
-          <Upload class="h-4 w-4" /> 上传银行流水<input
-            type="file"
-            class="hidden"
-            accept=".csv,.xls,.xlsx"
-            @change="batchRef?.upload($event)"
-          >
-        </label>
-        <button
-          v-if="tab === 'rules' && auth.hasPoint(PT['bank.rule'])"
-          class="btn primary"
-          @click="rulesRef?.openRuleNew()"
-        >
-          <Plus class="h-4 w-4" /> 新增规则
-        </button>
-      </template>
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀4: ToolRow 退役, 三钮同闸 bank.import 原样) -->
-      <button
-        v-if="auth.hasPoint(PT['bank.import'])"
-        class="btn primary"
-        @click="pickFile"
-      >
-        <Upload class="h-4 w-4" /> 导入流水
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['bank.import'])"
-        class="btn"
-        @click="openManual"
-      >
-        <Plus class="h-4 w-4" /> 手工录入
-      </button>
-      <button
-        v-if="auth.hasPoint(PT['bank.import'])"
-        class="btn"
-        @click="parseModal = true"
-      >
-        <Crosshair class="h-4 w-4" /> 支出解析流程
-      </button>
-    </PageHeader>
+    <PageHeader title="银行流水" />
 
     <DataLoadBanner
       tag="fin"
@@ -283,6 +276,13 @@ async function doWriteOffNoDoc(): Promise<void> {
       class="hidden"
       accept=".csv,.xls,.xlsx"
       @change="upload"
+    >
+    <input
+      ref="batchFileInput"
+      type="file"
+      class="hidden"
+      accept=".csv,.xls,.xlsx"
+      @change="batchRef?.upload($event)"
     >
 
     <PageTabs
@@ -305,6 +305,7 @@ async function doWriteOffNoDoc(): Promise<void> {
             v-model:page="acctPage"
             v-model:page-size="acctPageSize"
             header-filter
+            hide-top-bar
             :cols="acctCols"
             :rows="BANK_ACCOUNTS"
             :row-key="(a: (typeof BANK_ACCOUNTS)[number]) => a.id"
@@ -312,7 +313,15 @@ async function doWriteOffNoDoc(): Promise<void> {
           />
         </div>
 
-        <div class="flex min-h-0 flex-col">
+        <div class="flex min-h-0 flex-col gap-2">
+          <div class="flex flex-none items-center gap-2">
+            <OaSelect
+              v-model="fMonth"
+              size="md"
+              :options="monthFilterOpts"
+              placeholder="月份：全部"
+            />
+          </div>
           <ListPane
             v-model:search="q"
             v-model:col-filters="flowColFilters"
@@ -320,6 +329,7 @@ async function doWriteOffNoDoc(): Promise<void> {
             v-model:page="page"
             v-model:page-size="pageSize"
             header-filter
+            hide-top-bar
             search-enabled
             search-placeholder="搜索摘要 / 对方户名 / 对公账户…"
             :has-extra-active="fMonth !== ''"
@@ -332,14 +342,6 @@ async function doWriteOffNoDoc(): Promise<void> {
             empty-text="还没有流水"
             @reset="clearFilters"
           >
-            <template #top-left>
-              <OaSelect
-                v-model="fMonth"
-                size="md"
-                :options="monthFilterOpts"
-                placeholder="月份：全部"
-              />
-            </template>
             <template #cell-summary="{ row }">
               {{ row.summary }}
               <span

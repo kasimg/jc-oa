@@ -104,6 +104,13 @@ public abstract class OaIntegrationTest {
     @Autowired
     protected DataSource dataSource;
 
+    protected void insertFrameworkAgreement(long supplierId, String agreementNo) {
+        jdbc.update("""
+                insert into sup_framework_agreement (supplier_id, agreement_no, signed_on, is_default)
+                values (?, ?, date '2025-01-01', true)
+                """, supplierId, agreementNo);
+    }
+
     /**
      * 迁移种入行幂等补缺装载 (2026-11-12 跨类污染同债, 55559be0 ReimEngine 先例):
      * 「清 form_type>=2000 / 清定义」夹具类与受害类同 fork 时, 迁移只在建库跑一次的

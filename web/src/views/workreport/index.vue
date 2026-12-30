@@ -7,7 +7,9 @@ import { computed, shallowRef, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import WorkReportCompose from '@/components/WorkReportCompose.vue'
 import WorkReportList from '@/components/WorkReportList.vue'
@@ -141,6 +143,46 @@ function onSubmitted(): void {
   else queryRef.value?.reload()
 }
 
+function shortLabelOf(key: ReportSubKey, fallback: string): string {
+  if (key === REPORT_VIEWS.mine) return '我的'
+  if (key === REPORT_VIEWS.received) return '收到'
+  if (key === REPORT_VIEWS.dept) return '部门'
+  if (key === REPORT_VIEWS.all) return '全员'
+  return fallback
+}
+
+const hasSubTabs = useSubTabs(computed(() =>
+  visibleSubs.value.map((t) => ({
+    name: t.key,
+    title: t.label,
+    shortLabel: shortLabelOf(t.key, t.label),
+    active: sub.value === t.key,
+    onSelect: () => switchSub(t.key),
+  })),
+))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (sub.value === REPORT_VIEWS.mine) {
+    items.push({
+      id: 'report-compose',
+      label: '填报',
+      icon: Plus,
+      primary: true,
+      onClick: () => { composeOpen.value = true },
+    })
+  }
+  if (REPORT_ACCESS.canManageWhitelist) {
+    items.push({
+      id: 'report-whitelist',
+      label: '白名单管理',
+      secondary: true,
+      onClick: () => { whitelistOpen.value = true },
+    })
+  }
+  return items
+}))
+
 const queryPanel = computed<Component>(() => WorkReportQueryList as Component)
 const queryView = computed<'dept' | 'all'>(() =>
   (sub.value === REPORT_VIEWS.all ? REPORT_VIEWS.all : REPORT_VIEWS.dept))
@@ -148,7 +190,10 @@ const queryView = computed<'dept' | 'all'>(() =>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="工作汇报">
+    <PageHeader
+      v-if="!hasSubTabs"
+      title="工作汇报"
+    >
       <button
         v-if="REPORT_ACCESS.canManageWhitelist"
         class="btn"
@@ -176,7 +221,9 @@ const queryView = computed<'dept' | 'all'>(() =>
       :retry="retry"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabs"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-3"
       :tabs="visibleSubs"
       :active="sub"
       bounded
@@ -208,7 +255,7 @@ const queryView = computed<'dept' | 'all'>(() =>
         :ref="(c: unknown) => { queryRef = c as QueryListHandle | null }"
         :view="queryView"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <WorkReportCompose
       v-model:open="composeOpen"

@@ -116,7 +116,19 @@ describe('主站结算单页签: 表头交叉分面、合计、导出与勾选�
     await router.isReady()
     const el = document.createElement('div')
     document.body.appendChild(el)
-    const app = createApp(SettlePage as never)
+    const { defineComponent, h } = await import('vue')
+    const { provideTopbarActions } = await import('@/components/topbarActionsBridge')
+    const { default: TopbarActionsBar } = await import('@/components/TopbarActionsBar.vue')
+    const HostShell = defineComponent({
+      setup() {
+        const tb = provideTopbarActions()
+        return () => h('div', [
+          h(TopbarActionsBar, { actions: tb.actions.value }),
+          h(SettlePage as never),
+        ])
+      },
+    })
+    const app = createApp(HostShell)
     app.use(createPinia())
     app.use(router)
     app.directive('oa-tip', vOaTip)
@@ -150,7 +162,7 @@ describe('主站结算单页签: 表头交叉分面、合计、导出与勾选�
     expect(el.querySelector('tfoot')?.textContent).toContain('120.50')
     expect(el.textContent).toContain('共 1 条')
 
-    const exportBtn = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === '导出')!
+    const exportBtn = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === '导出筛选结果')!
     exportBtn.click()
     await tick()
     expect(csvMock.downloadCsv).toHaveBeenCalledTimes(1)

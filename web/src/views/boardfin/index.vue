@@ -9,7 +9,6 @@ import BarList from '@/components/BarList.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import BoardFilterPanel from '@/components/BoardFilterPanel.vue'
 import BidirBarList from '@/components/BidirBarList.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
@@ -211,7 +210,6 @@ const costRows = computed(() => finCostRows())
     </button>
   </PageHeader>
 
-  <CenterTabs center="projects" />
   <DataLoadBanner
     tag="settleUnified"
     :retry="reloadUnified"

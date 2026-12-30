@@ -16,7 +16,7 @@ description: jc-oa 本地环境启停唯一入口（api/web/portal 三进程 × 
 | 3 | 8103 | 5194 | 5195 | oa-dev3 |
 | 4（备用） | 8113 | 5204 | 5205 | oa-dev4 |
 
-槽 1 = **main 人工测试专用**：start/stop/restart 硬闸，仅限主工作区 + main 分支；其余工作区（含主工作区里的会话起并行环境）一律 `--slot 2|3|4`。收工走 `bash scripts/finish.sh`（自动流程，在工作区分支根直接执行，无需确认 token；**先跑 skill finish-review 自审**，链上收工审查物证闸验其记录）：门禁 → `merge --no-ff` 入 main → push → 删远端分支 → 自动重启槽 1 → 清理工作树/本地分支 —— 人工测试固定地址永远最新。
+槽 1 = **main 人工测试专用**：start/stop/restart 硬闸，仅限主工作区 + main 分支；其余工作区（含主工作区里的会话起并行环境）一律 `--slot 2|3|4`。收工走 `bash scripts/finish.sh`（自动流程，在工作区分支根直接执行）：同步 main → `merge --no-ff` 入 main → 单次 fast + 迁移卫生门禁 → push → 删远端分支 → 按改动面后台重启槽 1 → 清理工作树/本地分支 —— 人工测试固定地址永远最新。
 
 ```
 bash scripts/dev.sh start   api|web|portal|all [--slot 1-4]   # all = api+web

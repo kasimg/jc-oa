@@ -17,9 +17,11 @@ vi.mock('@/api/http', () => ({
 
 import { createApp, h, nextTick, reactive } from 'vue'
 import type { App } from 'vue'
+import { createPinia } from 'pinia'
 import { get, post } from '@/api/http'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import SettleCustomerDrawer from '@/components/SettleCustomerDrawer.vue'
+import { vOaTip } from '@/components/oaTip'
 import {
   customerDiff,
   currentMonth,
@@ -160,6 +162,8 @@ function mountParent(): Host {
       'onUpdate:open': (v: boolean) => { state.open = v },
     }),
   })
+  app.use(createPinia())
+  app.directive('oa-tip', vOaTip)
   app.mount(el)
   const host = { el, state, app }
   hosts.push(host)
@@ -216,7 +220,8 @@ function detailRoot(el: HTMLElement): HTMLElement {
 }
 
 function buttonIn(scope: HTMLElement, text: string): HTMLButtonElement {
-  const hit = [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === text)
+  const hit = [...scope.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => (b.textContent ?? '').trim() === text || b.getAttribute('aria-label') === text)
   if (!hit) {
     throw new Error(`找不到按钮「${text}」; 实有: ${[...scope.querySelectorAll<HTMLButtonElement>('button')].map((b) => (b.textContent ?? '').trim()).join(' / ')}`)
   }
@@ -228,8 +233,13 @@ async function clickButton(scope: HTMLElement, text: string): Promise<void> {
   await tick()
 }
 
-function heads(root: HTMLElement): string[] {
-  return [...root.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim())
+function tablesOf(root: HTMLElement): HTMLTableElement[] {
+  return [...root.querySelectorAll<HTMLTableElement>('table')]
+}
+
+function heads(root: HTMLElement, tableIdx = 0): string[] {
+  const tbl = tablesOf(root)[tableIdx]
+  return tbl ? [...tbl.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim()) : []
 }
 
 function tableRows(root: HTMLElement): HTMLTableRowElement[] {
@@ -245,8 +255,10 @@ function subRows(root: HTMLElement): HTMLTableRowElement[] {
 }
 
 function cellByTitle(root: HTMLElement, row: HTMLTableRowElement, title: string): string {
-  const idx = heads(root).indexOf(title)
-  if (idx < 0) throw new Error(`表头无「${title}」: ${heads(root).join(' / ')}`)
+  const tbl = row.closest('table') ?? root
+  const ths = [...tbl.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim())
+  const idx = ths.indexOf(title)
+  if (idx < 0) throw new Error(`表头无「${title}」: ${ths.join(' / ')}`)
   return (row.querySelectorAll('td')[idx]?.textContent ?? '').trim()
 }
 
@@ -421,30 +433,29 @@ describe('W1 月份列表抽屉', () => {
   })
 })
 
-describe('W2/W3 嵌套明细与同表同轴', () => {
-  it('单表 12 列同轴; 客户行一条计价行/无独立执行环节列/输入常驻; 子行缩进; 改 AR/数量差额与合计条实时重算', async () => {
+describe('W2/W3 客/执双表与 9 列对齐', () => {
+  it('客/执双表独立成卡且 9 列定宽对齐; 客户行输入常驻; 有申请月默认展开执行表; 改 AR/数量差额与合计实时重算', async () => {
     serve({ months: MONTHS_VIEW, customer: VIEW_FULL })
     const host = mountParent()
     await openParent(host)
     const detail = await openDetail(host)
 
-    expect(heads(detail)).toEqual([
-      '客户环节 / 执行环节', '供应商 / 申请单号', '数据类型', '单位', '队列', '计价备注',
-      '数量', '单价', '客户金额', '系数（%）', '奖惩金额', '小计（最终）', '供应商金额', '差额', '备注',
+    expect(tablesOf(detail)).toHaveLength(2)
+    expect(heads(detail, 0)).toEqual([
+      '客户环节 / 队列', '数据类型 / 单位 · 计价备注', '结算数量', '客户结算单价',
+      '客户金额', '系数（%）', '奖惩金额', '客户小计', '备注', '',
     ])
-    expect(heads(detail)).not.toContain('执行环节')
-    expect(detail.textContent).toContain(`结算月份 ${CUR}`)
+    expect(heads(detail, 1)).toEqual([
+      '执行环节 / 队列', '数据类型 / 单位 · 供应商', '执行数量', '执行结算单价',
+      '执行金额', '系数（%）', '奖惩金额', '供应商小计', '双侧差额 / 备注',
+    ])
     expect(detail.textContent).toContain('申请单号 BT-202612-001')
     expect(detail.textContent).toContain('待商务审批')
     expect(detail.textContent).toContain('供应商 2 家')
 
     expect(customerRows(detail)).toHaveLength(2)
-    // ticket 12: 执行明细默认折叠, 展开后才出子行
-    expect(subRows(detail)).toHaveLength(0)
-    await clickButton(detail, '展开执行明细')
+    // 工单 03: 有申请月执行对照表默认展开
     expect(subRows(detail)).toHaveLength(2)
-    expect(tableRows(detail).map((r) => (r.classList.contains('oa-subrow') ? 'sub' : 'customer')))
-      .toEqual(['customer', 'sub', 'sub', 'customer'])
 
     const row0 = customerRows(detail)[0]!
     expect(row0.querySelectorAll('input')).toHaveLength(5)
@@ -456,18 +467,18 @@ describe('W2/W3 嵌套明细与同表同轴', () => {
     expect(inputOf(row0, '奖惩金额').placeholder).toBe('0（罚填负数）')
     expect(inputOf(row0, '备注').value).toBe('')
     expect(cellByTitle(detail, row0, '客户金额')).toBe('20.00')
-    expect(cellByTitle(detail, row0, '小计（最终）')).toBe('20.00')
-    expect(cellByTitle(detail, row0, '供应商金额')).toBe('10.00')
-    expect(cellByTitle(detail, row0, '差额')).toBe('+10.00')
+    expect(cellByTitle(detail, row0, '客户小计')).toBe('20.00')
 
     const sub0 = subRows(detail)[0]!
     expect(sub0.querySelectorAll('input')).toHaveLength(0)
-    expect(sub0.querySelector('td span.pl-6')?.textContent?.trim()).toBe('标注')
-    expect(cellByTitle(detail, sub0, '供应商 / 申请单号')).toContain('成都云标')
-    expect(cellByTitle(detail, sub0, '供应商 / 申请单号')).toContain('SA-2612-001')
-    expect(cellByTitle(detail, sub0, '单价')).toBe('1')
-    expect(cellByTitle(detail, sub0, '供应商金额')).toBe('7.00')
-    expect(cellByTitle(detail, subRows(detail)[1]!, '供应商金额')).toBe('3.00')
+    expect(cellByTitle(detail, sub0, '执行环节 / 队列')).toContain('标注')
+    expect(cellByTitle(detail, sub0, '数据类型 / 单位 · 供应商')).toContain('成都云标')
+    expect(cellByTitle(detail, sub0, '数据类型 / 单位 · 供应商')).toContain('SA-2612-001')
+    expect(cellByTitle(detail, sub0, '执行结算单价')).toBe('1')
+    expect(cellByTitle(detail, sub0, '供应商小计')).toBe('7.00')
+    expect(cellByTitle(detail, sub0, '双侧差额 / 备注')).toBe('+10.00')
+    expect(cellByTitle(detail, subRows(detail)[1]!, '供应商小计')).toBe('3.00')
+    expect(cellByTitle(detail, subRows(detail)[1]!, '双侧差额 / 备注')).toBe('同项合并计')
 
     expect(detail.textContent).toContain('客户合计：20.00 元')
     expect(detail.textContent).toContain('供应商合计：10.00 元')
@@ -475,21 +486,21 @@ describe('W2/W3 嵌套明细与同表同轴', () => {
 
     await setInput(inputOf(customerRows(detail)[0]!, 'AR'), '3')
     expect(cellByTitle(detail, customerRows(detail)[0]!, '客户金额')).toBe('30.00')
-    expect(cellByTitle(detail, customerRows(detail)[0]!, '差额')).toBe('+20.00')
+    expect(cellByTitle(detail, subRows(detail)[0]!, '双侧差额 / 备注')).toBe('+20.00')
     expect(detail.textContent).toContain('客户合计：30.00 元')
     expect(detail.textContent).toContain('差额：+20.00 元')
 
     await setInput(inputOf(customerRows(detail)[0]!, '数量'), '5')
     expect(cellByTitle(detail, customerRows(detail)[0]!, '客户金额')).toBe('15.00')
-    expect(cellByTitle(detail, customerRows(detail)[0]!, '差额')).toBe('+5.00')
+    expect(cellByTitle(detail, subRows(detail)[0]!, '双侧差额 / 备注')).toBe('+5.00')
     expect(detail.textContent).toContain('客户合计：15.00 元')
     expect(detail.textContent).toContain('差额：+5.00 元')
-    expect(cellByTitle(detail, subRows(detail)[0]!, '供应商金额')).toBe('7.00')
+    expect(cellByTitle(detail, subRows(detail)[0]!, '供应商小计')).toBe('7.00')
 
     await setInput(inputOf(customerRows(detail)[0]!, '系数'), '90')
     await setInput(inputOf(customerRows(detail)[0]!, '奖惩金额'), '5')
-    expect(cellByTitle(detail, customerRows(detail)[0]!, '小计（最终）')).toBe('18.50')
-    expect(cellByTitle(detail, customerRows(detail)[0]!, '差额')).toBe('+8.50')
+    expect(cellByTitle(detail, customerRows(detail)[0]!, '客户小计')).toBe('18.50')
+    expect(cellByTitle(detail, subRows(detail)[0]!, '双侧差额 / 备注')).toBe('+8.50')
     expect(detail.textContent).toContain('客户金额：15.00 元')
     expect(detail.textContent).toContain('×系数后：13.50 元')
     expect(detail.textContent).toContain('奖惩：+5.00 元')
@@ -510,15 +521,15 @@ describe('W2/W3 嵌套明细与同表同轴', () => {
     await openParent(host)
     const detail = await openDetail(host)
     const row0 = customerRows(detail)[0]!
-    expect(cellByTitle(detail, row0, '小计（最终）')).toBe('180.00')
-    expect(cellByTitle(detail, row0, '差额')).toBe('+80.00')
+    expect(cellByTitle(detail, row0, '客户小计')).toBe('180.00')
+    expect(cellByTitle(detail, subRows(detail)[0]!, '双侧差额 / 备注')).toBe('+80.00')
     expect(detail.textContent).toContain('×系数后：180.00 元')
     expect(detail.textContent).toContain('最终客户合计：180.00 元')
   })
 })
 
 describe('W4 未结算与未匹配行', () => {
-  it('客户行无匹配供应商显「未结算」差额按供应商 0; 匹配不到客户行的供应商在表尾以「未匹配计价行」子行展示并计入供应商合计', async () => {
+  it('客户行无匹配供应商按供应商 0; 匹配不到客户行的供应商在执行表尾以「未匹配计价行」展示并计入供应商合计', async () => {
     serve({ months: MONTHS_VIEW, customer: VIEW_UNMATCHED })
     const host = mountParent()
     await openParent(host)
@@ -526,32 +537,28 @@ describe('W4 未结算与未匹配行', () => {
 
     const rows = customerRows(detail)
     expect(rows).toHaveLength(2)
-    expect(cellByTitle(detail, rows[1]!, '供应商金额')).toBe('未结算')
-    expect(cellByTitle(detail, rows[1]!, '差额')).toBe('+5.00')
+    expect(subRows(detail)).toHaveLength(2)
     expect(detail.textContent).toContain('未匹配计价行')
-    // 未匹配执行金额不折叠; 客户行下的执行明细则默认折叠
-    expect(subRows(detail)).toHaveLength(1)
-    const unmatched = subRows(detail)[0]!
-    expect(cellByTitle(detail, unmatched, '供应商 / 申请单号')).toContain('数点科技')
-    expect(cellByTitle(detail, unmatched, '供应商金额')).toBe('13.00')
+    const unmatched = subRows(detail)[1]!
+    expect(cellByTitle(detail, unmatched, '数据类型 / 单位 · 供应商')).toContain('数点科技')
+    expect(cellByTitle(detail, unmatched, '供应商小计')).toBe('13.00')
+    expect(cellByTitle(detail, unmatched, '双侧差额 / 备注')).toContain('未匹配')
     expect(detail.textContent).toContain('供应商合计：20.00 元')
     expect(detail.textContent).toContain('差额：+5.00 元')
   })
 })
 
 describe('W5 空态 (仅草稿/无申请)', () => {
-  it('apply=null 隐藏供应商/申请单号、供应商金额、差额列与子行; 摘要条显「当月还没有结算申请」; 顶部条不显供应商合计/差额', async () => {
+  it('apply=null 仅渲染客户表并收起执行卡为单行「当月还没有结算申请」; 底栏不显供应商合计/差额', async () => {
     serve({ months: MONTHS_VIEW, customer: VIEW_NULL })
     const host = mountParent()
     await openParent(host)
     const detail = await openDetail(host)
-    expect(heads(detail)).toEqual([
-      '客户环节 / 执行环节', '数据类型', '单位', '队列', '计价备注', '数量', '单价', '客户金额',
-      '系数（%）', '奖惩金额', '小计（最终）', '备注',
+    expect(tablesOf(detail)).toHaveLength(1)
+    expect(heads(detail, 0)).toEqual([
+      '客户环节 / 队列', '数据类型 / 单位 · 计价备注', '结算数量', '客户结算单价',
+      '客户金额', '系数（%）', '奖惩金额', '客户小计', '备注', '',
     ])
-    expect(heads(detail)).not.toContain('供应商 / 申请单号')
-    expect(heads(detail)).not.toContain('供应商金额')
-    expect(heads(detail)).not.toContain('差额')
     expect(subRows(detail)).toHaveLength(0)
     expect(customerRows(detail)).toHaveLength(1)
     expect(detail.textContent).toContain('当月还没有结算申请')
@@ -623,7 +630,7 @@ describe('W6 保存与关闭', () => {
     const before = monthsCalls()
 
     let detail = await openDetail(host)
-    await clickButton(detail, '返回')
+    await clickButton(detail, '返回月份列表')
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(false)
     expect(monthsCalls()).toBe(before)
 
@@ -652,13 +659,13 @@ describe('W7 未保存保护', () => {
 
     detail = await openDetail(host)
     await setInput(inputOf(customerRows(detail)[0]!, 'AR'), '3')
-    await clickButton(detail, '返回')
+    await clickButton(detail, '返回月份列表')
     expect(host.el.textContent).toContain('放弃未保存的修改？')
     await clickButton(host.el, '继续编辑')
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(true)
     expect(inputOf(customerRows(detailRoot(host.el))[0]!, 'AR').value).toBe('3')
 
-    await clickButton(detailRoot(host.el), '返回')
+    await clickButton(detailRoot(host.el), '返回月份列表')
     expect(host.el.textContent).toContain('放弃未保存的修改？')
     await clickButton(host.el, '放弃改动')
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(false)
@@ -680,8 +687,8 @@ describe('W7 未保存保护', () => {
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(true)
     expect(inputOf(customerRows(detailRoot(host.el))[0]!, 'AR').value).toBe('3')
 
-    // 确认框已打开时再按 Esc 不重复触发、不改写确认模式 (「返回」的放弃改动不被换成放弃并关闭)
-    await clickButton(detailRoot(host.el), '返回')
+    // 确认框已打开时再按 Esc 不重复触发、不改写确认模式 (「返回月份列表」的放弃改动不被换成放弃并关闭)
+    await clickButton(detailRoot(host.el), '返回月份列表')
     expect(host.el.textContent).toContain('放弃改动')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await tick()
@@ -700,7 +707,7 @@ describe('W7 未保存保护', () => {
     expect([...detail.querySelectorAll('button')].some((b) => (b.textContent ?? '').trim() === '新增结算期')).toBe(false)
   })
 
-  it('脏改后点 Drawer × / 遮罩同款判脏; 继续编辑保留, 放弃并关闭才关明细且保留外层列表', async () => {
+  it('脏改后点 SettleWideModal × / 遮罩同款判脏; 继续编辑保留, 放弃并关闭才关明细且保留外层列表', async () => {
     serve({ months: MONTHS_VIEW, customer: VIEW_FULL })
     const host = mountParent()
     await openParent(host)
@@ -709,7 +716,7 @@ describe('W7 未保存保护', () => {
     const detail = await openDetail(host)
     await setInput(inputOf(customerRows(detail)[0]!, 'AR'), '3')
 
-    detail.querySelector<HTMLButtonElement>('button.icon-btn')!.click()
+    detail.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click()
     await tick()
     expect(host.el.textContent).toContain('放弃未保存的修改？')
     expect(host.el.textContent).toContain('继续编辑')

@@ -19,6 +19,8 @@ import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   CONTRACT_ACTIVE,
   CONTRACT_KIND_BADGE,
@@ -115,6 +117,7 @@ const {
   conflictCols: ledgerConflicts,
   facetLoader: ledgerFacetLoader,
   filterEpoch: ledgerEpoch,
+  clearColFilters: clearLedgerColFilters,
 } = useTableHeaderFilter(() => ledgerBaseRows.value, () => ledgerCols, {
   defaultCompare: (a, b) => b.c.at.localeCompare(a.c.at),
   topFilterKey: () => ledgerKw.value,
@@ -125,6 +128,17 @@ const alerts = computed(() => contractAlerts(CONTRACTS, RECEIVABLES))
 const watchBaseRows = computed(() => {
   const k = watchKw.value.trim()
   return alerts.value.filter((a) => !k || (a.c.no + a.c.name).includes(k))
+})
+const {
+  colFilters: watchColFilters,
+  sort: watchSort,
+  filteredRows: watchFiltered,
+  conflictCols: watchConflicts,
+  facetLoader: watchFacetLoader,
+  filterEpoch: watchEpoch,
+  clearColFilters: clearWatchColFilters,
+} = useTableHeaderFilter(() => watchBaseRows.value, () => watchCols, {
+  topFilterKey: () => watchKw.value,
 })
 
 const page = shallowRef(1)
@@ -209,32 +223,62 @@ function exportCsv(): void {
   downloadCsv('客户合同台账.csv', all.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\r\n'))
   toast('已导出 客户合同台账.csv')
 }
+function resetLedgerFilters(): void {
+  ledgerKw.value = ''
+  clearLedgerColFilters()
+  page.value = 1
+}
+
+function resetWatchFilters(): void {
+  watchKw.value = ''
+  clearWatchColFilters()
+  wPage.value = 1
+}
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value !== 'ledger') return []
+  const items: TopbarActionItem[] = [
+    { id: 'contract-export', label: '导出合同台账', icon: Download, onClick: exportCsv },
+  ]
+  if (auth.hasPoint(PT['contract.edit'])) {
+    items.push({ id: 'contract-new', label: '新建合同', icon: Plus, primary: true, onClick: openNew })
+  }
+  return items
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  if (tab.value === 'ledger') {
+    return {
+      searchEnabled: true,
+      search: ledgerKw.value,
+      searchPlaceholder: '搜索合同号/名称/客户',
+      onUpdateSearch: (v) => { ledgerKw.value = v; page.value = 1 },
+      cols: ledgerCols,
+      colFilters: ledgerColFilters.value,
+      conflictCols: ledgerConflicts.value,
+      facetLoader: ledgerFacetLoader,
+      onUpdateColFilters: (next) => { ledgerColFilters.value = next; page.value = 1 },
+      onClearAll: resetLedgerFilters,
+    }
+  }
+  return {
+    searchEnabled: true,
+    search: watchKw.value,
+    searchPlaceholder: '搜索合同号/名称',
+    onUpdateSearch: (v) => { watchKw.value = v; wPage.value = 1 },
+    cols: watchCols,
+    colFilters: watchColFilters.value,
+    conflictCols: watchConflicts.value,
+    facetLoader: watchFacetLoader,
+    onUpdateColFilters: (next) => { watchColFilters.value = next; wPage.value = 1 },
+    onClearAll: resetWatchFilters,
+  }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader
-      title="客户合同"
-    >
-      <!-- 签级动作 (刀6: 台账签内 ToolRow tight 退役进页头 #tab-actions; 词面/class/图标/闸原样) -->
-      <template #tab-actions>
-        <template v-if="tab === 'ledger'">
-          <button
-            class="btn"
-            @click="exportCsv"
-          >
-            <Download class="h-4 w-4" /> 导出合同台账
-          </button>
-          <button
-            v-if="auth.hasPoint(PT['contract.edit'])"
-            class="btn primary"
-            @click="openNew"
-          >
-            <Plus class="h-4 w-4" /> 新建合同
-          </button>
-        </template>
-      </template>
-    </PageHeader>
+    <PageHeader title="客户合同" />
 
     <PageTabs
       :tabs="TAB_DEFS"
@@ -254,6 +298,7 @@ function exportCsv(): void {
           v-model:page="page"
           v-model:page-size="pageSize"
           header-filter
+          hide-top-bar
           search-enabled
           search-placeholder="搜索合同号/名称/客户"
           :cols="ledgerCols"
@@ -263,6 +308,7 @@ function exportCsv(): void {
           :filter-epoch="ledgerEpoch"
           :row-key="(r: LedgerRow) => r.c.id"
           empty-text="暂无客户合同"
+          @reset="resetLedgerFilters"
           @act="onLedgerAct"
         >
           <template #cell-name="{ row }">
@@ -319,14 +365,21 @@ function exportCsv(): void {
       >
         <ListPane
           v-model:search="watchKw"
+          v-model:col-filters="watchColFilters"
+          v-model:sort="watchSort"
           v-model:page="wPage"
           v-model:page-size="wPageSize"
           header-filter
+          hide-top-bar
           search-enabled
           search-placeholder="搜索合同号/名称"
           :cols="watchCols"
-          :rows="watchBaseRows"
+          :rows="watchFiltered"
+          :facet-loader="watchFacetLoader"
+          :conflict-cols="watchConflicts"
+          :filter-epoch="watchEpoch"
           empty-text="没有要盯的合同"
+          @reset="resetWatchFilters"
           @act="onWatchAct"
         >
           <template #cell-name="{ row }">

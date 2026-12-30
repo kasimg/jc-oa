@@ -9,6 +9,8 @@ import {
   CheckCircle2, History, MessageSquareText, RefreshCw,
 } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -201,24 +203,64 @@ function closeDetail(): void {
   explainOpen.value = false
   confirmOpen.value = false
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    onClick: () => { void reloadExceptions() },
+  },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜索项目 / 单号 / 往来方 / 分类…',
+  onUpdateSearch: (v) => { kw.value = v },
+  cols: columns.value,
+  priorityCols: ['kind', 'categoryText', 'checkStatus', 'progressStatus', 'proj', 'party', 'time', 'amount'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilter,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="对账异常中心">
-      <button
-        class="btn ghost"
-        type="button"
-        @click="reloadExceptions"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />刷新
-      </button>
-    </PageHeader>
+    <PageHeader title="对账异常中心" />
 
     <DataLoadBanner
       tag="reconcileExceptions"
       :retry="() => void reloadExceptions()"
     />
+
+    <div class="mb-2 flex flex-wrap items-center gap-2">
+      <input
+        v-model="filters.month"
+        class="inp h-8 w-[140px]"
+        placeholder="查询月 YYYY-MM"
+        @keydown.enter="applyFilter"
+      >
+      <button
+        type="button"
+        class="btn h-8"
+        @click="applyFilter"
+      >
+        查询
+      </button>
+      <button
+        type="button"
+        class="tag-chip cursor-pointer font-semibold transition-colors"
+        :class="filters.onlyOpen === 'true' ? 'border-accent bg-accent-soft text-accent' : 'hover:border-line-2'"
+        @click="toggleOnlyOpen"
+      >
+        仅看未关闭
+      </button>
+      <span class="text-[11.5px] text-ink-3">查询月仅作上下文，历史未处理事项不受月份限制</span>
+    </div>
 
     <ListPane
       v-model:search="kw"
@@ -227,6 +269,7 @@ function closeDetail(): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索项目 / 单号 / 往来方 / 分类…"
       :has-extra-active="Boolean(filters.month.trim() || filters.onlyOpen === 'true')"
@@ -241,33 +284,7 @@ function closeDetail(): void {
       empty-text="暂无对账异常或待办事项"
       @reset="resetFilter"
       @act="onAct"
-    >
-      <template #top-left>
-        <div class="flex flex-wrap items-center gap-2">
-          <input
-            v-model="filters.month"
-            class="inp h-9 w-[140px]"
-            placeholder="查询月 YYYY-MM"
-            @keydown.enter="applyFilter"
-          >
-          <button
-            type="button"
-            class="btn h-9"
-            @click="applyFilter"
-          >
-            查询
-          </button>
-          <button
-            type="button"
-            class="tag-chip cursor-pointer font-semibold transition-colors"
-            :class="filters.onlyOpen === 'true' ? 'border-accent bg-accent-soft text-accent' : 'hover:border-line-2'"
-            @click="toggleOnlyOpen"
-          >
-            仅看未关闭
-          </button>
-        </div>
-      </template>
-    </ListPane>
+    />
 
     <Drawer
       v-if="detailOpen"

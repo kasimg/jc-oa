@@ -62,13 +62,13 @@ public interface SupplierDeleteRefMapper {
         """)
     List<String> settledUnbilledApplies(@Param(SupplierConstants.PARAM_SUPPLIER_ID) long supplierId);
 
-    /** 未付清在用结算单绑定的收款账户投影 (accountId=0 表示载体备用账户, 按快照账号/开户行匹配) */
-    record OpenBillAccountRef(Long accountId, String bankSnapshot, String accountSnapshot,
-            String code) {
+    /** 未付清在用结算单绑定的收款账户投影 (accountId=0 表示旧载体备用账户, 按快照账号匹配) */
+    record OpenBillAccountRef(Long supplierId, Long accountId, String bankSnapshot,
+            String accountSnapshot, String code) {
     }
 
     @Select("""
-        select b.account_id as accountId, b.bank_snapshot as bankSnapshot,
+        select b.supplier_id as supplierId, b.account_id as accountId, b.bank_snapshot as bankSnapshot,
                b.account_snapshot as accountSnapshot, b.code as code
           from settle_bill b
          where b.supplier_id = #{supplierId} and b.deleted = false
@@ -76,6 +76,17 @@ public interface SupplierDeleteRefMapper {
          order by b.id
         """)
     List<OpenBillAccountRef> openBillAccounts(@Param(SupplierConstants.PARAM_SUPPLIER_ID) long supplierId);
+
+    /** 全量未付清在用结算单绑定账户投影 (SupplierQueryService.rows 批量装载防 N+1) */
+    @Select("""
+        select b.supplier_id as supplierId, b.account_id as accountId, b.bank_snapshot as bankSnapshot,
+               b.account_snapshot as accountSnapshot, b.code as code
+          from settle_bill b
+         where b.deleted = false
+           and b.status not in (3, 7)
+         order by b.supplier_id, b.id
+        """)
+    List<OpenBillAccountRef> allOpenBillAccounts();
 
     /** 未付清结算单 (排除 3 支付成功 与 7 已退回) */
     @Select("""

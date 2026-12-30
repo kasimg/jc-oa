@@ -6,6 +6,8 @@ import { Plus, Save } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -203,6 +205,9 @@ async function reload(): Promise<void> {
 
 watch(() => [props.baseId, props.mode] as const, () => {
   selectedAttGroupId.value = ''
+  itemDrawerOpen.value = false
+  tplDrawerOpen.value = false
+  deleteTarget.value = null
   void reload()
 }, { immediate: true })
 
@@ -343,6 +348,48 @@ async function saveSettings(): Promise<void> {
   }), '基地薪资设置已保存')
   busy.value = false
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (props.mode === 'items') {
+    return {
+      searchEnabled: true,
+      search: itemKeyword.value,
+      searchPlaceholder: '搜索项目名称…',
+      onUpdateSearch: (v) => { itemKeyword.value = v },
+      cols: itemCols,
+      colFilters: itemFilter.colFilters.value,
+      conflictCols: itemFilter.conflictCols.value,
+      facetLoader: itemFilter.facetLoader,
+      onUpdateColFilters: (next) => { itemFilter.colFilters.value = next },
+      onClearAll: clearItemFilters,
+    }
+  }
+  if (props.mode === 'templates') {
+    return {
+      searchEnabled: true,
+      search: tplKeyword.value,
+      searchPlaceholder: '搜索模板名称…',
+      onUpdateSearch: (v) => { tplKeyword.value = v },
+      cols: tplFilter.visibleCols.value,
+      colFilters: tplFilter.colFilters.value,
+      conflictCols: tplFilter.conflictCols.value,
+      facetLoader: tplFilter.facetLoader,
+      onUpdateColFilters: (next) => { tplFilter.colFilters.value = next },
+      onClearAll: clearTplFilters,
+    }
+  }
+  return null
+}))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (props.mode === 'items') {
+    return [{ id: 'bo-pay-item-new', label: '新增项目', icon: Plus, primary: true, onClick: openNewItem }]
+  }
+  if (props.mode === 'templates') {
+    return [{ id: 'bo-pay-tpl-new', label: '新增模板', icon: Plus, primary: true, onClick: openNewTpl }]
+  }
+  return []
+}))
 </script>
 
 <template>
@@ -353,6 +400,7 @@ async function saveSettings(): Promise<void> {
           本基地独立维护薪资项目；「基本工资」用于个人定薪，「基地项目绩效」月度算薪只读，「个人所得税」「补贴」「扣款」支持手填与批量导入。
         </div>
         <button
+          v-if="!hasTopbarActions"
           type="button"
           class="btn primary"
           @click="openNewItem"
@@ -367,7 +415,8 @@ async function saveSettings(): Promise<void> {
         v-model:page="itemPage"
         v-model:page-size="itemPageSize"
         header-filter
-        search-enabled
+        :search-enabled="!hasFilterRail"
+        :hide-top-bar="hasFilterRail"
         search-placeholder="搜索项目名称…"
         :cols="itemCols"
         :rows="filteredItems"
@@ -396,6 +445,7 @@ async function saveSettings(): Promise<void> {
           配置本基地计薪模板，决定月度计薪单包含的工资列及顺序。
         </div>
         <button
+          v-if="!hasTopbarActions"
           type="button"
           class="btn primary"
           @click="openNewTpl"
@@ -410,7 +460,8 @@ async function saveSettings(): Promise<void> {
         v-model:page="tplFilter.page.value"
         v-model:page-size="tplFilter.pageSize.value"
         header-filter
-        search-enabled
+        :search-enabled="!hasFilterRail"
+        :hide-top-bar="hasFilterRail"
         search-placeholder="搜索模板名称…"
         :cols="tplFilter.visibleCols.value"
         :rows="BASE_PAYROLL_TEMPLATES.rows"

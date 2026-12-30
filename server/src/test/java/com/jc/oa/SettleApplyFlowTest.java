@@ -115,6 +115,19 @@ public class SettleApplyFlowTest extends SettleTestSupport {
                 .isEqualTo("STL-0005");
     }
 
+    /** 可选通过意见 note 写入本节点留痕; 空白/省略则留空串 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void passNotePersistsIntoStepTrailWhenProvided() {
+        String id = createSubmitted("月末全付");
+        assertThat(code(post("/api/settle/pass", Map.of("id", id, "note", "  核对结算额无误  ")))).isEqualTo("OK");
+        assertThat(((List<Map<String, Object>>) applyRow(id).get("steps")).getLast()).containsEntry("note", "核对结算额无误");
+        assertThat(code(post("/api/settle/pass", Map.of("id", id, "note", "供应商已核对")))).isEqualTo("OK");
+        assertThat(((List<Map<String, Object>>) applyRow(id).get("steps")).getLast()).containsEntry("note", "供应商已核对");
+        assertThat(code(post("/api/settle/pass", Map.of("id", id)))).isEqualTo("OK");
+        assertThat(((List<Map<String, Object>>) applyRow(id).get("steps")).getLast()).containsEntry("note", "");
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void rejectReturnsToInitiatorAndResubmitRestartsChain() {

@@ -140,17 +140,12 @@ function nextMonthOf(ym: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
 }
 
-async function pickSelect(scope: HTMLElement, label: string, word: string): Promise<void> {
-  const labelEl = [...scope.querySelectorAll('label')]
-    .find((l) => (l.textContent ?? '').trim().startsWith(label))
-  const box = labelEl?.querySelector<HTMLElement>('.oas')
-  if (!box) throw new Error(`找不到下拉「${label}」`)
-  box.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  await tick()
-  const opt = [...scope.querySelectorAll<HTMLElement>('.oa-opt')]
-    .find((o) => (o.textContent ?? '').trim() === word)
-  if (!opt) throw new Error(`找不到选项「${word}」`)
-  opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+async function pickMode(scope: HTMLElement, word: string): Promise<void> {
+  const group = scope.querySelector('[role="group"][aria-label="录入方式"]')
+  const btn = [...(group ?? scope).querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => (b.textContent ?? '').trim() === word)
+  if (!btn) throw new Error(`找不到录入方式按钮「${word}」`)
+  btn.click()
   await tick()
 }
 
@@ -169,7 +164,7 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
   it('空月新建含税总额: 提交 mode=gross 且不带明细与 recordId', async () => {
     serve(VIEW_EMPTY, { ...MONTHS, months: [{ month: CUR, exists: false, total: 0, updatedAt: '', applyState: null }] })
     const { detail } = await openDetail()
-    await pickSelect(detail, '录入方式', '含税总额')
+    await pickMode(detail, '含税总额')
     expect(detail.querySelector<HTMLInputElement>('input[aria-label="含税总额"]')).toBeTruthy()
     await setInput(detail, '含税总额', '400000')
     const preview = cyclePeriodOf('monthly', null, null, CUR)!
@@ -340,6 +335,7 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
     state.open = true
     await tick()
     const root = [...el.querySelectorAll<HTMLElement>('.fixed.inset-0')].find((x) => x.classList.contains('z-50'))!
+    await click(root, '修改周期')
     await pickCycle(root, '跨月')
     expect(root.querySelector<HTMLInputElement>('input[aria-label="周期起始日"]')?.value).toBe('21')
     expect(root.querySelector<HTMLInputElement>('input[aria-label="周期结束日"]')?.value).toBe('20')
@@ -354,6 +350,7 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
     expect(root.textContent).toContain('每月21日至次月20日')
     expect(toasts.some((t) => t.msg === '项目结算周期已保存')).toBe(true)
 
+    await click(root, '修改周期')
     await pickCycle(root, '手动指定')
     expect(root.textContent).toContain('手动指定（不预填日期）')
     expect(root.querySelector('input[aria-label="周期起始日"]')).toBeNull()

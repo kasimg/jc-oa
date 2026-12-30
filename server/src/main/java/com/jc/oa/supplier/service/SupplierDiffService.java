@@ -46,8 +46,6 @@ public class SupplierDiffService {
             new String[] {SupplierConstants.TAX_RATE, SupplierConstants.LABEL_TAX_RATE},
             new String[] {SupplierConstants.AGREEMENT, SupplierConstants.LABEL_AGREEMENT},
             new String[] {SupplierConstants.CREDIT, SupplierConstants.LABEL_CREDIT},
-            new String[] {SupplierConstants.AGREEMENT_NO, SupplierConstants.LABEL_AGREEMENT_NO},
-            new String[] {SupplierConstants.AGREEMENT_SIGNED_ON, SupplierConstants.LABEL_AGREEMENT_SIGNED_ON},
             new String[] {SupplierConstants.LEGAL_ID_NO, SupplierConstants.LABEL_LEGAL_ID_NO},
             new String[] {SupplierConstants.LEGAL_ID_EXP, SupplierConstants.LABEL_LEGAL_ID_EXP},
             new String[] {SupplierConstants.ID_TYPE, SupplierConstants.LABEL_ID_TYPE},
@@ -145,7 +143,6 @@ public class SupplierDiffService {
                     : SupplierMapping.dashIfBlank(OaTexts.trim(p.type()));
             case SupplierConstants.CAT, SupplierConstants.LEGAL, SupplierConstants.REG_ADDR,
                     SupplierConstants.ADDR_DETAIL, SupplierConstants.USCI, SupplierConstants.CREDIT,
-                    SupplierConstants.AGREEMENT_NO,
                  SupplierConstants.LEGAL_ID_NO, SupplierConstants.ID_TYPE, SupplierConstants.ID_NO -> pValue(p, key) == null ? from
                     : SupplierMapping.dashIfBlank(pValue(p, key));
             case SupplierConstants.OVERSEAS -> p.overseas() == null ? from : p.overseas().toString();
@@ -156,8 +153,7 @@ public class SupplierDiffService {
             case SupplierConstants.LAST_REVENUE -> p.lastRevenue() == null ? from : numText(SupplierMapping.num(p.lastRevenue()));
             case SupplierConstants.PEOPLE -> p.people() == null ? from : plain(p.people());
             case SupplierConstants.FOUNDED_AT, SupplierConstants.FIRST_COOP, SupplierConstants.LICENSE_EXP,
-                    SupplierConstants.LEGAL_ID_EXP, SupplierConstants.ID_EXP, SupplierConstants.CREDIT_EXP,
-                    SupplierConstants.AGREEMENT_SIGNED_ON ->
+                    SupplierConstants.LEGAL_ID_EXP, SupplierConstants.ID_EXP, SupplierConstants.CREDIT_EXP ->
                     dateOrSkip(pValue(p, key), from);
             case SupplierConstants.REV_SHARE -> blank(p.revShare()) ? from : pctText(p.revShare());
             case SupplierConstants.TAX_RATE -> blank(p.taxRate()) ? from : vatText(p.taxRate());
@@ -221,7 +217,6 @@ public class SupplierDiffService {
             case SupplierConstants.ADDR_DETAIL -> p.addrDetail();
             case SupplierConstants.USCI -> p.usci();
             case SupplierConstants.CREDIT -> p.credit();
-            case SupplierConstants.AGREEMENT_NO -> p.agreementNo();
             case SupplierConstants.LEGAL_ID_NO -> p.legalIdNo();
             case SupplierConstants.LEGAL_ID_EXP -> p.legalIdExp();
             case SupplierConstants.ID_TYPE -> p.idType();
@@ -231,7 +226,6 @@ public class SupplierDiffService {
             case SupplierConstants.LICENSE_EXP -> p.licenseExp();
             case SupplierConstants.ID_EXP -> p.idExp();
             case SupplierConstants.CREDIT_EXP -> p.creditExp();
-            case SupplierConstants.AGREEMENT_SIGNED_ON -> p.agreementSignedOn();
             default -> null;
         };
     }

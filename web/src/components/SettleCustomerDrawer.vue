@@ -1,17 +1,28 @@
 <script setup lang="ts">
-// 客户结算首页抽屉 (ticket 06): 展示项目累计客户结算/供应商应付/双侧结算差额 + 项目周期设置
-// (自然月/跨月/手动指定与连续月份预览, 以项目为界) + 月份列表 (归属月/期间/客户结算/供应商应付/
-// 双侧差额/供应商申请/适用操作, 空月与已录零元可区分); 点行直接进入该归属月录入或修改 (z-[60]);
-// 保存成功回本层刷新列表, 取消/关闭不刷新。
+// 客户结算月份总览宽弹窗 (工单 02): 复用 SettleWideModal 居中宽弹窗 (z-50)、SettleModalCard 与 .sd-grid;
+// 页头右侧提供「+ 录入客户结算」入口 (原地展开紧凑选月条, 默认最近未录月, 支持补录早于启动日历史月, 拦未来月);
+// 月份表 7 列仅「客户结算」淡青蓝高亮 + 表尾对齐累计行 → 下置累计对账条 → 底部默认折叠周期设置卡;
+// 点行/选月确认进入第二层单月录入 (z-[60]); 关窗连带收起子层, 保存成功回本层刷新。
 import { computed, shallowRef, watch } from 'vue'
+import { Plus } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
-import Drawer from '@/components/Drawer.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import SettleCustomerDetailDrawer from '@/components/SettleCustomerDetailDrawer.vue'
 import SettleCustomerPeriodPanel from '@/components/SettleCustomerPeriodPanel.vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
+import SettleWideModal from '@/components/SettleWideModal.vue'
 import { applyTone } from '@/biz/settle'
-import { customerDiff, monthActionLabel } from '@/biz/settleCustomer'
+import {
+  currentMonth,
+  customerDiff,
+  defaultEntryMonth,
+  diffClass,
+  entryMonthInputError,
+  monthActionLabel,
+  signedMoney,
+} from '@/biz/settleCustomer'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { bootErrorText } from '@/data/helpers'
@@ -36,7 +47,11 @@ const page = shallowRef(1)
 const pageSize = shallowRef(20)
 const detailOpen = shallowRef(false)
 const detailMonth = shallowRef('')
+const entryPickerOpen = shallowRef(false)
+const entryMonth = shallowRef('')
+const entryErr = shallowRef('')
 
+const maxMonth = computed(() => currentMonth())
 const months = computed(() => view.value?.months ?? [])
 const projectName = computed(() => view.value?.projectName || props.project?.name || '')
 const cycleType = computed(() => view.value?.customerCycle?.type ?? 'monthly')
@@ -51,6 +66,8 @@ const summary = computed(() => {
   }
 })
 const { isDirty, capture } = useFormDirty(() => months.value, open)
+/** 第二层明细叠层打开时拦截第一层壳 Esc / 遮罩关闭, 避免抢关子层 */
+const ignoreChildEsc = (): void => {}
 
 function enteredOf(r: SettleCustomerMonthRow): boolean {
   return r.entered === true || r.exists
@@ -65,9 +82,6 @@ function rowDiff(r: SettleCustomerMonthRow): number | null {
   if (r.diff !== undefined) return r.diff
   return enteredOf(r) ? customerDiff(r.total, rowSupplierPayable(r)) : null
 }
-function signed(n: number): string {
-  return `${n > 0 ? '+' : ''}${money(n)}`
-}
 function periodTextOf(r: SettleCustomerMonthRow): string {
   if (r.startOn && r.endOn) return `${r.startOn} ~ ${r.endOn}`
   if (r.exists) return '待核实'
@@ -75,34 +89,33 @@ function periodTextOf(r: SettleCustomerMonthRow): string {
 }
 
 const cols: OaCol<SettleCustomerMonthRow>[] = [
-  { key: 'month', title: '归属月', strong: true, width: 'w-[100px]', text: (r) => r.month },
-  { key: 'period', title: '期间', width: 'w-[220px]', text: periodTextOf },
+  { key: 'month', title: '归属月', strong: true, width: 'w-[110px]', text: (r) => r.month },
+  { key: 'period', title: '期间', width: 'w-[240px]', text: periodTextOf },
   {
     key: 'total',
     title: '客户结算',
     num: true,
-    width: 'w-[120px]',
+    width: 'w-[150px]',
+    thClass: 'sub-col',
+    tdClass: 'sub-cell',
     text: (r) => (enteredOf(r) ? money(r.total) : '未录'),
   },
   {
     key: 'supplierPayable',
     title: '供应商应付',
     num: true,
-    width: 'w-[120px]',
+    width: 'w-[150px]',
     text: (r) => money(rowSupplierPayable(r)),
   },
   {
     key: 'diff',
     title: '双侧差额',
     num: true,
-    width: 'w-[120px]',
-    text: (r) => {
-      const d = rowDiff(r)
-      return d === null ? '—' : signed(d)
-    },
+    width: 'w-[140px]',
+    text: (r) => signedMoney(rowDiff(r)),
   },
   { key: 'applyState', title: '供应商申请', width: 'w-[140px]' },
-  { key: 'actions', title: '操作', width: 'w-[96px]' },
+  { key: 'actions', title: '操作', width: 'w-[100px]' },
 ]
 
 async function loadMonths(): Promise<void> {
@@ -134,6 +147,9 @@ useResetOnOpen(open, () => {
   pageSize.value = 20
   detailOpen.value = false
   detailMonth.value = ''
+  entryPickerOpen.value = false
+  entryMonth.value = ''
+  entryErr.value = ''
   void loadMonths()
 })
 
@@ -146,6 +162,33 @@ function openMonth(row: SettleCustomerMonthRow): void {
   detailOpen.value = true
 }
 
+function toggleEntryPicker(): void {
+  if (entryPickerOpen.value) {
+    entryPickerOpen.value = false
+    entryErr.value = ''
+    return
+  }
+  entryMonth.value = defaultEntryMonth(months.value)
+  entryErr.value = ''
+  entryPickerOpen.value = true
+}
+
+function onEntryMonthInput(val: string): void {
+  entryErr.value = /^\d{4}-\d{2}$/.test(val.trim()) ? entryMonthInputError(val) : ''
+}
+
+function confirmEntryMonth(): void {
+  const err = entryMonthInputError(entryMonth.value)
+  if (err) {
+    entryErr.value = err
+    return
+  }
+  entryErr.value = ''
+  entryPickerOpen.value = false
+  detailMonth.value = entryMonth.value.trim()
+  detailOpen.value = true
+}
+
 function onCycleSaved(cycle: SettleCustomerCycle): void {
   if (view.value) view.value = { ...view.value, customerCycle: cycle }
   void loadMonths()
@@ -153,51 +196,109 @@ function onCycleSaved(cycle: SettleCustomerCycle): void {
 </script>
 
 <template>
-  <Drawer
-    :open="open"
-    size="md"
+  <SettleWideModal
+    v-model:open="open"
     title="客户结算"
     :dirty="isDirty"
+    :before-close="detailOpen ? ignoreChildEsc : null"
     @close="open = false"
   >
-    <template #subtitle>
-      {{ projectName }} · 选择归属月录入或修改
+    <template #crumb>
+      <span>客户结算</span>
+      <span>/</span>
+      <b class="text-[12.5px] text-ink">{{ projectName || '项目' }}</b>
     </template>
 
-    <div class="mt-4 space-y-4">
-      <div
-        class="flex flex-wrap items-center gap-x-5 gap-y-1 rounded border border-line bg-panel-2 px-3 py-2 text-[13px] text-ink-2"
-        aria-label="项目累计结算"
-      >
-        <span>累计客户结算：<b class="text-ink">{{ money(summary.customerTotal) }}</b> 元</span>
-        <span>供应商应付：<b class="text-ink">{{ money(summary.supplierPayable) }}</b> 元</span>
-        <span v-if="summary.pending > 0">待结算（审批中）：<b class="text-ink">{{ money(summary.pending) }}</b> 元</span>
-        <span class="font-semibold text-ink">双侧结算差额：<b>{{ signed(summary.diff) }}</b> 元</span>
+    <!-- 页头 + 顶部录入入口 -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-accent-soft text-[12px] font-extrabold text-accent">客</span>
+          <h2 class="text-[17px] font-bold tracking-[-0.01em] text-ink">
+            客户结算
+          </h2>
+          <span
+            v-if="months.length"
+            class="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-accent"
+          >{{ months.length }} 个月</span>
+        </div>
+        <div class="text-[12px] text-ink-3">
+          {{ projectName }} · 选择归属月录入或修改
+        </div>
       </div>
 
-      <SettleCustomerPeriodPanel
-        v-if="view && props.project"
-        :project="props.project.id"
-        :cycle="view.customerCycle ?? null"
-        @cycle-saved="onCycleSaved"
-      />
-
-      <Banner
-        v-if="loadErr"
-        tone="down"
+      <button
+        type="button"
+        class="btn primary"
+        :disabled="loading"
+        @click="toggleEntryPicker"
       >
-        客户结算加载失败：{{ loadErr }}
-        <template #actions>
-          <button
-            type="button"
-            class="btn xs"
-            @click="loadMonths"
-          >
-            重试
-          </button>
-        </template>
-      </Banner>
+        <Plus
+          class="h-3.5 w-3.5"
+          aria-hidden="true"
+        /> 录入客户结算
+      </button>
+    </div>
 
+    <!-- 紧凑选月条（原地展开，支持补录早于项目启动月的历史月，拦截晚于当月） -->
+    <SettleModalCard
+      v-if="entryPickerOpen"
+      tone="accent"
+      body-class="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5 text-[12.5px]"
+    >
+      <span class="font-semibold text-accent">选择归属月</span>
+      <OaDateField
+        v-model="entryMonth"
+        kind="month"
+        class="h-8 w-[156px] text-[12.5px]"
+        aria-label="录入归属月"
+        :max="maxMonth"
+        @update:model-value="onEntryMonthInput"
+      />
+      <span class="text-[11.5px] text-ink-3">支持补录项目启动前历史月（不晚于当月）</span>
+      <div class="ml-auto flex items-center gap-2">
+        <span
+          v-if="entryErr"
+          class="text-[12px] font-semibold text-down"
+        >{{ entryErr }}</span>
+        <button
+          type="button"
+          class="btn sm"
+          @click="entryPickerOpen = false; entryErr = ''"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          class="btn primary sm"
+          @click="confirmEntryMonth"
+        >
+          进入录入
+        </button>
+      </div>
+    </SettleModalCard>
+
+    <Banner
+      v-if="loadErr"
+      tone="down"
+    >
+      客户结算加载失败：{{ loadErr }}
+      <template #actions>
+        <button
+          type="button"
+          class="btn xs"
+          @click="loadMonths"
+        >
+          重试
+        </button>
+      </template>
+    </Banner>
+
+    <!-- 1. 月份总览主表卡 -->
+    <SettleModalCard
+      tone="table"
+      body-class="sd-grid"
+    >
       <OaTable
         v-model:page="page"
         v-model:page-size="pageSize"
@@ -234,15 +335,21 @@ function onCycleSaved(cycle: SettleCustomerCycle): void {
           >未录</span>
           <span
             v-else
-            class="font-semibold text-ink"
+            class="font-mono font-semibold tabular-nums text-ink"
           >{{ money(row.total) }}</span>
         </template>
         <template #cell-supplierPayable="{ row }">
-          <span>{{ money(rowSupplierPayable(row)) }}</span>
+          <span class="font-mono tabular-nums">{{ money(rowSupplierPayable(row)) }}</span>
           <span
             v-if="rowPending(row) > 0"
             class="block text-[11.5px] text-ink-3"
           >待结算 {{ money(rowPending(row)) }}</span>
+        </template>
+        <template #cell-diff="{ row }">
+          <span
+            class="font-mono font-semibold tabular-nums"
+            :class="diffClass(rowDiff(row))"
+          >{{ signedMoney(rowDiff(row)) }}</span>
         </template>
         <template #cell-applyState="{ row }">
           <span
@@ -268,9 +375,70 @@ function onCycleSaved(cycle: SettleCustomerCycle): void {
             {{ monthActionLabel(row) }}
           </button>
         </template>
+
+        <template
+          v-if="months.length"
+          #foot
+        >
+          <tr class="text-[12.5px]">
+            <td
+              colspan="2"
+              class="font-bold text-ink"
+            >
+              项目累计
+              <span class="ml-2 text-[11.5px] font-normal text-ink-3">共 {{ months.length }} 个月</span>
+            </td>
+            <td class="sub-foot num">
+              {{ money(summary.customerTotal) }}
+            </td>
+            <td class="num font-mono font-bold tabular-nums text-ink">
+              <div>{{ money(summary.supplierPayable) }}</div>
+              <div
+                class="text-[11px] font-semibold"
+                :class="summary.pending > 0 ? 'text-warn' : 'font-normal text-ink-3'"
+              >
+                待结算 {{ money(summary.pending) }}
+              </div>
+            </td>
+            <td
+              class="num font-mono font-bold tabular-nums"
+              :class="diffClass(summary.diff)"
+            >
+              {{ signedMoney(summary.diff) }}
+            </td>
+            <td />
+            <td />
+          </tr>
+        </template>
       </OaTable>
-    </div>
-  </Drawer>
+    </SettleModalCard>
+
+    <!-- 2. 表下项目累计对账条 -->
+    <SettleModalCard
+      tone="accent"
+      aria-label="项目累计结算"
+      body-class="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3.5 py-2.5 text-[12.5px] text-ink-2"
+    >
+      <span class="font-bold text-accent">项目累计对账</span>
+      <span>累计客户结算：<b class="font-mono font-bold tabular-nums text-ink">{{ money(summary.customerTotal) }}</b> 元</span>
+      <span>供应商应付：<b class="font-mono font-bold tabular-nums text-ink">{{ money(summary.supplierPayable) }}</b> 元</span>
+      <span v-if="summary.pending > 0">待结算（审批中）：<b class="font-mono font-bold tabular-nums text-warn">{{ money(summary.pending) }}</b> 元</span>
+      <span class="font-semibold text-ink">
+        双侧结算差额：<b
+          class="font-mono font-bold tabular-nums"
+          :class="diffClass(summary.diff)"
+        >{{ signedMoney(summary.diff) }}</b> 元
+      </span>
+    </SettleModalCard>
+
+    <!-- 3. 底部客户结算周期设置卡（默认折叠为单行摘要条） -->
+    <SettleCustomerPeriodPanel
+      v-if="view && props.project"
+      :project="props.project.id"
+      :cycle="view.customerCycle ?? null"
+      @cycle-saved="onCycleSaved"
+    />
+  </SettleWideModal>
 
   <SettleCustomerDetailDrawer
     v-model:open="detailOpen"

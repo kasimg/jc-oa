@@ -14,6 +14,8 @@ import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import Drawer from '@/components/Drawer.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { tableFilterPayload } from '@/biz/tableFilter'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/stores/toast'
@@ -107,6 +109,33 @@ watch(hidden, (hid) => {
   if (changed) colFilters.value = next
 })
 
+const hasFilterRail = useFilterRail(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜项目 / 客户 / 供应商 / 基地 / 类型 / 备注…',
+  onUpdateSearch: (val: string) => { keyword.value = val; page.value = 1 },
+  cols: columns.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['sideText', 'entryKindText', 'projectCode', 'customerName', 'supplierName'],
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: () => {
+    resetAllFilters()
+    page.value = 1
+  },
+}))
+
+useTopbarActions(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'pricing-history-refresh', label: '刷新', icon: RefreshCw, onClick: () => void reload() },
+  ]
+  if (canExport.value) {
+    items.push({ id: 'pricing-history-export', label: '导出', icon: Download, primary: true, onClick: () => void exportFiltered() })
+  }
+  return items
+})
+
 async function reload(): Promise<void> {
   await loadPricingHistory({ from: range.from, to: range.to })
 }
@@ -180,7 +209,10 @@ useKeepAliveRefresh(() => void reload())
 <template>
   <div class="page-bounded">
     <div>
-      <PageHeader title="历史计价台账">
+      <PageHeader
+        v-if="!hasFilterRail"
+        title="历史计价台账"
+      >
         <button
           class="btn ghost"
           type="button"
@@ -201,6 +233,23 @@ useKeepAliveRefresh(() => void reload())
         tag="pricingHistory"
         :retry="() => void reload()"
       />
+      <div
+        v-if="hasFilterRail"
+        class="mb-2 flex items-center gap-1.5"
+      >
+        <span class="text-[12px] text-ink-3">业务时间</span>
+        <OaDateField
+          v-model="range.from"
+          class="inp h-8 iw-m"
+          placeholder="开始日期"
+        />
+        <span class="text-ink-3">~</span>
+        <OaDateField
+          v-model="range.to"
+          class="inp h-8 iw-m"
+          placeholder="结束日期"
+        />
+      </div>
     </div>
 
     <ListPane
@@ -210,6 +259,7 @@ useKeepAliveRefresh(() => void reload())
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      :hide-top-bar="hasFilterRail"
       search-enabled
       search-placeholder="搜项目 / 客户 / 供应商 / 基地 / 类型 / 备注…"
       :cols="columns"
@@ -225,7 +275,10 @@ useKeepAliveRefresh(() => void reload())
       @reset="resetAllFilters"
       @act="onAct"
     >
-      <template #top-left>
+      <template
+        v-if="!hasFilterRail"
+        #top-left
+      >
         <div class="flex items-center gap-1.5">
           <OaDateField
             v-model="range.from"

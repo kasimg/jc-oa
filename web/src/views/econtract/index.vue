@@ -4,11 +4,13 @@
 // 展示态四档里「即将到期/已到期」是后端读时按到期日现算的标注 (DB 只存 履行中/已解除), 前端只回显;
 // 解除走 ConfirmBox 二次确认, 终态再操作 (重复解除/已解除改值 CON-1011) 一律服务端拒因原句上屏。
 // 写反馈全走 submitWithToast 钦定收口; 读面失败行内 toast 服务端原句 (照 payroll 面板口径)。
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { FilePlus2, RefreshCw } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import EcontractFormModal from '@/components/EcontractFormModal.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -132,28 +134,30 @@ function onEconAct(row: EconRow, key: string): void {
   if (key === 'edit') openEdit(row.id)
   else if (key === 'terminate') terminateTarget.value = row.id
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'reload', label: '重新拉取', icon: RefreshCw, disabled: loading.value, onClick: () => { void reload() } },
+  { id: 'create', label: '登记合同', icon: FilePlus2, primary: true, onClick: openCreate },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索员工 / 合同编号',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  priorityCols: ['status', 'contractTypeText', 'termTypeText', 'endDate', 'employeeName'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: onReset,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader
-      title="电子合同台账"
-    >
-      <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀6: ToolRow 退役, 词面/class/图标/disabled 原样) -->
-      <button
-        class="btn sm"
-        :disabled="loading"
-        @click="reload"
-      >
-        <RefreshCw class="mr-1 h-3.5 w-3.5" />重新拉取
-      </button>
-      <button
-        class="btn primary sm"
-        @click="openCreate"
-      >
-        <FilePlus2 class="mr-1 h-3.5 w-3.5" />登记合同
-      </button>
-    </PageHeader>
+    <PageHeader title="电子合同台账" />
 
     <ListPane
       v-model:search="keyword"
@@ -162,6 +166,7 @@ function onEconAct(row: EconRow, key: string): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索员工 / 合同编号"
       :cols="visibleCols"

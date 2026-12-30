@@ -2,6 +2,7 @@
 // 存量同月多笔记录选择器 (ticket 06): 不默认选中任何一笔, 经办人主动选择原记录逐笔更正;
 // 已选后提供「切换记录」(是否放弃未保存内容由父层判脏确认).
 import { computed } from 'vue'
+import SettleModalCard from '@/components/SettleModalCard.vue'
 import { entryModeLabel } from '@/biz/settleCustomer'
 import type { SettleCustomerPeriod } from '@/data/settleCustomer'
 import { money } from '@/utils/format'
@@ -12,7 +13,10 @@ const selected = computed(() => props.periods.find((p) => p.id === props.editing
 </script>
 
 <template>
-  <div class="space-y-2 rounded border border-line px-3 py-2.5 text-[12.5px]">
+  <SettleModalCard
+    tone="plain"
+    body-class="space-y-2 px-3.5 py-2.5 text-[12.5px]"
+  >
     <div class="flex flex-wrap items-center gap-2 text-ink-2">
       <span class="font-semibold text-ink">存量同月多笔</span>
       <span class="text-warn">存量同月多笔仅支持逐笔更正，不能再新增</span>
@@ -62,5 +66,5 @@ const selected = computed(() => props.periods.find((p) => p.id === props.editing
     >
       正在更正记录 #{{ editingId }} · 创建 {{ selected?.createdAt || '—' }}
     </div>
-  </div>
+  </SettleModalCard>
 </template>

@@ -6,11 +6,12 @@
 // 行内动作复用 data/personnel 状态机函数，编辑前回拉完整主档，失败经 submitWithToast 上屏。
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Download, Plus, Upload } from 'lucide-vue-next'
-import CenterTabs from '@/components/CenterTabs.vue'
+import { Download, Plus, RefreshCw, Upload } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
@@ -311,33 +312,60 @@ async function exportRoster(): Promise<void> {
   }), '花名册已导出')
   exportBusy.value = false
 }
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    onClick: () => { void reload() },
+  },
+  {
+    id: 'export',
+    label: exportBusy.value ? '导出中…' : '导出花名册',
+    icon: Download,
+    disabled: exportBusy.value,
+    loading: exportBusy.value,
+    onClick: () => { void exportRoster() },
+  },
+  {
+    id: 'import',
+    label: '导入花名册',
+    icon: Upload,
+    secondary: true,
+    onClick: () => { importOpen.value = true },
+  },
+  {
+    id: 'create',
+    label: '新增员工',
+    icon: Plus,
+    primary: true,
+    onClick: openCreate,
+  },
+]))
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: ROSTER_SCOPE_OPTIONS.map((opt) => ({ key: opt.value, label: opt.label })),
+  activeScope: scopeType.value,
+  scopeLabel: ROSTER_SCOPE_OPTIONS.find((opt) => opt.value === scopeType.value)?.label ?? '',
+  onSelectScope: (key) => { scopeType.value = key },
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索姓名 / 工号 / 手机号…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  priorityCols: ['department', 'positionName', 'workTypeText', 'status', 'hireDate', 'empName', 'empNo', 'mobile', 'credentials'],
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetAllFilters,
+})))
 </script>
 
 <template>
   <div class="page-bounded">
-    <PageHeader title="员工管理">
-      <button
-        class="btn"
-        :disabled="exportBusy"
-        @click="exportRoster"
-      >
-        <Download class="h-4 w-4" />{{ exportBusy ? '导出中…' : '导出花名册' }}
-      </button>
-      <button
-        class="btn"
-        @click="importOpen = true"
-      >
-        <Upload class="h-4 w-4" />导入花名册
-      </button>
-      <button
-        class="btn primary"
-        @click="openCreate"
-      >
-        <Plus class="h-4 w-4" />新增员工
-      </button>
-    </PageHeader>
-
-    <CenterTabs center="personnel" />
+    <PageHeader title="员工管理" />
 
     <ListPane
       v-model:search="keyword"
@@ -346,6 +374,7 @@ async function exportRoster(): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
+      hide-top-bar
       search-enabled
       search-placeholder="搜索姓名 / 工号 / 手机号…"
       :cols="visibleCols"
@@ -359,27 +388,6 @@ async function exportRoster(): Promise<void> {
       @reset="resetAllFilters"
       @act="onRosterAct"
     >
-      <template #top-left>
-        <div
-          class="inline-flex h-9 items-center rounded-[9px] bg-panel-2 p-[3px]"
-          role="tablist"
-          aria-label="员工范围"
-        >
-          <button
-            v-for="opt in ROSTER_SCOPE_OPTIONS"
-            :key="opt.value"
-            type="button"
-            role="tab"
-            :aria-selected="scopeType === opt.value"
-            class="cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] transition-colors"
-            :class="scopeType === opt.value ? 'bg-bg font-semibold text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
-            @click="scopeType = opt.value"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-      </template>
-
       <template #cell-empName="{ row }">
         {{ row.row.empName }}
         <span

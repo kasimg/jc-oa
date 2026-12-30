@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // 基地薪酬·个人定薪面板 (V463 ticket 07):
 // 按本基地在职花名册维护与 Excel 批量导入个人定薪（绝不复制或引用总部定薪）。
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { Download, Trash2, Upload } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaDateField from '@/components/OaDateField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -200,6 +202,43 @@ async function onFileSelected(ev: Event): Promise<void> {
   }, '个人定薪已导入')
   busy.value = false
 }
+
+watch(() => props.baseId, () => {
+  editOpen.value = false
+  historyOpen.value = false
+  detail.value = null
+})
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜工号 / 姓名 / 部门…',
+  onUpdateSearch: (v) => { keyword.value = v },
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetSearch,
+})))
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'bo-pay-archive-tpl',
+    label: '下载定薪模板',
+    icon: Download,
+    disabled: busy.value,
+    onClick: () => { void downloadTemplate() },
+  },
+  {
+    id: 'bo-pay-archive-import',
+    label: 'Excel 导入定薪',
+    icon: Upload,
+    primary: true,
+    disabled: busy.value,
+    onClick: triggerImport,
+  },
+]))
 </script>
 
 <template>
@@ -214,22 +253,24 @@ async function onFileSelected(ev: Event): Promise<void> {
           class="w-[150px]"
           placeholder="默认生效日"
         />
-        <button
-          type="button"
-          class="btn"
-          :disabled="busy"
-          @click="downloadTemplate"
-        >
-          <Download class="h-4 w-4" />下载定薪模板
-        </button>
-        <button
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="triggerImport"
-        >
-          <Upload class="h-4 w-4" />Excel 导入定薪
-        </button>
+        <template v-if="!hasTopbarActions">
+          <button
+            type="button"
+            class="btn"
+            :disabled="busy"
+            @click="downloadTemplate"
+          >
+            <Download class="h-4 w-4" />下载定薪模板
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="busy"
+            @click="triggerImport"
+          >
+            <Upload class="h-4 w-4" />Excel 导入定薪
+          </button>
+        </template>
         <input
           ref="fileInput"
           type="file"
@@ -247,7 +288,8 @@ async function onFileSelected(ev: Event): Promise<void> {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
       search-placeholder="搜工号 / 姓名 / 部门…"
       :cols="visibleCols"
       :rows="BASE_PAYROLL_ARCHIVES.rows"

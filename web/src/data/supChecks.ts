@@ -4,8 +4,8 @@
 // 台账住 supStore (draftErrs 现档比对单向消费), 字段词表住 supFields; 判据单源 @/biz/validators。
 import { SUPPLIER_STATES } from '@/biz/state-texts.gen';
 import { isAcctNo, isBankNo, isEmail, isIdCard18, isNonNegInt, isPhone, isUscc, isVatRate } from '@/biz/validators'
-import { SUPPLIERS } from './supStore'
-import { BOOL_KEYS, FIELD_LABELS, FORM_ROWS, fieldShown } from './supFields'
+import { SUPPLIERS, isSupplierFieldHidden } from './supStore'
+import { BOOL_KEYS, FIELD_LABELS, FORM_ROWS, fieldShown, isAgreementComplete } from './supFields'
 import type { SupEditDraft, Supplier, SupplierAccount, SupplierContact } from './suppliers'
 
 /**
@@ -39,16 +39,18 @@ function checkScalars(scalars: Record<string, string>, exist: Supplier | undefin
   else if (others.some((x) => sval(x.name) === sval(scalars.name))) errs.push({ msg: '这家供应商已经在系统里了', k: 'name' })
   const firstFill = !!exist && exist.status === SUPPLIER_STATES.pending
   for (const f of FORM_ROWS) {
-    if (!f.req || f.k === 'name' || !fieldShown(f, scalars.type ?? '') || BOOL_KEYS.has(f.k as string)) continue
+    if (!f.req || f.k === 'name' || !fieldShown(f, scalars.type ?? '') || BOOL_KEYS.has(f.k as string) || isSupplierFieldHidden(String(f.k))) continue
     if (sval(scalars[f.k as string])) continue
     const had = !!exist && sval(exist[f.k] as string) !== ''
     if (!exist || firstFill) errs.push({ msg: `${f.label}必填`, k: f.k })
     else if (had) errs.push({ msg: `${f.label}原来有值，不能清空`, k: f.k })
   }
   if (scalars.type === '企业') {
-    const hit = others.find((x) => sval(x.usci) && sval(x.usci) === sval(scalars.usci))
-    if (hit) errs.push({ msg: `统一社会信用代码「${sval(scalars.usci)}」已被「${hit.name}」占用`, k: 'usci' })
-  } else {
+    if (!isSupplierFieldHidden('usci')) {
+      const hit = others.find((x) => sval(x.usci) && sval(x.usci) === sval(scalars.usci))
+      if (hit) errs.push({ msg: `统一社会信用代码「${sval(scalars.usci)}」已被「${hit.name}」占用`, k: 'usci' })
+    }
+  } else if (!isSupplierFieldHidden('idNo')) {
     const hit = others.find((x) => sval(x.idNo) && sval(x.idNo) === sval(scalars.idNo))
     if (hit) errs.push({ msg: `法人证件号码已被「${hit.name}」占用`, k: 'idNo' })
   }
@@ -75,15 +77,41 @@ function checkContactRows(list: SupplierContact[] | undefined): DraftErr[] {
   return []
 }
 
-/** 收款账户四项 (SRC checkAccount)：全局只有一条，缺一项下游就生成不出付款批次;
- *  四项齐了再卡行号/账号格式（乙3 同款空值放行，行级键点名单格）。 */
-function checkAccountRow(a: SupplierAccount | undefined): DraftErr[] {
-  if (!a || !sval(a.bank) || !sval(a.bankNo) || !sval(a.acct) || !sval(a.holder)) {
-    return [{ msg: '收款账户的银行、行号、账号、开户名都要填', k: 'accounts' }]
-  }
+/** 多收款账户数量与提示单源（SupplierAccountFields 与校验共享） */
+export const SUP_ACCOUNT_MAX = 20
+export const SUP_ACCOUNT_MIN_MSG = '至少需要保留 1 个收款账户'
+export const SUP_ACCOUNT_MAX_MSG = `每家供应商最多维护 ${SUP_ACCOUNT_MAX} 个收款账户`
+
+/** 多收款账户校验 (一对多): 1~20 个、四项必填、行号 12 位、账号 9~25 位、备注 ≤200 字、
+ *  列表内账号不可重复、有且仅 1 个默认账户。 */
+function checkAccountRows(list: SupplierAccount[] | undefined): DraftErr[] {
+  const rows = list ?? []
+  if (!rows.length) return [{ msg: SUP_ACCOUNT_MIN_MSG, k: 'accounts' }]
+  if (rows.length > SUP_ACCOUNT_MAX) return [{ msg: SUP_ACCOUNT_MAX_MSG, k: 'accounts' }]
   const errs: DraftErr[] = []
-  if (!isAcctNo(a.acct)) errs.push({ msg: '收款人账号要填 9~25 位数字（照开户行账号逐位抄）', k: 'accounts.0.acct' })
-  if (!isBankNo(a.bankNo)) errs.push({ msg: '银行行号要填 12 位数字（开户行回单上那串）', k: 'accounts.0.bankNo' })
+  const seen = new Set<string>()
+  let defaults = 0
+  for (const [i, a] of rows.entries()) {
+    const bank = sval(a.bank)
+    const bankNo = sval(a.bankNo)
+    const acct = sval(a.acct)
+    const holder = sval(a.holder)
+    const remark = sval(a.remark)
+    if (!bank) errs.push({ msg: `账户 ${i + 1} 的收款银行必填`, k: `accounts.${i}.bank` })
+    if (!bankNo) errs.push({ msg: `账户 ${i + 1} 的银行行号必填`, k: `accounts.${i}.bankNo` })
+    else if (!isBankNo(bankNo)) errs.push({ msg: '银行行号要填 12 位数字（开户行回单上那串）', k: `accounts.${i}.bankNo` })
+    if (!acct) errs.push({ msg: `账户 ${i + 1} 的收款人账号必填`, k: `accounts.${i}.acct` })
+    else if (!isAcctNo(acct)) errs.push({ msg: '收款人账号要填 9~25 位数字（照开户行账号逐位抄）', k: `accounts.${i}.acct` })
+    else {
+      const norm = acct.replace(/\s+/g, '')
+      if (seen.has(norm)) errs.push({ msg: `收款人账号 ${acct} 在列表中重复`, k: `accounts.${i}.acct` })
+      seen.add(norm)
+    }
+    if (!holder) errs.push({ msg: `账户 ${i + 1} 的开户名必填`, k: `accounts.${i}.holder` })
+    if (remark.length > 200) errs.push({ msg: '备注最多 200 字', k: `accounts.${i}.remark` })
+    if (a.def) defaults++
+  }
+  if (defaults !== 1) errs.push({ msg: '请有且仅指定 1 个默认收款账户', k: 'accounts' })
   return errs
 }
 
@@ -99,24 +127,24 @@ function checkScalarFormats(scalars: Record<string, string>): DraftErr[] {
   const val = (k: string): string => sval(scalars[k])
   const filled = (k: string): boolean => !!val(k) && val(k) !== '—'
   for (const k of ['capital', 'lastRevenue', 'people']) {
-    if (filled(k) && !isNonNegInt(val(k))) errs.push({ msg: `${FIELD_LABELS[k]}要填不小于 0 的整数`, k })
+    if (!isSupplierFieldHidden(k) && filled(k) && !isNonNegInt(val(k))) errs.push({ msg: `${FIELD_LABELS[k]}要填不小于 0 的整数`, k })
   }
-  const rev = val('revShare').replace(/%$/, '')
+  const rev = isSupplierFieldHidden('revShare') ? '' : val('revShare').replace(/%$/, '')
   if (rev && rev !== '—' && (!isNonNegInt(rev) || Number(rev) > 100)) {
     errs.push({ msg: `${FIELD_LABELS.revShare}要填 0~100 的整数，留空按 0 计`, k: 'revShare' })
   }
-  if (filled('taxRate') && !isVatRate(val('taxRate'))) {
+  if (!isSupplierFieldHidden('taxRate') && filled('taxRate') && !isVatRate(val('taxRate'))) {
     errs.push({ msg: `${FIELD_LABELS.taxRate}只能选 13% / 9% / 6% / 3% / 1%`, k: 'taxRate' })
   }
   // 乙3 扩段 (与后端 guard 逐条同判): usci 仅企业、证件号码按类型 —— 类型=身份证(企业档缺省同)
   // 走 18 位校验位, 护照/港澳通/台湾通/其他只按非空放行 (企业 legalIdNo 与个人 idNo 同规)
-  if (scalars.type === '企业' && filled('usci') && !isUscc(val('usci'))) {
+  if (!isSupplierFieldHidden('usci') && scalars.type === '企业' && filled('usci') && !isUscc(val('usci'))) {
     errs.push({ msg: '统一社会信用代码要填 18 位（照营业执照抄，数字和大写字母）', k: 'usci' })
   }
-  if (filled('legalIdNo') && (!scalars.idType || scalars.idType === '身份证') && !isIdCard18(val('legalIdNo'))) {
+  if (!isSupplierFieldHidden('legalIdNo') && filled('legalIdNo') && (!scalars.idType || scalars.idType === '身份证') && !isIdCard18(val('legalIdNo'))) {
     errs.push({ msg: '法人证件号码要填 18 位身份证号（证件类型选了「身份证」就按身份证校验）', k: 'legalIdNo' })
   }
-  if (scalars.idType === '身份证' && filled('idNo') && !isIdCard18(val('idNo'))) {
+  if (!isSupplierFieldHidden('idNo') && scalars.idType === '身份证' && filled('idNo') && !isIdCard18(val('idNo'))) {
     errs.push({ msg: '法人证件号码要填 18 位身份证号（证件类型选了「身份证」就按身份证校验）', k: 'idNo' })
   }
   return errs
@@ -138,7 +166,19 @@ export interface DraftErr {
 export function draftErrs(id: string, d: SupEditDraft, forSupplier: boolean): DraftErr[] {
   const exist = SUPPLIERS.find((s) => s.id === id)
   const errs = [...checkScalars(d.scalars, exist, SUPPLIERS), ...checkScalarFormats(d.scalars)]
-  if (forSupplier) errs.push(...checkContactRows(d.contacts), ...checkAccountRow(d.accounts[0]))
+  if (forSupplier) {
+    errs.push(...checkContactRows(d.contacts))
+    for (const a of d.agreements ?? []) {
+      const original = a.id && exist?.agreements?.find((row) => row.id === a.id)
+      if (original && original.agreementNo === a.agreementNo && original.signedOn === a.signedOn
+        && (original.remark ?? '') === a.remark && original.def === a.def) continue
+      if (!isAgreementComplete(a)) {
+        errs.push({ k: 'agreements', msg: '请填齐框架协议号和签署日期' })
+        break
+      }
+    }
+    errs.push(...checkAccountRows(d.accounts))
+  }
   return errs
 }
 

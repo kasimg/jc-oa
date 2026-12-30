@@ -130,7 +130,6 @@ public class SettleQueryService {
             return new ArrayList<>();
         }
         Map<Long, String> sups = lookup.supplierNames();
-        Map<Long, String> agrees = lookup.agreementNos();
         Map<Long, List<SettleBillLogView>> logs =
                 assembler.loadBillLogs(billLogRows(rows.stream().map(SettleBillEntity::getId).toList()),
                         lookup.accounts());
@@ -140,8 +139,9 @@ public class SettleQueryService {
 Map<Long, List<SettleBillPaymentView>> payments =
                 assembler.loadBillPayments(billPaymentRows(rows.stream().map(SettleBillEntity::getId).toList()));
         Map<Long, List<String>> projectIds = lookup.billProjectCodes();
-        return rows.stream().map(r -> assembler.billView(r, sups, agrees, logs, flowMatched, payments,
-                projectIds.getOrDefault(r.getId(), List.of()))).collect(Collectors.toList());
+        List<com.jc.oa.settle.mapper.SettleRefMapper.DefAcct> supAccounts = lookup.supplierAccounts();
+        return rows.stream().map(r -> assembler.billView(r, sups, logs, flowMatched, payments,
+                projectIds.getOrDefault(r.getId(), List.of()), supAccounts)).collect(Collectors.toList());
     }
 
     /** 在册账号 id 集 (mySettleApplies mine 签兜底判据: created_by 查不到账号时回落姓名) */
@@ -153,11 +153,11 @@ Map<Long, List<SettleBillPaymentView>> payments =
     public SettleBillView billRowOf(long id) {
         SettleBillEntity row = requireRow(billMapper.selectById(id));
         Map<Long, List<String>> projectIds = lookup.billProjectCodes();
-        return assembler.billView(row, lookup.supplierNames(), lookup.agreementNos(),
+        return assembler.billView(row, lookup.supplierNames(),
                 assembler.loadBillLogs(billLogRows(List.of(id)), lookup.accounts()),
                 flowMatchQuery.matchedTotalsByDoc(List.of(row.getCode())),
-assembler.loadBillPayments(billPaymentRows(List.of(id))),
-                projectIds.getOrDefault(row.getId(), List.of()));
+                assembler.loadBillPayments(billPaymentRows(List.of(id))),
+                projectIds.getOrDefault(row.getId(), List.of()), lookup.supplierAccounts());
     }
 
     // ---------- 键 4: urgeLogs ----------

@@ -339,14 +339,16 @@ describe('10 客户结算调价提示', () => {
     expect(postMock).not.toHaveBeenCalled()
   })
 
-  it('单价列与输入框为「曾调价」徽标预留宽度, 防止输入框被挤到无法显示数字', async () => {
+  it('单价列纵向布局: 输入框占满整列宽度, 「曾调价」下置右对齐且横向不换行', async () => {
     const view = baseView([lineA({ ar: 15 })])
     const el = await mountDrawer(view, HISTORY_101)
     const priceHeader = [...el.querySelectorAll('thead th')]
-      .find((th) => (th.textContent ?? '').trim() === '单价')
-    expect(priceHeader?.className).toContain('w-[190px]')
+      .find((th) => (th.textContent ?? '').trim() === '客户结算单价')
+    expect(priceHeader?.className).toContain('w-[118px]')
     const input = arInputs(el)[0]
-    expect(input?.className).toContain('min-w-[88px]')
-    expect(input?.className).toContain('flex-1')
+    expect(input?.className).toContain('w-full')
+    expect(input?.parentElement?.className).toContain('flex-col')
+    expect(input?.parentElement?.className).toContain('items-end')
+    expect(hintButtons(el)[0]?.className).toContain('whitespace-nowrap')
   })
 })

@@ -65,18 +65,21 @@ describe('弹层关闭契约 (2026-11-12 PayrollSiPanel 死钮教训)', () => {
     expect(hits.filter((p) => !ALLOWED.has(p))).toEqual([])
   })
 
-  it('② 弹层组件必过共享壳: *Modal/*Drawer/*ConfirmBox 内部要有 <Drawer 或 <ConfirmBox', () => {
+  it('② 弹层组件必过共享壳: *Modal/*Drawer/*ConfirmBox 内部要有 <Drawer、<SettleWideModal 或 <ConfirmBox', () => {
     const SHELLS = new Set(['src/components/Drawer.vue', 'src/components/ConfirmBox.vue'])
     const popups = FILES.filter((f) => /(Modal|Drawer|ConfirmBox)\.vue$/.test(f.path) && !SHELLS.has(f.path))
     expect(popups.length, '弹层组件枚举为空 = 解析器坏了, 不是全绿').toBeGreaterThan(100)
     const bare = popups
-      .filter((f) => openTags(f.src, 'Drawer').length === 0 && openTags(f.src, 'ConfirmBox').length === 0)
+      .filter((f) => openTags(f.src, 'Drawer').length === 0 && openTags(f.src, 'SettleWideModal').length === 0 && openTags(f.src, 'ConfirmBox').length === 0)
       .map((f) => f.path)
     expect(bare).toEqual([])
   })
 
-  it('③ Drawer 用点必有关闭接线 (@close 或 v-model:open)', () => {
-    const sites = FILES.flatMap((f) => openTags(f.src, 'Drawer').map((t) => ({ ...t, path: f.path })))
+  it('③ Drawer / SettleWideModal 用点必有关闭接线 (@close 或 v-model:open)', () => {
+    const sites = FILES.flatMap((f) => [
+      ...openTags(f.src, 'Drawer').map((t) => ({ ...t, path: f.path })),
+      ...openTags(f.src, 'SettleWideModal').map((t) => ({ ...t, path: f.path })),
+    ])
     expect(sites.length, 'Drawer 用点枚举为空 = 解析器坏了, 不是全绿').toBeGreaterThan(100)
     const dead = sites
       .filter((s) => !hasAttr(s.tag, '@close') && !hasAttr(s.tag, 'v-model:open'))

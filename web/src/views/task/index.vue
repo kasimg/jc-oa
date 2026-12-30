@@ -11,7 +11,10 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ClipboardList, Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail } from '@/components/filterRailBridge'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
@@ -174,6 +177,53 @@ function openDetail(row: TaskRow): void {
 
 const filterDirty = computed(() => hasActiveColFilters.value || !!keyword.value)
 
+function shortLabelOf(key: string, fallback: string): string {
+  if (key === TASK_VIEWS.recv) return '收到'
+  if (key === TASK_VIEWS.init) return '发起'
+  if (key === TASK_VIEWS.all) return '全部'
+  return fallback
+}
+
+const hasSubTabs = useSubTabs(computed(() =>
+  tabs.value.map((t) => ({
+    name: t.key,
+    title: t.label,
+    shortLabel: shortLabelOf(t.key, t.label),
+    active: tab.value === t.key,
+    onSelect: () => switchTab(t.key),
+  })),
+))
+
+const hasFilterRail = useFilterRail(computed(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜标题 / 说明 / 双方姓名…',
+  onUpdateSearch: (v: string) => { keyword.value = v; page.value = 1 },
+  cols: taskCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next; page.value = 1 },
+  onClearAll: clearFilter,
+})))
+
+useTopbarActions(computed<TopbarActionItem[]>(() => [
+  {
+    id: 'task-refresh',
+    label: '刷新',
+    icon: RefreshCw,
+    disabled: busy.value,
+    onClick: () => { void reload() },
+  },
+  {
+    id: 'task-create',
+    label: '发起任务',
+    icon: Plus,
+    primary: true,
+    onClick: () => { createOpen.value = true },
+  },
+]))
+
 /** 空态文案随页签 / 筛选变化 (说清楚为什么空, 比一句「暂无数据」有用) */
 const emptyTitle = computed(() => {
   if (filterDirty.value) return '当前筛选下没有匹配的任务'
@@ -188,7 +238,10 @@ const emptyTitle = computed(() => {
   <div class="page-bounded">
     <!-- 动作宿主 (2026-11-17 页面模板统一): 页面级动作进标题行右侧默认槽, 钉最右;
          「刷新」保留 (本域无实时通道, 露面重拉之外没有别的入水口; 常驻 page-bounded 期间手动补拉仍是唯一途径) -->
-    <PageHeader title="任务中心">
+    <PageHeader
+      v-if="!hasSubTabs"
+      title="任务中心"
+    >
       <button
         class="btn ghost"
         :disabled="busy"
@@ -209,13 +262,15 @@ const emptyTitle = computed(() => {
       :retry="() => loadTasks(currentQuery())"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!hasSubTabs"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabs"
       :active="tab"
       bounded
       @select="switchTab"
     >
-      <div class="flex min-h-0 flex-col">
+      <div class="flex min-h-0 flex-1 flex-col">
         <ListPane
           v-model:search="keyword"
           v-model:col-filters="colFilters"
@@ -223,6 +278,7 @@ const emptyTitle = computed(() => {
           v-model:page="page"
           v-model:page-size="pageSize"
           header-filter
+          :hide-top-bar="hasFilterRail"
           search-enabled
           search-placeholder="搜标题 / 说明 / 双方姓名…"
           :cols="taskCols"
@@ -301,7 +357,7 @@ const emptyTitle = computed(() => {
           </template>
         </ListPane>
       </div>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <TaskCreateDrawer v-model:open="createOpen" />
     <TaskDetailDrawer

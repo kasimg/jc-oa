@@ -181,14 +181,14 @@ export const router = createRouter({
           path: '/bases/:id',
           name: 'base-detail',
           component: () => import('@/views/base/detail.vue'),
-          meta: { title: '基地详情', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base' },
+          meta: { title: '基地详情', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base', menu: 'base' },
         },
         // 基地任务详情: 非菜单路由 (基地详情/项目详情任务清单行点击进入; perm 吃容器键 page:base)
         {
           path: '/base-task/:id',
           name: 'base-task-detail',
           component: () => import('@/views/base-task/index.vue'),
-          meta: { title: '基地任务详情', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base' },
+          meta: { title: '基地任务详情', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base', menu: 'base' },
         },
         // 需求详情: 非菜单路由 (需求列表行与站内信 jump_url /demand/:id 进入; perm 吃列表菜单键 demand,
         // 数据面再由服务端当事人闸裁行)
@@ -204,14 +204,14 @@ export const router = createRouter({
           path: '/base-fill/:taskId?',
           name: 'base-fill-overview',
           component: () => import('@/views/base-fill/index.vue'),
-          meta: { title: '填报总览', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base' },
+          meta: { title: '填报总览', group: groupOf('base'), crumb: '基地管理', crumbTo: '/bases', perm: 'base', menu: 'base' },
         },
         // 项目详情: 非菜单路由(原站 /project/:id 独立页)
         {
           path: '/project/:id',
           name: 'project-detail',
           component: () => import('@/views/project/index.vue'),
-          meta: { title: '项目详情', group: groupOf('projects'), crumb: '项目管理', crumbTo: '/projects', perm: 'project' },
+          meta: { title: '项目详情', group: groupOf('projects'), crumb: '项目管理', crumbTo: '/projects', perm: 'project', menu: 'projects' },
         },
         // 员工详情: 非菜单路由 (企微人事整页形态, 花名册行「详情」进入); perm 吃花名册菜单键
         {

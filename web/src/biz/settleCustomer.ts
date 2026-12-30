@@ -1,7 +1,7 @@
 // 客户结算纯规则 (§3.3 客户对账改版): 可见性判据 / 月份范围与列表行归一 / 计价行键 pricingKey /
 // 执行侧行聚合与差额 / 金额口径 / 保存体校验。
 // 视图与 data 层共用同一份口径 (A1: biz 只 import data 类型, 不取值)。
-import { monthText, nameList } from '@/utils/format'
+import { money, monthText, nameList } from '@/utils/format'
 import { decAdd, decMul, decNumber, decRound, decShift, decSub, parseDec, type Dec } from '@/biz/decimal'
 import { cents, centsSub, centsSum, moneyAdd, moneySub } from '@/biz/money'
 import type { Project } from '@/data/projects'
@@ -33,6 +33,26 @@ export function currentMonth(now = new Date()): string {
 /** 月份是否晚于当月 (前端薄预检; 真闸在后端 STL-0040) */
 export function isFutureMonth(month: string, now = new Date()): boolean {
   return month !== '' && month > monthText(now)
+}
+
+/** 顶部录入入口默认月份: 最近一个不晚于当月的未录入归属月; 全已录或空表回落当月 */
+export function defaultEntryMonth(
+  rows: readonly Pick<SettleCustomerMonthRow, 'month' | 'exists' | 'entered'>[],
+  now = new Date(),
+): string {
+  const unentered = rows
+    .filter((r) => !(r.entered === true || r.exists) && /^\d{4}-\d{2}$/.test(r.month) && !isFutureMonth(r.month, now))
+    .map((r) => r.month)
+    .sort((a, b) => b.localeCompare(a))
+  return unentered[0] ?? currentMonth(now)
+}
+
+/** 顶部选月录入预检: 允许当月及任意历史月, 拦截空值、格式错误与晚于当月月份 */
+export function entryMonthInputError(rawMonth: string, now = new Date()): string {
+  const month = rawMonth.trim()
+  if (!/^\d{4}-\d{2}$/.test(month)) return '请选择客户结算归属月'
+  if (isFutureMonth(month, now)) return '客户结算月份不能晚于当月'
+  return ''
 }
 
 /** 可见性判据: admin 恒可见; 项目商务负责人名单 (biz_owners/biz_owner) 或财务基线入口可见 (真授权在后端) */
@@ -281,6 +301,18 @@ export function supplierTotalOf(lines: readonly SettleCustomerSupplierLine[]): n
 /** 行/合计差额 = 当前客户金额 − 供应商金额 */
 export function customerDiff(customerAmount: number | string, supplierAmount: number | string): number {
   return centsSub(customerAmount, supplierAmount)
+}
+
+/** 带符号金额文本 (正数前置 '+', 零或负数沿用 money() 输出; null/undefined 返回 '—') */
+export function signedMoney(v: number | null | undefined): string {
+  if (v === null || v === undefined) return '—'
+  return `${v > 0 ? '+' : ''}${money(v)}`
+}
+
+/** 差额涨跌语义色类 (正数 text-up, 负数 text-down, 零或空 text-ink) */
+export function diffClass(v: number | null | undefined): string {
+  if (v === null || v === undefined || v === 0) return 'text-ink'
+  return v > 0 ? 'text-up' : 'text-down'
 }
 
 /** 明细表格单元格草稿 (编号输入保留原始字符串; 系数 100/奖惩 0 留空走占位符) */

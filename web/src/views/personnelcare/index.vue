@@ -7,7 +7,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import CareStatStrip from './CareStatStrip.vue'
@@ -153,8 +152,6 @@ const contractCareCols: OaCol<ContractCareRow>[] = [
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 -->
     <PageHeader title="员工管理" />
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelCare"

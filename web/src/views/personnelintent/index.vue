@@ -9,7 +9,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -379,8 +378,6 @@ function onHiredAct(row: PersonnelRow, key: string): void {
         </button>
       </template>
     </PageHeader>
-
-    <CenterTabs center="personnel" />
 
     <DataLoadBanner
       tag="personnelIntent"

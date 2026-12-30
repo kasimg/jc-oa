@@ -10,8 +10,8 @@
 // 各签表格区内滚、页签行与动作钮钉住; 全量读口前端按 [10,20,50] 档切片 (后端不分页定案不动)。
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { Plus, RefreshCw } from 'lucide-vue-next'
-import PageTabs from '@/components/PageTabs.vue'
-import CenterTabs from '@/components/CenterTabs.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -314,132 +314,170 @@ useKeepAliveRefresh(() => {
   else if (tab.value === 'balance') balanceEpoch.value++
   else void runLogQuery()
 })
+
+useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (!canManage.value) return []
+  if (tab.value === 'type') {
+    return [{ id: 'create-type', label: '新增假种', icon: Plus, primary: true, onClick: openTypeCreate }]
+  }
+  if (tab.value === 'schema') {
+    return [
+      {
+        id: 'auto-grant',
+        label: grantBusy.value ? '配给中…' : '立即配当年',
+        icon: RefreshCw,
+        disabled: grantBusy.value,
+        title: '按年资档幂等补配本年度年假（已配过的员工自动跳过）',
+        onClick: () => { void runAutoGrant() },
+      },
+      { id: 'create-schema', label: '新增方案', icon: Plus, primary: true, onClick: openSchemaCreate },
+    ]
+  }
+  return []
+}))
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  const base = {
+    scopes: TABS.map((t) => ({ key: t.key, label: t.label })),
+    activeScope: tab.value,
+    onSelectScope: (key: string) => { switchTab(key as TabKey) },
+  }
+  if (tab.value === 'type') {
+    return {
+      ...base,
+      searchEnabled: true,
+      search: typeSearch.value,
+      searchPlaceholder: '搜索假种名称…',
+      onUpdateSearch: (v) => { typeSearch.value = v },
+      cols: typeCols,
+      priorityCols: ['name', 'hasSalary', 'hasBalance', 'unit', 'enabled'],
+      colFilters: typeFilter.colFilters.value,
+      conflictCols: typeFilter.conflictCols.value,
+      facetLoader: typeFilter.facetLoader,
+      onUpdateColFilters: (next) => { typeFilter.colFilters.value = next },
+      onClearAll: () => { typeSearch.value = ''; typeFilter.resetAll() },
+    }
+  }
+  if (tab.value === 'schema') {
+    return {
+      ...base,
+      searchEnabled: true,
+      search: schemaSearch.value,
+      searchPlaceholder: '搜索方案名/假种…',
+      onUpdateSearch: (v) => { schemaSearch.value = v },
+      cols: schemaCols,
+      priorityCols: ['leaveType', 'name', 'expiryModeText', 'autoGrant', 'enabled'],
+      colFilters: schemaFilter.colFilters.value,
+      conflictCols: schemaFilter.conflictCols.value,
+      facetLoader: schemaFilter.facetLoader,
+      onUpdateColFilters: (next) => { schemaFilter.colFilters.value = next },
+      onClearAll: () => { schemaSearch.value = ''; schemaFilter.resetAll() },
+    }
+  }
+  if (tab.value === 'log') {
+    return {
+      ...base,
+      searchEnabled: false,
+      cols: logCols,
+      priorityCols: ['employeeName', 'leaveType', 'changeTypeText', 'createdAt'],
+      colFilters: logFilter.colFilters.value,
+      conflictCols: logFilter.conflictCols.value,
+      facetLoader: logFilter.facetLoader,
+      onUpdateColFilters: (next) => { logFilter.colFilters.value = next },
+      onClearAll: () => { resetLogTopFilters(); logFilter.resetAll() },
+    }
+  }
+  return { ...base, searchEnabled: false, cols: [] }
+}))
 </script>
 
 <template>
   <div class="page-bounded">
-    <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 attendance 退役): 标题 + 中心签 + 签级动作 -->
-    <PageHeader title="考勤">
-      <template
-        v-if="(tab === 'type' || tab === 'schema') && canManage"
-        #tab-actions
-      >
-        <button
-          v-if="tab === 'type'"
-          class="btn primary"
-          @click="openTypeCreate"
-        >
-          <Plus class="h-4 w-4" />新增假种
-        </button>
-        <template v-else>
-          <button
-            v-oa-tip="'按年资档幂等补配本年度年假（已配过的员工自动跳过）'"
-            class="btn"
-            :disabled="grantBusy"
-            @click="runAutoGrant"
-          >
-            <RefreshCw class="h-4 w-4" />{{ grantBusy ? '配给中…' : '立即配当年' }}
-          </button>
-          <button
-            class="btn primary"
-            @click="openSchemaCreate"
-          >
-            <Plus class="h-4 w-4" />新增方案
-          </button>
-        </template>
-      </template>
-    </PageHeader>
+    <PageHeader title="考勤" />
 
-    <CenterTabs center="attendance" />
-
-    <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); bounded 让视口帽收缩链穿透到各签表格 -->
-    <PageTabs
-      :tabs="TABS"
-      :active="tab"
-      bounded
-      @select="switchTab"
-    >
-      <!-- ============ 页签 1: 休假设置 (假种字典) ============ -->
-      <template v-if="tab === 'type'">
-        <ListPane
-          v-model:search="typeSearch"
-          v-model:page="typePage"
-          v-model:page-size="typeSize"
-          v-model:col-filters="typeFilter.colFilters.value"
-          v-model:sort="typeFilter.sort.value"
-          header-filter
-          search-enabled
-          search-placeholder="搜索假种名称…"
-          :cols="typeCols"
-          :rows="typeFilter.filteredRows.value"
-          :row-key="typeKeyOf"
-          :conflict-cols="typeFilter.conflictCols.value"
-          :facet-loader="typeFilter.facetLoader"
-          :filter-epoch="typeFilter.filterEpoch.value"
-          empty-text="假种字典还是空的"
-          @act="onTypeAct"
-        />
-      </template>
-
-      <!-- ============ 页签 2: 假期方案 ============ -->
-      <template v-else-if="tab === 'schema'">
-        <ListPane
-          v-model:search="schemaSearch"
-          v-model:page="schemaPage"
-          v-model:page-size="schemaSize"
-          v-model:col-filters="schemaFilter.colFilters.value"
-          v-model:sort="schemaFilter.sort.value"
-          header-filter
-          search-enabled
-          search-placeholder="搜索方案名/假种…"
-          :cols="schemaCols"
-          :rows="schemaFilter.filteredRows.value"
-          :row-key="rowIdOf"
-          :conflict-cols="schemaFilter.conflictCols.value"
-          :facet-loader="schemaFilter.facetLoader"
-          :filter-epoch="schemaFilter.filterEpoch.value"
-          empty-text="还没有假期方案"
-          @act="onSchemaAct"
-        />
-      </template>
-
-      <!-- ============ 页签 3: 假期余额 (面板自含筛选/新增/调整入口, 挂载即换水; epoch 露面重挂拉最新) ============ -->
-      <AttendanceBalancePanel
-        v-else-if="tab === 'balance'"
-        :key="balanceEpoch"
-        @saved="onBalanceSaved"
+    <!-- ============ 页签 1: 休假设置 (假种字典) ============ -->
+    <template v-if="tab === 'type'">
+      <ListPane
+        v-model:search="typeSearch"
+        v-model:page="typePage"
+        v-model:page-size="typeSize"
+        v-model:col-filters="typeFilter.colFilters.value"
+        v-model:sort="typeFilter.sort.value"
+        header-filter
+        hide-top-bar
+        search-enabled
+        search-placeholder="搜索假种名称…"
+        :cols="typeCols"
+        :rows="typeFilter.filteredRows.value"
+        :row-key="typeKeyOf"
+        :conflict-cols="typeFilter.conflictCols.value"
+        :facet-loader="typeFilter.facetLoader"
+        :filter-epoch="typeFilter.filterEpoch.value"
+        empty-text="假种字典还是空的"
+        @act="onTypeAct"
       />
+    </template>
 
-      <!-- ============ 页签 4: 余额流水 ============ -->
-      <template v-else-if="tab === 'log'">
-        <ListPane
-          v-model:page="logPage"
-          v-model:page-size="logSize"
-          v-model:col-filters="logFilter.colFilters.value"
-          v-model:sort="logFilter.sort.value"
-          header-filter
-          :cols="logCols"
-          :rows="logFilter.filteredRows.value"
-          :row-key="rowIdOf"
-          :conflict-cols="logFilter.conflictCols.value"
-          :facet-loader="logFilter.facetLoader"
-          :filter-epoch="logFilter.filterEpoch.value"
-          empty-text="该筛选下暂无余额流水"
-          @reset="resetLogTopFilters"
-          @act="onLogAct"
-        >
-          <template #top-left>
-            <OaSelect
-              class="iw-s"
-              size="md"
-              :options="logYearOpts"
-              :model-value="logQuery.year"
-              @update:model-value="onLogYearChange"
-            />
-          </template>
-        </ListPane>
-      </template>
-    </PageTabs>
+    <!-- ============ 页签 2: 假期方案 ============ -->
+    <template v-else-if="tab === 'schema'">
+      <ListPane
+        v-model:search="schemaSearch"
+        v-model:page="schemaPage"
+        v-model:page-size="schemaSize"
+        v-model:col-filters="schemaFilter.colFilters.value"
+        v-model:sort="schemaFilter.sort.value"
+        header-filter
+        hide-top-bar
+        search-enabled
+        search-placeholder="搜索方案名/假种…"
+        :cols="schemaCols"
+        :rows="schemaFilter.filteredRows.value"
+        :row-key="rowIdOf"
+        :conflict-cols="schemaFilter.conflictCols.value"
+        :facet-loader="schemaFilter.facetLoader"
+        :filter-epoch="schemaFilter.filterEpoch.value"
+        empty-text="还没有假期方案"
+        @act="onSchemaAct"
+      />
+    </template>
+
+    <!-- ============ 页签 3: 假期余额 (面板自含筛选/新增/调整入口, 挂载即换水; epoch 露面重挂拉最新) ============ -->
+    <AttendanceBalancePanel
+      v-else-if="tab === 'balance'"
+      :key="balanceEpoch"
+      @saved="onBalanceSaved"
+    />
+
+    <!-- ============ 页签 4: 余额流水 ============ -->
+    <template v-else-if="tab === 'log'">
+      <div class="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-2">
+        <span class="text-[12.5px] text-ink-3">年度</span>
+        <OaSelect
+          class="iw-s"
+          size="md"
+          :options="logYearOpts"
+          :model-value="logQuery.year"
+          @update:model-value="onLogYearChange"
+        />
+      </div>
+      <ListPane
+        v-model:page="logPage"
+        v-model:page-size="logSize"
+        v-model:col-filters="logFilter.colFilters.value"
+        v-model:sort="logFilter.sort.value"
+        header-filter
+        hide-top-bar
+        :cols="logCols"
+        :rows="logFilter.filteredRows.value"
+        :row-key="rowIdOf"
+        :conflict-cols="logFilter.conflictCols.value"
+        :facet-loader="logFilter.facetLoader"
+        :filter-epoch="logFilter.filterEpoch.value"
+        empty-text="该筛选下暂无余额流水"
+        @reset="resetLogTopFilters"
+        @act="onLogAct"
+      />
+    </template>
 
     <!-- 弹窗 -->
     <AttendanceLeaveTypeModal
