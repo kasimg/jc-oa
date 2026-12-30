@@ -7,7 +7,7 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { usePaneJump } from '@/composables/usePaneJump'
-import { ArrowLeft, ChevronRight, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next'
+import { ArrowLeft, ChevronRight, List, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next'
 import { RouterLink, useRoute } from 'vue-router'
 import { moneyMax as money, monthText, todayText } from '@/utils/format'
 import { useDetailHeader, useDetailRail, type DetailHeaderBadge } from '@/components/detailRailBridge'
@@ -30,7 +30,7 @@ import ProjMembersTab from '@/components/ProjMembersTab.vue'
 import type { ProjMembersHandle } from '@/components/ProjMembersTab.vue'
 import ProjLogsTab from '@/components/ProjLogsTab.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
-import BaseInternalSettlePanel from '@/components/BaseInternalSettlePanel.vue'
+import BaseInternalSettlePanel, { type BaseInternalSettleHandle } from '@/components/BaseInternalSettlePanel.vue'
 import BaseTasksTab from '@/views/project/BaseTasksTab.vue'
 import type { BaseTasksHandle } from '@/views/project/BaseTasksTab.vue'
 import ProjActionModals from '@/views/project/ProjActionModals.vue'
@@ -213,17 +213,27 @@ function onSaved(): void {
 
 // —— unit③: 新增供应商 / 计价明细 / 催办 (F73 起催办改弹窗, BR-PRO-20) ——
 const addSupOpen = ref(false)
-const pricingSup = ref('')
+const supplierPricingOpen = ref(false)
+const supplierPricingFocusSup = ref('')
 const urgeSup = ref('')
 const urgeNote = ref('')
 let urgeTimer: ReturnType<typeof setTimeout> | undefined
 
+function openSupplierPricing(supId = ''): void {
+  supplierPricingFocusSup.value = supId
+  supplierPricingOpen.value = true
+}
+function closeSupplierPricing(): void {
+  supplierPricingOpen.value = false
+  supplierPricingFocusSup.value = ''
+}
 function onAddSaved(): void {
   addSupOpen.value = false
   tick.value += 1
 }
 function onPricingSaved(): void {
-  pricingSup.value = ''
+  supplierPricingOpen.value = false
+  supplierPricingFocusSup.value = ''
   tick.value += 1
 }
 function onUrgeSaved(count: number): void {
@@ -243,6 +253,25 @@ const partiesTabRef = shallowRef<ProjPartiesHandle | null>(null)
 const pricingTabRef = shallowRef<ProjPricingHandle | null>(null)
 const membersTabRef = shallowRef<ProjMembersHandle | null>(null)
 const baseTasksRef = shallowRef<BaseTasksHandle | null>(null)
+const baseInternalSettleRef = shallowRef<BaseInternalSettleHandle | null>(null)
+const baseTaskMode = shallowRef<'operating' | 'legacy'>('operating')
+const canCreateOperatingTask = computed(() =>
+  auth.hasAnyPoint([
+    PT['baseoperating.task'],
+    PT['project.party'],
+    PT['project.price'],
+    PT['basetask.manage'],
+  ]),
+)
+const canOpenInternalSettle = computed(() =>
+  auth.hasAnyPoint([
+    PT['baseoperating.task'],
+    PT['project.price'],
+    PT['project.party'],
+    PT['settle.apply'],
+    PT['settle.bizApprove'],
+  ]),
+)
 const dailyOpen = ref(false)
 const dailyDate = ref('')
 const settleSup = ref<string | null>(null)
@@ -329,18 +358,27 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
   if (!v) return []
   const items: TopbarActionItem[] = []
   const t = tab.value
+  // 栏目专属主动作（随栏目切换直显）
   if (t === 'daily' && auth.hasPoint(PT['project.daily'])) {
     items.push({ id: 'tab-fill-daily', label: '填写日报', icon: Plus, primary: true, disabled: delPending.value || !v.parties.length, onClick: () => dailyTabRef.value?.fill() })
-  } else if (t === 'pricing' && auth.hasPoint(PT['project.price'])) {
-    items.push({ id: 'tab-maintain-pricing', label: '维护计价配置', icon: Pencil, primary: true, disabled: delPending.value, onClick: () => pricingTabRef.value?.maintain() })
   } else if (t === 'parties' && auth.hasPoint(PT['project.party'])) {
     items.push({ id: 'tab-add-supplier', label: '新增供应商', icon: Plus, primary: true, disabled: delPending.value, onClick: () => partiesTabRef.value?.addSupplier() })
-  } else if (t === 'basetasks' && auth.hasPoint(PT['basetask.manage'])) {
+  } else if (t === 'basetasks' && baseTaskMode.value === 'operating' && canCreateOperatingTask.value) {
+    items.push({ id: 'tab-new-operating-task', label: '新建基地经营任务', icon: Plus, primary: true, disabled: delPending.value, onClick: () => baseTasksRef.value?.openOperatingCreate() })
+  } else if (t === 'basetasks' && baseTaskMode.value === 'legacy' && auth.hasPoint(PT['basetask.manage'])) {
     items.push({ id: 'tab-handout-task', label: '下发任务给基地', icon: Plus, primary: true, disabled: delPending.value, onClick: () => baseTasksRef.value?.handOut() })
-  } else if (t === 'settle' && auth.hasPoint(PT['settle.apply'])) {
-    items.push({ id: 'tab-new-settle', label: '发起结算申请', icon: Plus, primary: true, disabled: delPending.value, onClick: () => openSettle('') })
+  } else if (t === 'baseInternalSettle' && canOpenInternalSettle.value) {
+    items.push({ id: 'tab-internal-settle', label: '选择月份维护内部结算', icon: Plus, primary: true, disabled: delPending.value, onClick: () => { void baseInternalSettleRef.value?.openCustomPicker() } })
   } else if (t === 'members' && auth.hasPoint(PT['project.party'])) {
     items.push({ id: 'tab-add-member', label: '添加成员', icon: Plus, primary: true, disabled: delPending.value, onClick: () => membersTabRef.value?.addMember() })
+  }
+  // 项目详情三个高频入口在各栏目常驻顶栏（「更多」之外），各自沿用既有权限与状态校验
+  if (auth.hasPoint(PT['settle.apply'])) {
+    items.push({ id: 'proj-settle-apply', label: '发起结算申请', icon: Plus, pinned: true, primary: items.length === 0 || t === 'settle', disabled: delPending.value, onClick: () => openSettle('') })
+  }
+  if (auth.hasPoint(PT['project.price'])) {
+    items.push({ id: 'proj-maintain-pricing', label: '维护计价配置', icon: Pencil, pinned: true, primary: t === 'pricing', disabled: delPending.value, onClick: () => { drawerOpen.value = true } })
+    items.push({ id: 'proj-supplier-pricing', label: '供应商计价明细', icon: List, pinned: true, disabled: delPending.value, onClick: () => openSupplierPricing('') })
   }
   if (next.value && canAdvance.value) {
     items.push({ id: 'proj-advance', label: `推进至 ${next.value}`, icon: ChevronRight, primary: items.length === 0, disabled: delPending.value, onClick: () => { advanceOpen.value = true } })
@@ -467,7 +505,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
           :project="p"
           @add="onAddSup"
           @urge="urgeSup = $event"
-          @pricing="pricingSup = $event"
+          @pricing="openSupplierPricing($event)"
           @settle="openSettle"
           @saved="tick++"
         />
@@ -483,13 +521,17 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       <BaseTasksTab
         v-else-if="tab === 'basetasks'"
         ref="baseTasksRef"
+        v-model:mode="baseTaskMode"
         :project-code="String(route.params.id ?? '')"
+        hide-inline-actions
       />
 
       <!-- 基地内部结算 (V459 ticket 05): 项目侧维护本项目关联基地内部结算月单 -->
       <BaseInternalSettlePanel
         v-else-if="tab === 'baseInternalSettle'"
+        ref="baseInternalSettleRef"
         :project-code="String(route.params.id ?? '')"
+        hide-inline-action
       />
 
       <!-- 结算申请 (unit④): V236 刀③ 起与结算管理共用 SettleRecordPanel (project prop 内置项目筛选),
@@ -604,7 +646,8 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       :project="p"
       :drawer-open="drawerOpen"
       :add-sup-open="addSupOpen"
-      :pricing-sup="pricingSup"
+      :supplier-pricing-open="supplierPricingOpen"
+      :supplier-pricing-focus-sup="supplierPricingFocusSup"
       :daily-open="dailyOpen"
       :daily-date="dailyDate"
       :urge-sup="urgeSup"
@@ -616,7 +659,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       @saved-drawer="onSaved"
       @close-add-sup="addSupOpen = false"
       @saved-add-sup="onAddSaved"
-      @close-pricing="pricingSup = ''"
+      @close-pricing="closeSupplierPricing"
       @saved-pricing="onPricingSaved"
       @close-daily="dailyOpen = false"
       @saved-daily="onDailySaved"

@@ -192,7 +192,6 @@ const sumCols: OaCol<SupUnitRow>[] = [
     <Drawer
       v-if="daySum"
       :open="true"
-      variant="dialog"
       :title="`日报明细 · ${dayPick}`"
       size="md"
       @close="dayPick = ''"

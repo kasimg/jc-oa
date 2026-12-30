@@ -13,6 +13,10 @@
 import { computed, onMounted } from 'vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaNumberField from '@/components/OaNumberField.vue'
+import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaVoucherCell from '@/components/OaVoucherCell.vue'
+import OaVoucherSection from '@/components/OaVoucherSection.vue'
 import ApprovalLinesField from '@/components/ApprovalLinesField.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { findDictRow, syncSystemFromApi } from '@/data/system'
@@ -33,6 +37,10 @@ const props = defineProps<{
   meta: Record<string, ApprovalCtrlMeta>
   /** 填写值 (键 = 实例 id; 父级 reactive 单源, 经 change 事件回写) */
   values: Record<string, string>
+  /** 凭证栅格嵌入模式 (ApprovalApplyModal 内传 true, 独立挂载保持旧结构) */
+  voucher?: boolean
+  /** 单元格校验报错映射 (键 = 控件实例 id) */
+  errors?: Record<string, string>
 }>()
 const emit = defineEmits<{ change: [key: string, value: string] }>()
 
@@ -122,6 +130,28 @@ function onSelectChange(key: string, type: string, v: string): void {
   }
   emit('change', key, v)
 }
+/** 金额控件 string <-> number | null 桥接 (OaNumberField 用数值模型, 控件值单源为串) */
+function numModelOf(key: string): number | null {
+  const raw = props.values[key] ?? ''
+  if (raw === '') return null
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : null
+}
+function onNumChange(key: string, v: number | null): void {
+  emit('change', key, v === null ? '' : String(v))
+}
+/** 短枚举分段器候选 (dictPick 去除空占位后 2~4 项走 segmented) */
+function segOptsFor(opts: { v: string, t: string }[]): { v: string, t: string }[] {
+  return opts.filter((o) => o.v !== '')
+}
+function useSegmented(type: string, opts: { v: string, t: string }[]): boolean {
+  if (type !== 'dictPick') return false
+  const n = segOptsFor(opts).length
+  return n >= 2 && n <= 4
+}
+function selectIconFor(type: string): 'chevron' | 'search' {
+  return (type === 'project' || type === 'coAccount' || type === 'base') ? 'search' : 'chevron'
+}
 </script>
 
 <template>
@@ -129,58 +159,174 @@ function onSelectChange(key: string, type: string, v: string): void {
     v-for="it in items"
     :key="it.key"
   >
-    <div
-      v-if="it.kind === 'note'"
-      class="rounded-[8px] border border-line bg-panel-2/60 px-3 py-2 text-[12.5px] text-ink-2"
-    >
-      {{ it.text }}
-    </div>
-    <div v-else>
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ it.row.name }}<span
-        v-if="it.row.required"
-        class="text-down"
-      >*</span></label>
-      <OaTextarea
-        v-if="it.row.type === 'textarea'"
-        :model-value="values[it.row.key] ?? ''"
-        :maxlength="it.row.max"
-        :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
-        @update:model-value="emit('change', it.row.key, $event)"
-      />
-      <OaSelect
+    <template v-if="voucher">
+      <div
+        v-if="it.kind === 'note'"
+        class="col-span-full border-r border-b border-line-2 bg-panel-2/60 px-2.5 py-1.5 text-[12px] text-ink-2"
+      >
+        {{ it.text }}
+      </div>
+      <div
+        v-else-if="it.row.type === 'lines'"
+        class="col-span-full"
+      >
+        <OaVoucherSection
+          :title="it.row.name"
+          desc="明细行独立区块"
+        />
+        <div class="border-r border-b border-line-2 bg-bg px-2.5 py-2">
+          <ApprovalLinesField
+            :name="it.row.name"
+            :children="it.row.children"
+            :value="values[it.row.key] ?? ''"
+            @change="(v: string) => emit('change', it.row.key, v)"
+          />
+        </div>
+      </div>
+      <OaVoucherCell
+        v-else-if="it.row.type === 'textarea'"
+        :label="it.row.name"
+        :required="it.row.required"
+        span="2"
+        multiline
+        :error="errors?.[it.row.key] ?? ''"
+      >
+        <OaTextarea
+          :model-value="values[it.row.key] ?? ''"
+          :maxlength="it.row.max"
+          :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
+          @update:model-value="emit('change', it.row.key, $event)"
+        />
+      </OaVoucherCell>
+      <OaVoucherCell
+        v-else-if="it.row.type === 'amount'"
+        :label="it.row.name"
+        :required="it.row.required"
+        mono
+        :error="errors?.[it.row.key] ?? ''"
+      >
+        <OaNumberField
+          :model-value="numModelOf(it.row.key)"
+          prefix="¥"
+          :min="0"
+          :step="0.01"
+          :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
+          @update:model-value="onNumChange(it.row.key, $event)"
+        />
+      </OaVoucherCell>
+      <OaVoucherCell
+        v-else-if="useSegmented(it.row.type, it.row.opts)"
+        :label="it.row.name"
+        :required="it.row.required"
+        :error="errors?.[it.row.key] ?? ''"
+      >
+        <OaChoiceField
+          :model-value="values[it.row.key] ?? ''"
+          layout="segmented"
+          :options="segOptsFor(it.row.opts)"
+          @update:model-value="emit('change', it.row.key, String($event))"
+        />
+      </OaVoucherCell>
+      <OaVoucherCell
         v-else-if="it.row.type === 'leaveType' || it.row.type === 'dictPick'
           || it.row.type === 'project' || it.row.type === 'coAccount' || it.row.type === 'base'"
-        :model-value="it.row.picked || (values[it.row.key] ?? '')"
-        class="w-full"
-        size="md"
-        :options="it.row.opts"
-        :placeholder="it.row.hint || '请选择'"
-        @update:model-value="onSelectChange(it.row.key, it.row.type, $event)"
-      />
-      <ApprovalLinesField
-        v-else-if="it.row.type === 'lines'"
-        :name="it.row.name"
-        :children="it.row.children"
-        :value="values[it.row.key] ?? ''"
-        @change="(v: string) => emit('change', it.row.key, v)"
-      />
-      <OaDateField
-        v-else-if="it.row.type === 'date'"
-        :model-value="values[it.row.key] ?? ''"
-        class="inp h-9 w-full text-[13px]"
-        @update:model-value="emit('change', it.row.key, $event)"
-      />
-      <input
-        v-else
-        :value="values[it.row.key] ?? ''"
-        class="inp h-9 w-full text-[13px]"
-        :type="it.row.type === 'number' || it.row.type === 'amount' ? 'number' : 'text'"
-        :step="it.row.type === 'amount' ? '0.01' : it.row.type === 'number' ? 'any' : undefined"
-        :min="it.row.type === 'amount' ? '0' : undefined"
-        :maxlength="it.row.type === 'text' ? it.row.max : undefined"
-        :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
-        @input="onInput(it.row.key, $event)"
+        :label="it.row.name"
+        :required="it.row.required"
+        :error="errors?.[it.row.key] ?? ''"
       >
-    </div>
+        <OaSelect
+          :model-value="it.row.picked || (values[it.row.key] ?? '')"
+          class="w-full"
+          :icon="selectIconFor(it.row.type)"
+          :options="it.row.opts"
+          :placeholder="it.row.hint || '请选择'"
+          @update:model-value="onSelectChange(it.row.key, it.row.type, $event)"
+        />
+      </OaVoucherCell>
+      <OaVoucherCell
+        v-else-if="it.row.type === 'date'"
+        :label="it.row.name"
+        :required="it.row.required"
+        :error="errors?.[it.row.key] ?? ''"
+      >
+        <OaDateField
+          :model-value="values[it.row.key] ?? ''"
+          class="inp w-full"
+          @update:model-value="emit('change', it.row.key, $event)"
+        />
+      </OaVoucherCell>
+      <OaVoucherCell
+        v-else
+        :label="it.row.name"
+        :required="it.row.required"
+        :mono="it.row.type === 'number'"
+        :error="errors?.[it.row.key] ?? ''"
+      >
+        <input
+          :value="values[it.row.key] ?? ''"
+          class="inp w-full"
+          :type="it.row.type === 'number' ? 'number' : 'text'"
+          :step="it.row.type === 'number' ? 'any' : undefined"
+          :maxlength="it.row.type === 'text' ? it.row.max : undefined"
+          :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
+          @input="onInput(it.row.key, $event)"
+        >
+      </OaVoucherCell>
+    </template>
+    <template v-else>
+      <div
+        v-if="it.kind === 'note'"
+        class="rounded-[8px] border border-line bg-panel-2/60 px-3 py-2 text-[12.5px] text-ink-2"
+      >
+        {{ it.text }}
+      </div>
+      <div v-else>
+        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ it.row.name }}<span
+          v-if="it.row.required"
+          class="text-down"
+        >*</span></label>
+        <OaTextarea
+          v-if="it.row.type === 'textarea'"
+          :model-value="values[it.row.key] ?? ''"
+          :maxlength="it.row.max"
+          :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
+          @update:model-value="emit('change', it.row.key, $event)"
+        />
+        <OaSelect
+          v-else-if="it.row.type === 'leaveType' || it.row.type === 'dictPick'
+            || it.row.type === 'project' || it.row.type === 'coAccount' || it.row.type === 'base'"
+          :model-value="it.row.picked || (values[it.row.key] ?? '')"
+          class="w-full"
+          size="md"
+          :options="it.row.opts"
+          :placeholder="it.row.hint || '请选择'"
+          @update:model-value="onSelectChange(it.row.key, it.row.type, $event)"
+        />
+        <ApprovalLinesField
+          v-else-if="it.row.type === 'lines'"
+          :name="it.row.name"
+          :children="it.row.children"
+          :value="values[it.row.key] ?? ''"
+          @change="(v: string) => emit('change', it.row.key, v)"
+        />
+        <OaDateField
+          v-else-if="it.row.type === 'date'"
+          :model-value="values[it.row.key] ?? ''"
+          class="inp h-9 w-full text-[13px]"
+          @update:model-value="emit('change', it.row.key, $event)"
+        />
+        <input
+          v-else
+          :value="values[it.row.key] ?? ''"
+          class="inp h-9 w-full text-[13px]"
+          :type="it.row.type === 'number' || it.row.type === 'amount' ? 'number' : 'text'"
+          :step="it.row.type === 'amount' ? '0.01' : it.row.type === 'number' ? 'any' : undefined"
+          :min="it.row.type === 'amount' ? '0' : undefined"
+          :maxlength="it.row.type === 'text' ? it.row.max : undefined"
+          :placeholder="ctrlPlaceholder(it.row.hint, it.row.required)"
+          @input="onInput(it.row.key, $event)"
+        >
+      </div>
+    </template>
   </template>
 </template>

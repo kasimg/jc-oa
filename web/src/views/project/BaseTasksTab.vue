@@ -17,10 +17,16 @@ import {
   type BaseTaskRow,
 } from '@/data/base'
 
-const props = defineProps<{ projectCode: string }>()
+const props = withDefaults(defineProps<{
+  projectCode: string
+  hideInlineActions?: boolean
+}>(), {
+  hideInlineActions: false,
+})
 const router = useRouter()
 const busy = shallowRef(false)
-const taskMode = shallowRef<'operating' | 'legacy'>('operating')
+const taskMode = defineModel<'operating' | 'legacy'>('mode', { default: 'operating' })
+const operatingPanelRef = shallowRef<{ openCreate: () => void } | null>(null)
 
 // ──── 列表 (OaTable 刀3批1: 行点击进详情走 rowClick; 无分页台账迁后带统一分页, 刀1 口径) ────
 const page = shallowRef(1)
@@ -76,12 +82,18 @@ watch(() => props.projectCode, () => void reload(), { immediate: true })
 
 const createOpen = shallowRef(false)
 
-/** 面板动作把手 (刀2c): 「下发任务给基地」钮住父页页头, 开弹窗逻辑本就住本面板, 直接调不经 emit */
-export interface BaseTasksHandle { handOut(): void }
+/** 面板动作把手 (刀2c): 基地经营任务新建与老任务下发统一由父页顶栏触发 */
+export interface BaseTasksHandle {
+  handOut(): void
+  openOperatingCreate(): void
+}
 function handOut(): void {
   createOpen.value = true
 }
-defineExpose<BaseTasksHandle>({ handOut })
+function openOperatingCreate(): void {
+  operatingPanelRef.value?.openCreate()
+}
+defineExpose<BaseTasksHandle>({ handOut, openOperatingCreate })
 
 function openDetail(row: { id: string }): void {
   void router.push({
@@ -112,7 +124,9 @@ function openDetail(row: { id: string }): void {
 
     <BaseOperatingTaskPanel
       v-if="taskMode === 'operating'"
+      ref="operatingPanelRef"
       :project-code="projectCode"
+      :hide-inline-action="hideInlineActions"
     />
 
     <template v-else>

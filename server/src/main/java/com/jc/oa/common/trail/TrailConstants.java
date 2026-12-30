@@ -15,6 +15,11 @@ public final class TrailConstants {
     public static final String ACTION_STATUS = "STATUS";
     public static final String ACTION_CONFIRM = "CONFIRM";
 
+    /** 结算申请草稿留痕词 (与 settle 域 SettleConstants.STATE_DRAFT 同源, 双源测试校验) */
+    public static final String ACTION_SETTLE_CREATE = "CREATE";
+    public static final String ACTION_SETTLE_WITHDRAW = "WITHDRAW";
+    public static final String STATUS_SETTLE_DRAFT = "草稿";
+
     /** 系统来源默认显示名 (与 OaConstants.SYSTEM_NAME 同词面, 留痕列直接落库) */
     public static final String SYSTEM_ACTOR = "系统";
 

@@ -164,9 +164,10 @@ const assertClean = (el: HTMLElement, where: string): void => {
 }
 
 describe('S1 申请/结算单表头筛选吃供应商状态词', () => {
-  it('申请状态表头分面仅呈现供应商词面，无内部链词', async () => {
+  it('申请状态表头分面仅呈现供应商词面，无内部链词且隐藏草稿 (ADR-0022)', async () => {
     SETTLE_APPLIES.splice(0, SETTLE_APPLIES.length,
-      applyRow('SA-2610-901', { state: '草稿' }),
+      applyRow('SA-2610-900', { state: '草稿' }),
+      applyRow('SA-2610-901', { state: '待商务审批' }),
       applyRow('SA-2610-902', { state: '待供应商确认' }),
       applyRow('SA-2610-903', { state: '待总经办审批' }),
       applyRow('SA-2610-904', { state: '已结算' }),
@@ -174,6 +175,7 @@ describe('S1 申请/结算单表头筛选吃供应商状态词', () => {
     const m = await mount()
     const opts = await optionsOf(m.el, 'state')
     for (const w of ['未开始 (1)', '待确认 (1)', '已确认 (1)', '已结算 (1)', '已回退 (1)']) expect(opts).toContain(w)
+    expect(m.el.textContent ?? '').not.toContain('SA-2610-900')
     for (const bad of BANNED) expect(opts.join('|')).not.toContain(bad)
     teardown(m)
   })

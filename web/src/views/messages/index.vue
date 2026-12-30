@@ -371,7 +371,7 @@ async function readAll(): Promise<void> {
         {{ cur.type }} · {{ cur.at }}
       </template>
 
-      <div class="max-h-full overflow-y-auto pt-4">
+      <div class="pt-4">
         <p class="text-[13px] leading-[1.8] text-ink-2">
           {{ cur.body }}
         </p>

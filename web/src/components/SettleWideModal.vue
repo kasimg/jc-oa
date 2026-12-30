@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 结算域共享超大居中宽弹窗壳 (2026-12-30):
-// 基于 Drawer.vue (variant="modal" + hideHeader), 统一极简顶栏 (#nav / #crumb / #tools + 内置关闭钮)、
+// 基于 Drawer.vue (size="xl" + hideHeader), 统一极简顶栏 (#nav / #crumb / #tools + 内置关闭钮)、
 // 可滚动主体 (#default) 与固定底栏 (#footer + #footer-hint), 并完整透传 dirty / busy / beforeClose / zIndex 与打印隔离。
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
@@ -27,7 +27,7 @@ const emit = defineEmits<{ close: [] }>()
   <Drawer
     v-model:open="open"
     :title="title"
-    variant="modal"
+    size="xl"
     hide-header
     :dirty="dirty"
     :busy="busy"
@@ -38,7 +38,7 @@ const emit = defineEmits<{ close: [] }>()
     <template #default="{ attemptClose }">
       <div class="flex max-h-[92vh] min-h-0 flex-1 flex-col print:max-h-none">
         <!-- 1. 极简顶栏（左导航 / 面包屑 / 右工具 + 内置关闭钮） -->
-        <div class="flex flex-wrap items-center gap-2.5 border-b border-line bg-page/70 px-5 py-2.5 print:hidden">
+        <div class="flex h-[40px] shrink-0 items-center gap-2.5 border-b border-line bg-page/70 px-[14px] print:hidden">
           <slot
             name="nav"
             :attempt-close="attemptClose"
@@ -46,12 +46,12 @@ const emit = defineEmits<{ close: [] }>()
 
           <div
             v-if="$slots.crumb"
-            class="flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-3"
+            class="flex min-w-0 items-center gap-1.5 overflow-hidden text-[12px] text-ink-3"
           >
             <slot name="crumb" />
           </div>
 
-          <div class="ml-auto flex items-center gap-2">
+          <div class="ml-auto flex shrink-0 items-center gap-2">
             <slot
               name="tools"
               :attempt-close="attemptClose"
@@ -59,7 +59,7 @@ const emit = defineEmits<{ close: [] }>()
             <button
               v-oa-tip="'关闭 (Esc)'"
               type="button"
-              class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[8px] text-ink-3 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              class="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[7px] text-ink-3 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="关闭"
               :disabled="busy"
               @click="attemptClose()"
@@ -71,7 +71,7 @@ const emit = defineEmits<{ close: [] }>()
 
         <!-- 2. 可滚动主体 -->
         <div
-          class="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-5 py-3.5 print:overflow-visible print:px-0 print:py-2"
+          class="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-[14px] py-[12px] print:overflow-visible print:px-0 print:py-2"
         >
           <slot :attempt-close="attemptClose" />
         </div>
@@ -79,7 +79,7 @@ const emit = defineEmits<{ close: [] }>()
         <!-- 3. 固定底栏（主行 + 可选细字提示行） -->
         <div
           v-if="$slots.footer || $slots['footer-hint']"
-          class="border-t border-line-2 bg-page/70 px-5 py-2.5 print:hidden"
+          class="flex min-h-[44px] shrink-0 flex-col justify-center border-t border-line bg-page/70 px-[14px] py-2 print:hidden"
         >
           <div
             v-if="$slots.footer"

@@ -9,6 +9,7 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import BaseInternalSettleDrawer from '@/components/BaseInternalSettleDrawer.vue'
 import { moneyFormat } from '@/biz/money'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -31,6 +32,8 @@ import { reqSeq } from '@/utils/reqSeq'
 const props = defineProps<{
   baseId?: string
   projectCode?: string
+  /** 由父页统一接管顶栏动作（如项目详情页）时隐藏表内顶栏右侧按钮 */
+  hideInlineAction?: boolean
 }>()
 
 const auth = useAuthStore()
@@ -193,7 +196,27 @@ function confirmCustomPicker(): void {
   drawerOpen.value = true
 }
 
-defineExpose({ reload })
+const ownTopbar = !props.projectCode && !props.hideInlineAction
+const hasTopbarActions = ownTopbar
+  ? useTopbarActions(computed<TopbarActionItem[]>(() => (
+    canOpenPicker.value
+      ? [{
+        id: 'bo-internal-settle-pick',
+        label: '选择月份维护内部结算',
+        icon: Plus,
+        primary: true,
+        onClick: () => { void openCustomPicker() },
+      }]
+      : []
+  )))
+  : false
+
+export interface BaseInternalSettleHandle {
+  reload(): Promise<void>
+  openCustomPicker(): Promise<void>
+}
+
+defineExpose<BaseInternalSettleHandle>({ reload, openCustomPicker })
 </script>
 
 <template>
@@ -240,9 +263,11 @@ defineExpose({ reload })
           </button>
         </div>
       </template>
-      <template #top-right>
+      <template
+        v-if="canOpenPicker && !hideInlineAction && !hasTopbarActions"
+        #top-right
+      >
         <button
-          v-if="canOpenPicker"
           class="btn primary sm"
           @click="openCustomPicker"
         >

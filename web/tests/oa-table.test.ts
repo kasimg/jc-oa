@@ -782,11 +782,15 @@ describe('OaTable 底部悬浮批量操作栏 (勾选 >0 才在底部分页区�
     expect(topBarText()).not.toContain('已选')
     expect(m.host.querySelector('.batch-hit')).toBeNull()
 
-    // 单选 1 行: 悬浮栏出现在滚动区之后（底部分页区），表头上方无选中条
+    // 单选 1 行: 悬浮栏出现在滚动区之后（底部分页区），表头上方无选中条，并启用视口底吸底悬浮定位
     bodyRows(m.host)[1]!.querySelector<HTMLInputElement>('td input[type="checkbox"]')!.click()
     await nextTick()
     expect(topBarText()).not.toContain('已选')
     expect(barEl()).not.toBeNull()
+    expect(barEl()!.className).toContain('sticky')
+    expect(barEl()!.className).toContain('bottom-4')
+    expect(barEl()!.className).toContain('pointer-events-none')
+    expect((barEl()!.firstElementChild as HTMLElement).className).toContain('pointer-events-auto')
     expect(scrollEl.compareDocumentPosition(barEl()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(barEl()!.textContent).toContain('已选 1 项')
     expect(barEl()!.querySelector('.batch-hit')!.textContent).toBe('批量导出')

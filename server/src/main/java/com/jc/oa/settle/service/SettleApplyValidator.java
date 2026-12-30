@@ -40,6 +40,7 @@ public class SettleApplyValidator {
     private final SupplierScopeSource supplierScope;
     private final SettleApplyMapper applyMapper;
     private final SettleApplyStepMapper stepMapper;
+    private final SettleDraftGuard draftGuard;
 
     /** 锁锚行所属整批 (batch_code 空则自身单号): for update 按 id 序锁全批, status/version 须唯一。 */
     public List<SettleApplyEntity> lockBatch(String code) {
@@ -151,6 +152,11 @@ public class SettleApplyValidator {
                 && !Integer.valueOf(SettleConstants.APPLY_STATUS_DRAFT).equals(current.getStatus())) {
             throw SettleErrorCode.BAD_STATE.of();
         }
+    }
+
+    /** 草稿本人闸 (ADR-0022): 委托 {@link SettleDraftGuard#requireOwner} */
+    public void checkDraftOwner(SettleApplyEntity current) {
+        draftGuard.requireOwner(current);
     }
 
     /** 撤回闸: 仅待商务审批 (APPLY_STATUS_BIZ), 且发起人本人 (非本人=STL-0001 白名单方向;

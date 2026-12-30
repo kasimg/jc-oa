@@ -218,7 +218,7 @@ describe('发起形态（新建）', () => {
     expect(m.text()).toContain('结算管理')
     expect(m.text()).toContain('1 家 · 1 项')
     expect(m.text()).toContain('林川')
-    expect(m.el.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(m.el.innerHTML).toContain('width: min(1600px, 96vw)')
 
     // 未改动点遮罩直接关闭
     m.el.querySelector<HTMLElement>('.bg-ink\\/35')!.click()

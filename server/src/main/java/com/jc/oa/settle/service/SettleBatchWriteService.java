@@ -105,8 +105,9 @@ public class SettleBatchWriteService {
     @Transactional
     public SettleApplyView resubmit(List<SettleApplyEntity> rows, SettleResubmitRequest req) {
         SettleApplyEntity anchor = anchorOf(rows, req.id());
-        validator.checkTouchableProject(anchor.getProjectId());
         validator.checkResubmitState(anchor);
+        rows.forEach(validator::checkDraftOwner);
+        validator.checkTouchableProject(anchor.getProjectId());
         bizGate.requireOwnerForCreate(anchor.getProjectId());
         List<SettleResubmitItemRequest> edits = resubmitValidator.edits(rows, anchor, req);
         entryGate.checkResubmit(rows, edits);
@@ -158,8 +159,9 @@ public class SettleBatchWriteService {
     @Transactional
     public SettleApplyView draftSubmit(List<SettleApplyEntity> rows, SettleDraftSubmitRequest req) {
         SettleApplyEntity anchor = anchorOf(rows, req.id());
-        validator.checkTouchableProject(anchor.getProjectId());
         validator.checkDraftState(anchor);
+        rows.forEach(validator::checkDraftOwner);
+        validator.checkTouchableProject(anchor.getProjectId());
         bizGate.requireOwnerForCreate(anchor.getProjectId());
         entryGate.checkDraftSubmit(rows);
         recordSubmitted(rows);

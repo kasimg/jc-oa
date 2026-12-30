@@ -7,6 +7,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import BaseOperatingTaskCreateDrawer from '@/components/BaseOperatingTaskCreateDrawer.vue'
 import BaseOperatingTaskDetailDrawer from '@/components/BaseOperatingTaskDetailDrawer.vue'
 import {
@@ -22,6 +23,8 @@ import { reqSeq } from '@/utils/reqSeq'
 const props = defineProps<{
   baseId?: string
   projectCode?: string
+  /** 由父页统一接管顶栏动作（如项目详情页）时隐藏内容区新建按钮 */
+  hideInlineAction?: boolean
 }>()
 
 const auth = useAuthStore()
@@ -136,13 +139,28 @@ function onRowAct(row: OperatingTaskRow, key: string): void {
   openDetail(row)
 }
 
+const ownTopbar = !props.projectCode && !props.hideInlineAction
+const hasTopbarActions = ownTopbar
+  ? useTopbarActions(computed<TopbarActionItem[]>(() => (
+    canCreate.value
+      ? [{
+        id: 'bo-task-create',
+        label: '新建基地经营任务',
+        icon: Plus,
+        primary: true,
+        onClick: openCreate,
+      }]
+      : []
+  )))
+  : false
+
 defineExpose({ reload, openCreate })
 </script>
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-3">
     <div
-      v-if="canCreate"
+      v-if="canCreate && !hideInlineAction && !hasTopbarActions"
       class="flex justify-end"
     >
       <button

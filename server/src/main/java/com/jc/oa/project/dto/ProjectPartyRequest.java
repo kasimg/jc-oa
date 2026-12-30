@@ -14,7 +14,14 @@ public record ProjectPartyRequest(
         @Valid List<Item> items,
         String reason) {
 
-    /** 供应商计价条目 (comboId 命中项目组合行优先; 缺省按 type|unit|stage 配对; 组内唯一 → PRJ-0005) */
-    public record Item(String type, String unit, String stage, Object ap, String comboId) {
+    /**
+     * 供应商计价条目 (comboId 命中项目组合行优先; 缺省按 type|unit|stage 配对; 组内唯一 → PRJ-0005).
+     * preserveRanges=true 时保留该条目既有价格区间与参考价，不因同供应商其他条目的增删改而被抹平.
+     */
+    public record Item(String type, String unit, String stage, Object ap, String comboId, Boolean preserveRanges) {
+
+        public Item(String type, String unit, String stage, Object ap, String comboId) {
+            this(type, unit, stage, ap, comboId, null);
+        }
     }
 }

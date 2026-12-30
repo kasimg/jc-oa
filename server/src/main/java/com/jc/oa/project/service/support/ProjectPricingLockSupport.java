@@ -203,7 +203,7 @@ public final class ProjectPricingLockSupport {
                     !delReasons.isEmpty(), List.copyOf(delReasons));
         }
 
-        /** 供应商挂载行解绑锁定态: 存在未完结结算申请 (0/1/2/3/4/6) 即锁 */
+        /** 供应商挂载行解绑锁定态: 存在未完结非草稿结算申请 (1/2/3/4/6; ADR-0022 排除草稿) 即锁 */
         public UnmountLock unmountLock(Long supId, Long comboId) {
             if (supId == null || comboId == null) {
                 return new UnmountLock(false, List.of(), "");

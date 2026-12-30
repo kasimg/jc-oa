@@ -243,7 +243,7 @@ describe('月份总览宽弹窗壳与子层生命周期', () => {
 
     const host = await mountParent()
     const root = parentRoot(host.el)
-    expect(root.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(root.innerHTML).toContain('width: min(1600px, 96vw)')
     expect(root.innerHTML).toContain('bg-ink/35')
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

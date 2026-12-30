@@ -12,6 +12,7 @@ import { ChevronDown, ChevronRight, Download, Plus, Upload } from 'lucide-vue-ne
 import ActionMenu from '@/components/ActionMenu.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -289,13 +290,39 @@ function onLevelAct(channelId: string, leaf: OrgJobLevelLeaf, key: string): void
   if (key === 'edit') openLevelEdit(leaf, channelId)
   else if (key === 'del') delLevel.value = leaf
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  if (tab.value === 'category') {
+    return [{ id: 'orgpos-add-cat', label: '新增根类别', icon: Plus, primary: true, onClick: () => openCategoryCreate('') }]
+  }
+  if (tab.value === 'position') {
+    return [
+      { id: 'orgpos-export', label: exportBusy.value ? '导出中…' : '导出岗位', icon: Download, disabled: exportBusy.value, onClick: () => { void exportPositions() } },
+      { id: 'orgpos-import', label: '导入岗位', icon: Upload, onClick: () => { importOpen.value = true } },
+      { id: 'orgpos-add-pos', label: '新增岗位', icon: Plus, primary: true, onClick: () => positionPanel.value?.openCreate() },
+    ]
+  }
+  if (tab.value === 'jobPosition') {
+    return [{ id: 'orgpos-add-job', label: '新增职务', icon: Plus, primary: true, onClick: () => jobPositionPanel.value?.openCreate() }]
+  }
+  return [
+    { id: 'orgpos-add-ch', label: '新增通道', icon: Plus, onClick: () => { channelOpen.value = true } },
+    { id: 'orgpos-tpl', label: '套用管理模板', disabled: templateBusy.value, onClick: () => { templateConfirm.value = true } },
+    { id: 'orgpos-add-lvl', label: '新增职级', icon: Plus, primary: true, onClick: () => openLevelCreate() },
+    { id: 'orgpos-add-grp', label: '新增分组', disabled: !ORG_JOB_CHANNELS.length, secondary: true, onClick: () => openGroupCreate() },
+    { id: 'orgpos-bulk-lvl', label: '批量建级', disabled: !ORG_JOB_CHANNELS.length, secondary: true, onClick: () => { bulkOpen.value = true } },
+  ]
+}))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 三签动作 (按签显隐;
          职级签 5 钮收「更多」; 位置签导出/导入/新增岗位由面板上提) -->
-    <PageHeader title="组织架构">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="组织架构"
+    >
       <template #tab-actions>
         <button
           v-if="tab === 'category'"
@@ -438,6 +465,7 @@ function onLevelAct(channelId: string, leaf: OrgJobLevelLeaf, key: string): void
       <template v-else-if="tab === 'jobPosition'">
         <OrgJobPositionPanel
           ref="jobPositionPanel"
+          :hide-create="hasTopbarActions"
         />
       </template>
 

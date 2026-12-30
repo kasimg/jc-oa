@@ -265,8 +265,7 @@ async function onChildChanged(): Promise<void> {
 <template>
   <Drawer
     :open="open"
-    size="lg"
-    panel-class="oa-wb-panel"
+    size="xl"
     :title="task?.title ?? '基地经营任务详情'"
     :dirty="memberDirty"
     @close="open = false"
@@ -557,10 +556,3 @@ async function onChildChanged(): Promise<void> {
     </ConfirmBox>
   </Drawer>
 </template>
-
-<style scoped>
-:deep(.oa-wb-panel) {
-  width: min(96vw, 1680px) !important;
-  max-width: 96vw !important;
-}
-</style>

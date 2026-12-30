@@ -37,7 +37,7 @@ describe('Z2e · 两件消息/权限抽屉走通用 Drawer 壳', () => {
     expect(m.el.innerHTML).toContain('bg-ink/35') // 自绘遮罩已删, 只剩通用壳有
     expect(m.el.innerHTML).toContain('width: 880px')
     expect(m.el.innerHTML).not.toContain('max-w-[96vw]') // K1: 窄窗封顶进壳 (calc(100vw-2rem)), 消费方不再自带
-    expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
+    expect(m.el.innerHTML).toContain('truncate text-[12px] text-ink-3')
     expect(m.el.textContent).toContain(`编辑消息模板： ${tpl.name}`) // 头字号随壳 20px 系 (原 22px 统一)
     expect(m.el.textContent).toContain(`${tpl.k} · 消息类型「${tpl.type}」`)
     expect(m.el.textContent).toContain('取消')
@@ -50,7 +50,7 @@ describe('Z2e · 两件消息/权限抽屉走通用 Drawer 壳', () => {
     const m = await mount(SysPermPanel, { open: true, role })
     expect(m.el.innerHTML).toContain('bg-ink/35')
     expect(m.el.innerHTML).toContain('width: 880px')
-    expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
+    expect(m.el.innerHTML).toContain('truncate text-[12px] text-ink-3')
     expect(m.el.textContent).toContain(`权限配置：${role.name}`)
     expect(m.el.textContent).toContain('勾选功能点，保存即生效') // parent=null 支文案
     expect(m.el.textContent).toContain('关闭')

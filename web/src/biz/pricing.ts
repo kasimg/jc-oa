@@ -651,10 +651,10 @@ export function supplierItemHasPrice(item: Pick<ProjItem, 'ap' | 'ranges'>): boo
   return item.ap != null || (item.ranges ?? []).some((r) => r.ap != null)
 }
 
-/** 供应商计价保存是否改动已有执行参考价/区间 (清空区间、改价、移除已有价条目均算) */
+/** 供应商计价保存是否改动已有执行参考价/区间 (清空区间、改价、移除已有价条目均算; preserveRanges=true 保留区间不触发误报) */
 export function supplierPricingNeedsReason(
   items: ReadonlyArray<ProjItem>,
-  rows: ReadonlyArray<{ comboId?: string; type: string; unit: string; stage: string; ap: number | null }>,
+  rows: ReadonlyArray<{ comboId?: string; type: string; unit: string; stage: string; ap: number | null; preserveRanges?: boolean }>,
 ): boolean {
   const keyOf = (x: { comboId?: string; type?: string | null; unit?: string | null; stage?: string | null }): string =>
     x.comboId ? `c:${x.comboId}` : `d:${(x.type ?? '').trim()}|${(x.unit ?? '').trim()}|${(x.stage ?? '').trim()}`
@@ -664,6 +664,7 @@ export function supplierPricingNeedsReason(
     if (!kept.has(keyOf(item)) && supplierItemHasPrice(item)) return true
   }
   for (const row of rows) {
+    if (row.preserveRanges) continue
     const old = olds.get(keyOf(row))
     if (!old) continue
     if ((old.ranges ?? []).length > 0) return true

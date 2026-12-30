@@ -36,6 +36,13 @@ describe('BillGenModal (门户发起结算单, 唯一发起入口)', () => {
     expect(m.el.textContent).toContain('发起结算单')
     expect(m.el.textContent).toContain('现在没有可发起的结算申请')
     expect(m.el.textContent).not.toContain('框架协议号')
+    const dialog = m.el.querySelector('[role="dialog"]')
+    expect(dialog).toBeTruthy()
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(m.el.innerHTML).toContain('rounded-[10px]')
+    expect(m.el.innerHTML).toContain('h-[40px]')
+    expect(m.el.innerHTML).toContain('px-[14px]')
+    expect(m.el.innerHTML).toContain('py-[12px]')
     teardown(m)
   })
 

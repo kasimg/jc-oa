@@ -166,14 +166,6 @@ function toggleOption(colKey: string, val: string, checked: boolean): void {
   updateColFilter(colKey, next)
 }
 
-function onContainsInput(colKey: string, raw: string): void {
-  const cur = activeFilters.value[colKey] ?? {}
-  const val = raw.trim()
-  const next: ColumnFilter = { ...cur, contains: val || undefined }
-  if (!next.contains) delete next.contains
-  updateColFilter(colKey, next)
-}
-
 function onBoundInput(colKey: string, field: 'min' | 'max', raw: string): void {
   const cur = activeFilters.value[colKey] ?? {}
   const val = raw.trim()
@@ -216,11 +208,6 @@ function onSearchUpdate(v: string): void {
 function isRangeCol(col: OaCol<any>): boolean {
   const t = colFilterTypeOf(col)
   return t === 'num'
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isTextCol(col: OaCol<any>): boolean {
-  return colFilterTypeOf(col) === 'text'
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -271,7 +258,25 @@ function isDateCol(col: OaCol<any>): boolean {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <!-- 上半区：数据视角 -->
+      <!-- 顶部：唯一的列表全局搜索（置于数据视角、已选条件和字段筛选之上） -->
+      <section
+        v-if="config.searchEnabled"
+        class="shrink-0 border-b border-line px-2 py-2"
+        aria-label="列表全局搜索"
+      >
+        <div data-test="filter-rail-search">
+          <OaSearch
+            :model-value="config.search ?? ''"
+            :size="34"
+            width="fill"
+            clearable
+            :placeholder="config.searchPlaceholder ?? '关键词搜索…'"
+            @update:model-value="onSearchUpdate"
+          />
+        </div>
+      </section>
+
+      <!-- 数据视角 -->
       <section
         v-if="config.scopes?.length"
         class="shrink-0 border-b border-line px-2 py-2"
@@ -300,25 +305,11 @@ function isDateCol(col: OaCol<any>): boolean {
         </div>
       </section>
 
-      <!-- 下半区：关键词搜索 + 已选条件 + 可筛选列 -->
+      <!-- 下半区：已选条件 + 可筛选列 -->
       <section
         class="flex min-h-0 flex-1 flex-col gap-2 px-2 py-2"
         aria-label="筛选条件"
       >
-        <div
-          v-if="config.searchEnabled"
-          data-test="filter-rail-search"
-        >
-          <OaSearch
-            :model-value="config.search ?? ''"
-            :size="34"
-            width="fill"
-            clearable
-            :placeholder="config.searchPlaceholder ?? '关键词搜索…'"
-            @update:model-value="onSearchUpdate"
-          />
-        </div>
-
         <!-- 已生效条件 -->
         <div
           v-if="hasAnyActive"
@@ -423,16 +414,6 @@ function isDateCol(col: OaCol<any>): boolean {
               v-if="expandedKeys[col.key]"
               class="flex flex-col gap-1 px-1.5 pb-2 pt-0.5"
             >
-              <!-- 文本包含 -->
-              <input
-                v-if="isTextCol(col)"
-                type="text"
-                class="w-full rounded border border-line bg-bg px-1.5 py-1 text-[12px] text-ink outline-none focus:border-accent"
-                :placeholder="`包含${col.title}…`"
-                :value="activeFilters[col.key]?.contains ?? ''"
-                @input="onContainsInput(col.key, ($event.target as HTMLInputElement).value)"
-              >
-
               <!-- 数值区间 -->
               <div
                 v-if="isRangeCol(col)"
@@ -476,11 +457,12 @@ function isDateCol(col: OaCol<any>): boolean {
                 >
               </div>
 
-              <!-- 分面选项列表（enum / multi / text / date 月份） -->
+              <!-- 分面选项列表（text / enum / multi 统一常显「筛选项…」输入；输入仅查候选项，勾选才筛表） -->
               <template v-if="!isRangeCol(col) && config.facetLoader">
                 <input
-                  v-if="(facetOptions[col.key]?.length ?? 0) > 6 || (colSearch[col.key] ?? '') !== ''"
+                  v-if="!isDateCol(col) || (facetOptions[col.key]?.length ?? 0) > 6 || (colSearch[col.key] ?? '') !== ''"
                   type="text"
+                  data-test="filter-rail-option-search"
                   class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
                   placeholder="筛选项…"
                   :value="colSearch[col.key] ?? ''"

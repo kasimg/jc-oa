@@ -9,6 +9,8 @@ export interface TopbarActionItem {
   label: string
   icon?: Component
   primary?: boolean
+  /** 常驻直显标记（始终展示在「更多」之外，如项目详情三个高频入口） */
+  pinned?: boolean
   disabled?: boolean
   loading?: boolean
   /** 低频操作标记: 优先收进「更多」下拉菜单 */

@@ -63,7 +63,7 @@ async function onFiles(ev: Event): Promise<void> {
 </script>
 
 <template>
-  <div>
+  <div class="attach-picker">
     <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ labelText }}</label>
     <button
       v-if="!readOnly"

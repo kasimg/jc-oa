@@ -8,6 +8,7 @@ import BaseExpenseDetailDrawer from '@/components/BaseExpenseDetailDrawer.vue'
 import BaseExpenseFilingDrawer from '@/components/BaseExpenseFilingDrawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { moneyDiff, moneySum } from '@/biz/money'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
@@ -201,6 +202,20 @@ function onDetailEditFiling(d: BaseExpenseDetail): void {
 function onDetailCopy(d: BaseExpenseDetail): void {
   openCopyFrom(d)
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'bo-exp-export', label: '导出 CSV', icon: Download, disabled: !filteredRows.value.length, onClick: exportLedger },
+  ]
+  if (canMaintainExpense.value) {
+    items.push(
+      { id: 'bo-exp-cat', label: '支出分类字典', icon: BookOpen, secondary: true, onClick: () => { categoryOpen.value = true } },
+      { id: 'bo-exp-filing', label: '登记仅备案支出', icon: FilePlus2, onClick: openCreateFiling },
+      { id: 'bo-exp-apply', label: '发起付款支出审批', icon: Send, primary: true, onClick: openApplyNew },
+    )
+  }
+  return items
+}))
 </script>
 
 <template>
@@ -220,7 +235,10 @@ function onDetailCopy(d: BaseExpenseDetail): void {
           <span class="font-bold tabular-nums text-ink-2">{{ moneyText(totals.filingTotal) }} 元</span>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="!hasTopbarActions"
+        class="flex flex-wrap items-center gap-2"
+      >
         <button
           class="btn sm"
           :disabled="!filteredRows.length"

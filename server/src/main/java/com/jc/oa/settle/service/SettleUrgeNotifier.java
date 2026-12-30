@@ -23,15 +23,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * 结算催办通知入口 (2026-11-07 起真发站内信): 被催人 = 催促看板的一行 (项目负责人显示名 × 结算周期)。
- * 未完成口径与看板 urgeRows 同 —— 草稿~待财务审批算未完成, 已结算/已回退不算。
+ * 未完成口径与看板 urgeRows 同 —— 仅统计已入链的在途申请 (待商务~待财务, ADR-0022 不计草稿), 已结算/已回退不算。
  * 正文只由这里的变量 + 库内模板组装 ({@link #render}), 预览与实发同函数同输入。
  */
 @Component
 @RequiredArgsConstructor
 public class SettleUrgeNotifier {
 
-    /** 未完成 = 草稿/待商务/待供应商/待总经办/待财务 (已结算 5、已回退 6 不算) */
-    private static final List<Integer> UNDONE_STATUSES = List.of(SettleConstants.APPLY_STATUS_DRAFT,
+    /** 未完成 = 待商务/待供应商/待总经办/待财务 (ADR-0022: 不计草稿; 已结算 5、已回退 6 不算) */
+    private static final List<Integer> UNDONE_STATUSES = List.of(
             SettleConstants.APPLY_STATUS_BIZ, SettleConstants.APPLY_STATUS_SUP, SettleConstants.APPLY_STATUS_GM,
             SettleConstants.APPLY_STATUS_FIN);
 

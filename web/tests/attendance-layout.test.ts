@@ -118,12 +118,12 @@ describe('工单 16：考勤中心布局归位', () => {
     const punchLabels = noSettle.getTopbar()?.actions.value.map((a) => a.label) ?? []
     expect(punchLabels).toEqual(['单人日结重算', '模拟补卡'])
 
-    // 切到月报：打卡签动作退出顶栏
+    // 切到月报：打卡签动作退出顶栏，替换为月报栏目操作
     const monthlyBtn = [...noSettle.host.querySelectorAll<HTMLButtonElement>('[data-test="filter-rail-scope"]')]
       .find((b) => b.textContent?.includes('月报'))
     monthlyBtn?.click()
     await nextTick()
-    expect(noSettle.getTopbar()?.actions.value.map((a) => a.label) ?? []).toEqual([])
+    expect(noSettle.getTopbar()?.actions.value.map((a) => a.label) ?? []).toEqual(['导出 xlsx', '重算当前组'])
     noSettle.unmount()
 
     const withSettle = await mountInShell(AttendancePage, [PT['report.settle.view']], '/attendance').mount()

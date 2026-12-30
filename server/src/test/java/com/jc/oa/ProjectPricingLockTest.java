@@ -170,6 +170,10 @@ public class ProjectPricingLockTest extends ProjectPersonnelFixture {
                 "items", List.of(Map.of("comboId", detailId, "type", "语音转写", "unit", "条", "stage", stage, "ap", 3))));
         long applyId = insertSettleApply(pidOf(code), 8804, "解绑商" + sfx, "SA-UM-1", 0);
         insertSettleLine(applyId, Long.parseLong(detailId));
+        // ADR-0022: 草稿不锁取消挂载; 进入审批中 (status=1) 及已回退 (status=6) 才锁
+        assertThat(read(post("/api/project/urge", Map.of("id", code, "sup", "S-8804")),
+                "$.data.parties[0].items[0].unmountLocked", Boolean.class)).isFalse();
+        jdbc.update("update settle_apply set status = 1 where id = ?", applyId);
         assertThat(read(post("/api/project/pricing-save", Map.of("id", code, "sup", "S-8804", "items", List.of(),
                 "reason", "取消挂载")), "$.code", String.class)).isEqualTo("PRJ-0077");
         jdbc.update("update settle_apply set status = 6 where id = ?", applyId);

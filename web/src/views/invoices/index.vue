@@ -303,7 +303,7 @@ useFilterRail(computed(() => {
       size="md"
       @close="mapOpen = false"
     >
-      <div class="max-h-full overflow-y-auto">
+      <div>
         <CustMapPanel ref="custMapRef" />
       </div>
 

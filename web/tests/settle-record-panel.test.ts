@@ -867,11 +867,13 @@ describe('商务签 W1/W5/W6/W7/W8 (mock 轨按 projBizOwners 裁行)', () => {
       ])
       const m = await mountPanel()
       await clickTab(m, '我负责的(商务)')
-      for (const s of ['名单草稿', '名单在途', '名单已结算', '名单已回退', '单值列行']) {
+      // ADR-0022: 他人草稿「名单草稿」在商务签同样隐藏
+      expect(m.el.textContent).not.toContain('名单草稿')
+      for (const s of ['名单在途', '名单已结算', '名单已回退', '单值列行']) {
         expect(m.el.textContent).toContain(s)
       }
       expect(m.el.textContent).not.toContain('无名单项目行')
-      expect(m.el.textContent).toContain('共 5 条')
+      expect(m.el.textContent).toContain('共 4 条')
       teardown(m)
     } finally {
       PROJECTS.splice(PROJECTS.findIndex((p) => p.id === 'PRJ-BIZ-LEGACY'), 1)

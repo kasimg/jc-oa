@@ -14,6 +14,7 @@ const props = defineProps<{
   projectCode: string
   detailId?: string
   detailLabel?: string
+  zIndex?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -62,6 +63,7 @@ watch(() => [props.open, props.projectCode, props.detailId], async ([o]) => {
     :open="true"
     size="lg"
     title="调价记录"
+    :z-index="zIndex"
     @close="emit('close')"
   >
     <template

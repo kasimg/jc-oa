@@ -624,7 +624,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       {{ resetTarget.name || '—' }}
     </template>
 
-    <div class="max-h-full overflow-y-auto pt-4">
+    <div class="pt-4">
       <div>
         <label class="text-[12.5px] font-semibold text-ink-2">新密码 <span class="text-down">*</span></label>
         <input

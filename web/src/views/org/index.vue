@@ -10,6 +10,7 @@ import { Archive, ChevronDown, ChevronRight, Network } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import ActionMenu from '@/components/ActionMenu.vue'
@@ -309,13 +310,31 @@ const deptSections = computed<KvSectionData[]>(() => {
     },
   ]
 })
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'org-add-root', label: '新增一级部门', primary: !selected.value, onClick: () => openCreate('') },
+  ]
+  if (selected.value) {
+    items.push({ id: 'org-add-pos', label: '新增岗位', primary: true, onClick: () => deptPositionPanel.value?.openCreate() })
+  }
+  items.push(
+    { id: 'org-closed', label: '回收站', icon: Archive, secondary: true, onClick: () => { closedOpen.value = true } },
+    { id: 'org-export', label: exportBusy.value ? '导出中…' : '导出部门', disabled: exportBusy.value, secondary: true, onClick: () => { void exportDepts() } },
+    { id: 'org-import', label: '导入部门', secondary: true, onClick: () => { importOpen.value = true } },
+  )
+  return items
+}))
 </script>
 
 <template>
   <div class="space-y-4">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 页级动作
          (标题右合计 >4 收「更多」: 导出/导入收菜单, 新增类与回收站常显) -->
-    <PageHeader title="组织架构">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="组织架构"
+    >
       <button
         class="btn"
         type="button"

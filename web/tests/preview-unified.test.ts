@@ -197,7 +197,7 @@ describe('P2 结算详情附件行双钮', () => {
     expect(links[3]!.getAttribute('href')).toContain('/api/file/download?path=')
     expect(links[4]!.getAttribute('href')).toContain('/api/file/download?path=')
     // 空 path 行 (唯一一行只挂文件名, 无按钮)
-    const emptyRow = [...el.querySelectorAll('div')].find((d) => (d.textContent ?? '').includes('无实体件.pdf') && d.className.includes('rounded-[10px]'))
+    const emptyRow = [...el.querySelectorAll('div')].find((d) => !d.className.includes('sd-print-surface') && (d.textContent ?? '').includes('无实体件.pdf') && d.className.includes('rounded-[10px]'))
     expect(emptyRow).toBeTruthy()
     expect(emptyRow!.querySelectorAll('a')).toHaveLength(0)
   })

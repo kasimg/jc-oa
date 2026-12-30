@@ -109,7 +109,7 @@ const link = computed(() => {
       {{ row.payee }} · {{ money(row.amount) }} 元 · {{ row.state }}
     </template>
 
-    <div class="max-h-full space-y-4 overflow-y-auto">
+    <div class="space-y-4">
       <div
         v-if="row.kind === PAY_KINDS.settle && isDiffAccountHolder(bill)"
         class="flex items-start gap-2 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-down"

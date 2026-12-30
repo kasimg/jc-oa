@@ -45,12 +45,12 @@ describe('Z2f · 四件档案杂项抽屉走通用 Drawer 壳', () => {
     teardown(m)
   })
 
-  it('ApPayDetailDrawer: 通用壳(遮罩) + 宽 880 + 内容区单层 max-h-full 内滚保真 + 副标题(收款方/金额/状态)在场', async () => {
+  it('ApPayDetailDrawer: 通用壳(遮罩) + 宽 880 + 滚动归壳无双层内滚 + 副标题(收款方/金额/状态)在场', async () => {
     const row = payTodoRows()[0]!
     const m = await mount(ApPayDetailDrawer, { row }, { pinia: true, router: true }) // footer RouterLink 需 router; 刀5-F3 起标记钮点闸 auth.hasAnyPoint 需 pinia
     expect(m.el.innerHTML).toContain('bg-ink/35')
     expect(m.el.innerHTML).toContain('width: 880px')
-    expect(m.el.innerHTML).toContain('max-h-full space-y-4 overflow-y-auto') // 原 flex-1 滚动区保真, header·footer 定住
+    expect(m.el.innerHTML).not.toContain('max-h-full space-y-4 overflow-y-auto') // 滚动统一归弹窗壳，不再内包自滚容器
     expect(m.el.textContent).toContain(`${row.kind} ${row.id}`)
     expect(m.el.textContent).toContain(`${row.payee} · `) // 副标题 = 收款方 · 金额 · 状态
     expect(m.el.textContent).toContain('关闭')
@@ -81,7 +81,7 @@ describe('Z2f · 四件档案杂项抽屉走通用 Drawer 壳', () => {
     expect(m.el.innerHTML).toContain('bg-ink/35')
     expect(m.el.innerHTML).toContain('width: 880px')
     expect(m.el.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true')
-    expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
+    expect(m.el.innerHTML).toContain('truncate text-[12px] text-ink-3')
     expect(m.el.textContent).toContain(`日报明细 · ${dateBtn.textContent!.trim()}`)
     expect(m.el.textContent).toContain(`${project.name}`)
     expect(m.el.textContent).toContain('关闭')

@@ -7,6 +7,7 @@ import { computed, shallowRef } from 'vue'
 import { Download } from 'lucide-vue-next'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { centsSum } from '@/biz/money'
 import { invSummary, invSummaryCsv } from '@/data/invoices'
@@ -70,6 +71,10 @@ function exportSummary(): void {
   downloadCsv('2026全年开票营收统计表.csv', invSummaryCsv(viewSummary))
   toast('已导出 2026全年开票营收统计表.csv')
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'invoice-summary-export', label: '导出', icon: Download, onClick: exportSummary },
+]))
 </script>
 
 <template>
@@ -80,7 +85,10 @@ function exportSummary(): void {
       </div>
     </div>
     <!-- 纯动作行就地换 div 壳 (刀6: 双宿主无页头可迁, 照刀4 ReportPanel 换壳先例), 钮原样 -->
-    <div class="flex flex-wrap items-center justify-end gap-2 px-[18px] pb-3">
+    <div
+      v-if="!hasTopbarActions"
+      class="flex flex-wrap items-center justify-end gap-2 px-[18px] pb-3"
+    >
       <button
         class="btn shrink-0"
         @click="exportSummary"

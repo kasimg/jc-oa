@@ -423,6 +423,82 @@ describe('项目列表迁移至 200px 左侧筛选栏与原位窄展开把手', 
     expect(bizScope.getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('列表全局搜索置于筛选栏顶部（数据视角之上）；项目与客户字段统一显示候选项搜索且取消侧栏「包含…」输入，输入不筛表勾选才筛表', async () => {
+    const { host } = await mountApp('/projects')
+    const rail = host.querySelector('[data-test="filter-rail"]') as HTMLElement
+
+    // 1) 列表全局搜索必须在数据视角之前
+    const searchEl = rail.querySelector('[data-test="filter-rail-search"]') as HTMLElement
+    const firstScopeEl = rail.querySelector('[data-test="filter-rail-scope"]') as HTMLElement
+    expect(searchEl).not.toBeNull()
+    expect(firstScopeEl).not.toBeNull()
+    expect(searchEl.compareDocumentPosition(firstScopeEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // 2) 展开「项目」(text) 与「客户」(enum)：均无「包含…」输入，均常显「筛选项…」输入（即使候选项 ≤ 6）
+    const nameToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="name"] button') as HTMLButtonElement
+    const custToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="customer"] button') as HTMLButtonElement
+    nameToggle.click()
+    custToggle.click()
+    await tick()
+
+    const nameSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="name"]') as HTMLElement
+    const custSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="customer"]') as HTMLElement
+    expect(nameSection.querySelector('input[placeholder^="包含"]')).toBeNull()
+    expect(custSection.querySelector('input[placeholder^="包含"]')).toBeNull()
+
+    const nameOptSearch = nameSection.querySelector('[data-test="filter-rail-option-search"]') as HTMLInputElement
+    const custOptSearch = custSection.querySelector('[data-test="filter-rail-option-search"]') as HTMLInputElement
+    expect(nameOptSearch).not.toBeNull()
+    expect(custOptSearch).not.toBeNull()
+
+    // 3) 在「项目」候选项搜索框输入仅缩窄候选项，不改变表格行；即使缩窄到 0 项输入框仍可见可用
+    nameOptSearch.value = 'Alpha'
+    nameOptSearch.dispatchEvent(new Event('input'))
+    await tick()
+    const nameOpts = [...nameSection.querySelectorAll('[data-test="filter-rail-option"]')]
+    expect(nameOpts.length).toBe(1)
+    expect(nameOpts[0]?.textContent).toContain('Alpha标注')
+    // 表格仍保留全部 3 行（未勾选不筛表）
+    const main = host.querySelector('main') as HTMLElement
+    expect(main.textContent).toContain('Alpha标注')
+    expect(main.textContent).toContain('Beta审核')
+    expect(main.textContent).toContain('Gamma清洗')
+
+    // 缩窄到 0 项时输入框仍保留
+    nameOptSearch.value = '不存在的词'
+    nameOptSearch.dispatchEvent(new Event('input'))
+    await tick()
+    expect(nameSection.querySelector('[data-test="filter-rail-option-search"]')).not.toBeNull()
+    expect(nameSection.textContent).toContain('无候选项')
+
+    // 恢复搜索词并勾选候选项：同步筛选表格与列头漏斗
+    nameOptSearch.value = 'Alpha'
+    nameOptSearch.dispatchEvent(new Event('input'))
+    await tick()
+    const optCheck = nameSection.querySelector('[data-test="filter-rail-option"] input[type="checkbox"]') as HTMLInputElement
+    optCheck.click()
+    await tick()
+    expect(main.textContent).toContain('Alpha标注')
+    expect(main.textContent).not.toContain('Beta审核')
+    const nameHeader = main.querySelector('[data-col-key="name"]') as HTMLElement
+    expect(nameHeader.dataset.filterState).toBe('filter')
+
+    // 4) 日期与金额列保留各自的区间控件
+    const dateToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="started"] button') as HTMLButtonElement
+    dateToggle.click()
+    const numToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="ar"] button') as HTMLButtonElement
+    numToggle.click()
+    await tick()
+    const dateSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="started"]') as HTMLElement
+    expect(dateSection.querySelectorAll('input[type="date"]').length).toBe(2)
+    const numSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="ar"]') as HTMLElement
+    expect(numSection.querySelectorAll('input[type="number"]').length).toBe(2)
+
+    // 5) A 款单层表格：ListPane 不再叠套 p-[10px] + rounded-[9px] 内层表框
+    expect(main.querySelector('.p-\\[10px\\]')).toBeNull()
+    expect(main.querySelector('.rounded-\\[9px\\]')).toBeNull()
+  })
+
   it('FilterRail 独立挂载支持空配置不报错且可渲染常用列优先顺序', async () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

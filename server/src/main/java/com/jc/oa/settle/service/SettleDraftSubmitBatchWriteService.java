@@ -55,6 +55,10 @@ public class SettleDraftSubmitBatchWriteService {
     }
 
     private void validate(List<SettleApplyEntity> rows) {
+        // 先校验草稿保存人归属 (ADR-0022), 越权直接回 STL-0001 不经 withContext 泄露单号与供应商名
+        for (SettleApplyEntity row : rows) {
+            validator.checkDraftOwner(row);
+        }
         for (SettleApplyEntity row : rows) {
             try {
                 validator.checkTouchableProject(row.getProjectId());

@@ -206,7 +206,7 @@ const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => (
     : null
 )))
 
-useTopbarActions(computed<TopbarActionItem[]>(() => (
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
   hasAnyOperatingPoint.value
     ? [{
       id: 'base-operating-refresh',
@@ -242,7 +242,7 @@ useKeepAliveRefresh(() => {
         />
       </div>
       <button
-        v-if="hasAnyOperatingPoint"
+        v-if="hasAnyOperatingPoint && !hasTopbarActions"
         class="btn"
         :disabled="busy"
         @click="reload"

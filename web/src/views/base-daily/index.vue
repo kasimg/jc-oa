@@ -270,7 +270,7 @@ const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
   onClearAll: clearHistoryFilters,
 })))
 
-useTopbarActions(computed<TopbarActionItem[]>(() => [
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
   {
     id: 'base-daily-refresh',
     label: '刷新',
@@ -313,24 +313,26 @@ useSelfQueryWatch(ROUTE_NAME, () => [route.query.ym, route.query.taskId], ([ym, 
           :max="todayStr"
         />
       </div>
-      <button
-        class="btn"
-        :disabled="loading"
-        @click="reload(selectedYm)"
-      >
-        <RefreshCw
-          class="h-4 w-4"
-          :class="loading ? 'animate-spin' : ''"
-        />刷新
-      </button>
-      <button
-        class="btn primary"
-        :disabled="saving || dateInvalid || dirtyItems.length === 0"
-        @click="saveAll"
-      >
-        <Save class="h-4 w-4" />
-        {{ dirtyItems.length > 0 ? `保存日报（${dirtyItems.length} 项改动）` : '保存日报' }}
-      </button>
+      <template v-if="!hasTopbarActions">
+        <button
+          class="btn"
+          :disabled="loading"
+          @click="reload(selectedYm)"
+        >
+          <RefreshCw
+            class="h-4 w-4"
+            :class="loading ? 'animate-spin' : ''"
+          />刷新
+        </button>
+        <button
+          class="btn primary"
+          :disabled="saving || dateInvalid || dirtyItems.length === 0"
+          @click="saveAll"
+        >
+          <Save class="h-4 w-4" />
+          {{ dirtyItems.length > 0 ? `保存日报（${dirtyItems.length} 项改动）` : '保存日报' }}
+        </button>
+      </template>
     </PageHeader>
 
     <DataLoadBanner

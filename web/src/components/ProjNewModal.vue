@@ -10,9 +10,12 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
-import OaFieldGroup from '@/components/OaFieldGroup.vue'
+import OaNumberField from '@/components/OaNumberField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
+import OaVoucherCell from '@/components/OaVoucherCell.vue'
+import OaVoucherGrid from '@/components/OaVoucherGrid.vue'
+import OaVoucherSection from '@/components/OaVoucherSection.vue'
 import SysPricingStageDrawer from '@/components/SysPricingStageDrawer.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { CUSTOMERS } from '@/data/customers'
@@ -68,6 +71,24 @@ const form = reactive({
 })
 const { isDirty, refill } = useFormDirty(form, () => props.open)
 const err = shallowRef('')
+const fieldErrors = reactive<Record<'name' | 'customer' | 'pms' | 'bizOwners' | 'started', string>>({
+  name: '',
+  customer: '',
+  pms: '',
+  bizOwners: '',
+  started: '',
+})
+function clearFieldErrors(): void {
+  fieldErrors.name = ''
+  fieldErrors.customer = ''
+  fieldErrors.pms = ''
+  fieldErrors.bizOwners = ''
+  fieldErrors.started = ''
+}
+const accuracyModel = computed<number | null>({
+  get: () => num(form.accuracy),
+  set: (v) => { form.accuracy = v === null ? '' : String(v) },
+})
 // 校验失败聚焦首错用 (T1 toast 样板)
 const nameInp = shallowRef<HTMLInputElement | null>(null)
 const custSel = shallowRef<InstanceType<typeof OaSelect> | null>(null)
@@ -108,6 +129,7 @@ watch(() => props.open, (o) => {
       accuracy: '', tags: [], customerStages: [], blocks: [],
     })
     err.value = ''
+    clearFieldErrors()
   }
 })
 
@@ -254,12 +276,18 @@ function focusFirstEmpty(): void {
 async function create(): Promise<void> {
   if (saving.value) return
   err.value = ''
-  // 必填聚合: 行内红字保留 + 聚焦首错 + 一句 toast (T1, 判定单源在数据层 projBaseMissing)
+  clearFieldErrors()
+  // 必填聚合: 格内红框报错胶囊 + 底部红字保留 + 聚焦首错 + 一句 toast (T1, 判定单源在数据层 projBaseMissing)
   const missing = projBaseMissing({
     name: form.name, customer: form.customer, started: form.started,
     pms: form.pms, bizOwners: form.bizOwners,
   })
   if (missing.length) {
+    if (!form.name.trim()) fieldErrors.name = '必填'
+    if (!form.customer) fieldErrors.customer = '必选'
+    if (!form.pms.length) fieldErrors.pms = '必选'
+    if (!form.bizOwners.length) fieldErrors.bizOwners = '必选'
+    if (!form.started) fieldErrors.started = '必填'
     err.value = `请填写：${missing.join('、')}`
     toast(err.value, 'err')
     nextTick(focusFirstEmpty)
@@ -334,348 +362,384 @@ async function create(): Promise<void> {
     :busy="saving"
     @close="emit('close')"
   >
-    <OaFieldGroup
-      class="mt-5"
-      legend="基础信息"
+    <OaVoucherGrid
+      cols="2"
+      label-width="96px"
     >
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">项目编号</label>
-        <input
-          class="inp mt-1.5 h-9 w-full bg-panel-2 text-[13px] text-ink-3"
-          placeholder="创建时自动生成"
-          readonly
-        >
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">项目名称 <span class="text-down">*</span></label>
+      <OaVoucherSection
+        title="立项与客户"
+        desc="编号自动生成，名称不可撞客户信息"
+      />
+      <OaVoucherCell
+        label="项目编号"
+        readonly
+        mono
+      >
+        <span class="px-[9px] font-mono text-[12.5px] text-ink-3">创建时自动生成</span>
+      </OaVoucherCell>
+      <OaVoucherCell
+        label="项目名称"
+        required
+        :error="nameWarn || fieldErrors.name"
+      >
         <input
           ref="nameInp"
           v-model="form.name"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          class="inp w-full"
           placeholder="客户代号 + 业务 + 期次，如 K1-语音标注一期"
+          @input="fieldErrors.name = ''"
         >
-        <!-- BR-PRO-9: 撞名即时提示, 提交时阻断 (PRJ-0036 同闸) -->
-        <div
-          v-if="nameWarn"
-          class="mt-1.5 text-[12px] font-semibold text-down"
-        >
-          {{ nameWarn }}
-        </div>
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">客户 <span class="text-down">*</span></label>
+      </OaVoucherCell>
+      <OaVoucherCell
+        label="客户"
+        required
+        :error="fieldErrors.customer"
+      >
         <OaSelect
           ref="custSel"
           v-model="form.customer"
-          class="mt-1.5 w-full"
-          size="md"
+          class="w-full"
+          icon="search"
           :options="customerOptions"
           placeholder="请选择"
+          @update:model-value="fieldErrors.customer = ''"
         />
-      </div>
-      <div class="col-span-2">
-        <label class="text-[12.5px] font-semibold text-ink-2">客户对接人</label>
+      </OaVoucherCell>
+      <OaVoucherCell label="客户对接人">
         <MultiSelect
           v-model="form.customerContacts"
-          class="mt-1.5 w-full"
+          class="w-full"
           :options="contactOpts"
           :disabled="!form.customer"
           placeholder="打字搜索客户对接人，可多选"
           :empty-text="form.customer ? '该客户还没配对接人' : '尚未选择客户'"
         />
-      </div>
-      <div class="col-span-2">
-        <label class="text-[12.5px] font-semibold text-ink-2">项目负责人 <span class="text-down">*</span></label>
+      </OaVoucherCell>
+
+      <OaVoucherSection
+        title="内部团队"
+        desc="选客户后自动带出该客户商务负责人"
+      />
+      <OaVoucherCell
+        label="项目负责人"
+        required
+        :error="fieldErrors.pms"
+      >
         <MultiSelect
           ref="pmPick"
           v-model="form.pms"
-          class="mt-1.5 w-full"
+          class="w-full"
           :options="pmOpts"
           placeholder="打字搜索负责人，至少选一位"
           empty-text="没有可选的启用账号 —— 候选是勾了「维护项目日报」的内部账号，且填了显示名"
+          @update:model-value="fieldErrors.pms = ''"
         />
-      </div>
-      <div class="col-span-2">
-        <label class="text-[12.5px] font-semibold text-ink-2">商务负责人 <span class="text-down">*</span></label>
+      </OaVoucherCell>
+      <OaVoucherCell
+        label="商务负责人"
+        required
+        :error="fieldErrors.bizOwners"
+      >
         <MultiSelect
           ref="bizPick"
           v-model="form.bizOwners"
-          class="mt-1.5 w-full"
+          class="w-full"
           :options="bizOpts"
           placeholder="打字搜索商务负责人，至少选一位"
           :empty-text="form.customer ? '该客户还没配商务负责人' : '尚未选择客户'"
+          @update:model-value="fieldErrors.bizOwners = ''"
         />
-      </div>
-      <div class="col-span-2">
-        <label class="text-[12.5px] font-semibold text-ink-2">项目助理</label>
+      </OaVoucherCell>
+      <OaVoucherCell
+        label="项目助理"
+        span="2"
+      >
         <MultiSelect
           v-model="form.assistants"
-          class="mt-1.5 w-full"
+          class="w-full"
           :options="asstOpts"
           placeholder="打字搜索项目助理"
           empty-text="没有「项目助理」角色的启用账号（且需填了显示名）"
         />
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">开始时间 <span class="text-down">*</span></label>
+      </OaVoucherCell>
+
+      <OaVoucherSection
+        title="排期与质量"
+        desc="起止日期、验收准确率与项目标签"
+      />
+      <OaVoucherCell
+        label="开始时间"
+        required
+        :error="fieldErrors.started"
+      >
         <OaDateField
           ref="startInp"
           v-model="form.started"
-          class="mt-1.5 h-9 w-full text-[13px]"
+          class="w-full"
+          @update:model-value="fieldErrors.started = ''"
         />
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">结束时间</label>
+      </OaVoucherCell>
+      <OaVoucherCell label="结束时间">
         <OaDateField
           v-model="form.deadline"
-          class="mt-1.5 h-9 w-full text-[13px]"
+          class="w-full"
         />
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">要求的准确率（%）</label>
-        <input
-          :value="form.accuracy"
-          type="number"
-          inputmode="decimal"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+      </OaVoucherCell>
+      <OaVoucherCell label="要求准确率">
+        <OaNumberField
+          v-model="accuracyModel"
+          suffix="%"
+          :min="0"
+          :max="100"
+          :step="0.1"
+          align="right"
           placeholder="如 98.5"
-          @input="form.accuracy = ($event.target as HTMLInputElement).value"
-        >
-      </div>
-      <div class="col-span-2">
-        <label class="text-[12.5px] font-semibold text-ink-2">项目标签</label>
+        />
+      </OaVoucherCell>
+      <OaVoucherCell label="项目标签">
         <MultiSelect
           v-model="form.tags"
-          class="mt-1.5 w-full"
+          class="w-full"
           :options="projTagNames()"
           placeholder="打字搜索标签，可多选"
           :quick-add="tagQuickAdd"
         />
-      </div>
-    </OaFieldGroup>
+      </OaVoucherCell>
+    </OaVoucherGrid>
 
-    <OaFieldGroup
-      class="mt-4"
-      legend="计价配置（客户环节 → 计价行）"
+    <section
+      data-testid="proj-pricing-section"
+      class="mt-3.5 rounded-[7px] border border-line-2 bg-bg"
     >
-      <div class="col-span-2">
-        <div class="flex items-center justify-between">
-          <label class="text-[12.5px] font-semibold text-ink-2">客户环节 <span class="text-down">*</span></label>
-          <button
-            v-if="canAddPricing"
-            type="button"
-            class="text-[12px] text-accent hover:underline"
-            @click="openStageAdd"
-          >
-            ＋ 新增
-          </button>
+      <div class="flex h-[32px] items-center justify-between border-b border-line-2 bg-page px-3">
+        <div class="inline-flex items-center gap-1.5 text-[12px] font-bold text-ink">
+          <span
+            class="oa-vsec-bar"
+            aria-hidden="true"
+          />
+          <span>客户环节与计价明细</span>
         </div>
-        <MultiSelect
-          ref="stagePick"
-          v-model="stageSel"
-          class="mt-1.5 w-full"
-          :options="customerStageOpts"
-          placeholder="打字搜索客户环节，可多选"
-          empty-text="还没有配置客户环节"
-        />
       </div>
-
-      <div
-        v-for="(b, bi) in form.blocks"
-        :key="b.stageId"
-        class="col-span-2 rounded-[10px] bg-panel-2 p-4"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[12.5px] font-semibold text-ink-2">客户环节 {{ bi + 1 }} · {{ nameOf(b.stageId) }}</span>
-            <span
-              v-for="s in stagesOf(b.stageId)"
-              :key="s"
-              class="badge plain"
-            >{{ s }}</span>
+      <div class="grid grid-cols-2 gap-3 p-3">
+        <div class="col-span-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[12px] font-semibold text-ink-2">客户环节 <span class="text-down">*</span></label>
+            <button
+              v-if="canAddPricing"
+              type="button"
+              class="text-[12px] text-accent hover:underline"
+              @click="openStageAdd"
+            >
+              ＋ 新增
+            </button>
           </div>
-          <span class="text-[12px] text-ink-3">{{ b.rows.length }} 条计价行</span>
+          <MultiSelect
+            ref="stagePick"
+            v-model="stageSel"
+            class="mt-1 w-full"
+            :options="customerStageOpts"
+            placeholder="打字搜索客户环节，可多选"
+            empty-text="还没有配置客户环节"
+          />
         </div>
 
         <div
-          v-for="(r, ri) in b.rows"
-          :key="ri"
-          class="mt-3 rounded-md border border-line bg-panel p-3"
+          v-for="(b, bi) in form.blocks"
+          :key="b.stageId"
+          class="col-span-2 rounded-[10px] bg-panel-2 p-4"
         >
-          <div class="flex items-center justify-between">
-            <span class="text-[12.5px] font-semibold text-ink-2">计价行 {{ ri + 1 }}</span>
-            <button
-              v-if="b.rows.length > 1"
-              v-oa-tip="'删除本条计价行'"
-              class="rounded-md border border-line bg-panel p-1.5 text-down"
-              @click="delRow(b, ri)"
-            >
-              <Trash2 class="h-[14px] w-[14px]" />
-            </button>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[12.5px] font-semibold text-ink-2">客户环节 {{ bi + 1 }} · {{ nameOf(b.stageId) }}</span>
+              <span
+                v-for="s in stagesOf(b.stageId)"
+                :key="s"
+                class="badge plain"
+              >{{ s }}</span>
+            </div>
+            <span class="text-[12px] text-ink-3">{{ b.rows.length }} 条计价行</span>
           </div>
-          <div class="mt-1 grid grid-cols-2 gap-x-5 gap-y-4">
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">数据类型 <span class="text-down">*</span></label>
-              <OaSelect
-                v-model="r.type"
-                class="mt-1.5 w-full"
-                size="md"
-                :options="typeLineOpts"
-              />
-            </div>
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">计价单位 <span class="text-down">*</span></label>
-              <OaSelect
-                v-model="r.unit"
-                class="mt-1.5 w-full"
-                size="md"
-                :options="unitLineOpts"
-              />
-            </div>
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">队列</label>
-              <input
-                v-model="r.queue"
-                class="inp mt-1.5 h-9 w-full text-[13px]"
-                maxlength="100"
-                placeholder="选填，最多 100 字"
+
+          <div
+            v-for="(r, ri) in b.rows"
+            :key="ri"
+            class="mt-3 rounded-md border border-line bg-panel p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-[12.5px] font-semibold text-ink-2">计价行 {{ ri + 1 }}</span>
+              <button
+                v-if="b.rows.length > 1"
+                v-oa-tip="'删除本条计价行'"
+                class="rounded-md border border-line bg-panel p-1.5 text-down"
+                @click="delRow(b, ri)"
               >
+                <Trash2 class="h-[14px] w-[14px]" />
+              </button>
             </div>
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">承接单价（AR）</label>
-              <input
-                v-model="r.ar"
-                class="inp mt-1.5 h-9 w-full text-[13px]"
-                placeholder="客户 → 我司"
-              >
-            </div>
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">客户预估量</label>
-              <input
-                v-model="r.est"
-                class="inp mt-1.5 h-9 w-full text-[13px]"
-              >
-            </div>
-            <div>
-              <label class="text-[12.5px] font-semibold text-ink-2">供应商人数</label>
-              <input
-                v-model="r.people"
-                class="inp mt-1.5 h-9 w-full text-[13px]"
-              >
-            </div>
-            <div
-              v-for="s in r.stages"
-              :key="s.stage"
-              class="col-span-2 rounded-sm border border-line p-2.5"
-            >
-              <div class="flex items-center justify-between">
-                <span class="text-[12px] font-semibold text-ink-2">执行环节 · {{ s.stage }}</span>
-                <button
-                  v-oa-tip="'增加执行计价明细'"
-                  class="btn btn-xs"
-                  @click="addDetail(s)"
+            <div class="mt-1 grid grid-cols-2 gap-x-5 gap-y-4">
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">数据类型 <span class="text-down">*</span></label>
+                <OaSelect
+                  v-model="r.type"
+                  class="mt-1.5 w-full"
+                  size="md"
+                  :options="typeLineOpts"
+                />
+              </div>
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">计价单位 <span class="text-down">*</span></label>
+                <OaSelect
+                  v-model="r.unit"
+                  class="mt-1.5 w-full"
+                  size="md"
+                  :options="unitLineOpts"
+                />
+              </div>
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">队列</label>
+                <input
+                  v-model="r.queue"
+                  class="inp mt-1.5 h-9 w-full text-[13px]"
+                  maxlength="100"
+                  placeholder="选填，最多 100 字"
                 >
-                  <Plus class="h-[12px] w-[12px]" /> 明细
-                </button>
+              </div>
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">承接单价（AR）</label>
+                <input
+                  v-model="r.ar"
+                  class="inp mt-1.5 h-9 w-full text-[13px]"
+                  placeholder="客户 → 我司"
+                >
+              </div>
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">客户预估量</label>
+                <input
+                  v-model="r.est"
+                  class="inp mt-1.5 h-9 w-full text-[13px]"
+                >
+              </div>
+              <div>
+                <label class="text-[12.5px] font-semibold text-ink-2">供应商人数</label>
+                <input
+                  v-model="r.people"
+                  class="inp mt-1.5 h-9 w-full text-[13px]"
+                >
               </div>
               <div
-                v-for="(d, di) in s.details"
-                :key="di"
-                class="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-line bg-panel-2 p-2.5"
+                v-for="s in r.stages"
+                :key="s.stage"
+                class="col-span-2 rounded-sm border border-line p-2.5"
               >
-                <div class="col-span-2 flex items-center justify-between text-[12px] font-semibold text-ink-2">
-                  <span>执行计价明细 {{ di + 1 }}</span>
+                <div class="flex items-center justify-between">
+                  <span class="text-[12px] font-semibold text-ink-2">执行环节 · {{ s.stage }}</span>
                   <button
-                    v-if="s.details.length > 1"
-                    v-oa-tip="'删除本条明细'"
-                    class="rounded-md border border-line bg-panel p-1 text-down"
-                    @click="delDetail(s, di)"
+                    v-oa-tip="'增加执行计价明细'"
+                    class="btn btn-xs"
+                    @click="addDetail(s)"
                   >
-                    <Trash2 class="h-[13px] w-[13px]" />
+                    <Plus class="h-[12px] w-[12px]" /> 明细
                   </button>
                 </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">数据类型 <span class="text-down">*</span></label>
-                  <OaSelect
-                    v-model="d.type"
-                    class="mt-1 w-full"
-                    size="md"
-                    :options="typeLineOpts"
-                  />
-                </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">计价单位 <span class="text-down">*</span></label>
-                  <OaSelect
-                    v-model="d.unit"
-                    class="mt-1 w-full"
-                    size="md"
-                    :options="unitLineOpts"
-                  />
-                </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">队列</label>
-                  <input
-                    v-model="d.queue"
-                    class="inp mt-1 h-8 w-full text-[12.5px]"
-                    maxlength="100"
-                    placeholder="选填"
-                  >
-                </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">项目执行参考价</label>
-                  <input
-                    v-model="d.ap"
-                    class="inp mt-1 h-8 w-full text-[12.5px]"
-                    placeholder="项目 → 供应商"
-                  >
-                </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">手填完成量</label>
-                  <input
-                    v-model="d.doneManual"
-                    class="inp mt-1 h-8 w-full text-[12.5px]"
-                  >
-                </div>
-                <div>
-                  <label class="text-[12px] font-semibold text-ink-2">计价备注</label>
-                  <input
-                    v-model="d.remark"
-                    class="inp mt-1 h-8 w-full text-[12.5px]"
-                    maxlength="500"
-                    placeholder="选填"
-                  >
+                <div
+                  v-for="(d, di) in s.details"
+                  :key="di"
+                  class="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-line bg-panel-2 p-2.5"
+                >
+                  <div class="col-span-2 flex items-center justify-between text-[12px] font-semibold text-ink-2">
+                    <span>执行计价明细 {{ di + 1 }}</span>
+                    <button
+                      v-if="s.details.length > 1"
+                      v-oa-tip="'删除本条明细'"
+                      class="rounded-md border border-line bg-panel p-1 text-down"
+                      @click="delDetail(s, di)"
+                    >
+                      <Trash2 class="h-[13px] w-[13px]" />
+                    </button>
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">数据类型 <span class="text-down">*</span></label>
+                    <OaSelect
+                      v-model="d.type"
+                      class="mt-1 w-full"
+                      size="md"
+                      :options="typeLineOpts"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">计价单位 <span class="text-down">*</span></label>
+                    <OaSelect
+                      v-model="d.unit"
+                      class="mt-1 w-full"
+                      size="md"
+                      :options="unitLineOpts"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">队列</label>
+                    <input
+                      v-model="d.queue"
+                      class="inp mt-1 h-8 w-full text-[12.5px]"
+                      maxlength="100"
+                      placeholder="选填"
+                    >
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">项目执行参考价</label>
+                    <input
+                      v-model="d.ap"
+                      class="inp mt-1 h-8 w-full text-[12.5px]"
+                      placeholder="项目 → 供应商"
+                    >
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">手填完成量</label>
+                    <input
+                      v-model="d.doneManual"
+                      class="inp mt-1 h-8 w-full text-[12.5px]"
+                    >
+                  </div>
+                  <div>
+                    <label class="text-[12px] font-semibold text-ink-2">计价备注</label>
+                    <input
+                      v-model="d.remark"
+                      class="inp mt-1 h-8 w-full text-[12.5px]"
+                      maxlength="500"
+                      placeholder="选填"
+                    >
+                  </div>
                 </div>
               </div>
+              <div class="col-span-2">
+                <label class="text-[12.5px] font-semibold text-ink-2">备注</label>
+                <OaTextarea
+                  v-model="r.remark"
+                  class="mt-1.5"
+                  maxlength="500"
+                  placeholder="选填，最多 500 字"
+                />
+              </div>
             </div>
-            <div class="col-span-2">
-              <label class="text-[12.5px] font-semibold text-ink-2">备注</label>
-              <OaTextarea
-                v-model="r.remark"
-                class="mt-1.5"
-                maxlength="500"
-                placeholder="选填，最多 500 字"
-              />
-            </div>
+          </div>
+
+          <div class="mt-3">
+            <button
+              class="btn sm"
+              @click="addRow(b)"
+            >
+              <Plus class="h-[13px] w-[13px]" /> 增加计价行
+            </button>
           </div>
         </div>
 
-        <div class="mt-3">
-          <button
-            class="btn sm"
-            @click="addRow(b)"
-          >
-            <Plus class="h-[13px] w-[13px]" /> 增加计价行
-          </button>
+        <div
+          v-if="!form.blocks.length"
+          class="col-span-2 text-[12.5px] text-ink-3"
+        >
+          尚未选择客户环节，无可编辑的计价块
         </div>
       </div>
-
-      <div
-        v-if="!form.blocks.length"
-        class="col-span-2 text-[12.5px] text-ink-3"
-      >
-        尚未选择客户环节，无可编辑的计价块
-      </div>
-    </OaFieldGroup>
+    </section>
 
     <div
       v-if="err"

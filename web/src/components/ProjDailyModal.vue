@@ -66,7 +66,6 @@ async function save(): Promise<void> {
 <template>
   <Drawer
     :open="open && !!project"
-    variant="dialog"
     size="md"
     :title="dfExist ? '修改日报' : '填写日报'"
     :dirty="isDirty"

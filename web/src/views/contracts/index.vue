@@ -406,7 +406,7 @@ useFilterRail(computed<FilterRailConfig>(() => {
         {{ contractCustomerLabel(detail) }}
       </template>
 
-      <div class="max-h-full overflow-y-auto">
+      <div>
         <!-- 键值区 = KvGrid V2 分节 (四轮定案 26②), 旧手写 kv 行已撤 -->
         <KvGrid :sections="detailSections" />
 

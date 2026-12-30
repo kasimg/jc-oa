@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// 通用抽屉壳参数钉: Z1 (#subtitle 具名插槽 + zIndex prop) + K1 (size 三档档位表 + 窄窗保护进壳)
+// 通用高密居中弹窗壳参数钉: ADR 0023 (#subtitle 具名插槽 + zIndex prop + 四档 size + 叠层栈控 Esc + 判脏契约)
 import { describe, expect, it } from 'vitest'
 import type { App, VNode } from 'vue'
 import { createApp, h, nextTick } from 'vue'
 import Drawer from '@/components/Drawer.vue'
 
-function mountDrawer(props: { open: boolean, title: string, size?: 'sm' | 'md' | 'lg', zIndex?: string, panelClass?: string, closeOnBackdrop?: boolean, dirty?: boolean | (() => boolean), busy?: boolean }, slots: Record<string, () => VNode>): { app: App, el: HTMLDivElement } {
+function mountDrawer(props: { open: boolean, title: string, size?: 'sm' | 'md' | 'lg' | 'xl', zIndex?: string, panelClass?: string, closeOnBackdrop?: boolean, dirty?: boolean | (() => boolean), busy?: boolean }, slots: Record<string, () => VNode>): { app: App, el: HTMLDivElement } {
   const app = createApp({ render: () => h(Drawer, props, slots) })
   const el = document.createElement('div')
   document.body.appendChild(el)
@@ -18,8 +18,28 @@ function teardown(app: App, el: HTMLDivElement): void {
   el.remove()
 }
 
-describe('Drawer.vue 壳参数 (Z1)', () => {
-  it('#subtitle 插槽渲染在标题行下方, 不传则不出副标题行', async () => {
+describe('Drawer.vue 高密居中弹窗壳参数 (ADR 0023)', () => {
+  it('默认渲染高密居中弹窗、role="dialog"、aria-modal="true"、无右侧滑出分支', async () => {
+    const m = mountDrawer(
+      { open: true, title: '新建项目' },
+      { subtitle: () => h('span', '编号 PRJ-01'), default: () => h('div', '表单内容'), footer: () => h('button', '保存') },
+    )
+    await nextTick()
+    const root = m.el.querySelector('[role="dialog"]')
+    expect(root).toBeTruthy()
+    expect(root?.getAttribute('aria-modal')).toBe('true')
+    expect(root?.getAttribute('aria-label')).toBe('新建项目')
+    expect(m.el.innerHTML).not.toContain('right-0 top-0')
+    expect(m.el.innerHTML).toContain('rounded-[10px]')
+    expect(m.el.innerHTML).toContain('max-h-[92vh]')
+    expect(m.el.innerHTML).toContain('h-[40px]')
+    expect(m.el.innerHTML).toContain('h-[44px]')
+    expect(m.el.innerHTML).toContain('px-[14px]')
+    expect(m.el.innerHTML).toContain('py-[12px]')
+    teardown(m.app, m.el)
+  })
+
+  it('#subtitle 插槽与标题同行横排，不传则不出副标题容器', async () => {
     const withSub = mountDrawer(
       { open: true, title: '维护字典：渠道' },
       { subtitle: () => h('span', '编码 chn'), default: () => h('div', '内容') },
@@ -27,7 +47,7 @@ describe('Drawer.vue 壳参数 (Z1)', () => {
     await nextTick()
     expect(withSub.el.innerHTML).toContain('维护字典：渠道')
     expect(withSub.el.innerHTML).toContain('编码 chn')
-    expect(withSub.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
+    expect(withSub.el.innerHTML).toContain('truncate text-[12px] text-ink-3')
     teardown(withSub.app, withSub.el)
 
     const noSub = mountDrawer(
@@ -36,7 +56,7 @@ describe('Drawer.vue 壳参数 (Z1)', () => {
     )
     await nextTick()
     expect(noSub.el.innerHTML).toContain('编辑映射')
-    expect(noSub.el.innerHTML).not.toContain('mt-1 text-[12.5px]')
+    expect(noSub.el.innerHTML).not.toContain('truncate text-[12px] text-ink-3')
     teardown(noSub.app, noSub.el)
   })
 
@@ -73,26 +93,26 @@ describe('Drawer.vue 壳参数 (Z1)', () => {
       { default: () => h('div', '内容') },
     )
     await nextTick()
-    // K1 后壳内恒有窄窗保护 max-w-[calc(100vw-2rem)], 此处只钉消费方不再自带封顶类
     expect(def.el.innerHTML).not.toContain('max-w-[96vw]')
     teardown(def.app, def.el)
   })
 })
 
-describe('Drawer.vue 壳 K1 档位化', () => {
-  it('size 三档映射 SIZES 表 (sm=560 / md=880 / lg=1120), 消费方永不写 px', async () => {
-    const cases: Array<['sm' | 'md' | 'lg', string]> = [
+describe('Drawer.vue 壳四档宽度体系', () => {
+  it('size 四档映射 SIZES 表 (sm=560 / md=880 / lg=1120 / xl=min(1600px, 96vw))', async () => {
+    const cases: Array<['sm' | 'md' | 'lg' | 'xl', string]> = [
       ['sm', 'width: 560px'],
       ['md', 'width: 880px'],
       ['lg', 'width: 1120px'],
+      ['xl', 'width: min(1600px, 96vw)'],
     ]
-    for (const [size, px] of cases) {
+    for (const [size, cssWidth] of cases) {
       const m = mountDrawer(
-        { open: true, title: '档位抽屉', size },
+        { open: true, title: '档位弹窗', size },
         { default: () => h('div', '内容') },
       )
       await nextTick()
-      expect(m.el.innerHTML).toContain(px)
+      expect(m.el.innerHTML).toContain(cssWidth)
       teardown(m.app, m.el)
     }
   })
@@ -107,13 +127,86 @@ describe('Drawer.vue 壳 K1 档位化', () => {
     teardown(def.app, def.el)
   })
 
-  it('窄窗保护进壳: max-w-[calc(100vw-2rem)] 恒在场, lg 档窄窗不横向溢出', async () => {
+  it('窄窗保护进壳: max-w-[calc(100vw-2rem)] 恒在场, xl 档窄窗不横向溢出', async () => {
     const m = mountDrawer(
-      { open: true, title: '流程节点编辑', size: 'lg' },
+      { open: true, title: '超宽工作台', size: 'xl' },
       { default: () => h('div', '内容') },
     )
     await nextTick()
     expect(m.el.innerHTML).toContain('max-w-[calc(100vw-2rem)]')
+    teardown(m.app, m.el)
+  })
+})
+
+describe('Drawer.vue 叠层栈控 Esc 行为', () => {
+  it('多层叠加时按一次 Esc 仅关闭最顶层，底层保持打开', async () => {
+    const closed: string[] = []
+    const base = mountDrawer(
+      { open: true, title: '底层弹窗', zIndex: 'z-50', onClose: () => closed.push('base') } as never,
+      { default: () => h('div', '底层') },
+    )
+    const mid = mountDrawer(
+      { open: true, title: '中层弹窗', zIndex: 'z-[60]', onClose: () => closed.push('mid') } as never,
+      { default: () => h('div', '中层') },
+    )
+    const top = mountDrawer(
+      { open: true, title: '顶层弹窗', zIndex: 'z-[70]', onClose: () => closed.push('top') } as never,
+      { default: () => h('div', '顶层') },
+    )
+    await nextTick()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(closed).toEqual(['top'])
+    expect(top.el.innerHTML).not.toContain('顶层弹窗')
+    expect(mid.el.innerHTML).toContain('中层弹窗')
+    expect(base.el.innerHTML).toContain('底层弹窗')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(closed).toEqual(['top', 'mid'])
+    expect(mid.el.innerHTML).not.toContain('中层弹窗')
+    expect(base.el.innerHTML).toContain('底层弹窗')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(closed).toEqual(['top', 'mid', 'base'])
+    expect(base.el.innerHTML).not.toContain('底层弹窗')
+
+    teardown(top.app, top.el)
+    teardown(mid.app, mid.el)
+    teardown(base.app, base.el)
+  })
+
+  it('页面存在 alertdialog 二次确认框或内置弃改确认框时，Esc 不抢键', async () => {
+    const closed: string[] = []
+    const m = mountDrawer(
+      { open: true, title: '有改动弹窗', dirty: true, onClose: () => closed.push('drawer') } as never,
+      { default: () => h('div', '内容') },
+    )
+    await nextTick()
+
+    // 模拟外部 alertdialog
+    const alert = document.createElement('div')
+    alert.setAttribute('role', 'alertdialog')
+    document.body.appendChild(alert)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(m.el.innerHTML).not.toContain('放弃未保存的修改？')
+    expect(closed).toEqual([])
+    alert.remove()
+
+    // 无外部 alertdialog 时，Esc 触发判脏并弹出内置确认框
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(m.el.innerHTML).toContain('放弃未保存的修改？')
+
+    // 内置弃改确认框打开期间再按 Esc 不重复关闭或抢键
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(closed).toEqual([])
+    expect(m.el.innerHTML).toContain('有改动弹窗')
+
     teardown(m.app, m.el)
   })
 })

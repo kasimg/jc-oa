@@ -10,6 +10,7 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { cents, moneyDiff, moneySum } from '@/biz/money'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { loadExpenseCategories } from '@/data/baseOperatingExpense'
@@ -182,6 +183,15 @@ function onRowAction(row: BaseOperatingLedgerRecord, key: string): void {
   traceRecord.value = row
   summaryTraceOpen.value = true
 }
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'bo-ledger-export', label: '导出 CSV', icon: Download, disabled: exportBusy.value || !filteredRows.value.length, onClick: () => { void onExport() } },
+  ]
+  if (canMaintainAdjustment.value) {
+    items.push({ id: 'bo-ledger-adjust', label: '追加经营微调', icon: Plus, primary: true, onClick: () => { adjustOpen.value = true } })
+  }
+  return items
+}))
 </script>
 
 <template>
@@ -196,7 +206,10 @@ function onRowAction(row: BaseOperatingLedgerRecord, key: string): void {
         <div class="text-[12.5px] text-ink-3">
           原始台账严格按来源分列呈现（共 <span class="font-semibold text-ink tabular-nums">{{ filteredRows.length }}</span> 笔）；薪酬仅展示考勤组/发放批汇总，不暴露逐人工资
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div
+          v-if="!hasTopbarActions"
+          class="flex flex-wrap items-center gap-2"
+        >
           <button
             class="btn sm"
             :disabled="exportBusy || !filteredRows.length"

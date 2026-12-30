@@ -175,7 +175,7 @@ async function confirmDrop(): Promise<void> {
       :busy="saving"
       @close="addOpen.open = false"
     >
-      <div class="max-h-full overflow-y-auto">
+      <div>
         <OaSelect
           ref="addSel"
           v-model="addOpen.sel"

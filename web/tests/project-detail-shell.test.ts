@@ -19,7 +19,9 @@ import { provideFilterRail } from '@/components/filterRailBridge'
 import { buildProjectDetailSubTabs } from '@/views/project/projectDetailTabs'
 import ProjDailyTab from '@/components/ProjDailyTab.vue'
 import { useAuthStore, type Account } from '@/stores/auth'
-import type { Project } from '@/data/projects'
+import { PROJECTS, type Project } from '@/data/projects'
+import ProjectDetailPage from '@/views/project/index.vue'
+import { flushPromises } from './helpers/flushPromises'
 
 let mounted: { app: VueApp; host: HTMLElement } | null = null
 
@@ -300,5 +302,118 @@ describe('日报页签接入左侧筛选栏与弹窗返回状态保持 (ProjDail
     expect(filterCtxHolder.ctx?.config.value?.search).toBe('2026-12-28')
     expect(host.textContent).toContain('2026-12-28')
     expect(host.textContent).not.toContain('2026-12-27')
+  })
+})
+
+describe('项目详情顶栏三入口常驻与基地任务/内部结算栏目切换 (ProjectDetailPage)', () => {
+  async function mountProjectDetail(can: string[], role = '管理员'): Promise<{ host: HTMLElement }> {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore().adopt(makeAccount({
+      user: role === '管理员' ? 'admin' : 'pm_limited',
+      role,
+      menus: role === '管理员' ? ['*'] : ['projects'],
+      can,
+    }))
+
+    const existing = PROJECTS.find((x) => x.id === 'P-TOPBAR-1')
+    if (!existing) {
+      PROJECTS.unshift({
+        id: 'P-TOPBAR-1',
+        name: '顶栏验收项目',
+        customer: 'C1',
+        customerShort: '甲客户',
+        customerName: '甲客户有限公司',
+        pm: '测试员',
+        pms: ['测试员'],
+        biz: '测试员',
+        bizOwners: ['测试员'],
+        state: '执行中',
+        stages: ['标注'],
+        pricing: [{ type: '语音转写', unit: '条', stage: '标注', ar: 20, ap: 10, est: 100 }],
+        parties: [{ sup: 'S1', items: [{ type: '语音转写', unit: '条', stage: '标注', ap: 10, done: 0, ranges: [] }] }],
+        daily: [],
+        logs: [],
+        pricingLogs: [],
+        urges: [],
+        tags: [],
+        createdAt: '2026-01-01',
+        started: '2026-01-01',
+        deadline: '2026-12-31',
+      } as unknown as Project)
+    }
+
+    const r = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/projects', name: 'projects', component: { template: '<div>list</div>' }, meta: { title: '项目管理', group: '主业务' } },
+        {
+          path: '/project/:id',
+          name: 'project-detail',
+          component: ProjectDetailPage,
+          meta: { title: '项目详情', group: '主业务', crumb: '项目管理', crumbTo: '/projects', menu: 'projects' },
+        },
+      ],
+    })
+    await r.push('/project/P-TOPBAR-1')
+    await r.isReady()
+
+    const host = mountComp(MainLayout, { plugins: [pinia, r] })
+    await flushPromises()
+    await nextTick()
+    return { host }
+  }
+
+  function topbarInlineLabels(host: HTMLElement): string[] {
+    return [...host.querySelectorAll('[data-test="topbar-action-btn"]')]
+      .map((el) => el.textContent?.trim() ?? '')
+  }
+
+  it('在概览、基地任务（经营/老任务模式）与基地内部结算间切换，三入口始终直显于「更多」外，栏目操作随栏目切换', async () => {
+    const { host } = await mountProjectDetail(['*'])
+    // 概览页：三入口都在顶栏直显
+    expect(topbarInlineLabels(host)).toEqual(
+      expect.arrayContaining(['发起结算申请', '维护计价配置', '供应商计价明细']),
+    )
+
+    // 切到「基地任务」：默认经营任务模式直显「新建基地经营任务」，且正文不重复渲染新建按钮
+    const tabBtns = () => [...host.querySelectorAll<HTMLButtonElement>('[data-test="pinned-detail-tab"]')]
+    tabBtns().find((b) => b.getAttribute('aria-label')?.includes('基地任务'))!.click()
+    await flushPromises()
+    await nextTick()
+    expect(topbarInlineLabels(host)).toEqual(
+      expect.arrayContaining(['新建基地经营任务', '发起结算申请', '维护计价配置', '供应商计价明细']),
+    )
+    expect(topbarInlineLabels(host)).not.toContain('下发任务给基地')
+    const mainButtons = [...host.querySelectorAll('main button')].map((b) => b.textContent?.trim())
+    expect(mainButtons).not.toContain('新建基地经营任务')
+
+    // 切到「老基地任务」：顶栏切换为「下发任务给基地」，三入口仍在
+    const legacyBtn = [...host.querySelectorAll<HTMLButtonElement>('main button')]
+      .find((b) => b.textContent?.trim() === '老基地任务')!
+    legacyBtn.click()
+    await flushPromises()
+    await nextTick()
+    expect(topbarInlineLabels(host)).toEqual(
+      expect.arrayContaining(['下发任务给基地', '发起结算申请', '维护计价配置', '供应商计价明细']),
+    )
+    expect(topbarInlineLabels(host)).not.toContain('新建基地经营任务')
+
+    // 切到「基地内部结算」：顶栏直显「选择月份维护内部结算」，三入口仍在，正文不重复渲染该钮
+    tabBtns().find((b) => b.getAttribute('aria-label')?.includes('基地内部结算'))!.click()
+    await flushPromises()
+    await nextTick()
+    expect(topbarInlineLabels(host)).toEqual(
+      expect.arrayContaining(['选择月份维护内部结算', '发起结算申请', '维护计价配置', '供应商计价明细']),
+    )
+    const settleMainBtns = [...host.querySelectorAll('main button')].map((b) => b.textContent?.trim())
+    expect(settleMainBtns).not.toContain('选择月份维护内部结算')
+  })
+
+  it('权限边界：缺 project.price 隐藏计价两入口，缺 settle.apply 隐藏发起结算申请', async () => {
+    const { host } = await mountProjectDetail(['settle.apply'], '项目经理')
+    expect(topbarInlineLabels(host)).toEqual(['发起结算申请'])
+    expect(topbarInlineLabels(host)).not.toContain('维护计价配置')
+    expect(topbarInlineLabels(host)).not.toContain('供应商计价明细')
   })
 })

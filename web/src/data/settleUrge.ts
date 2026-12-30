@@ -24,7 +24,8 @@ export interface UrgeRow {
 export function urgeRows(applies: SettleApply[], month: string): UrgeRow[] {
   const map = new Map<string, UrgeRow>()
   for (const a of applies) {
-    if (a.month !== month) continue
+    // ADR-0022: 草稿仅保存人可见, 催促看板与未完成口径不计草稿
+    if (a.month !== month || a.state === APPLY_STATES.draft) continue
     let r = map.get(a.pm)
     if (!r) {
       r = { pm: a.pm, undone: [], total: 0, heldSups: [] }

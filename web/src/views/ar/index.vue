@@ -233,19 +233,25 @@ function reloadAr(): void {
 // KeepAlive 刀1: 重拉挪 activated(每次露面重算 tick+滚动随签存/恢复), 首启不双请求
 useKeepAliveRefresh(reloadAr)
 
-useTopbarActions(computed<TopbarActionItem[]>(() => {
-  if (tab.value !== 'ledger') return []
-  const items: TopbarActionItem[] = []
-  if (auth.hasPoint(PT['ar.entry'])) {
-    items.push({ id: 'ar-manual', label: 'AR 手动录入', icon: Plus, onClick: () => { manualOpen.value = true } })
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const canEntry = auth.hasPoint(PT['ar.entry'])
+  if (tab.value === 'ledger') {
+    const items: TopbarActionItem[] = []
+    if (canEntry) {
+      items.push({ id: 'ar-manual', label: 'AR 手动录入', icon: Plus, onClick: () => { manualOpen.value = true } })
+    }
+    if (auth.hasPoint(PT['ar.receipt'])) {
+      items.push({ id: 'ar-batch', label: '批量确认收款', icon: Check, onClick: () => { batchOpen.value = true } })
+    }
+    if (auth.hasPoint(PT['ar.invoice'])) {
+      items.push({ id: 'ar-invoice', label: '开票并生成待收款', icon: Wallet, primary: true, onClick: () => { launchOpen.value = true } })
+    }
+    return items
   }
-  if (auth.hasPoint(PT['ar.receipt'])) {
-    items.push({ id: 'ar-batch', label: '批量确认收款', icon: Check, onClick: () => { batchOpen.value = true } })
+  if (sub.value === 2 && canEntry) {
+    return [{ id: 'ar-add-map', label: '新增映射', icon: Plus, primary: true, onClick: () => custMapRef.value?.openAdd() }]
   }
-  if (auth.hasPoint(PT['ar.invoice'])) {
-    items.push({ id: 'ar-invoice', label: '开票并生成待收款', icon: Wallet, primary: true, onClick: () => { launchOpen.value = true } })
-  }
-  return items
+  return []
 }))
 
 useFilterRail(computed(() => {
@@ -528,7 +534,7 @@ useFilterRail(computed(() => {
               </div>
             </div>
             <button
-              v-if="auth.hasPoint(PT['ar.entry'])"
+              v-if="auth.hasPoint(PT['ar.entry']) && !hasTopbarActions"
               class="btn primary shrink-0"
               @click="custMapRef?.openAdd()"
             >

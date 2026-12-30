@@ -31,7 +31,7 @@ function projPeriod(p: Project, supId: string): string {
   const dates = (p.daily ?? []).filter((d) => d.sup === supId).map((d) => d.date).sort()
   const first = dates[0]
   if (first) return first === dates[dates.length - 1] ? first : `${first} ~ ${dates[dates.length - 1]}`
-  const months = SETTLE_APPLIES.filter((a) => a.sup === supId && a.proj === p.id).map((a) => a.month).sort()
+  const months = SETTLE_APPLIES.filter((a) => a.sup === supId && a.proj === p.id && a.state !== APPLY_STATES.draft).map((a) => a.month).sort()
   const m0 = months[0]
   if (m0) return m0 === months[months.length - 1] ? m0 : `${m0} ~ ${months[months.length - 1]}`
   return '—'

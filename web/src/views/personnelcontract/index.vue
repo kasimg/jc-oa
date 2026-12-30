@@ -6,12 +6,13 @@
 //   待解除 → GET /contract/need-terminate (离职流程联动入口, 「去处理」带员工筛选跳已签台账)。
 // 写动作全走 coding-write-modal 钦定壳 + submitWithToast, CTR-1xxx 后端原句上屏 (data 层只抛异常)。
 // 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel 口径): 写点仅 admin 基线且写闸在后端。
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import PageTabs from '@/components/PageTabs.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PersonnelContractSignModal from '@/components/PersonnelContractSignModal.vue'
 import ContractLedgerTab from './ContractLedgerTab.vue'
@@ -209,12 +210,19 @@ function onNotSignedAct(row: NotSignedRow, key: string): void {
 function onNeedAct(row: NeedRow, key: string): void {
   if (key === 'handle') goHandle(row)
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'contract-sign', label: '签订合同', icon: Plus, primary: true, onClick: () => openSign() },
+]))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="员工管理">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="员工管理"
+    >
       <button
         class="btn primary"
         @click="openSign()"

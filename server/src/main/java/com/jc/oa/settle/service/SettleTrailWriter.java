@@ -9,6 +9,7 @@ import com.jc.oa.common.trail.dto.TrailStatusInput;
 import com.jc.oa.common.trail.enums.TrailDocTypeEnum;
 import com.jc.oa.common.trail.service.BizTrailWriteService;
 import com.jc.oa.project.service.ProjectNoQuery;
+import com.jc.oa.settle.SettleConstants;
 import com.jc.oa.settle.entity.SettleApplyEntity;
 import com.jc.oa.settle.entity.SettleBillEntity;
 import com.jc.oa.settle.entity.SettleBillPaymentEntity;
@@ -31,10 +32,14 @@ public class SettleTrailWriter {
     private final SettleLookupService lookup;
     private final ProjectNoQuery projectNoQuery;
 
-    /** 单条申请状态流转 (提交/通过/驳回/撤回/成单) */
+    /** 单条申请状态流转 (提交/通过/驳回/撤回/成单); 仅入链后且非草稿/非撤回才标供应商可见 (ADR-0022) */
     public void applyStatus(SettleApplyEntity apply, int version, Integer fromStatus,
             Integer toStatus, String action, String reason, LocalDate occurredOn) {
-        trailWrite.recordStatusChange(new TrailStatusInput(applyDoc(apply, version), occurredOn,
+        boolean supplierVisible = toStatus != null
+                && !Integer.valueOf(SettleConstants.APPLY_STATUS_DRAFT).equals(toStatus)
+                && !"CREATE".equalsIgnoreCase(action)
+                && !"WITHDRAW".equalsIgnoreCase(action);
+        trailWrite.recordStatusChange(new TrailStatusInput(applyDoc(apply, version, supplierVisible), occurredOn,
                 action, TrailActorInput.currentUser(), OaTexts.trim(reason),
                 stateText(fromStatus), stateText(toStatus)));
     }
@@ -77,12 +82,13 @@ public class SettleTrailWriter {
                 fromStatus, toStatus));
     }
 
-    private TrailDocumentInput applyDoc(SettleApplyEntity apply, int version) {
+    private TrailDocumentInput applyDoc(SettleApplyEntity apply, int version, boolean supplierVisible) {
         String projectCode = OaTexts.text(lookup.projectCodes().get(apply.getProjectId()));
-        return new TrailDocumentInput(TrailDocTypeEnum.SETTLE_APPLY.code(), apply.getId(),
+        TrailDocumentInput doc = new TrailDocumentInput(TrailDocTypeEnum.SETTLE_APPLY.code(), apply.getId(),
                 OaTexts.text(apply.getCode()), version, projectCode,
                 OaTexts.text(apply.getProjectName()), projectNoQuery.supNo(apply.getSupplierId()),
-                OaTexts.text(apply.getSupplierName())).supplierVisible();
+                OaTexts.text(apply.getSupplierName()));
+        return supplierVisible ? doc.supplierVisible() : doc;
     }
 
     private TrailDocumentInput billDoc(SettleBillEntity bill, List<String> projectCodes, int version) {

@@ -178,13 +178,15 @@ export interface ProjBaseInput {
  *  提交侧一级行: 读侧行形状去掉只读汇总位 (done/sortNo) 与名字回显 */
 export type ProjComboInput = Omit<ProjCombo, 'baseDone' | 'done' | 'sortNo'>
 export type ProjLineInput = Omit<ProjLine, 'combos' | 'done' | 'sortNo' | 'templateName'> & { combos: ProjComboInput[] }
-/** 供应商条目入参 (party-add / pricing-save 共用: 契约 body items[]{comboId?,type,unit,stage,ap}) */
+/** 供应商条目入参 (party-add / pricing-save 共用: 契约 body items[]{comboId?,type,unit,stage,ap,preserveRanges?}) */
 export interface SupItemInput {
   comboId?: string
   type: string
   unit: string
   stage: string
   ap: number | null
+  /** true 时后端保留该条目既有价格区间，不因同供应商其他条目的增删改而被抹平 */
+  preserveRanges?: boolean
 }
 
 /** 基地挂载条目入参 (detail-bases-save: baseId + ap 执行参考价) */
@@ -437,6 +439,11 @@ export async function terminateProject(id: string, reason: string): Promise<Proj
 const supItemFields = (r: SupItemInput): Pick<ProjItem, 'comboId' | 'type' | 'unit' | 'stage' | 'ap'> =>
   ({ comboId: r.comboId, type: r.type, unit: r.unit, stage: r.stage, ap: r.ap })
 
+const supItemSavePayload = (r: SupItemInput): Record<string, unknown> => ({
+  ...supItemFields(r),
+  ...(r.preserveRanges ? { preserveRanges: true } : {}),
+})
+
 /** 新增供应商 (原 ProjAddSupplierModal.add 搬迁; ap 非 null 建「新增供应商时建立的起始区间」) */
 export async function addParty(id: string, sup: string, supName: string, rows: SupItemInput[]): Promise<Project> {
   if (!sup) throw new Error('请选择供应商')
@@ -480,6 +487,10 @@ export async function saveSupplierPricing(
     party.items = rows.map((d) => {
       const prev = oldByComboId.get(d.comboId ?? '') ?? oldByCombo.get(comboOf(d.type, d.unit, d.stage))
       if (prev) {
+        if (d.preserveRanges) {
+          prev.comboId = d.comboId ?? prev.comboId
+          return prev
+        }
         const changed = prev.ap !== d.ap
         prev.ap = d.ap
         prev.comboId = d.comboId ?? prev.comboId
@@ -504,7 +515,7 @@ export async function saveSupplierPricing(
     return raw
   }
   return apiRow('维护计价明细', '/project/pricing-save', {
-    id, sup, items: rows.map(supItemFields),
+    id, sup, items: rows.map(supItemSavePayload),
     ...(reason.trim() ? { reason: reason.trim() } : {}),
   })
 }

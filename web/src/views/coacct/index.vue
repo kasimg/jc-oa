@@ -263,7 +263,7 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
       :dirty="isDirty"
       @close="close"
     >
-      <div class="max-h-full overflow-y-auto">
+      <div>
         <div class="mt-4 grid grid-cols-2 gap-4">
           <div>
             <label class="text-[12.5px] font-semibold text-ink-2">公司主体 <span class="text-down">*</span></label>

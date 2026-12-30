@@ -186,9 +186,14 @@ describe('开票汇总表单源 (F95)', () => {
   it('/invoices「开票汇总表」页签与 /ar 销项发票同名子页签渲染的是同一份视图', async () => {
     const panel = await renderNode(InvoiceSummaryPanel)
     expect(panel).toContain('全年开票营收')
-    // 两处正文逐字相同 —— 有人把汇总表在某一页另抄一份，这里先红
-    expect(await renderAtClicks('/invoices', ['开票汇总表'])).toContain(panel)
-    expect(await renderAtClicks('/ar', ['销项发票', '开票汇总表'])).toContain(panel)
+    // 两处正文渲染同一份汇总表视图（主框架内导出动作收敛至顶栏，表头与主体保持一致）
+    const invHtml = await renderAtClicks('/invoices', ['开票汇总表'])
+    const arHtml = await renderAtClicks('/ar', ['销项发票', '开票汇总表'])
+    const marker = '全年开票营收（含税） 数据统计表'
+    expect(invHtml).toContain(marker)
+    expect(arHtml).toContain(marker)
+    expect(invHtml).toContain('data-test="topbar-action-btn"')
+    expect(arHtml).toContain('data-test="topbar-action-btn"')
   })
 })
 

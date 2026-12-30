@@ -6,6 +6,8 @@ import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.common.permission.RoleView;
+import com.jc.oa.common.security.ActorUtils;
+import com.jc.oa.common.trail.TrailConstants;
 import com.jc.oa.common.trail.dto.TimelineQuery;
 import com.jc.oa.common.trail.dto.TimelineRowView;
 import com.jc.oa.common.trail.entity.BizTrailRecordEntity;
@@ -22,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 统一业务时间线读服务 (ticket 02): 多维筛选后按角色裁客户敏感侧/供应商可见范围, 再逐行脱敏映射。
@@ -50,8 +54,14 @@ public class BizTrailQueryService {
         LambdaQueryWrapper<BizTrailRecordEntity> wrapper = buildQuery(q);
         applyRole(wrapper, role);
         List<BizTrailRecordEntity> rows = mapper.selectList(wrapper);
+        Long actorId = ActorUtils.idOrNull();
+        Set<Long> userIds = draftCreateNeedsUserIds(rows, role)
+                ? new HashSet<>(mapper.existingUserIds()) : Set.of();
         List<TimelineRowView> out = new ArrayList<>(rows.size());
         for (BizTrailRecordEntity row : rows) {
+            if (!visibleDraftTrail(row, role, actorId, userIds)) {
+                continue;
+            }
             TrailMasker.MaskedRow masked = masker.mask(row, role);
             out.add(TrailMapping.row(row, masked.payload(), masked.reason(), masked.actorName()));
         }
@@ -151,5 +161,46 @@ public class BizTrailQueryService {
         if (!role.money()) {
             w.notIn(BizTrailRecordEntity::getDocType, TrailDocTypeEnum.customerSensitiveCodes());
         }
+    }
+
+    private static boolean draftCreateNeedsUserIds(List<BizTrailRecordEntity> rows, RoleView role) {
+        if (role.supplierSession()) {
+            return false;
+        }
+        return rows.stream().anyMatch(r -> TrailDocTypeEnum.SETTLE_APPLY.code().equals(r.getDocType())
+                && isDraftCreation(r, OaJsonb.readMap(r.getPayload())));
+    }
+
+    private static boolean isDraftCreation(BizTrailRecordEntity row, Map<String, Object> payload) {
+        String action = OaTexts.trim(row.getAction());
+        boolean create = TrailConstants.ACTION_SETTLE_CREATE.equalsIgnoreCase(action);
+        boolean toDraft = TrailConstants.STATUS_SETTLE_DRAFT.equals(OaTexts.trim(
+                String.valueOf(payload.getOrDefault(TrailConstants.KEY_TO_STATUS, ""))));
+        boolean fromEmpty = OaTexts.trim(
+                String.valueOf(payload.getOrDefault(TrailConstants.KEY_FROM_STATUS, ""))).isEmpty();
+        return create || (fromEmpty && toDraft);
+    }
+
+    /** 存量草稿/撤回留痕过滤 (ADR-0022): 供应商永不可见; 内部仅过滤他人直接新建草稿 (在册 ID 优先, 悬空回落姓名) */
+    private static boolean visibleDraftTrail(BizTrailRecordEntity row, RoleView role,
+            Long actorId, Set<Long> existingUserIds) {
+        if (!TrailDocTypeEnum.SETTLE_APPLY.code().equals(row.getDocType())) {
+            return true;
+        }
+        String action = OaTexts.trim(row.getAction());
+        boolean withdraw = TrailConstants.ACTION_SETTLE_WITHDRAW.equalsIgnoreCase(action);
+        Map<String, Object> payload = OaJsonb.readMap(row.getPayload());
+        boolean toDraft = TrailConstants.STATUS_SETTLE_DRAFT.equals(OaTexts.trim(
+                String.valueOf(payload.getOrDefault(TrailConstants.KEY_TO_STATUS, ""))));
+        if (role.supplierSession()) {
+            return !TrailConstants.ACTION_SETTLE_CREATE.equalsIgnoreCase(action) && !withdraw && !toDraft;
+        }
+        if (!isDraftCreation(row, payload)) {
+            return true;
+        }
+        if (row.getActorId() != null && existingUserIds.contains(row.getActorId())) {
+            return row.getActorId().equals(actorId);
+        }
+        return OaTexts.hasText(role.nickname()) && role.nickname().equals(row.getActorName());
     }
 }

@@ -8,6 +8,7 @@ import BarList from '@/components/BarList.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import ColChart from '@/components/ColChart.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import BoardFilterPanel from '@/components/BoardFilterPanel.vue'
 import DonutChart from '@/components/DonutChart.vue'
 import BoardDrillModal from '@/components/BoardDrillModal.vue'
@@ -181,11 +182,18 @@ function openDrill(): void {
 function openDrillPm(pm: string): void {
   drill.value = { title: `项目经理：${pm}`, subTail: pm, pm }
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'board-refresh', label: '刷新', icon: RotateCw, primary: true, onClick: refresh },
+]))
 </script>
 
 <template>
   <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
-  <PageHeader title="项目管理">
+  <PageHeader
+    v-if="!hasTopbarActions"
+    title="项目管理"
+  >
     <button
       class="btn primary"
       @click="refresh"

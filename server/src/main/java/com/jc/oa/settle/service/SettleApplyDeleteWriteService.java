@@ -30,9 +30,10 @@ public class SettleApplyDeleteWriteService {
     private final SettleApplyValidator validator;
     private final SettleApplyGuardValidator guardValidator;
 
-    /** /draft-delete: 并集逐行过草稿闸, 物理删行/明细/留痕/关联/环节载体, 回实际影响行数 */
+    /** /draft-delete: 并集逐行过草稿归属闸与草稿闸, 物理删行/明细/留痕/关联/环节载体, 回实际影响行数 */
     @Transactional
     public int draftDelete(List<SettleApplyEntity> rows) {
+        rows.forEach(validator::checkDraftOwner);
         return deleteRows(rows, validator::checkDraftState);
     }
 

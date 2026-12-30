@@ -128,7 +128,7 @@ function clearRuleFilter(): void {
       :dirty="isDirty"
       @close="ruleModal = false"
     >
-      <div class="max-h-full overflow-y-auto">
+      <div>
         <div class="mt-4 space-y-3.5">
           <div>
             <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">规则名称<span class="text-down">*</span></label>

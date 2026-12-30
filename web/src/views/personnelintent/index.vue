@@ -13,6 +13,7 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PersonnelIntentModal from '@/components/PersonnelIntentModal.vue'
 import PersonnelEntrySignDrawer from '@/components/PersonnelEntrySignDrawer.vue'
@@ -353,12 +354,25 @@ function onPoolAct(row: IntentRow, key: string): void {
 function onHiredAct(row: PersonnelRow, key: string): void {
   if (key === 'detail') openHiredDetail(row)
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'intent-sign-fields', label: '入职登记表字段', secondary: tab.value === 'pool', onClick: () => { signDrawerOpen.value = true } },
+  ]
+  if (tab.value === 'pool') {
+    items.push({ id: 'intent-create', label: '新增待入职', icon: Plus, primary: true, onClick: openCreate })
+  }
+  return items
+}))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="员工管理">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="员工管理"
+    >
       <button
         class="btn"
         @click="signDrawerOpen = true"

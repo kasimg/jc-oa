@@ -11,9 +11,16 @@
 // 手打的串不落 v-model, 没选就还是原值 —— 单据里存的是数据键, 错一个字就对不上任何主数据。
 // 输入框只承担搜索, 提交值只来自点选。
 import { computed, nextTick, ref, shallowRef, useAttrs } from 'vue'
-import { ChevronDown, X } from 'lucide-vue-next'
+import { ChevronDown, GitBranch, Search, User, X } from 'lucide-vue-next'
 import { filterOptions } from '@/biz/selectSearch'
 import { useFlipUp } from '@/composables/useFlipUp'
+
+const TAIL_ICONS = {
+  chevron: ChevronDown,
+  search: Search,
+  tree: GitBranch,
+  user: User,
+} as const
 
 const props = withDefaults(defineProps<{
   options?: (string | { v: string, t: string })[]
@@ -21,6 +28,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   /** md=36px 页面档 (筛选条/表单) / sm=34px 紧凑档 (分页器/行内) */
   size?: 'sm' | 'md'
+  /** 可选尾部语义图标 (ADR 0023): 默认下拉箭头, search=实体检索 / tree=树 / user=选人 */
+  icon?: keyof typeof TAIL_ICONS
   /** 形态② quickAdd: 弹层底部「+ 新增「<当前输入>」」项; act 由调用方注入 (写字典/权限/回执归它,
    *  组件只管入口与忙态)。成功后清空输入并留面板, 调用方负责把新值加进 options 或直接 pick。 */
   quickAdd?: { text?: string, act: (q: string) => Promise<void> }
@@ -29,8 +38,11 @@ const props = withDefaults(defineProps<{
   placeholder: '请选择',
   disabled: false,
   size: 'sm',
+  icon: 'chevron',
   quickAdd: undefined,
 })
+
+const tailIcon = computed(() => TAIL_ICONS[props.icon])
 
 const picked = defineModel<string>({ default: '' })
 
@@ -203,9 +215,10 @@ async function doQuickAdd(): Promise<void> {
     >
       {{ blankText }}
     </span>
-    <ChevronDown
+    <component
+      :is="tailIcon"
       class="oas-chev"
-      :class="{ flip: open }"
+      :class="{ flip: open && props.icon === 'chevron' }"
       aria-hidden="true"
     />
     <!-- ❌ 清空: 选了值才出 (箭头右侧贴边), 不开面板直接回空; 禁用态不出 -->

@@ -89,35 +89,34 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('Drawer variant="dialog" 居中弹窗契约', () => {
-  it('使用居中布局、role="dialog"、aria-modal="true"，保留默认 drawer 兼容', async () => {
-    const d = mountApp(() => h(Drawer, { open: true, title: '居中测试', variant: 'dialog', size: 'md' }, {
+describe('Drawer 统一高密居中弹窗契约', () => {
+  it('默认渲染居中布局、role="dialog"、aria-modal="true"，不再有右侧滑出分支', async () => {
+    const d = mountApp(() => h(Drawer, { open: true, title: '居中测试', size: 'md' }, {
       default: () => h('div', '弹窗正文'),
     }))
     await settle()
     const root = d.el.querySelector('[role="dialog"]')
     expect(root).toBeTruthy()
     expect(root?.getAttribute('aria-modal')).toBe('true')
-    expect(root?.className).toContain('grid')
-    expect(root?.className).toContain('place-items-center')
-    expect(d.el.innerHTML).toContain('rounded-[14px]')
+    expect(d.el.innerHTML).toContain('items-center justify-center')
+    expect(d.el.innerHTML).toContain('rounded-[10px]')
+    expect(d.el.innerHTML).not.toContain('right-0 top-0')
     expect(d.el.textContent).toContain('居中测试')
     expect(d.el.textContent).toContain('弹窗正文')
 
-    const side = mountApp(() => h(Drawer, { open: true, title: '侧边测试' }, {
-      default: () => h('div', '抽屉正文'),
+    const second = mountApp(() => h(Drawer, { open: true, title: '常规测试' }, {
+      default: () => h('div', '常规正文'),
     }))
     await settle()
-    expect(side.el.querySelector('[role="dialog"]')).toBeNull()
-    expect(side.el.innerHTML).toContain('right-0')
+    expect(second.el.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(second.el.innerHTML).not.toContain('right-0 top-0')
   })
 
-  it('dialog 态继承 dirty 判脏与 busy 拦关协议', async () => {
+  it('继承 dirty 判脏与 busy 拦关协议', async () => {
     const closed: number[] = []
     const m = mountApp(() => h(Drawer, {
       open: true,
       title: '有改动弹窗',
-      variant: 'dialog',
       dirty: true,
       onClose: () => { closed.push(1) },
     }, { default: () => h('div', '正文') }))
@@ -142,7 +141,6 @@ describe('Drawer variant="dialog" 居中弹窗契约', () => {
     const b = mountApp(() => h(Drawer, {
       open: true,
       title: '提交中弹窗',
-      variant: 'dialog',
       dirty: true,
       busy: true,
       onClose: () => { busyClosed.push(1) },

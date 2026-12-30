@@ -200,7 +200,7 @@ async function save(): Promise<void> {
       <span>已有价格区间的条目，在这里改一次就把整条调价历史抹平成一个数了。</span>
     </div>
 
-    <div class="max-h-full overflow-y-auto">
+    <div>
       <div
         v-if="!blocks.length"
         class="mt-6 rounded-[9px] border border-line px-4 py-5 text-center text-[12.5px] text-ink-3"

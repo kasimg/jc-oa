@@ -153,7 +153,10 @@ function onKey(e: KeyboardEvent): void {
   } else if (e.key === 'Backspace' && !q.value && picked.value.length) {
     drop(picked.value[picked.value.length - 1] ?? '')
   } else if (e.key === 'Escape') {
-    open.value = false
+    if (open.value) {
+      open.value = false
+      e.stopPropagation()
+    }
   }
 }
 function focusBox(): void {

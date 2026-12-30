@@ -87,7 +87,10 @@ function clearAll(): void {
 </script>
 
 <template>
-  <div class="card flex min-h-0 flex-1 flex-col">
+  <div
+    data-test="list-pane"
+    class="card flex min-h-0 flex-1 flex-col overflow-clip"
+  >
     <!-- 单行融合极简顶栏 -->
     <div
       v-if="showMinimalTopBar"
@@ -116,32 +119,28 @@ function clearAll(): void {
       <slot name="top-right" />
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col p-[10px]">
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[9px] border border-line">
-        <Table
-          ref="tableRef"
-          v-bind="$attrs"
-          v-model:col-filters="colFilters"
-          v-model:sort="sort"
-          :header-filter="headerFilter"
-          :facet-loader="facetLoader"
-          :conflict-cols="conflictCols"
-          :filter-epoch="filterEpoch + internalEpoch"
-          :has-active-filter="hasAnyActive"
-          :show-inline-filter-bar="false"
-          @clear-all="clearAll"
-        >
-          <template
-            v-for="name in tableSlots"
-            #[name]="scope"
-          >
-            <slot
-              :name="name"
-              v-bind="scope ?? {}"
-            />
-          </template>
-        </Table>
-      </div>
-    </div>
+    <Table
+      ref="tableRef"
+      v-bind="$attrs"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
+      :header-filter="headerFilter"
+      :facet-loader="facetLoader"
+      :conflict-cols="conflictCols"
+      :filter-epoch="filterEpoch + internalEpoch"
+      :has-active-filter="hasAnyActive"
+      :show-inline-filter-bar="false"
+      @clear-all="clearAll"
+    >
+      <template
+        v-for="name in tableSlots"
+        #[name]="scope"
+      >
+        <slot
+          :name="name"
+          v-bind="scope ?? {}"
+        />
+      </template>
+    </Table>
   </div>
 </template>

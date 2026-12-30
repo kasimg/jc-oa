@@ -104,6 +104,29 @@ public class ProjectPricingWriteTest extends ProjectTestSupport {
                 .eq(PrjPricingEntity::getSupplierId, 1L))).isEqualTo(1);
     }
 
+    @Test
+    void pricingSavePreservesRangesWhenFlaggedWhileMountingSiblingItem() {
+        String code = insertProject("PR-KEEP-1", "保留区间挂载冒烟项目", 1, null);
+        insertSupplier(1, "数点科技有限公司");
+        long pid = pidOf(code);
+        insertSelfItem(pid, "内容审核", "条", "标注");
+        insertSelfItem(pid, "语音转写", "条", "质检");
+        insertPartyItem(pid, 1, "内容审核", "条", "标注", "0.8", "50",
+                "[{\"ap\":0.8,\"ar\":null,\"from\":\"2026-01-01\",\"to\":\"2026-06-30\",\"note\":\"区间一\"},"
+                        + "{\"ap\":0.9,\"ar\":null,\"from\":\"2026-07-01\",\"to\":\"2026-12-31\",\"note\":\"区间二\"}]");
+        String json = post("/api/project/pricing-save", Map.of("id", code, "sup", "S-0001",
+                "items", List.of(
+                        Map.of("type", "内容审核", "unit", "条", "stage", "标注", "ap", 0.8, "preserveRanges", true),
+                        Map.of("type", "语音转写", "unit", "条", "stage", "质检", "ap", 1.5))));
+        assertThat(read(json, "$.code", String.class)).isEqualTo("OK");
+        Map<?, ?> kept = partyItem(json, 0, 0);
+        assertThat((List<?>) kept.get("ranges")).hasSize(2);
+        assertThat(kept.get("done")).isEqualTo(50);
+        Map<?, ?> added = partyItem(json, 0, 1);
+        assertThat(added.get("type")).isEqualTo("语音转写");
+        assertThat(added.get("ap")).isEqualTo("1.5");
+    }
+
     // ---------------------------------------------------------------- range-save / range-del
 
     @Test

@@ -6,6 +6,7 @@ import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
   BANK_FLOWS, FLOW_DIRS, danglingAlerts, flowStats, writeOffCandidates, type BankFlow,
 } from '@/data/banks'
@@ -102,13 +103,20 @@ const poolCols: OaCol<BankFlow>[] = [
 const alertFilter = useTableHeaderFilter(() => alerts.value, () => alertCols)
 const candFilter = useTableHeaderFilter(() => pendingCandidates.value, () => candCols)
 const poolFilter = useTableHeaderFilter(() => unsortedRows.value, () => poolCols)
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'bank-export-writeoff', label: '导出核销台账', onClick: exportWriteoff },
+]))
 </script>
 <template>
   <div
   
     class="mt-5 space-y-5"
   >
-    <div class="flex justify-end">
+    <div
+      v-if="!hasTopbarActions"
+      class="flex justify-end"
+    >
       <button
         class="btn sm"
         @click="exportWriteoff"

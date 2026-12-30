@@ -279,7 +279,7 @@ describe('工单 03 · 宽弹窗壳、顶底栏布局与源码规范', () => {
     const { host, detail } = await mountAndOpenDetail()
 
     // 居中宽弹窗壳 z-[60]
-    expect(detail.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(detail.innerHTML).toContain('width: min(1600px, 96vw)')
 
     // 顶栏唯一「返回月份列表」, 底栏无「返回」按钮
     const backBtns = [...detail.querySelectorAll<HTMLButtonElement>('button')]
@@ -295,7 +295,7 @@ describe('工单 03 · 宽弹窗壳、顶底栏布局与源码规范', () => {
     expect(buttonIn(detail, '添加计价项')).toBeTruthy()
 
     // 结算说明与更正原因位于固定底栏且与取消/保存同行
-    const footerArea = detail.querySelector('.border-t.border-line-2')!
+    const footerArea = detail.querySelector('.border-t.border-line')!
     expect(footerArea.querySelector('input[aria-label="结算说明"]')).toBeTruthy()
     expect(footerArea.querySelector('input[aria-label="更正原因"]')).toBeTruthy()
     expect(buttonIn(footerArea as HTMLElement, '取消')).toBeTruthy()
@@ -522,7 +522,7 @@ describe('工单 03 · 执行侧对照卡默认展开/收起、审批层 Esc 防
 
   it('触发校验错误时底栏次行仍常驻显示实时合计与快捷键, 修改更正原因/含税总额/明细后自动清除过期错误', async () => {
     const { detail } = await mountAndOpenDetail()
-    const footerArea = detail.querySelector('.border-t.border-line-2')!
+    const footerArea = detail.querySelector('.border-t.border-line')!
 
     // 1) 明细态改数量后未填更正原因直接点保存 -> 校验报错与实时合计、快捷键同屏显示
     const qtyInp = detail.querySelector<HTMLInputElement>('input[aria-label="数量"]')!

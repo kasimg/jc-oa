@@ -123,7 +123,7 @@ async function save(): Promise<void> {
       编码 <span class="font-mono">{{ dict.code }}</span>
     </template>
 
-    <div class="max-h-full overflow-y-auto py-4">
+    <div class="py-4">
       <!-- 字典名称: 改显示名, 编码冻结 (字典项/审批控件/业务单据全引编码); 与枚举值同一次保存提交 -->
       <div class="mb-4">
         <label class="mb-1.5 block text-[12.5px] font-semibold text-ink-2">字典名称</label>

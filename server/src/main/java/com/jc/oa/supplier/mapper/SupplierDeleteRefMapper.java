@@ -29,10 +29,11 @@ public interface SupplierDeleteRefMapper {
         """)
     boolean existsPending(@Param("formType") int formType, @Param("probe") String probe);
 
-    /** 未付清结算申请 (同项目口径: 未到「已结算(5) + 并入支付成功(3)结算单」终态的都拦) */
+    /** 未付清结算申请 (同项目口径: 非草稿且未到「已结算(5) + 并入支付成功(3)结算单」终态的都拦; ADR-0022 排除草稿) */
     @Select("""
         select a.code from settle_apply a
          where a.supplier_id = #{supplierId} and a.deleted = false
+           and a.status <> 0
            and (a.status <> 5 or not exists (
                  select 1 from settle_bill_apply ba
                    join settle_bill b on b.id = ba.bill_id and b.deleted = false

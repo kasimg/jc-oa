@@ -6,6 +6,7 @@ import ApBaseExpensePayDrawer from '@/components/ApBaseExpensePayDrawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { moneySum } from '@/biz/money'
 import { loadOperatingBases } from '@/data/baseOperating'
@@ -151,6 +152,10 @@ function exportCsv(): void {
   toast('已导出 基地支出付款待办.csv')
 }
 
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'ap-base-exp-export', label: '导出 CSV', icon: Download, disabled: !filteredRows.value.length, onClick: exportCsv },
+]))
+
 onMounted(() => {
   void loadOperatingBases().catch(() => {})
   void reload()
@@ -185,6 +190,7 @@ onMounted(() => {
           ]"
         />
         <button
+          v-if="!hasTopbarActions"
           class="btn sm"
           :disabled="!filteredRows.length"
           @click="exportCsv"

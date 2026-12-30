@@ -29,6 +29,9 @@ import ApprovalLeaveFields from '@/components/ApprovalLeaveFields.vue'
 import ApprovalLeaveQualFields from '@/components/ApprovalLeaveQualFields.vue'
 import OaDateField from '@/components/OaDateField.vue'
 import OaSelect from '@/components/OaSelect.vue'
+import OaVoucherGrid from '@/components/OaVoucherGrid.vue'
+import OaVoucherCell from '@/components/OaVoucherCell.vue'
+import OaVoucherSection from '@/components/OaVoucherSection.vue'
 import ApprovalBackfillFields from '@/components/ApprovalBackfillFields.vue'
 import ApprovalResignFields from '@/components/ApprovalResignFields.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -43,17 +46,17 @@ import {
   CANCEL_LEAVE_FORM_TYPE,
   LEAVE_FORM_TYPE, OUTING_FORM_TYPE, OVERTIME_FORM_TYPE, PATCH_CARD_FORM_TYPE, RESIGN_FORM_TYPE,
   TRIP_FORM_TYPE,
-  applyApproval, buildCustomCtrlsPayload, BUILTIN_CTRL_BLOCKED, chainHintText,
+  applyApproval, BUILTIN_CTRL_BLOCKED, chainHintText,
   customAmountOnFor, customCtrlRenderList, ctrlTypeId, CUSTOM_CONTROL_ATTACH, CUSTOM_CONTROL_AMOUNT,
   CUSTOM_CONTROL_LINES,
   endRequiredOf, formTypeLabel, isCustomFormType, launchTypeOptions,
-  loadApprovalFlowDefs, loadApprovalUsers, loadCustomTypes, parseCtrlSnapshot, parseFlowTree,
-  parseLinesRows, parseLinesSnapshot, previewCondContext, resolveFlowPreview, resubmitApproval,
-  ctrlLinesSum, attendanceExtJson, resignExtJson,
+  loadApprovalFlowDefs, loadApprovalUsers, loadCustomTypes, parseFlowTree,
+  previewCondContext, resolveFlowPreview, resubmitApproval,
+  ctrlLinesSum,
   backfillApproval, BACKFILL_IMPORT_BATCH,
   type ApprovalFlowPreview, type ApprovalRow,
 } from '@/data/approval'
-import { SHIFT_SWAP_FORM_TYPE, shiftSwapExtJson } from '@/data/approvalShiftSwap'
+import { SHIFT_SWAP_FORM_TYPE } from '@/data/approvalShiftSwap'
 import { ensureAssetBoot } from '@/data/assets'
 import {
   loadApprovalBaseCandidates, loadApprovalCoAccountCandidates, loadApprovalProjectCandidates,
@@ -61,8 +64,11 @@ import {
 import { PERSON_ARCHIVE, ensurePersonBoot, loadPersonCandidates } from '@/data/personSource'
 import { fetchSelfOverview } from '@/data/selfAttendance'
 import {
-  ATT_LEAVE_TYPES, LEAVE_CODES, isHourLeaveType, leaveTypeRowOf, loadLeaveTypes,
+  ATT_LEAVE_TYPES, isHourLeaveType, leaveTypeRowOf, loadLeaveTypes,
 } from '@/data/leave'
+import {
+  buildApprovalApplyExt, createApprovalApplyForm, prefillApprovalApplyForm,
+} from '@/components/approvalApplyExt'
 import { numOrNull } from '@/utils/format'
 import { reqSeq } from '@/utils/reqSeq'
 import { submitWithToast } from '@/stores/toast'
@@ -82,45 +88,7 @@ const canBackfill = computed(() => !!props.backfillEnabled && !props.resubmitRow
 const backfill = reactive({ applicantUserId: '', applyTime: '' })
 const emit = defineEmits<{ done: [] }>()
 const busy = ref(false)
-const form = reactive({
-  formType: null as number | null,
-  reason: '',
-  startDate: '',
-  endDate: '',
-  // V117 请假扩展 (0 = 未选, 提交折 undefined); 仅 formType=9 请假露出。
-  // 三个下拉 ❌ 清空落 null (与哨兵 0 区分: 0 = 「不归假种/全天起止」的显式选择)
-  leaveType: 0 as number | null,
-  startSlot: 0 as number | null,
-  endSlot: 0 as number | null,
-  // V145 类型扩展 (按型露出; 提交时拼 ext JSON, 空值键折掉交后端闸)
-  place: '', startTime: '', endTime: '',
-  originFormId: '',
-  workDate: '', targetShiftId: '',
-  // 刀5 补卡改版: 卡类型字段移除 (服务端就近推导), punchedAt = HH:mm 手选
-  stageNo: 0 as number | null,
-  punchedAt: '',
-  // V168 资产五型扩展 (ext 载荷键 AssetConstants.FIELD_*; asset=台账编号一物一码)
-  assetCode: '',
-  assetUse: '',
-  assetDueOn: '',
-  assetFault: '',
-  assetSentOn: '',
-  assetVendor: '',
-  assetFee: '',
-  assetScrapReason: '',
-  assetScrapOn: '',
-  assetReturnNote: '',
-  // 金额 (v5 并入控件区渲染): 值落单据顶层 amount 列; 字符串输入提交转数
-  amount: '',
-  // 配给刀③: 请假资格字段 (按假种显隐; 键照后端 ApprovalLeaveRuleTexts, 缺失交后端 APR 原句上屏)
-  marriageDate: '',
-  reMarried: false,
-  maternityKind: 0 as number,
-  babies: 0 as number,
-  relativeType: 0 as number,
-  deathDate: '',
-  leaveHours: '',
-})
+const form = reactive(createApprovalApplyForm())
 /** 附件 (本刀: 全类型通用; 选择器件 AttachPicker, biz=approval 落盘) */
 const attachList = ref<AttachFile[]>([])
 /** 离职本人发起四栏 (刀⑤ D29): 部门只读自动带出 (当前账号员工档案), 离职日期走顶层 startDate,
@@ -156,9 +124,6 @@ const isAsset = computed(() =>
   || form.formType === ASSET_SCRAP_FORM_TYPE)
 /** 领用型 (刀5 表单改版): 内置字段族退役, 表单 = 模板 lines 明细行 (资产+数量) + 可追加自定义控件 */
 const isAssetIssue = computed(() => form.formType === ASSET_ISSUE_FORM_TYPE)
-const isAssetLoan = computed(() => form.formType === ASSET_LOAN_FORM_TYPE)
-const isAssetRepair = computed(() => form.formType === ASSET_REPAIR_FORM_TYPE)
-const isAssetScrap = computed(() => form.formType === ASSET_SCRAP_FORM_TYPE)
 /** 自定义审批类型 (2000+): 通用表单 = 事由必填 + 附件 + 金额控件 + 动态控件（刀3 类型级开关） */
 const isCustom = computed(() => isCustomFormType(form.formType))
 /** 该自定义型是否启用金额控件 (缺行/缺 controls = 存量口径有金额; 单源 data 层 customAmountOnFor; v5 只管补键与提交载荷) */
@@ -199,7 +164,28 @@ const ctrlValuesForArea = computed<Record<string, string>>(() => (
   customControls.value.some((k) => ctrlTypeId(k) === CUSTOM_CONTROL_AMOUNT)
     ? { ...ctrlValues, [CUSTOM_CONTROL_AMOUNT]: form.amount }
     : ctrlValues))
+const errors = reactive({
+  formType: '',
+  startDate: '',
+  endDate: '',
+  reason: '',
+  attach: '',
+  chain: '',
+  cc: '',
+})
+const ctrlErrors = reactive<Record<string, string>>({})
+function clearErrors(): void {
+  errors.formType = ''
+  errors.startDate = ''
+  errors.endDate = ''
+  errors.reason = ''
+  errors.attach = ''
+  errors.chain = ''
+  errors.cc = ''
+  Object.keys(ctrlErrors).forEach((k) => delete ctrlErrors[k])
+}
 function onCtrlChange(key: string, value: string): void {
+  delete ctrlErrors[key]
   // v5 金额控件并入控件区: 金额值落单据顶层 amount 列 (不进 ctrlValues / ext.ctrls)
   if (ctrlTypeId(key) === CUSTOM_CONTROL_AMOUNT) {
     form.amount = value
@@ -216,6 +202,7 @@ function resetCtrlValues(): void {
 /** OaSelect 回传 string → number 模型桥接; 清空回空串 = 未选 (折 null, 不落 0 ——
  *  0 不在码值域里, 裸显示且提交必被 APR-1002 拒) */
 function onFormType(v: string): void {
+  errors.formType = ''
   form.formType = numOrNull(v)
   resetSinglePicks()
 }
@@ -302,57 +289,23 @@ const endRequired = computed(() => endRequiredOf(form.formType))
 /** 自定义型 (2000+) 全去预设: 起止日期/申请事由不出, 单上要什么由类型模板的控件决定
  *  (2026-11-12 拍板: 内置型才是「自带字段」的特例, 终局全自定义); 内置型照旧 */
 const customNoPreset = computed(() => isCustom.value)
-/** 重提预填 (旧单行 → 表单; ext JSON 反解各类型字段, 脏值折空) */
+/** 其余型显示通用起止日期 (自定义/请假/时间三段式三型/离职/补卡/调班各有子组件) */
+const showStdDates = computed(() => !customNoPreset.value && !isLeave.value && !isTripOrOuting.value
+  && form.formType !== OVERTIME_FORM_TYPE && !isResign.value && !isPatchCard.value
+  && form.formType !== SHIFT_SWAP_FORM_TYPE)
+/** 重提预填 (旧单行 → 表单; ext JSON 反解委托 approvalApplyExt) */
 function prefillFrom(row: ApprovalRow): void {
-  let ext: Record<string, unknown> = {}
-  try {
-    ext = row.ext ? (JSON.parse(row.ext) as Record<string, unknown>) : {}
-  } catch {
-    ext = {}
-  }
-  const s = (k: string): string => (ext[k] === null || ext[k] === undefined ? '' : String(ext[k]))
-  Object.assign(form, {
-    formType: row.formType,
-    reason: row.reason,
-    startDate: row.startDate,
-    endDate: row.endDate || '',
-    leaveType: row.leaveType ?? 0,
-    startSlot: row.startSlot ?? 0,
-    endSlot: row.endSlot ?? 0,
-    place: s('place'), startTime: s('startTime'), endTime: s('endTime'),
-    originFormId: s('originFormId'),
-    workDate: s('workDate'), targetShiftId: s('targetShiftId'),
-    stageNo: Number(s('stageNo')) || 0,
-    punchedAt: s('punchedAt').length >= 16 ? s('punchedAt').slice(11, 16) : '',
-    assetCode: s('asset'),
-    assetUse: s('use'),
-    assetDueOn: s('dueOn'),
-    assetFault: s('fault'),
-    assetSentOn: s('sentOn'),
-    assetVendor: s('vendor'),
-    assetFee: s('fee'),
-    assetScrapReason: s('reason'),
-    assetScrapOn: s('scrapOn'),
-    assetReturnNote: s('note'),
-  })
-  resignReasonDesc.value = s('leaveReasonDesc')
-  resignRemark.value = s('remark')
+  const res = prefillApprovalApplyForm(form, row)
+  resignReasonDesc.value = res.resignReasonDesc
+  resignRemark.value = res.resignRemark
   ccList.value = [...row.ccUserIds]
-  form.amount = row.amount !== null ? String(row.amount) : ''
   attachList.value = [...row.attachments]
-  // 动态控件回灌 (刀3: 吃服务端快照, 改控件名不影响重提预填; 段 B: lines 行数据回灌)
   resetCtrlValues()
-  for (const row2 of parseCtrlSnapshot(row.ext)) {
-    ctrlValues[row2.k] = row2.v
-  }
-  Object.assign(ctrlValues, parseLinesSnapshot(row.ext))
-  // 领用旧形状兼容 (刀5 前驳回单重提): 旧 ext.asset 单键折一行明细预填 (数量回默认 1)
-  if (row.formType === ASSET_ISSUE_FORM_TYPE && !ctrlValues.lines && s('asset')) {
-    ctrlValues.lines = JSON.stringify([{ asset: s('asset') }])
-  }
+  Object.assign(ctrlValues, res.ctrlValues)
 }
 watch(open, (v) => {
   if (!v) return
+  clearErrors()
   resetSinglePicks()
   backfill.applicantUserId = ''
   backfill.applyTime = ''
@@ -360,17 +313,7 @@ watch(open, (v) => {
     chain.value = []
     prefillFrom(props.resubmitRow)
   } else {
-    Object.assign(form, {
-      formType: props.initialType ?? null, reason: '', startDate: '', endDate: '', leaveType: 0, startSlot: 0, endSlot: 0,
-      marriageDate: '', reMarried: false, maternityKind: 0, babies: 0, relativeType: 0, deathDate: '', leaveHours: '',
-      place: '', startTime: '', endTime: '', originFormId: '', workDate: '', targetShiftId: '', stageNo: 0, punchedAt: '',
-      assetCode: '', assetUse: '', assetDueOn: '', assetFault: '', assetSentOn: '',
-      assetVendor: '', assetFee: '', assetScrapReason: '', assetScrapOn: '', assetReturnNote: '',
-      amount: '',
-    })
-    // 预填资产编号 (员工中心行级入口): 台账里没这台时下拉按「值无选项」原样显示编号本体
-    // (OaSelect 的 labelTextOf 回退 v), 不阻塞提交 —— 编号一物一码, 服务端按它落账。
-    form.assetCode = props.initialAssetCode ?? ''
+    Object.assign(form, createApprovalApplyForm(props.initialType, props.initialAssetCode))
     resignReasonDesc.value = ''
     resignRemark.value = ''
     chain.value = []
@@ -407,6 +350,7 @@ watch(() => form.workDate, (v) => {
 })
 // 资产五型内切型清非通用残留 (ext 只带本型键, 详情渲染不露杂键); 动态控件值随型清空
 watch(() => form.formType, (v) => {
+  clearErrors()
   resetCtrlValues()
   // 离职型: 部门只读自动带出 (刀⑤ D29; 失败留空不挡提交)
   if (v === RESIGN_FORM_TYPE) void loadResignDept()
@@ -427,106 +371,43 @@ watch(() => form.formType, (v) => {
   form.assetReturnNote = ''
 })
 
-/** 请假 ext (配给刀③): 资格字段按假种拼 — 婚假登记日期+再婚 / 产假子类型+多胞胎 / 丧假亲属+去世日期 /
- *  事假单日小时假; 键照后端 ApprovalLeaveRuleTexts, 必填缺失不预检交后端 APR-1109~1122 原句上屏 */
-function buildLeaveExt(): string {
-  const payload: Record<string, unknown> = {}
-  if (form.leaveType === LEAVE_CODES.marriage) {
-    payload.marriageDate = form.marriageDate || undefined
-    payload.reMarried = form.reMarried || undefined
-  }
-  if (form.leaveType === LEAVE_CODES.maternity) {
-    payload.maternityKind = form.maternityKind || undefined
-    payload.babies = form.babies || undefined
-  }
-  if (form.leaveType === LEAVE_CODES.bereavement) {
-    payload.relativeType = form.relativeType || undefined
-    payload.deathDate = form.deathDate || undefined
-  }
-  if (isHourUnitLeave.value) {
-    // 小时档假种 (切片2 按单位判定): 时长由子组件照两端时刻完整直减写回 form.leaveHours; 缺失/≤0 兜底拦 (后端读 ext.hours 并与自算比对 APR-1139)
-    const hours = Number(form.leaveHours)
-    if (!Number.isFinite(hours) || hours <= 0) throw new Error('请先选择开始/结束时刻：请假时长由时间自动计算，结束须晚于开始')
-    Object.assign(payload, { hours, startTime: form.startTime || undefined, endTime: form.endTime || undefined })
-  }
-  return JSON.stringify(payload)
-}
-/** 按类型拼 ext JSON 原文 (空对象折空串 = 请求不带; 必填缺失不预检, 交后端 APR-1082 原句带字段名上屏) */
-function buildExt(): string {
-  // 自定义型 (刀3): ext 全权 = 通用控件载荷 (必填/长度/格式前置闸与后端 APR-1099 同口径; v5 金额必填同闸, 值走顶层 amount)
-  if (isCustom.value) {
-    return buildCustomCtrlsPayload(customControls.value, customMeta.value, ctrlValuesForArea.value)
-  }
-  if (isResign.value) {
-    return resignExtJson({ leaveReasonDesc: resignReasonDesc.value, remark: resignRemark.value })
-  }
-  if (isAsset.value) {
-    if (isAssetIssue.value) {
-      // 刀5 领用明细行: ext 全权 = 模板控件载荷 (lines 明细 + 追加自定义件, 与自定义型同链);
-      // 行资产未选交 collectLinesRows 必填闸, 逐行数量 ≥1 在此前置拦 (行键 = number 子件)
-      const rows = parseLinesRows(ctrlValues.lines) ?? []
-      for (let i = 0; i < rows.length; i++) {
-        const qty = Number(rows[i]?.number)
-        if (!Number.isFinite(qty) || qty < 1) {
-          throw new Error(`领用明细第 ${i + 1} 行的数量须不小于 1`)
-        }
-      }
-      return buildCustomCtrlsPayload(customControls.value, customMeta.value, ctrlValuesForArea.value)
-    }
-    if (!form.assetCode.trim()) throw new Error('请选择资产')
-    if (isAssetLoan.value && !form.assetDueOn) throw new Error('请填写预计归还日期')
-    if (isAssetRepair.value) {
-      if (!form.assetFault.trim()) throw new Error('请填写故障描述')
-      if (!form.assetSentOn) throw new Error('请填写送修日期')
-    }
-    if (isAssetScrap.value) {
-      if (!form.assetScrapReason.trim()) throw new Error('请填写报废原因')
-      if (!form.assetScrapOn) throw new Error('请填写报废日期')
-    }
-    return JSON.stringify({
-      asset: form.assetCode.trim(),
-      use: form.assetUse.trim() || undefined,
-      dueOn: form.assetDueOn || undefined,
-      fault: form.assetFault.trim() || undefined,
-      sentOn: form.assetSentOn || undefined,
-      vendor: form.assetVendor.trim() || undefined,
-      fee: form.assetFee.trim() || undefined,
-      reason: form.assetScrapReason.trim() || undefined,
-      scrapOn: form.assetScrapOn || undefined,
-      note: form.assetReturnNote.trim() || undefined,
-    })
-  }
-  if (isLeave.value) {
-    return buildLeaveExt()
-  }
-  if (isPatchCard.value) {
-    // 时间必填 (后端 APR-1082 同口径); 班次不再由用户选 (恒单段且 stageNo 不参与后端校验,
-    // 空值折 1 落列) —— 组件按日期自动置 1; 删掉的原「请选择补卡班次」硬闸正是固定制组死锁口
-    if (!form.punchedAt) throw new Error('请选择补卡时间')
-    return JSON.stringify({
-      workDate: form.workDate || undefined,
-      stageNo: form.stageNo || undefined,
-      punchedAt: form.workDate && form.punchedAt
-        ? `${form.workDate} ${form.punchedAt}:00`
-        : undefined,
-    })
-  }
-  if (isTripOrOuting.value || form.formType === OVERTIME_FORM_TYPE) {
-    return attendanceExtJson(form.formType, form)
-  }
-  if (form.formType === SHIFT_SWAP_FORM_TYPE) return shiftSwapExtJson(form.workDate, form.targetShiftId)
-  if (isCancelLeave.value && form.originFormId.trim()) {
-    return JSON.stringify({ originFormId: form.originFormId.trim() })
-  }
-  return ''
-}
-/** 内置型: 模板配了通用控件时快照并入 ext, 内置顶层键不被覆盖 */
-function withCtrls(ext: string): string {
-  const ctrls = buildCustomCtrlsPayload(customControls.value, customMeta.value, ctrlValuesForArea.value)
-  return ctrls ? JSON.stringify({ ...JSON.parse(ext || '{}'), ...JSON.parse(ctrls) }) : ext
+/** 拼装 ext JSON 原文（委托 approvalApplyExt） */
+function buildExtPayload(): string {
+  return buildApprovalApplyExt({
+    form,
+    isHourUnitLeave: isHourUnitLeave.value,
+    resignReasonDesc: resignReasonDesc.value,
+    resignRemark: resignRemark.value,
+    customControls: customControls.value,
+    customMeta: customMeta.value,
+    ctrlValues,
+    ctrlValuesForArea: ctrlValuesForArea.value,
+  })
 }
 async function submit(): Promise<void> {
   if (busy.value) return
+  clearErrors()
+  if (form.formType === null) {
+    errors.formType = '必选'
+  }
+  if (showStdDates.value && !form.startDate) errors.startDate = '必填'
+  if (showStdDates.value && endRequired.value && !form.endDate) errors.endDate = '必填'
+  if (!customNoPreset.value && !form.reason.trim()) errors.reason = '必填'
+  for (const k of customControls.value) {
+    const m = customMeta.value[k]
+    if (!m?.required) continue
+    if (ctrlTypeId(k) === CUSTOM_CONTROL_ATTACH) {
+      if (!attachList.value.length) errors.attach = '必传'
+      continue
+    }
+    if (!String(ctrlValuesForArea.value[k] ?? '').trim()) {
+      ctrlErrors[k] = '必填'
+    }
+  }
+  if (errors.formType || errors.startDate || errors.endDate || errors.reason || errors.attach
+    || Object.keys(ctrlErrors).length > 0) {
+    return
+  }
   busy.value = true
   const row = props.resubmitRow
   const backfillOn = canBackfill.value && !!backfill.applicantUserId
@@ -538,13 +419,16 @@ async function submit(): Promise<void> {
     // allowAppend 追加是选填, 不入硬拦 (2026-11-16 刀)
     if ((!flowPreview.value || flowPreview.value.needsChoice || flowPreview.value.maybeChoice)
       && !chain.value.length) {
+      errors.chain = '必选'
       throw new Error('该审批流程要求申请人自选审批人，请先在下方选人入链')
     }
     if (flowPreview.value?.needsCcChoice && !ccList.value.length) {
+      errors.cc = '必选'
       throw new Error('该审批流程要求申请人自选抄送人，请先添加抄送人')
     }
     // 必传附件前置拦 (后端 ATTACH_INVALID 同句, 但等提交完再报红条让人白填一遍)
     if (attachCtrlMeta.value?.required && !attachList.value.length) {
+      errors.attach = '必传'
       throw new Error(`请上传「${attachCtrlMeta.value.name || '附件'}」`)
     }
     // 单人节点必选前置拦 (刀①: 每个待选节点须选一人; 范围外/未选后端 APR-1138 兜底)
@@ -562,7 +446,7 @@ async function submit(): Promise<void> {
       startSlot: form.startSlot,
       endSlot: form.endSlot,
       ccUserIds: [...ccList.value],
-      ext: isCustom.value || isAssetIssue.value ? buildExt() : withCtrls(buildExt()),
+      ext: buildExtPayload(),
       // 金额仅自定义型通用表单带 (选填; 其他型恒空串折 undefined)。
       // String 包: type=number 的 v-model 恒回 number (Vue 内建 castNumber), 手填即非串——
       // trim 直接炸 (刀4 费用模板无 lines 首踩, 走查暴露的 main 既有 bug)
@@ -602,32 +486,46 @@ async function submit(): Promise<void> {
         任一级驳回即终局。
       </template>
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">审批类型<span class="text-down">*</span></label>
+    <OaVoucherGrid cols="2">
+      <OaVoucherSection
+        title="单据信息"
+        desc="选择审批类型并填写基础字段"
+      />
+      <OaVoucherCell
+        label="审批类型"
+        required
+        span="2"
+        :error="errors.formType"
+      >
         <!-- 换装 OaSelect: optgroup 摊平为词面前缀; formType 无可发起型折 null 时显占位 (原 select 同显空白) -->
         <OaSelect
           :model-value="String(form.formType ?? '')"
           class="w-full"
-          size="md"
+          icon="search"
           :disabled="isResubmit"
           :options="formTypeSelectOpts"
           @update:model-value="onFormType"
         />
-      </div>
+      </OaVoucherCell>
 
       <!-- 管理员历史补录 (企微导入试点 D4): 两项都填 = 按原申请人/原时间补录, 留空 = 正常发起 -->
-      <ApprovalBackfillFields
+      <div
         v-if="canBackfill"
-        v-model:applicant="backfill.applicantUserId"
-        v-model:apply-time="backfill.applyTime"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalBackfillFields
+          v-model:applicant="backfill.applicantUserId"
+          v-model:apply-time="backfill.applyTime"
+        />
+      </div>
 
       <!-- 链路预览 (解耦刀: 模板配齐时回显「谁审批 → 抄给谁」, 配了就看得见) -->
-      <ApprovalChainPreview
+      <div
         v-if="flowPreview"
-        :preview="flowPreview"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-page px-2.5 py-2"
+      >
+        <ApprovalChainPreview :preview="flowPreview" />
+      </div>
 
       <!-- 控件区位置随模板 controlsFirst (控件排序刀): true = 通用控件区在业务字段组之前 -->
       <ApprovalCtrlArea
@@ -635,61 +533,83 @@ async function submit(): Promise<void> {
         :controls="customControls"
         :meta="customMeta"
         :values="ctrlValuesForArea"
+        :voucher="true"
+        :errors="ctrlErrors"
         @change="onCtrlChange"
       />
 
       <!-- 离职本人发起四栏 (刀⑤ D29; 巨文件闸拆 ApprovalResignFields): 部门只读带出 +
            离职日期必填 + 离职原因选填(≤200) + 离职备注必填; 员工/类型/原因类别服务器定本人与主动型 -->
-      <ApprovalResignFields
+      <div
         v-if="isResign"
-        v-model:start-date="form.startDate"
-        v-model:reason-desc="resignReasonDesc"
-        v-model:remark="resignRemark"
-        :dept-name="resignDeptName"
-        :dept-loading="resignDeptLoading"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalResignFields
+          v-model:start-date="form.startDate"
+          v-model:reason-desc="resignReasonDesc"
+          v-model:remark="resignRemark"
+          :dept-name="resignDeptName"
+          :dept-loading="resignDeptLoading"
+        />
+      </div>
 
       <!-- 补卡: 日期/班次/时间三字段 (开始日期随补卡日期带出; 刀5 表单改版) -->
-      <ApprovalPatchCardFields
+      <div
         v-if="isPatchCard"
-        :form="form"
-        @update:over="patchBlocked = $event"
-      />
-      <ApprovalShiftSwapFields
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalPatchCardFields
+          :form="form"
+          @update:over="patchBlocked = $event"
+        />
+      </div>
+      <div
         v-else-if="form.formType === SHIFT_SWAP_FORM_TYPE"
-        :form="form"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalShiftSwapFields :form="form" />
+      </div>
       <!-- 其余型: 起止日期 (止日必填二分照类型字典; 自定义/请假/时间三段式三型/离职不出 —— 起止收进各自子组件或单栏) -->
-      <template v-else-if="!customNoPreset && !isLeave && !isTripOrOuting && form.formType !== OVERTIME_FORM_TYPE && !isResign">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">开始日期<span class="text-down">*</span></label>
-            <OaDateField
-              v-model="form.startDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">结束日期<span
-              v-if="endRequired"
-              class="text-down"
-            >*</span></label>
-            <OaDateField
-              v-model="form.endDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
+      <template v-else-if="showStdDates">
+        <OaVoucherCell
+          label="开始日期"
+          required
+          :error="errors.startDate"
+        >
+          <OaDateField
+            v-model="form.startDate"
+            class="inp w-full"
+            @update:model-value="errors.startDate = ''"
+          />
+        </OaVoucherCell>
+        <OaVoucherCell
+          label="结束日期"
+          :required="endRequired"
+          :error="errors.endDate"
+        >
+          <OaDateField
+            v-model="form.endDate"
+            class="inp w-full"
+            @update:model-value="errors.endDate = ''"
+          />
+        </OaVoucherCell>
       </template>
 
       <!-- 资产四型 (V168): 资产选择 + 各型业务字段 (通过后监听器自动落资产流转; 刀D4 字段族抽 ApprovalAssetFields; 领用型不出 — 明细走动态控件区 lines) -->
-      <ApprovalAssetFields
+      <div
         v-if="isAsset && !isAssetIssue"
-        :form="form"
-        :load-failed="assetLoadFailed"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalAssetFields
+          :form="form"
+          :load-failed="assetLoadFailed"
+        />
+      </div>
 
-      <template v-if="isLeave">
+      <div
+        v-if="isLeave"
+        class="col-span-full space-y-2.5 border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
         <!-- 假期类型区 (小时制刀拆 ApprovalLeaveFields: 起止 range 一行 + 事假隐藏半天档改日期+时:分自动算时长, 年假/调休带余额提示) -->
         <ApprovalLeaveFields
           v-model:leave-type="form.leaveType"
@@ -712,25 +632,35 @@ async function submit(): Promise<void> {
           v-model:death-date="form.deathDate"
           :leave-type="form.leaveType ?? 0"
         />
-      </template>
+      </div>
 
       <!-- 出差/公出: 开始时间/结束时间 (日期+时刻, 必填) + 只读外出时长 (巨文件闸拆 ApprovalTripOutingFields) -->
-      <ApprovalTripOutingFields
+      <div
         v-if="isTripOrOuting"
-        :form="form"
-        @update:over="attendanceTimeOver = $event"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalTripOutingFields
+          :form="form"
+          @update:over="attendanceTimeOver = $event"
+        />
+      </div>
       <!-- 加班: 开始时间/结束时间 (日期+时刻, 必填) + 只读加班时长 + 跨天「加班限当天」拦提交 -->
-      <ApprovalOvertimeFields
+      <div
         v-if="form.formType === OVERTIME_FORM_TYPE"
-        :form="form"
-        @update:over="attendanceTimeOver = $event"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalOvertimeFields
+          :form="form"
+          @update:over="attendanceTimeOver = $event"
+        />
+      </div>
       <!-- 销假: 原单号 (v5 拆件 ApprovalCancelLeaveFields: 名字/必填/提示随模板) -->
-      <ApprovalCancelLeaveFields
+      <div
         v-if="isCancelLeave"
-        v-model="form.originFormId"
-      />
+        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
+      >
+        <ApprovalCancelLeaveFields v-model="form.originFormId" />
+      </div>
 
       <!-- 控件区 (刀3: 按启用清单渲染, hint=placeholder 必填出星, 说明文字灰底); 位置随 controlsFirst;
            v5: 自定义型金额控件并入此区 (值仍落单据顶层 amount 列) -->
@@ -739,44 +669,82 @@ async function submit(): Promise<void> {
         :controls="customControls"
         :meta="customMeta"
         :values="ctrlValuesForArea"
+        :voucher="true"
+        :errors="ctrlErrors"
         @change="onCtrlChange"
       />
 
       <!-- 申请事由 (2026-11-12: 自定义型不出, 需要就在模板里加「多行输入」控件) -->
-      <div v-if="!customNoPreset">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">申请事由<span class="text-down">*</span></label>
+      <OaVoucherCell
+        v-if="!customNoPreset"
+        label="申请事由"
+        required
+        span="2"
+        multiline
+        :error="errors.reason"
+      >
         <OaTextarea
           v-model="form.reason"
           maxlength="500"
           placeholder="例如：probe 冒烟请假两天"
+          @update:model-value="errors.reason = ''"
         />
-      </div>
+      </OaVoucherCell>
 
       <!-- 附件 (段 B 控件驱动 2026-11-16: 一律模板配了 attach 控件才出; 内置型不再恒出, 无组件默认必带) -->
-      <AttachPicker
+      <OaVoucherCell
         v-if="attachCtrlOn"
-        v-model="attachList"
-        :api-on="APPROVAL_API_ON"
-        biz="approval"
-        :limit="attachMaxFiles"
-        :label="attachLabel"
-      />
+        :label="attachCtrlMeta?.name || '附件'"
+        :required="!!attachCtrlMeta?.required"
+        span="2"
+        multiline
+        :error="errors.attach"
+      >
+        <AttachPicker
+          v-model="attachList"
+          :api-on="APPROVAL_API_ON"
+          biz="approval"
+          :limit="attachMaxFiles"
+          :label="attachLabel"
+          @update:model-value="errors.attach = ''"
+        />
+      </OaVoucherCell>
 
-      <!-- 选人区块 (刀① 抽出 ApprovalChainPickFields): 单人节点选人 + 自选抄送 + 手选审批链 -->
-      <ApprovalChainPickFields
-        v-model:chain="chain"
-        v-model:cc="ccList"
-        v-model:picks="singlePicks"
-        :single-nodes="singleNodes"
-        :show-cc="showCcPicker"
-        :manual-chain="manualChain"
-        :chain-note="chainNote"
-        :cc-max="CC_MAX"
-        :chain-max="appParam('approval.chainMaxSize')"
-        :cc-allowed="flowDefRow?.ccUserIds ?? null"
-        :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
-      />
-    </div>
+      <template v-if="singleNodes.length || showCcPicker || manualChain">
+        <OaVoucherSection
+          title="审批流程"
+          desc="选定审批人与抄送范围"
+        />
+        <!-- 选人区块 (刀① 抽出 ApprovalChainPickFields): 单人节点选人 + 自选抄送 + 手选审批链 -->
+        <div
+          class="col-span-full space-y-2.5 border-r border-b border-line-2 px-2.5 py-2"
+          :class="errors.chain || errors.cc ? 'bg-down-soft' : 'bg-bg'"
+        >
+          <ApprovalChainPickFields
+            v-model:chain="chain"
+            v-model:cc="ccList"
+            v-model:picks="singlePicks"
+            :single-nodes="singleNodes"
+            :show-cc="showCcPicker"
+            :manual-chain="manualChain"
+            :chain-note="chainNote"
+            :cc-max="CC_MAX"
+            :chain-max="appParam('approval.chainMaxSize')"
+            :cc-allowed="flowDefRow?.ccUserIds ?? null"
+            :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
+            @update:chain="errors.chain = ''"
+            @update:cc="errors.cc = ''"
+          />
+          <p
+            v-if="errors.chain || errors.cc"
+            class="text-[11.5px] font-medium text-down"
+            role="alert"
+          >
+            {{ errors.chain ? '审批人至少需选一名' : '抄送人至少需选一名' }}
+          </p>
+        </div>
+      </template>
+    </OaVoucherGrid>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

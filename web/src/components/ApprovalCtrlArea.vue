@@ -8,6 +8,8 @@ defineProps<{
   controls: string[]
   meta: Record<string, ApprovalCtrlMeta>
   values: Record<string, string>
+  voucher?: boolean
+  errors?: Record<string, string>
 }>()
 const emit = defineEmits<{ change: [key: string, value: string] }>()
 </script>
@@ -17,6 +19,8 @@ const emit = defineEmits<{ change: [key: string, value: string] }>()
     :controls="controls"
     :meta="meta"
     :values="values"
+    :voucher="voucher"
+    :errors="errors"
     @change="(k: string, v: string) => emit('change', k, v)"
   />
 </template>

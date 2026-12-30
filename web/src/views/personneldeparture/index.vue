@@ -10,6 +10,7 @@ import PageTabs from '@/components/PageTabs.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DepartureStatStrip from './DepartureStatStrip.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PersonnelEmployeeDrawer from '@/components/PersonnelEmployeeDrawer.vue'
@@ -256,12 +257,19 @@ function openDetail(row: PersonnelRow): void {
   detailRow.value = row
   detailOpen.value = true
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'departure-apply', label: '发起离职', primary: true, onClick: () => { applyOpen.value = true } },
+]))
 </script>
 
 <template>
   <div class="page-bounded">
     <!-- 中心子页自绘骨架 (两中心退役: TabCenter 对 personnel 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="员工管理">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="员工管理"
+    >
       <button
         class="btn primary"
         @click="applyOpen = true"

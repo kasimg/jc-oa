@@ -19,6 +19,7 @@ import { Bell, Download, MailCheck, RefreshCw } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import NotifyBadge from '@/components/NotifyBadge.vue'
 import AttendanceMonthlyDetailDrawer from '@/components/AttendanceMonthlyDetailDrawer.vue'
 import AttendanceMonthlyAdjustModal from '@/components/AttendanceMonthlyAdjustModal.vue'
@@ -459,6 +460,36 @@ async function boot(): Promise<void> {
   await monthlyFilter.reload()
 }
 
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    {
+      id: 'att-mon-export',
+      label: exportBusy.value ? '导出中…' : '导出 xlsx',
+      icon: Download,
+      disabled: exportBusy.value || !monthly.year || !monthly.month,
+      onClick: () => { void exportXlsx() },
+    },
+  ]
+  if (auth.hasPoint(PT['attendance.monthly.confirm'])) {
+    items.push({
+      id: 'att-mon-notify',
+      label: notifyBusy.value ? '下发中…' : '一键下发',
+      icon: MailCheck,
+      disabled: notifyBusy.value || !monthly.groupId || !monthly.year || !monthly.month || sealedNow.value,
+      onClick: () => { void notifyConfirm() },
+    })
+  }
+  items.push({
+    id: 'att-mon-recalc',
+    label: groupBusy.value ? '重算中…' : '重算当前组',
+    icon: RefreshCw,
+    primary: true,
+    disabled: groupBusy.value || sealedNow.value || !monthly.groupId || !monthly.year || !monthly.month,
+    onClick: requestRecalcGroup,
+  })
+  return items
+}))
+
 onMounted(() => {
   void boot()
 })
@@ -594,7 +625,10 @@ onMounted(() => {
         </div>
       </template>
 
-      <template #top-right>
+      <template
+        v-if="!hasTopbarActions"
+        #top-right
+      >
         <div class="flex flex-wrap items-center gap-2">
           <button
             class="btn sm"

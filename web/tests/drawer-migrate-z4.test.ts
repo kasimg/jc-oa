@@ -61,13 +61,13 @@ function teardown(m: { app: VueApp, el: HTMLDivElement }): void {
 }
 
 describe('Z4 · 联动三件壳走通用 Drawer', () => {
-  it('ReimDetailDrawer: 通用壳(遮罩) + 宽 560 + 副标题(人 · 部门 · 金额)在场 + 内容区自滚保真', async () => {
+  it('ReimDetailDrawer: 通用壳(遮罩) + 宽 560 + 副标题(人 · 部门 · 金额)在场 + 滚动归壳无双层内滚', async () => {
     const html = await pageHtml('/reim?doc=BXMUA7T3MK')
     expect(html).toContain('bg-ink/35')
     expect(html).toContain('width: 560px')
     expect(html).toContain('报销单 BXMUA7T3MK')
     expect(html).toContain('陈珊 · 商务部 · 1,280.00 元') // subtitle
-    expect(html).toContain('max-h-full overflow-y-auto pt-4') // 原 flex-1 内容区自滚, header·footer 定住
+    expect(html).not.toContain('max-h-full overflow-y-auto') // 滚动统一归弹窗壳，不再内包自滚容器
     expect(html).toContain('关闭') // footer 只剩关闭 (动作钮随写端点退役)
   })
 

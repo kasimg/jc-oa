@@ -30,12 +30,13 @@ public interface ProjectDeleteRefMapper {
     boolean existsPending(@Param("formType") int formType, @Param("probe") String probe);
 
     /**
-     * 未付清结算: 该项目的结算申请存在未删行, 且未走到「已结算(5) + 已并入支付成功(3)结算单」终态。
-     * 未成单的已结算申请 (已结算未成单)、草稿/审批中/已回退、以及并入未支付结算单的都拦。
+     * 未付清结算: 该项目的非草稿结算申请存在未删行, 且未走到「已结算(5) + 已并入支付成功(3)结算单」终态。
+     * 未成单的已结算申请、审批中/已回退、以及并入未支付结算单的都拦; 草稿 (0) 不拦 (ADR-0022)。
      */
     @Select("""
         select a.code from settle_apply a
          where a.project_id = #{projectId} and a.deleted = false
+           and a.status <> 0
            and (a.status <> 5 or not exists (
                  select 1 from settle_bill_apply ba
                    join settle_bill b on b.id = ba.bill_id and b.deleted = false

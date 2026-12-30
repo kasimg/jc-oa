@@ -100,3 +100,63 @@ describe('弹层关闭契约 (2026-11-12 PayrollSiPanel 死钮教训)', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('高密居中弹窗零回潮守卫 (ADR 0023)', () => {
+  const PORTAL_FILES = collectVue(join(WEB, 'portal/src')).map((p) => ({
+    path: relative(WEB, p).split(sep).join('/'),
+    src: readFileSync(p, 'utf8'),
+  }))
+
+  it('① 主站与门户零残留 variant="drawer" / variant="modal" / oa-wb-panel 宽度覆写', () => {
+    const all = [...FILES, ...PORTAL_FILES]
+    const re = /variant=["'](drawer|modal)["']|oa-wb-panel/
+    expect(all.filter((f) => re.test(f.src)).map((f) => f.path)).toEqual([])
+  })
+
+  it('② 主站与门户全站零残留冗余 max-h-full overflow-y-auto 双层内滚容器', () => {
+    const all = [...FILES, ...PORTAL_FILES]
+    const doubleScrollRe = /max-h-full[^>]*overflow-y-auto|overflow-y-auto[^>]*max-h-full/
+    const hits = all.filter((f) => doubleScrollRe.test(f.src)).map((f) => f.path)
+    expect(hits).toEqual([])
+  })
+
+  it('③ ConfirmBox 维持 role="alertdialog"，MenuSearch 维持独立专职壳', () => {
+    const confirmSrc = readFileSync(join(WEB, 'src/components/ConfirmBox.vue'), 'utf8')
+    const menuSrc = readFileSync(join(WEB, 'src/components/MenuSearch.vue'), 'utf8')
+    expect(confirmSrc).toContain('role="alertdialog"')
+    expect(confirmSrc).not.toContain('<Drawer')
+    expect(menuSrc).not.toContain('<Drawer')
+    expect(menuSrc).toContain('fixed inset-0')
+  })
+
+  it('④ 供应商门户 3 处自绘弹窗对齐高密居中弹窗视觉规范', () => {
+    const billGenSrc = readFileSync(join(WEB, 'portal/src/views/settle/BillGenModal.vue'), 'utf8')
+    const settleIdxSrc = readFileSync(join(WEB, 'portal/src/views/settle/index.vue'), 'utf8')
+    for (const [name, src] of [['BillGenModal.vue', billGenSrc], ['settle/index.vue', settleIdxSrc]] as const) {
+      expect(src, `${name} 应使用圆角 rounded-[10px]`).toContain('rounded-[10px]')
+      expect(src, `${name} 应使用松墨柔环阴影`).toContain('shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]')
+      expect(src, `${name} 应使用 40px 顶栏`).toContain('h-[40px]')
+      expect(src, `${name} 应使用 44px 底栏`).toContain('h-[44px]')
+      expect(src, `${name} 应使用 14px 横向内距`).toContain('px-[14px]')
+      expect(src, `${name} 应使用 12px 纵向内距`).toContain('py-[12px]')
+      expect(src, `${name} 应使用 13.5px 标题`).toContain('text-[13.5px] font-bold text-ink')
+      expect(src, `${name} 不得保留旧大阴影`).not.toContain('shadow-[0_18px_50px_rgba(0,0,0,.22)]')
+      expect(src, `${name} 不得保留旧 p-7 内距`).not.toContain('rounded-lg bg-panel p-7')
+      expect(src, `${name} 不得保留旧 18px 弹窗大标题`).not.toContain('text-[18px] font-bold text-ink')
+    }
+    // settle/index.vue 含驳回 + 上传材料 2 处自绘弹窗，均需具备 dialog 语义
+    expect((settleIdxSrc.match(/role="dialog"/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    expect(billGenSrc).toContain('role="dialog"')
+    expect(billGenSrc).toContain('aria-modal="true"')
+  })
+
+  it('⑤ 样式与规则文档同步更新为「高密居中弹窗」与「凭证栅格」', () => {
+    const tokensDoc = readFileSync(join(WEB, '../docs/样式tokens.md'), 'utf8')
+    const redlineDoc = readFileSync(join(WEB, '.agents/rules/红线总纲.md'), 'utf8')
+    for (const [name, doc] of [['docs/样式tokens.md', tokensDoc], ['web/.agents/rules/红线总纲.md', redlineDoc]] as const) {
+      expect(doc, `${name} 不得残留「右侧抽屉」`).not.toContain('右侧抽屉')
+      expect(doc, `${name} 应注明「高密居中弹窗」`).toContain('高密居中弹窗')
+      expect(doc, `${name} 应注明「凭证栅格」`).toContain('凭证栅格')
+    }
+  })
+})

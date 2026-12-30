@@ -339,7 +339,7 @@ describe('详情抽屉附件块', () => {
     // 5 个可预览各 2 钮 + zip 1 钮 = 11
     expect(links).toHaveLength(11)
     const rowOf = (name: string): Element | undefined =>
-      [...m.el.querySelectorAll('div')].find((d) => d.className.includes('rounded-[10px]') && (d.textContent ?? '').includes(name))
+      [...m.el.querySelectorAll('div')].find((d) => !d.className.includes('sd-print-surface') && d.className.includes('rounded-[10px]') && (d.textContent ?? '').includes(name))
     for (const f of list) {
       const row = rowOf(f.name)
       if (!row) throw new Error(`找不到附件行「${f.name}」`)

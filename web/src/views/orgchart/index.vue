@@ -6,6 +6,7 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { ChevronDown, ChevronRight, Plus, Save, UserRound, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ChartCard from '@/components/ChartCard.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
@@ -360,12 +361,20 @@ const statStrip = computed<KpiStripItem[]>(() => [
   { label: '组织节点数', value: ORG_CHART.stat.deptCount },
   { label: '部门层级', value: ORG_CHART.stat.deptLevel },
 ])
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'orgchart-add-agency', label: '新建管理机构', icon: Plus, onClick: openAgencyCreate },
+  { id: 'orgchart-leader', label: '设置公司负责人', icon: UserRound, primary: true, onClick: openLeader },
+]))
 </script>
 
 <template>
   <div class="space-y-4">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="组织架构">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="组织架构"
+    >
       <button
         class="btn"
         @click="openAgencyCreate"

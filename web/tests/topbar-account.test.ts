@@ -393,4 +393,31 @@ describe('顶栏页面/栏目动作注入与「至多 1 主动作 + 更多 ▾�
     expect([...host.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['新建结算单'])
     expect(host.querySelector('[data-test="topbar-more-btn"]')).not.toBeNull()
   })
+
+  it('pinned 常驻动作始终直显于「更多」之外，并可与至多 1 项栏目主动作并列', async () => {
+    const clicked: string[] = []
+    const actions = ref<TopbarActionItem[]>([
+      { id: 'tab-op', label: '新建基地经营任务', primary: true, onClick: () => clicked.push('tab-op') },
+      { id: 'p-settle', label: '发起结算申请', pinned: true, onClick: () => clicked.push('p-settle') },
+      { id: 'p-pricing', label: '维护计价配置', pinned: true, onClick: () => clicked.push('p-pricing') },
+      { id: 'p-sup-pricing', label: '供应商计价明细', pinned: true, onClick: () => clicked.push('p-sup-pricing') },
+      { id: 'sec-base', label: '维护基础信息', secondary: true, onClick: () => clicked.push('sec-base') },
+      { id: 'sec-term', label: '终止项目', secondary: true, onClick: () => clicked.push('sec-term') },
+    ])
+    const host = mountComp(defineComponent({
+      setup: () => () => h(TopbarActionsBar, { actions: actions.value }),
+    }))
+    await nextTick()
+
+    const bar = host.querySelector('[data-test="topbar-actions"]') as HTMLElement
+    const inlineLabels = [...bar.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())
+    expect(inlineLabels).toEqual(['新建基地经营任务', '发起结算申请', '维护计价配置', '供应商计价明细'])
+
+    const moreBtn = bar.querySelector('[data-test="topbar-more-btn"]') as HTMLButtonElement
+    expect(moreBtn).not.toBeNull()
+    moreBtn.click()
+    await nextTick()
+    const moreLabels = [...bar.querySelectorAll('[data-test="topbar-more-item"]')].map((el) => el.textContent?.trim())
+    expect(moreLabels).toEqual(['维护基础信息', '终止项目'])
+  })
 })

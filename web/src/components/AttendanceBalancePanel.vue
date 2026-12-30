@@ -13,6 +13,7 @@ import { Plus, RefreshCw, SlidersHorizontal } from 'lucide-vue-next'
 import AttendanceBalanceModal from '@/components/AttendanceBalanceModal.vue'
 import AttendanceBalanceAdjustModal from '@/components/AttendanceBalanceAdjustModal.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
@@ -159,6 +160,19 @@ async function confirmDelete(): Promise<void> {
   delBusy.value = false
 }
 
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = [
+    { id: 'att-bal-reload', label: '重新拉取', icon: RefreshCw, disabled: balanceFilter.loading.value, onClick: () => { void reload() } },
+  ]
+  if (canManage.value) {
+    items.push({ id: 'att-bal-adjust', label: '手动调整', icon: SlidersHorizontal, onClick: () => { adjustOpen.value = true } })
+  }
+  if (canBalance.value) {
+    items.push({ id: 'att-bal-create', label: '分配额度', icon: Plus, primary: true, onClick: openCreate })
+  }
+  return items
+}))
+
 onMounted(() => {
   if (!ATT_EMPLOYEES.length) void loadAttendanceEmployees().catch(() => {})
   if (!ATT_LEAVE_TYPES.length) void loadLeaveTypes().catch(() => {})
@@ -194,7 +208,10 @@ onMounted(() => {
         />
       </template>
 
-      <template #top-right>
+      <template
+        v-if="!hasTopbarActions"
+        #top-right
+      >
         <div class="flex flex-wrap items-center gap-2">
           <button
             class="btn sm"

@@ -11,6 +11,7 @@ import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import WorkplaceListPane from './WorkplaceListPane.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -228,12 +229,20 @@ const overviewSections = computed<KvSectionData[]>(() => {
     },
   ]
 })
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'org-add-area', label: '新增根区域', icon: Plus, onClick: () => openAreaCreate() },
+  { id: 'org-add-place', label: '新增工作地点', icon: Plus, primary: true, onClick: openPlaceCreate },
+]))
 </script>
 
 <template>
   <div class="page-split-bounded min-h-0">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 页级动作 -->
-    <PageHeader title="组织架构">
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="组织架构"
+    >
       <button
         class="btn"
         @click="openAreaCreate()"

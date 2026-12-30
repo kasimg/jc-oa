@@ -18,7 +18,6 @@ import com.jc.oa.project.mapper.PrjPricingMapper;
 import com.jc.oa.project.mapper.PrjSupplierRefMapper;
 import com.jc.oa.project.mapper.PrjProjectMapper;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +58,7 @@ public class ProjectRangeService {
         String reason = OaTexts.trim(req.reason());
         changeValidator.requireExistingPriceReason(changeValidator.hasReferencePrice(item), reason);
         List<PricingHistoryInput.SupplierLine> historyBefore = pricingHistoryHook.captureSupplier(project.getId(), supId);
-        List<Map<String, Object>> ranges = editableRanges(item);
+        List<Map<String, Object>> ranges = ProjectMapping.parseRanges(item.getRanges());
         LocalDate from = ProjectMapping.parseDate(req.range().from());
         LocalDate to = ProjectMapping.parseDate(req.range().to());
         if (from == null || to == null || from.isAfter(to)) {
@@ -87,7 +86,7 @@ public class ProjectRangeService {
         Long supId = ProjectPricingSupport.parseSup(req.sup());
         PrjPricingEntity item = findItem(project.getId(), supId, req.combo().type(), req.combo().unit(), req.combo().stage(), req.combo().comboId());
         List<PricingHistoryInput.SupplierLine> historyBefore = pricingHistoryHook.captureSupplier(project.getId(), supId);
-        List<Map<String, Object>> ranges = editableRanges(item);
+        List<Map<String, Object>> ranges = ProjectMapping.parseRanges(item.getRanges());
         // legacy 单一价伪区间 (ranges=[] 且 ap 非 null, 前端展示 1970~2099) 占 idx=0 一位
         boolean legacy = ranges.isEmpty() && item.getApPrice() != null;
         int size = legacy ? 1 : ranges.size();
@@ -151,18 +150,6 @@ public class ProjectRangeService {
             }
         }
         throw ProjectErrorCode.PRICING_NOT_FOUND.of();
-    }
-
-    /** 条目 ranges → 可编辑副本 (JSONB 解析, Map 泛型归一) */
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> editableRanges(PrjPricingEntity item) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Object o : ProjectMapping.parseList(item.getRanges())) {
-            if (o instanceof Map<?, ?> m) {
-                out.add((Map<String, Object>) m);
-            }
-        }
-        return out;
     }
 
     /** 请求区间 → 存储行 (数值归一 BigDecimal, JSONB 序列化后读侧出 JSON number) */

@@ -208,6 +208,71 @@ describe('单栏层级导航核心交互', () => {
     expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
   })
 
+  it('侧栏展开态下带子页签的一级菜单整行与箭头语义一致：收起保留当前页，展开进入默认列表', async () => {
+    const { host, router } = await mountLayout('/projects/progress')
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    const projLink = rail.querySelector('[data-test="rail-menu-link"][href="/projects"]') as HTMLAnchorElement
+    const projToggle = rail.querySelector('[data-test="menu-subtab-toggle"][data-menu-key="projects"]') as HTMLButtonElement
+
+    expect(router.currentRoute.value.name).toBe('board')
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+
+    // 从进度看板点整行收起：子页签收起，路由保留在进度看板
+    projLink.click()
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
+    expect(router.currentRoute.value.name).toBe('board')
+
+    // 再点整行展开：子页签展开，并自动进入默认列表 /projects
+    projLink.click()
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+    expect(router.currentRoute.value.name).toBe('projects')
+
+    // 切到收支看板后用右侧箭头收起：保留在收支看板
+    await router.push('/projects/finance')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('boardfin')
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+
+    projToggle.click()
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
+    expect(router.currentRoute.value.name).toBe('boardfin')
+
+    // 再点右侧箭头展开：展开并进入默认列表 /projects
+    projToggle.click()
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+    expect(router.currentRoute.value.name).toBe('projects')
+
+    // 从其他模块（客户管理）点项目管理箭头展开：进入默认列表并展开子页签
+    await router.push('/customers')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('customers')
+    // 先把项目管理收起，确认从收起态点箭头会跳转
+    if (rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')) {
+      projToggle.click()
+      await flushPromises()
+    }
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
+    projToggle.click()
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+    expect(router.currentRoute.value.name).toBe('projects')
+
+    // 收折窄态（56px）下点击一级菜单仍直达路由
+    const collapseBtn = host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
+    collapseBtn.click()
+    await nextTick()
+    await router.push('/projects/progress')
+    await flushPromises()
+    const collapsedProjLink = rail.querySelector('[data-test="rail-menu-link"][href="/projects"]') as HTMLAnchorElement
+    collapsedProjLink.click()
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('projects')
+  })
+
   it('模块分组允许多组并开并记住手动折叠偏好', async () => {
     const { host } = await mountLayout('/projects')
     const personalBtn = groupToggle(host, '个人中心')!

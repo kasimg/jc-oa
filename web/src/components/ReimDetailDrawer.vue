@@ -141,8 +141,8 @@ function download(f: ReimInvFile): void {
       {{ row.person }} · {{ row.dept || '—' }} · {{ money(row.amount) }} 元
     </template>
 
-    <!-- 原内容区自滚保真: 单层 max-h-full overflow-y-auto(原 py-4 顶距留 pt-4, px-8·pb 随壳) -->
-    <div class="max-h-full overflow-y-auto pt-4">
+    <!-- 滚动统一归弹窗壳，不再内包自滚容器 -->
+    <div class="pt-4">
       <div>
         <div
           v-for="[k, v] in fieldRows(row)"

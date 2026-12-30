@@ -226,13 +226,15 @@ function onMapAct(m: MapRow, key: string): void {
 /* ═══ 映射自检：多条 note 命中同一段摘要时，谁赢由最长前缀决定 ═══ */
 const probe = ref('')
 const probeHit = computed(() => (probe.value ? matchExpNote([...EXP_MAP], probe.value) : null))
-useTopbarActions(computed<TopbarActionItem[]>(() => {
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
   const items: TopbarActionItem[] = []
-  if (auth.hasPoint(PT['exp.tree'])) {
+  const canTree = auth.hasPoint(PT['exp.tree'])
+  if (canTree) {
     items.push({ id: 'exp-add-l1', label: '新增一级分类', icon: Plus, primary: true, onClick: () => add('') })
+    items.push({ id: 'exp-hooks', label: '调整挂点', onClick: openHooks })
   }
   if (auth.hasPoint(PT['exp.map'])) {
-    items.push({ id: 'exp-add-map', label: '新增映射', icon: Plus, primary: true, onClick: () => openMap(null) })
+    items.push({ id: 'exp-add-map', label: '新增映射', icon: Plus, primary: !canTree, onClick: () => openMap(null) })
   }
   return items
 }))
@@ -253,7 +255,10 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
         单据分类挂点
       </div>
       <!-- 卡头调整挂点钮 (刀6: ToolRow 退役换等形 div 壳, 钮与闸原样) -->
-      <div class="flex items-center justify-end">
+      <div
+        v-if="!hasTopbarActions"
+        class="flex items-center justify-end"
+      >
         <button
           v-if="auth.hasPoint(PT['exp.tree'])"
           class="btn sm primary"
@@ -432,7 +437,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       :dirty="editingDirty"
       @close="editing = null"
     >
-      <div class="max-h-full overflow-y-auto pt-4">
+      <div class="pt-4">
         <div>
           <label class="text-[12.5px] font-semibold text-ink-2">上级</label>
           <input
@@ -493,7 +498,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       :dirty="hookDirty"
       @close="hookDlg = null"
     >
-      <div class="max-h-full overflow-y-auto pt-3">
+      <div class="pt-3">
         <div
           v-for="h in COST_HOOKS"
           :key="h.k"
@@ -540,7 +545,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       :dirty="mapDirty"
       @close="me = null"
     >
-      <div class="max-h-full overflow-y-auto pt-4">
+      <div class="pt-4">
         <div>
           <label class="text-[12.5px] font-semibold text-ink-2">银行流水备注 <span class="text-down">*</span></label>
           <input

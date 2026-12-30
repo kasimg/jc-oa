@@ -28,9 +28,9 @@ const emit = defineEmits<{
     data-test="floating-batch-bar"
     role="region"
     aria-label="批量操作"
-    class="flex flex-none justify-center px-list-pad pb-1 pt-2"
+    class="pointer-events-none sticky bottom-4 z-3 flex flex-none justify-center px-list-pad py-2"
   >
-    <div class="flex max-w-full flex-wrap items-center justify-center gap-3 rounded-[10px] border border-accent/25 bg-bg/95 px-4 py-1.5 text-[12.5px] font-semibold text-accent shadow-[0_6px_20px_rgba(15,23,42,0.12)] backdrop-blur-sm">
+    <div class="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-3 rounded-[10px] border border-accent/25 bg-bg/95 px-4 py-1.5 text-[12.5px] font-semibold text-accent shadow-[0_6px_20px_rgba(15,23,42,0.12)] backdrop-blur-sm">
       <span class="whitespace-nowrap">已选 {{ count }} 项</span>
       <slot />
       <OaBatchAssign

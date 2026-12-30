@@ -53,8 +53,8 @@ const undertakeRows = computed<UndertakeRow[]>(() => {
   }
   return out
 })
-/** 结算申请 / 结算单: settles.ts 单源按供应商过滤。申请列表最新优先 (SRC appliesNewestFirst) */
-const applyRows = computed(() => appliesNewestFirst(SETTLE_APPLIES.filter((a) => a.sup === id)))
+/** 结算申请 / 结算单: settles.ts 单源按供应商过滤（排除草稿, ADR-0022）。申请列表最新优先 */
+const applyRows = computed(() => appliesNewestFirst(SETTLE_APPLIES.filter((a) => a.sup === id && a.state !== APPLY_STATES.draft)))
 const billRows = computed(() => SETTLE_BILLS.filter((b) => b.sup === id))
 
 const uPage = shallowRef(1)

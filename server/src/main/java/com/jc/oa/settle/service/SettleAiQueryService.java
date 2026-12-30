@@ -49,7 +49,7 @@ public class SettleAiQueryService {
         Map<Long, String> projCodes = lookup.projectCodes();
         Map<Long, String> supNames = lookup.supplierNames();
         Map<String, String> projNames = lookup.projectNamesByCode();
-        List<SettleApplyEntity> all = queryService.applyRows();
+        List<SettleApplyEntity> all = queryService.visibleApplyRows();
         Map<Long, Set<String>> owners = bizGate.bizOwnersOf(projectIds(all));
         RoleView role = roleViews.current();
         String me = trim(role.nickname());

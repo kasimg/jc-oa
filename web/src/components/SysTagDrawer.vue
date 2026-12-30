@@ -98,7 +98,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <!-- 壳收编通用 Drawer (Z2a): 宽 560 / z-50 缺省 / 内容区自滚 (max-h-full 内滚, header·footer 定住) -->
+  <!-- 壳收编通用高密居中弹窗 (ADR 0023): 宽 sm / z-50 缺省 / 滚动统一归壳 -->
   <Drawer
     v-if="open && cat"
     :open="open"
@@ -107,7 +107,7 @@ async function save(): Promise<void> {
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="max-h-full overflow-y-auto py-4">
+    <div class="py-4">
       <div class="mb-1.5 mt-4 flex items-center gap-2.5">
         <span class="w-[140px] shrink-0 text-[12.5px] font-semibold text-ink-2">标识符</span>
         <span class="flex-1 text-[12.5px] font-semibold text-ink-2">名称</span>

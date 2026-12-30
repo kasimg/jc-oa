@@ -77,15 +77,17 @@ public class SettleQueryService {
     private final SettleBizApproveGate bizGate;
     private final RoleViewSource roleViews;
     private final SettleApplyCustomerSideQuery customerSideQuery;
+    private final SettleDraftGuard draftGuard;
     // ---------- 键 1: settleApplies ----------
-    /** 聚合/端点共用: 全量申请聚合行 (注解 View 直出, FA2 面 5), code DESC (契约 §1 排序, 新单在前) */
+    /** 聚合/端点共用: 当前会话可见的申请聚合行 (草稿仅保存人可见, ADR-0022), code DESC (新单在前) */
     public List<SettleApplyView> applies() {
-        return viewsOf(applyRows());
+        return viewsOf(visibleApplyRows());
     }
-    /** 全量申请实体行, code DESC (新读口 mySettleApplies 与 applies 同源, 装配走 viewsOf) */
+    List<SettleApplyEntity> visibleApplyRows() {
+        return draftGuard.filterVisible(applyRows());
+    }
     List<SettleApplyEntity> applyRows() {
-        return applyMapper.selectList(Wrappers.<SettleApplyEntity>lambdaQuery()
-                .orderByDesc(SettleApplyEntity::getCode));
+        return applyMapper.selectList(Wrappers.<SettleApplyEntity>lambdaQuery().orderByDesc(SettleApplyEntity::getCode));
     }
     /** 实体行 → 聚合行 (端点与新读口同一套装配; 空入参回可变空表, 与原 applies 同形) */
     List<SettleApplyView> viewsOf(List<SettleApplyEntity> rows) {
@@ -179,30 +181,21 @@ Map<Long, List<SettleBillPaymentView>> payments =
         return SettleErrorCode.NOT_FOUND.require(row);
     }
 
-    /** steps 查询 (时间正序 = id ASC), 装配在 assembler */
     private List<SettleApplyStepEntity> stepRows(List<Long> ids) {
         return stepMapper.selectList(Wrappers.<SettleApplyStepEntity>lambdaQuery()
                 .in(SettleApplyStepEntity::getApplyId, ids).orderByAsc(SettleApplyStepEntity::getId));
     }
-
-    /** lines 查询 (时间正序 = id ASC), 装配在 assembler */
-    /** 批量申请明细行 (客户结算月份列表等只读汇总共用) */
     List<SettleApplyLineEntity> linesOfApplies(List<Long> ids) {
         return ids.isEmpty() ? List.of() : lineRows(ids);
     }
-
     private List<SettleApplyLineEntity> lineRows(List<Long> ids) {
         return lineMapper.selectList(Wrappers.<SettleApplyLineEntity>lambdaQuery()
                 .in(SettleApplyLineEntity::getApplyId, ids).orderByAsc(SettleApplyLineEntity::getId));
     }
-
-    /** 结算单留痕查询 (时间正序 = id ASC), 装配在 assembler */
     private List<SettleBillLogEntity> billLogRows(List<Long> ids) {
         return billLogMapper.selectList(Wrappers.<SettleBillLogEntity>lambdaQuery()
                 .in(SettleBillLogEntity::getBillId, ids).orderByAsc(SettleBillLogEntity::getId));
     }
-
-/** 付款登记台账查询 (登记正序 = id ASC), 装配在 assembler */
     private List<SettleBillPaymentEntity> billPaymentRows(List<Long> ids) {
         return billPaymentMapper.selectList(Wrappers.<SettleBillPaymentEntity>lambdaQuery()
                 .in(SettleBillPaymentEntity::getBillId, ids).orderByAsc(SettleBillPaymentEntity::getId));
@@ -221,12 +214,16 @@ Map<Long, List<SettleBillPaymentView>> payments =
      */
     public SettleMyTasksView myTasks() {
         RoleView me = roleViews.current();
+        if (me == null || me.supplierSession()) {
+            return new SettleMyTasksView(List.of(), List.of());
+        }
         boolean admin = PermissionConstants.ADMIN.equals(me.base());
         List<SettleApplyEntity> rows = applyMapper.selectList(Wrappers.<SettleApplyEntity>lambdaQuery()
                 .orderByDesc(SettleApplyEntity::getCode));
         Set<Long> myBizProjects = bizProjectsOf(rows, me.nickname(), admin);
         Long actorId = ActorUtils.idOrNull();
         String meName = SettleSession.currentName();
+        Set<Long> accounts = accountIds();
         List<SettleMyTaskView> pending = new ArrayList<>();
         List<SettleMyTaskView> mine = new ArrayList<>();
         for (SettleApplyEntity row : rows) {
@@ -234,7 +231,7 @@ Map<Long, List<SettleBillPaymentView>> payments =
             if (!approveActions.isEmpty()) {
                 pending.add(taskOf(row, approveActions));
             }
-            if (SettleMapping.isInitiator(row, actorId, meName)) {
+            if (SettleMapping.isInitiator(row, actorId, meName, accounts)) {
                 mine.add(taskOf(row, mineActionsOf(row)));
             }
         }

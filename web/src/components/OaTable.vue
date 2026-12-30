@@ -738,6 +738,7 @@ async function runBulk(): Promise<void> {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--color-panel-2);
 }
 /* 首列冻结 (刀C-1): 声明 frozen 的列 sticky 左冻, 默认不冻结 (既有消费页零影响)。
    底色必须实底 —— 透明会让横向滑行的相邻格透出来; 右缘 inset 阴影补 border-collapse 丢边;

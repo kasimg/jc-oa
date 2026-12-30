@@ -47,20 +47,21 @@ export function useSettleRecordScope(opts: UseSettleRecordScopeOptions) {
     recordTab.value = k
   }
 
+  const mockVisible = computed(() => SETTLE_APPLIES.filter((a) => a.state !== APPLY_STATES.draft || a.pm === opts.by.value))
   const mockTabRows = computed<SettleApply[]>(() => {
-    if (recordTab.value === 'mine') return SETTLE_APPLIES.filter((a) => mockMine.value.has(a.id))
-    if (recordTab.value === 'pending') return SETTLE_APPLIES.filter((a) => mockPending.value.has(a.id))
-    if (recordTab.value === 'biz') return SETTLE_APPLIES.filter((a) => mockBiz.value.has(a.id))
-    return [...SETTLE_APPLIES]
+    if (recordTab.value === 'mine') return mockVisible.value.filter((a) => mockMine.value.has(a.id))
+    if (recordTab.value === 'pending') return mockVisible.value.filter((a) => mockPending.value.has(a.id))
+    if (recordTab.value === 'biz') return mockVisible.value.filter((a) => mockBiz.value.has(a.id))
+    return [...mockVisible.value]
   })
   const sourceRows = computed<SettleApply[]>(() => {
     void tick.value
     const pid = opts.project()?.id
-    if (pid) return SETTLE_APPLIES.filter((a) => a.proj === pid)
+    if (pid) return (SETTLE_API_ON ? SETTLE_APPLIES : mockVisible.value).filter((a) => a.proj === pid)
     return SETTLE_API_ON ? MY_SETTLE_TAB_ROWS[recordTab.value] : mockTabRows.value
   })
   const union = computed<SettleApply[]>(() => {
-    if (opts.project() || !SETTLE_API_ON) return (opts.project() ? sourceRows.value : SETTLE_APPLIES).map((a) => ({ ...a }))
+    if (opts.project() || !SETTLE_API_ON) return (opts.project() ? sourceRows.value : mockVisible.value).map((a) => ({ ...a }))
     const seen = new Map<string, SettleApply>()
     for (const a of sourceRows.value) if (!seen.has(a.id)) seen.set(a.id, { ...a })
     for (const k of ['mine', 'pending', 'biz', 'all'] as const) if (k !== recordTab.value) for (const a of MY_SETTLE_TAB_ROWS[k]) if (!seen.has(a.id)) seen.set(a.id, { ...a })

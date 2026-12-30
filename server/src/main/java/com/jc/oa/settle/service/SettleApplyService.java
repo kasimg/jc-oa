@@ -114,13 +114,13 @@ public class SettleApplyService {
             stepMapper.insert(factory.step(row.getId(), row.getVersion(), SettleConstants.PM_SUBMIT, 1,
                     SettleSession.currentName(), OaTexts.text(row.getRemark())));
             notifier.submitted(row);
+            trailWriter.applyStatus(row, row.getVersion() == null ? 1 : row.getVersion(), null,
+                    row.getStatus(), "SUBMIT", OaTexts.text(row.getRemark()),
+                    OaTime.today());
+            pricingHistoryHook.recordApplyStatus(row, row.getStatus(), "SUBMIT",
+                    OaTexts.text(row.getRemark()));
+            projectLog(target, totals);
         }
-        trailWriter.applyStatus(row, row.getVersion() == null ? 1 : row.getVersion(), null,
-                row.getStatus(), draft ? "CREATE" : "SUBMIT", OaTexts.text(row.getRemark()),
-                OaTime.today());
-        pricingHistoryHook.recordApplyStatus(row, row.getStatus(), draft ? "CREATE" : "SUBMIT",
-                OaTexts.text(row.getRemark()));
-        projectLog(target, totals, draft);
         return queryService.applyRowOf(row.getId());
     }
 
@@ -202,11 +202,11 @@ public class SettleApplyService {
                 text(sup.sname()), trim(req.month()), trim(req.payMonth()));
     }
 
-    /** 项目变更留痕照前端 (act=存结算草稿/发起结算申请, detail=`{供应商} {周期} 金额 {money}`) —— 项目域窗口 */
-    private void projectLog(ArchiveTarget target, BigDecimal[] totals, boolean draft) {
+    /** 项目变更留痕 (act=发起结算申请, detail=`{供应商} {周期} 金额 {money}`; 草稿不写, ADR-0022) */
+    private void projectLog(ArchiveTarget target, BigDecimal[] totals) {
         String detail = String.format(SettleConstants.FMT_PROJECT_DETAIL, target.supplierName(), target.period(),
                 SettleMapping.money(totals[0]));
-        projectWindow.logSettleApply(target.projectId(), draft, detail);
+        projectWindow.logSettleApply(target.projectId(), false, detail);
     }
 
     /** 落库目标 (项目/供应商 id+名快照 + 周期; 包级: SettleFactory 造行同读) */

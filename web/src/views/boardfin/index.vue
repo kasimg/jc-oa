@@ -8,6 +8,7 @@ import { FileText, Info, RotateCw, Send, TriangleAlert, TrendingUp } from 'lucid
 import BarList from '@/components/BarList.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import BoardFilterPanel from '@/components/BoardFilterPanel.vue'
 import BidirBarList from '@/components/BidirBarList.vue'
@@ -196,11 +197,18 @@ const invStrip = computed<KpiStripItem[]>(() => [
 ])
 // F134 各类成本构成 = 全量历史三拆（不随业务筛选与时间窗），与上面按区间的 fin 是两张卡两个口径
 const costRows = computed(() => finCostRows())
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
+  { id: 'boardfin-refresh', label: '刷新', icon: RotateCw, primary: true, onClick: refresh },
+]))
 </script>
 
 <template>
   <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
-  <PageHeader title="项目管理">
+  <PageHeader
+    v-if="!hasTopbarActions"
+    title="项目管理"
+  >
     <button
       class="btn primary"
       @click="refresh"

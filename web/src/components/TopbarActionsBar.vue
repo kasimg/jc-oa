@@ -15,6 +15,14 @@ const visibleActions = computed<TopbarActionItem[]>(() => {
   const list = props.actions
   if (list.length === 0) return []
   if (list.length === 1) return list.slice(0, 1)
+  const pinned = list.filter((a) => a.pinned)
+  if (pinned.length > 0) {
+    const extraPrimary = list.find((a) => !a.pinned && a.primary && !a.secondary)
+      ?? list.find((a) => !a.pinned && a.primary)
+    const chosen = new Set(pinned.map((a) => a.id))
+    if (extraPrimary) chosen.add(extraPrimary.id)
+    return list.filter((a) => chosen.has(a.id))
+  }
   const primary = list.find((a) => a.primary && !a.secondary) ?? list.find((a) => a.primary)
   return primary ? [primary] : []
 })

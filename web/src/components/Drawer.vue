@@ -1,41 +1,65 @@
+<script lang="ts">
+// 模块级打开弹窗栈：统一派发 Escape，保证多层叠加时按一次 Esc 仅关闭最顶层
+interface DrawerStackEntry {
+  isDiscardOpen: () => boolean
+  attemptClose: () => void
+}
+
+const openStack: DrawerStackEntry[] = []
+
+function onGlobalKeydown(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || !openStack.length) return
+  if (document.querySelector('[role="alertdialog"]')) return
+  const top = openStack[openStack.length - 1]!
+  if (top.isDiscardOpen()) return
+  e.stopPropagation()
+  top.attemptClose()
+}
+
+function pushToStack(entry: DrawerStackEntry): void {
+  if (openStack.includes(entry)) return
+  if (openStack.length === 0) {
+    window.addEventListener('keydown', onGlobalKeydown)
+  }
+  openStack.push(entry)
+}
+
+function removeFromStack(entry: DrawerStackEntry): void {
+  const idx = openStack.indexOf(entry)
+  if (idx === -1) return
+  openStack.splice(idx, 1)
+  if (openStack.length === 0) {
+    window.removeEventListener('keydown', onGlobalKeydown)
+  }
+}
+</script>
+
 <script setup lang="ts">
-// 通用右侧抽屉壳 — 自 CustomerDrawer 自绘结构抽出 (走查反馈: 表单侧边栏化第一批, 本批只迁新建项目/资产流转两件)
-// 契约 (2026-12-22 抽屉遮罩判脏刀, 翻 0923-3#3 旧契约): 点遮罩/右上 × 统一判脏 ——
-//   无改动直接关; 有改动 (dirty) 弹 ConfirmBox 确认是否放弃; busy (提交中) 一律拦住不响应。
-//   底部「取消」钮由消费方自绑 open=false, 仍直接弃改关。
-// 例外 closeOnBackdrop opt-in (仅编辑器类浅上下文抽屉, 现只 FlowNodeDrawer 画布节点编辑 —— 用户拍板点空白即回画布):
-//   点遮罩无条件关, 不受 dirty 影响 (busy 仍拦)。
-// 2026-11-12 × 根治: 关闭路径先写 model 再 emit —— 消费方漏绑 @close 原先 × 成死钮 (参保面板 5 抽屉实撞),
-//   现降级为照常关; 双绑方幂等, v-model 方仍由父级 prop 回流驱动 (useModel 带 onUpdate 时不写 localValue)。
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+// 通用高密居中弹窗壳 (ADR 0023): 全站右侧抽屉形态已退场，统一为高密度居中弹窗。
+// 保留 Drawer.vue 文件名与既有 props 兼容，避免 262 处引用震荡。
+// 关闭契约: 点遮罩 / 右上 × / Esc 统一判脏 —— 无改动直接关; 有改动 (dirty) 弹 ConfirmBox;
+//   busy (提交中) 一律拦住。底部「取消」钮由消费方自绑 open=false，直接弃改关。
+// 例外 closeOnBackdrop opt-in (仅 FlowNodeDrawer 画布节点编辑): 点遮罩无条件关 (busy 仍拦)。
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 
 const open = defineModel<boolean>('open')
-// size: 三档宽度档位表 (K1 定稿), 消费方永不写 px, 全站 56 用点已按值档归档 (600~640→sm, 720~880→md, 960~1120→lg)
-const SIZES = { sm: '560px', md: '880px', lg: '1120px' } as const
-// zIndex: 叠层场景收编自绘壳用 (assets 详情 z-40 / SettleBillActModal 抽屉态 z-[60]), 缺省不变存量零感知
-// panelClass: 面板 div 附加类, 缺省不变存量零感知 (窄窗封顶已由壳内 max-w 接管, 消费方不再自带)
-// variant: 缺省 drawer (右侧抽屉); dialog 为按 size 定宽的常规居中弹窗; modal 为居中宽弹窗 (含打印容器, 均复用同一遮罩判脏与 busy 协议)
-// hideHeader: 仅当消费方需要自绘紧凑顶栏 (如含上下翻单/打印按钮) 时关闭默认头
-// dirty: 表单有无未保存改动 (传函数按需算, 不建响应式依赖; 缺省 false = 只读/无表单抽屉)
-// busy: 提交中锁关 (遮罩/× 拦截不响应)
+// size: 四档宽度档位表 (ADR 0023)，消费方永不写 px
+const SIZES = { sm: '560px', md: '880px', lg: '1120px', xl: 'min(1600px, 96vw)' } as const
 const props = withDefaults(defineProps<{
   title: string
   size?: keyof typeof SIZES
   zIndex?: string
   panelClass?: string
-  variant?: 'drawer' | 'dialog' | 'modal'
   hideHeader?: boolean
   closeOnBackdrop?: boolean
   dirty?: boolean | (() => boolean)
   busy?: boolean
-  /** 遮罩/× 关闭接管: 传入后由消费方统一判脏确认 (单确认出口), 缺省走内置判脏 */
+  /** 遮罩/×/Esc 关闭接管: 传入后由消费方统一判脏确认 (单确认出口), 缺省走内置判脏 */
   beforeClose?: (() => void) | null
-}>(), { size: 'md', zIndex: 'z-50', panelClass: '', variant: 'drawer', hideHeader: false, closeOnBackdrop: false, dirty: false, busy: false, beforeClose: null })
+}>(), { size: 'md', zIndex: 'z-50', panelClass: '', hideHeader: false, closeOnBackdrop: false, dirty: false, busy: false, beforeClose: null })
 const width = computed(() => SIZES[props.size])
-const isModal = computed(() => props.variant === 'modal')
-const isDialog = computed(() => props.variant === 'dialog')
 const emit = defineEmits<{ close: [] }>()
 
 /** 未保存修改确认层开关 */
@@ -53,7 +77,7 @@ function requestClose(): void {
   emit('close')
 }
 
-/** 遮罩/× 的统一判脏入口: busy 先拦; 有改动弹 ConfirmBox; 无改动直接关 */
+/** 遮罩/×/Esc 的统一判脏入口: busy 先拦; beforeClose 优先; 有改动弹 ConfirmBox; 无改动直接关 */
 function attemptClose(): void {
   if (props.busy) return
   if (props.beforeClose) {
@@ -77,21 +101,22 @@ function onBackdrop(): void {
   attemptClose()
 }
 
-/** 居中弹窗 (modal/dialog) 支持 Esc 关窗 (同 × 判脏协议; 上层有 alertdialog 确认框时不抢键) */
-function onKeydown(e: KeyboardEvent): void {
-  if (!open.value || (!isModal.value && !isDialog.value) || confirmDiscard.value) return
-  if (e.key === 'Escape') {
-    if (document.querySelector('[role="alertdialog"]')) return
-    e.stopPropagation()
-    attemptClose()
-  }
+const stackEntry: DrawerStackEntry = {
+  isDiscardOpen: () => confirmDiscard.value,
+  attemptClose,
 }
 
-onMounted(() => { window.addEventListener('keydown', onKeydown) })
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown) })
-
 watch(open, (v) => {
-  if (!v) confirmDiscard.value = false
+  if (v) {
+    pushToStack(stackEntry)
+  } else {
+    confirmDiscard.value = false
+    removeFromStack(stackEntry)
+  }
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  removeFromStack(stackEntry)
 })
 </script>
 
@@ -99,93 +124,64 @@ watch(open, (v) => {
   <div
     v-if="open"
     class="fixed inset-0"
-    :class="[zIndex, isDialog ? 'grid place-items-center p-4' : '']"
-    :role="isDialog ? 'dialog' : undefined"
-    :aria-modal="isDialog ? 'true' : undefined"
-    :aria-label="isDialog ? title : undefined"
+    :class="zIndex"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="title"
   >
     <div
       class="absolute inset-0 bg-ink/35 print:hidden"
       @click="onBackdrop()"
     />
     <div
-      v-if="isModal"
       class="sd-print-wrap pointer-events-none absolute inset-0 flex items-center justify-center p-2 sm:p-4 print:static print:block print:p-0"
     >
       <div
-        class="sd-print-surface pointer-events-auto flex max-h-[92vh] w-[min(1600px,97vw)] flex-col overflow-hidden rounded-[14px] bg-panel shadow-[0_20px_52px_rgba(15,35,34,0.18),0_0_0_1px_rgba(15,35,34,0.07)] print:max-h-none print:w-full print:overflow-visible print:rounded-none print:shadow-none"
+        class="sd-print-surface pointer-events-auto flex max-h-[92vh] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-panel shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)] print:max-h-none print:w-full print:overflow-visible print:rounded-none print:shadow-none"
         :class="panelClass"
+        :style="{ width }"
       >
         <div
           v-if="!hideHeader"
-          class="flex items-start justify-between border-b border-line px-6 pb-3 pt-5 print:hidden"
+          class="flex h-[40px] shrink-0 items-center justify-between gap-3 border-b border-line px-[14px] print:hidden"
         >
-          <div>
-            <div class="text-[21px] font-bold text-ink">
+          <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <div class="shrink-0 truncate text-[13.5px] font-bold text-ink">
               {{ title }}
             </div>
             <div
               v-if="$slots.subtitle"
-              class="mt-1 text-[12.5px] text-ink-3"
+              class="min-w-0 flex-1 truncate text-[12px] text-ink-3"
             >
               <slot name="subtitle" />
             </div>
           </div>
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn shrink-0"
+            aria-label="关闭"
             @click="attemptClose()"
           >
-            <X class="h-[18px] w-[18px]" />
+            <X class="h-4 w-4" />
           </button>
         </div>
-        <slot :attempt-close="attemptClose" />
-      </div>
-    </div>
-    <div
-      v-else
-      class="flex max-w-[calc(100vw-2rem)] flex-col bg-panel"
-      :class="[
-        isDialog
-          ? 'relative max-h-[calc(100vh-2rem)] rounded-[14px] border border-line shadow-[0_20px_60px_rgba(0,0,0,.22)]'
-          : 'absolute bottom-0 right-0 top-0 shadow-[0_0_40px_rgba(0,0,0,.18)]',
-        panelClass,
-      ]"
-      :style="{ width }"
-    >
-      <div
-        v-if="!hideHeader"
-        class="flex items-start justify-between px-8 pb-3 pt-6"
-      >
-        <div>
-          <div class="text-[21px] font-bold text-ink">
-            {{ title }}
+        <!-- hideHeader 时由消费方自管顶/底栏布局（如 SettleWideModal 含打印隔离与双行底栏） -->
+        <template v-if="hideHeader">
+          <slot :attempt-close="attemptClose" />
+        </template>
+        <template v-else>
+          <div class="min-h-0 flex-1 overflow-y-auto px-[14px] py-[12px]">
+            <slot :attempt-close="attemptClose" />
           </div>
           <div
-            v-if="$slots.subtitle"
-            class="mt-1 text-[12.5px] text-ink-3"
+            v-if="$slots.footer"
+            class="flex h-[44px] shrink-0 items-center border-t border-line bg-page/70 px-[14px]"
           >
-            <slot name="subtitle" />
+            <div class="min-w-0 flex-1">
+              <slot name="footer" />
+            </div>
           </div>
-        </div>
-        <button
-          class="icon-btn"
-          @click="attemptClose()"
-        >
-          <X class="h-[18px] w-[18px]" />
-        </button>
-      </div>
-      <!-- 内容区自滚 (2026-11-05 抽屉滚动刀): 滚动收进插槽区, 标题/底钮恒定 —— 原整板 overflow
-           会把标题与 footer 一起滚走 (走查 Q8: 权限配置滚到底才见保存)。min-h-0 是 flex 列内滚的
-           必要件 (缺了 flex-1 的 auto 最小高度会撑开整板)。 -->
-      <div class="min-h-0 flex-1 overflow-y-auto px-8 pb-6">
-        <slot :attempt-close="attemptClose" />
-      </div>
-      <div
-        v-if="$slots.footer"
-        class="border-t border-line px-8 py-4"
-      >
-        <slot name="footer" />
+        </template>
       </div>
     </div>
     <ConfirmBox

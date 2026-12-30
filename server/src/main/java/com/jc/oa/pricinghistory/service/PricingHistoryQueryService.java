@@ -3,6 +3,7 @@ package com.jc.oa.pricinghistory.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
+import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.common.permission.PermissionConstants;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.pricinghistory.PricingHistoryConstants;
@@ -15,6 +16,7 @@ import com.jc.oa.pricinghistory.mapping.PricingHistoryMapping;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,12 +44,30 @@ public class PricingHistoryQueryService {
         List<PricingHistoryEntity> entities = mapper.selectList(Wrappers.<PricingHistoryEntity>lambdaQuery()
                 .orderByDesc(PricingHistoryEntity::getId));
         for (PricingHistoryEntity entity : entities) {
+            if (isSettleApplyDraft(entity)) {
+                continue;
+            }
             PricingHistoryView view = PricingHistoryMapping.view(entity);
             if (visibleSide(view, q.side(), customerSide) && matches(view, q, from, to)) {
                 out.add(view);
             }
         }
         return out;
+    }
+
+    /** 过滤存量结算申请草稿台账行 (ADR-0022: 直接保存草稿与撤回回草稿不对外暴露) */
+    private static boolean isSettleApplyDraft(PricingHistoryEntity entity) {
+        if (!PricingHistoryConstants.DOC_SETTLE_APPLY.equals(entity.getSourceDocKind())) {
+            return false;
+        }
+        Map<String, Object> snap = OaJsonb.readMap(entity.getSnapshot());
+        Object status = snap.get("status");
+        if (status != null && "0".equals(OaTexts.trim(String.valueOf(status)))) {
+            return true;
+        }
+        Object event = snap.get("event");
+        return event != null && PricingHistoryConstants.EVENT_CREATE.equalsIgnoreCase(
+                OaTexts.trim(String.valueOf(event)));
     }
 
     /** 客户侧 (承接单价/客户结算价/询报价) 仅对商务/财务/管理员/总监基线可见; 项目经理等只看执行侧 */

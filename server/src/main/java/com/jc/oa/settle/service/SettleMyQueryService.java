@@ -54,7 +54,7 @@ public class SettleMyQueryService {
         if (SettleConstants.TAB_ALL.equals(key) && !pointGate.holds(SettleConstants.RECORD_ALL_POINT)) throw SettleErrorCode.TAB_FORBIDDEN.of();
         RoleView me = roleViews.current();
         boolean admin = PermissionConstants.ADMIN.equals(me.base());
-        List<SettleApplyEntity> rows = query.applyRows();
+        List<SettleApplyEntity> rows = query.visibleApplyRows();
         Set<Long> myBizProjects = query.bizProjectsOf(rows, me.nickname(), admin);
         Set<Long> bizProjects = bizOwnedProjects(rows, me.nickname());
         Set<Long> accountIds = query.accountIds();

@@ -17,12 +17,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SettleSupplierProjectionTest extends SettleSupplierProjectionSupport {
 
     @Test
-    @DisplayName("S1 供应商会话 settleApplies: state 五词、steps 只留供应商确认(acct 空)、batch 空、pm/lines 保留")
+    @DisplayName("S1 供应商会话 settleApplies: 草稿整行隐藏 (ADR-0022), 其余七行 state 五词、steps 只留供应商确认(acct 空)、batch 空、pm/lines 保留")
     @SuppressWarnings("unchecked")
     void supplierApplyRowsProjectToFiveWords() {
         seedApplies();
         String sup = supplierSession();
+        List<Map<String, Object>> allRows =
+                (List<Map<String, Object>>) TestTableReader.rows(rest, cookieHeader(sup), "settleApplies");
+        assertThat(allRows).extracting(r -> r.get("id")).doesNotContain("SA-2607-01");
         for (Object[] c : APPLIES) {
+            if (Integer.valueOf(0).equals(c[1])) {
+                continue;
+            }
             Map<String, Object> row = rowOf(sup, "settleApplies", (String) c[0]);
             assertThat(row).as("row " + c[0]).containsEntry("state", c[3])
                     .containsEntry("pm", INITIATOR).containsEntry("batch", "")

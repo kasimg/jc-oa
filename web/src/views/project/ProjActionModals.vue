@@ -4,7 +4,7 @@ import ProjAddSupplierModal from '@/components/ProjAddSupplierModal.vue'
 import ProjDailyModal from '@/components/ProjDailyModal.vue'
 import ProjEditDrawer from '@/components/ProjEditDrawer.vue'
 import ProjSettleInitModal from '@/components/ProjSettleInitModal.vue'
-import ProjSupplierPricingModal from '@/components/ProjSupplierPricingModal.vue'
+import ProjSupplierPricingWideModal from '@/components/ProjSupplierPricingWideModal.vue'
 import ProjUrgeModal from '@/components/ProjUrgeModal.vue'
 import type { Project } from '@/data/projects'
 import type { SettleApply } from '@/data/settles'
@@ -13,7 +13,8 @@ defineProps<{
   project: Project
   drawerOpen: boolean
   addSupOpen: boolean
-  pricingSup: string
+  supplierPricingOpen: boolean
+  supplierPricingFocusSup: string
   dailyOpen: boolean
   dailyDate: string
   urgeSup: string
@@ -52,10 +53,10 @@ const emit = defineEmits<{
     @close="emit('closeAddSup')"
     @saved="emit('savedAddSup')"
   />
-  <ProjSupplierPricingModal
-    :open="pricingSup !== ''"
+  <ProjSupplierPricingWideModal
+    :open="supplierPricingOpen"
     :project="project"
-    :sup-id="pricingSup"
+    :focus-sup-id="supplierPricingFocusSup"
     @close="emit('closePricing')"
     @saved="emit('savedPricing')"
   />

@@ -85,8 +85,8 @@ public class SettleMyAppliesTest extends SettleTestSupport {
                 .read("$.data");
         assertThat(codesOf(pendingTab.get("rows"), "id")).containsExactly("SA-2610-004", "SA-2610-002");
         assertThat((List<String>) pendingTab.get("pending")).containsExactly("SA-2610-004", "SA-2610-002");
-        // S4: 三签响应均带 biz 单号桶 (全状态商务名单命中 = 项目甲 9 行 code DESC), 各行集与改前一致
-        List<String> pmBiz = List.of("SA-2610-010", "SA-2610-009", "SA-2610-008", "SA-2610-007",
+        // S4: 三签响应均带 biz 单号桶 (ADR-0022: 排除他人草稿 008/009/010, 保留本人草稿 001 及非草稿)
+        List<String> pmBiz = List.of("SA-2610-007",
                 "SA-2610-006", "SA-2610-004", "SA-2610-003", "SA-2610-002", "SA-2610-001");
         assertThat((List<String>) data.get("biz")).containsExactlyElementsOf(pmBiz);
         assertThat((List<String>) mineTab.get("biz")).containsExactlyElementsOf(pmBiz);
@@ -116,9 +116,9 @@ public class SettleMyAppliesTest extends SettleTestSupport {
         assertThat(code(get("/api/mySettleApplies?tab=all", pmCookie))).isEqualTo("STL-0037");
         assertThat(code(get("/api/mySettleApplies?tab=xx", pmCookie))).isEqualTo("STL-0038");
         Map<String, Object> data = JsonPath.parse(get("/api/mySettleApplies?tab=all")).read("$.data");
-        assertThat(codesOf(data.get("rows"), "id")).hasSize(10).containsExactly(
-                "SA-2610-010", "SA-2610-009", "SA-2610-008", "SA-2610-007", "SA-2610-006",
-                "SA-2610-005", "SA-2610-004", "SA-2610-003", "SA-2610-002", "SA-2610-001");
+        // ADR-0022: admin 无豁免, tab=all 不含任何人草稿 (001/008/009/010 均过滤)
+        assertThat(codesOf(data.get("rows"), "id")).hasSize(6).containsExactly(
+                "SA-2610-007", "SA-2610-006", "SA-2610-005", "SA-2610-004", "SA-2610-003", "SA-2610-002");
         assertThat(data.get("allVisible")).isEqualTo(true);
         // 待财务行是否进 pending 取决于 admin 载体点 (auth.sql 装载与否), 其余固定不进
         assertThat((List<String>) data.get("pending"))
@@ -152,7 +152,8 @@ public class SettleMyAppliesTest extends SettleTestSupport {
         assertThat((List<String>) bizData.get("biz")).isEmpty();
         List<Map<String, Object>> oldRows =
                 JsonPath.parse(get("/api/settleApplies", supCookie)).read("$.data.rows");
-        assertThat(oldRows).hasSize(10).allSatisfy(r -> assertThat(r).containsEntry("sup", "S-9101"));
+        // ADR-0022: 供应商会话不返回草稿 (排除 001/008/009/010, 仅保留 6 行非草稿)
+        assertThat(oldRows).hasSize(6).allSatisfy(r -> assertThat(r).containsEntry("sup", "S-9101"));
     }
 
     @Test
@@ -186,8 +187,8 @@ public class SettleMyAppliesTest extends SettleTestSupport {
         apply(9312, "SA-2610-012", projectA, 3, otherId, OTHER_NAME);
         Map<String, Object> data = JsonPath.parse(get("/api/mySettleApplies?tab=biz", loginSession(PM_USER, PW)))
                 .read("$.data");
-        List<String> expect = List.of("SA-2610-012", "SA-2610-011", "SA-2610-010", "SA-2610-009",
-                "SA-2610-008", "SA-2610-007", "SA-2610-006", "SA-2610-004", "SA-2610-003",
+        List<String> expect = List.of("SA-2610-012", "SA-2610-011",
+                "SA-2610-007", "SA-2610-006", "SA-2610-004", "SA-2610-003",
                 "SA-2610-002", "SA-2610-001");
         assertThat(codesOf(data.get("rows"), "id")).containsExactlyElementsOf(expect);
         assertThat((List<String>) data.get("biz")).containsExactlyElementsOf(expect);
@@ -227,9 +228,9 @@ public class SettleMyAppliesTest extends SettleTestSupport {
         jdbc.update("update prj_project set biz_owners = biz_owners || to_jsonb(?::text) where id = ?",
                 SMOKE_NAME, projectA);
         Map<String, Object> after = JsonPath.parse(get("/api/mySettleApplies?tab=biz")).read("$.data");
+        // ADR-0022: admin 无豁免, 即使挂进商务名单也不可见他人草稿 (001/008/009/010)
         assertThat(codesOf(after.get("rows"), "id")).containsExactly(
-                "SA-2610-010", "SA-2610-009", "SA-2610-008", "SA-2610-007", "SA-2610-006",
-                "SA-2610-004", "SA-2610-003", "SA-2610-002", "SA-2610-001");
+                "SA-2610-007", "SA-2610-006", "SA-2610-004", "SA-2610-003", "SA-2610-002");
     }
 
     // ---------------------------------------------------------------- 夹具

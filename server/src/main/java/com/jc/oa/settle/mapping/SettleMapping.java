@@ -174,6 +174,21 @@ public final class SettleMapping {
         return OaTexts.hasText(nickname) && nickname.equals(row.getInitiatorName());
     }
 
+    /**
+     * 草稿读可见性单源 (ADR-0022): 非草稿按既有范围放行; 草稿供应商会话永不可见,
+     * 内部会话 (含管理员, 无豁免) 仅保存人本人可见 (沿用 isInitiator 四参判据).
+     */
+    public static boolean isDraftVisible(SettleApplyEntity row, boolean supplierSession,
+            Long actorId, String nickname, Set<Long> accountIds) {
+        if (!Integer.valueOf(SettleConstants.APPLY_STATUS_DRAFT).equals(row.getStatus())) {
+            return true;
+        }
+        if (supplierSession) {
+            return false;
+        }
+        return isInitiator(row, actorId, nickname, accountIds);
+    }
+
     // ---------- 通用渲染 ----------
 
 

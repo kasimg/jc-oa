@@ -10,6 +10,7 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   adjustReportSettle, cancelConfirmReportSettle, clampDefaultMonth, confirmReportSettle,
@@ -233,6 +234,20 @@ function adjustTextOf(row: ReportSettleRow): string {
   if (row.adjLate === 0 && row.adjMiss === 0) return '—'
   return `${row.adjLate > 0 ? '+' : ''}${row.adjLate} / ${row.adjMiss > 0 ? '+' : ''}${row.adjMiss}`
 }
+
+const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
+  const items: TopbarActionItem[] = []
+  if (canRecalc.value) {
+    items.push({ id: 'report-settle-recalc', label: '重算', icon: RefreshCw, disabled: busy.value || loading.value || beforeStart.value, onClick: () => { void recalc() } })
+  }
+  if (canConfirm.value && editable.value) {
+    items.push({ id: 'report-settle-confirm', label: '确认', icon: CheckCheck, primary: true, disabled: busy.value || loading.value, onClick: () => { void confirm() } })
+  }
+  if (canConfirm.value && view.value?.confirmed && !beforeStart.value) {
+    items.push({ id: 'report-settle-cancel', label: '取消确认', icon: RotateCcw, disabled: busy.value || loading.value, onClick: () => { void cancelConfirm() } })
+  }
+  return items
+}))
 </script>
 
 <template>
@@ -262,7 +277,10 @@ function adjustTextOf(row: ReportSettleRow): string {
         v-if="loading"
         class="text-[12.5px] text-ink-3"
       >加载中…</span>
-      <div class="ml-auto flex items-center gap-2">
+      <div
+        v-if="!hasTopbarActions"
+        class="ml-auto flex items-center gap-2"
+      >
         <button
           v-if="canRecalc"
           class="btn sm"

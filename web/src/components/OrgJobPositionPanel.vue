@@ -12,6 +12,8 @@ import {
 } from '@/data/org'
 import { submitWithToast } from '@/stores/toast'
 
+withDefaults(defineProps<{ hideCreate?: boolean }>(), { hideCreate: false })
+
 onMounted(() => void ensureOrgBoot())
 
 const keyword = shallowRef('')
@@ -155,6 +157,7 @@ function onRowAct(row: OrgJobPositionRow, key: string): void {
             <Trash2 class="mr-1 h-3.5 w-3.5" />删除所选
           </button>
           <button
+            v-if="!hideCreate"
             class="btn primary sm"
             @click="openCreate"
           >

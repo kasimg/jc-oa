@@ -45,12 +45,12 @@ async function renderAtClicks(path: string, clickTexts: string[]): Promise<strin
 }
 
 describe('Z3 · views 七处内联抽屉壳走通用 Drawer', () => {
-  it('contracts: 通用壳(遮罩) + 宽 880 + 副标题(客户)在场 + 内容区自滚保真', async () => {
+  it('contracts: 通用壳(遮罩) + 宽 880 + 副标题(客户)在场 + 滚动归壳无双层内滚', async () => {
     const html = await renderAtClicks('/contracts', ['明细'])
     expect(html).toContain('bg-ink/35')
     expect(html).toContain('width: 880px')
-    expect(html).toContain('mt-1 text-[12.5px] text-ink-3') // 副标题 = contractCustomerLabel(detail)
-    expect(html).toContain('max-h-full overflow-y-auto') // 原 flex-1 overflow 区内滚保真, header 定住
+    expect(html).toContain('truncate text-[12px] text-ink-3') // 副标题 = contractCustomerLabel(detail)
+    expect(html).not.toContain('max-h-full overflow-y-auto') // 滚动统一归弹窗壳，不再内包自滚容器
     expect(html).toContain('收款节点')
   })
 
@@ -74,8 +74,8 @@ describe('Z3 · views 七处内联抽屉壳走通用 Drawer', () => {
     el.remove()
     expect(html).toContain('bg-ink/35')
     expect(html).toContain('width: 560px')
-    expect(html).toContain('mt-1 text-[12.5px] text-ink-3') // 副标题 = 「类型 · 时间」副行
-    expect(html).toContain('max-h-full overflow-y-auto pt-4') // 原 py-4 顶距保真, 正文区自滚
+    expect(html).toContain('truncate text-[12px] text-ink-3') // 副标题 = 「类型 · 时间」副行
+    expect(html).not.toContain('max-h-full overflow-y-auto') // 滚动统一归弹窗壳，不再内包自滚容器
     expect(html).toContain('关闭')
   })
 
@@ -101,7 +101,7 @@ describe('Z3 · views 七处内联抽屉壳走通用 Drawer', () => {
     expect(html).toContain('bg-ink/35')
     expect(html).toContain('width: 880px')
     expect(html).toContain('客户名称映射')
-    expect(html).toContain('max-h-full overflow-y-auto')
+    expect(html).not.toContain('max-h-full overflow-y-auto')
     expect(html).toContain('新增映射')
   })
 

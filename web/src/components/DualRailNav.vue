@@ -6,8 +6,8 @@
 //   二级功能页签（就地缩进展开于 2px 模块色引导竖线内，12.5px + 小圆点）。
 // - 彻底移除分组头、一级菜单与底部数量数字徽标；保留未读红点与供应商待确认变更角标。
 // - 侧栏内零原生 title，统一走 v-oa-tip；预留 #top（搜索栏）与 #pinned（当前详情置顶区）插槽。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { RouterLink, type Router } from 'vue-router'
 import { ArrowLeft, ChevronDown, Search, X } from 'lucide-vue-next'
 import type { MenuGroup, MenuItem } from '@/menus'
 import { groupOpen, readRailSaved, writeRailSaved, type RailSaved } from '@/layouts/railCollapse'
@@ -222,14 +222,52 @@ function isMenuSubExpanded(menu: MenuItem, groupTitle: string): boolean {
   return expandedMenuKey.value === menu.name
 }
 
-function toggleMenuSubTabs(menuName: string): void {
-  expandedMenuKey.value = expandedMenuKey.value === menuName ? null : menuName
+function navRouter(): Router | undefined {
+  return getCurrentInstance()?.appContext.config.globalProperties.$router as Router | undefined
 }
 
-function onMenuClick(menuName: string): void {
-  if (subTabsForMenu(menuName).length > 0) {
-    expandedMenuKey.value = menuName
+const router = navRouter()
+
+/** 侧栏展开态下，带子页签的一级菜单整行与箭头执行同一套展开/收起：
+ *  从收起变为展开时进入该模块默认列表（页面内子签同步切回首签）；收起时保留当前页面。 */
+function toggleMenuWithDefaultNav(menu: MenuItem): void {
+  if (expandedMenuKey.value === menu.name) {
+    expandedMenuKey.value = null
+    return
   }
+  expandedMenuKey.value = menu.name
+  const tabs = props.activeMenuKey === menu.name && props.subTabs.length > 0 ? props.subTabs : []
+  if (router && router.currentRoute.value.path !== menu.path) {
+    void router.push(menu.path)
+  } else if (tabs.length > 0 && tabs[0]?.onSelect && !isTabActive(tabs[0])) {
+    tabs[0].onSelect()
+  }
+}
+
+function onMenuLinkClick(
+  e: MouseEvent,
+  menu: MenuItem,
+  groupTitle: string,
+  navigate: (ev?: MouseEvent) => void,
+): void {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  if (!isCollapsed.value && !hasSearchQuery.value && visibleSubTabsForMenu(menu, groupTitle).length > 0) {
+    e.preventDefault()
+    toggleMenuWithDefaultNav(menu)
+    return
+  }
+  if (subTabsForMenu(menu.name).length > 0) {
+    expandedMenuKey.value = menu.name
+  }
+  navigate(e)
+}
+
+function onSubTabToggle(menu: MenuItem): void {
+  if (hasSearchQuery.value) {
+    expandedMenuKey.value = expandedMenuKey.value === menu.name ? null : menu.name
+    return
+  }
+  toggleMenuWithDefaultNav(menu)
 }
 
 /** 两级功能页签内部折叠状态（兼容 RailSubTab.children） */
@@ -550,47 +588,54 @@ function onDetailTabClick(tab: RailSubTab): void {
               <!-- 第 2 层：一级菜单 -->
               <div class="relative flex w-full items-center">
                 <RouterLink
-                  v-oa-tip="isCollapsed ? entry.menu.title : ''"
+                  v-slot="{ href, navigate }"
                   :to="entry.menu.path"
-                  :aria-label="entry.menu.title"
-                  :aria-current="activeMenuKey === entry.menu.name ? 'page' : undefined"
-                  data-test="rail-menu-link"
-                  class="relative flex w-full items-center rounded-[7px] transition-colors hover:bg-panel-2 hover:text-ink"
-                  :class="[
-                    isCollapsed ? 'h-[36px] justify-center px-0' : 'gap-2.5 py-1.5 pl-2.5 text-[13.5px]',
-                    !isCollapsed && subTabsForMenu(entry.menu.name).length > 0 ? 'pr-7' : !isCollapsed ? 'pr-2' : '',
-                    activeMenuKey === entry.menu.name ? 'font-semibold text-ink' : 'text-ink-2',
-                  ]"
-                  :style="activeMenuKey === entry.menu.name ? { backgroundColor: 'var(--mod-soft)', color: 'var(--mod-c)' } : undefined"
-                  @click="onMenuClick(entry.menu.name)"
+                  custom
                 >
-                  <span
-                    v-if="activeMenuKey === entry.menu.name"
-                    class="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-[2px]"
-                    style="background-color: var(--mod-c);"
-                  />
-                  <component
-                    :is="entry.menu.icon"
-                    class="h-[16px] w-[16px] shrink-0"
-                    :style="{ color: 'var(--mod-c)' }"
-                  />
-                  <span
-                    v-if="!isCollapsed"
-                    class="min-w-0 flex-1 truncate leading-[1.3]"
-                  >{{ entry.menu.title }}</span>
-                  <NotifyBadge
-                    v-if="entry.menu.name === 'suppliers' && supBadge"
-                    :class="isCollapsed ? 'absolute right-1 top-1' : 'shrink-0'"
-                    :count="supBadge"
-                    :aria-label="`${supBadge} 家供应商的信息变更等你确认`"
-                    data-test="sup-badge"
-                  />
-                  <NotifyBadge
-                    v-else-if="entry.menu.name === MSG_MENU && unreadCount"
-                    :class="isCollapsed ? 'absolute right-1.5 top-1.5' : 'shrink-0'"
-                    aria-label="有未读消息"
-                    data-test="msg-dot"
-                  />
+                  <a
+                    v-oa-tip="isCollapsed ? entry.menu.title : ''"
+                    :href="href"
+                    :aria-label="entry.menu.title"
+                    :aria-current="activeMenuKey === entry.menu.name ? 'page' : undefined"
+                    :aria-expanded="!isCollapsed && visibleSubTabsForMenu(entry.menu, group.title).length > 0 ? isMenuSubExpanded(entry.menu, group.title) : undefined"
+                    data-test="rail-menu-link"
+                    class="relative flex w-full items-center rounded-[7px] transition-colors hover:bg-panel-2 hover:text-ink"
+                    :class="[
+                      isCollapsed ? 'h-[36px] justify-center px-0' : 'gap-2.5 py-1.5 pl-2.5 text-[13.5px]',
+                      !isCollapsed && subTabsForMenu(entry.menu.name).length > 0 ? 'pr-7' : !isCollapsed ? 'pr-2' : '',
+                      activeMenuKey === entry.menu.name ? 'font-semibold text-ink' : 'text-ink-2',
+                    ]"
+                    :style="activeMenuKey === entry.menu.name ? { backgroundColor: 'var(--mod-soft)', color: 'var(--mod-c)' } : undefined"
+                    @click="onMenuLinkClick($event, entry.menu, group.title, navigate)"
+                  >
+                    <span
+                      v-if="activeMenuKey === entry.menu.name"
+                      class="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-[2px]"
+                      style="background-color: var(--mod-c);"
+                    />
+                    <component
+                      :is="entry.menu.icon"
+                      class="h-[16px] w-[16px] shrink-0"
+                      :style="{ color: 'var(--mod-c)' }"
+                    />
+                    <span
+                      v-if="!isCollapsed"
+                      class="min-w-0 flex-1 truncate leading-[1.3]"
+                    >{{ entry.menu.title }}</span>
+                    <NotifyBadge
+                      v-if="entry.menu.name === 'suppliers' && supBadge"
+                      :class="isCollapsed ? 'absolute right-1 top-1' : 'shrink-0'"
+                      :count="supBadge"
+                      :aria-label="`${supBadge} 家供应商的信息变更等你确认`"
+                      data-test="sup-badge"
+                    />
+                    <NotifyBadge
+                      v-else-if="entry.menu.name === MSG_MENU && unreadCount"
+                      :class="isCollapsed ? 'absolute right-1.5 top-1.5' : 'shrink-0'"
+                      aria-label="有未读消息"
+                      data-test="msg-dot"
+                    />
+                  </a>
                 </RouterLink>
 
                 <!-- 显性常驻折叠箭头（仅带二级功能页签的一级菜单渲染） -->
@@ -603,7 +648,7 @@ function onDetailTabClick(tab: RailSubTab): void {
                   data-test="menu-subtab-toggle"
                   :data-menu-key="entry.menu.name"
                   class="absolute right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] border-0 bg-transparent text-ink-3 transition-colors hover:bg-panel-2 hover:text-ink"
-                  @click.prevent.stop="toggleMenuSubTabs(entry.menu.name)"
+                  @click.prevent.stop="onSubTabToggle(entry.menu)"
                 >
                   <ChevronDown
                     class="h-3.5 w-3.5 shrink-0 transition-transform duration-150"

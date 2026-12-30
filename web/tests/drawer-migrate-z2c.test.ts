@@ -33,7 +33,7 @@ describe('Z2c · 三件结算明细抽屉走通用 Drawer 壳', () => {
     const a = SETTLE_APPLIES[0]!
     const m = await mount(SettleDetailModal, { apply: a })
     expect(m.el.innerHTML).toContain('bg-ink/35') // 自绘遮罩已删, 只剩通用壳有
-    expect(m.el.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(m.el.innerHTML).toContain('width: min(1600px, 96vw)')
     expect(m.el.textContent).toContain(a.id)
     expect(m.el.textContent).toContain('打印汇总')
     expect(m.el.querySelector('button[aria-label="关闭"]')).toBeTruthy()
@@ -47,7 +47,7 @@ describe('Z2c · 三件结算明细抽屉走通用 Drawer 壳', () => {
     expect(m.el.innerHTML).toContain('width: 1120px')
     expect(m.el.textContent).toContain(`结算单 ${b.id}`)
     expect(m.el.textContent).toContain(`付款月 ${b.payMonth}`)
-    expect(m.el.innerHTML).toContain('mt-1 text-[12.5px] text-ink-3')
+    expect(m.el.innerHTML).toContain('truncate text-[12px] text-ink-3')
     expect(m.el.textContent).toContain('关闭')
     teardown(m)
   })

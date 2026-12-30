@@ -288,7 +288,7 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
       {{ b.supplierName || b.sup }} · {{ b.payer }} · 付款月 {{ b.payMonth }} · <b class="text-ink-2">{{ portal ? billPortalStatus(b.state) : b.state }}</b>{{ b.supplement ? ' · 补结算' : '' }}
     </template>
 
-    <div class="max-h-full space-y-4 overflow-y-auto">
+    <div class="space-y-4">
       <KvGrid :sections="detailSections" />
       <div
         v-if="!portal && isDiffAccountHolder(b)"

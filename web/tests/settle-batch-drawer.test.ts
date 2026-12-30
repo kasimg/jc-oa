@@ -293,7 +293,7 @@ describe('W6 商务聚合按周期胶囊切换 (置于明细表正下方)', () =
     const m = await mountModal({ rows }, BIZ)
     const tbl = m.el.querySelector('table.sd-tbl')!
     expect(m.el.textContent).toContain('结算聚合')
-    const aggEl = [...m.el.querySelectorAll('div')].find((d) => d.textContent?.includes('结算聚合') && d.className.includes('rounded-[10px]'))!
+    const aggEl = [...m.el.querySelectorAll('div')].find((d) => !d.className.includes('sd-print-surface') && d.textContent?.includes('结算聚合') && d.className.includes('rounded-[10px]'))!
     expect(tbl.compareDocumentPosition(aggEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const monthBtns = [...aggEl.querySelectorAll('button')]
       .map((b) => b.textContent?.trim())

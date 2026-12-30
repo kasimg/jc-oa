@@ -27,7 +27,7 @@ describe('Z2d · 结算发起弹窗走 SettleWideModal 居中宽弹窗壳', () =
   it('ProjSettleInitModal: 通用壳(遮罩) + 超大居中宽弹窗 + 标题/关闭/按钮在场', async () => {
     const m = await mount(ProjSettleInitModal, { open: true, project: null, supId: '' })
     expect(m.el.innerHTML).toContain('bg-ink/35')
-    expect(m.el.innerHTML).toContain('w-[min(1600px,97vw)]')
+    expect(m.el.innerHTML).toContain('width: min(1600px, 96vw)')
     expect(m.el.querySelector('button[aria-label="关闭"]')).toBeTruthy()
     expect(m.el.textContent).toContain('发起结算申请')
     expect(m.el.textContent).toContain('取消')

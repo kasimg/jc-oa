@@ -39,7 +39,7 @@ public interface PrjSettleRefMapper {
         """)
     List<Long> activeOrSettledComboIds(long projectId);
 
-    /** 项目内供应商 × 执行计价明细 存在未完结结算申请 (草稿 0 / 审批中 1~4 / 已回退 6) */
+    /** 项目内供应商 × 执行计价明细 存在未完结非草稿结算申请 (审批中 1~4 / 已回退 6; ADR-0022 排除草稿 0) */
     @Select("""
         select distinct a.supplier_id as supplierId, l.combination_row_id as comboId, a.status as status
         from settle_apply_line l
@@ -48,7 +48,7 @@ public interface PrjSettleRefMapper {
           and a.deleted = false
           and l.deleted = false
           and l.combination_row_id is not null
-          and a.status in (0, 1, 2, 3, 4, 6)
+          and a.status in (1, 2, 3, 4, 6)
         order by a.supplier_id, l.combination_row_id, a.status
         """)
     List<SupApplyRef> unsettledSupplierApplies(long projectId);

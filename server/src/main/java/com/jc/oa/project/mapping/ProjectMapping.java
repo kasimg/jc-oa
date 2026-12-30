@@ -137,6 +137,11 @@ public final class ProjectMapping {
         return OaJsonb.readMap(json);
     }
 
+    /** 价格区间 JSONB 字符串 → 可编辑列表副本（pricing-save 保区间与 range-save/del 共用） */
+    public static List<Map<String, Object>> parseRanges(String json) {
+        return new ArrayList<>(OaJsonb.readList(json));
+    }
+
     /**
      * 显示名数组列 (JSONB) → 名单: 坏/空值归 [] 并逐项归一。
      * 口径与前端 projects.ts 的 nameList 一致 (trim + 去空 + 去重保序), 数组为空即「一位都没指定」,

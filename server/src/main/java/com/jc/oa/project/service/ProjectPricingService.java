@@ -74,7 +74,7 @@ public class ProjectPricingService {
         for (int i = 0; i < items.size(); i++) {
             ProjectPartyRequest.Item item = items.get(i);
             PrjPricingEntity combo = ProjectPricingSupport.resolveCombo(selfRows, item);
-            insertPartyRow(project.getId(), supId, combo, item, i, startRanges(item), null);
+            insertPartyRow(project.getId(), supId, combo, item.ap(), i, startRanges(item), null);
             writeAddLogs(project.getId(), name, item);
         }
         pricingHistoryHook.recordSupplierChanges(project.getId(), supId, historyBefore,
@@ -111,7 +111,10 @@ public class ProjectPricingService {
             if (old == null) {
                 old = oldByCombo.get(ProjectPricingSupport.rowKey(combo));
             }
-            insertPartyRow(project.getId(), supId, combo, item, i, List.of(), old);
+            boolean keepRanges = Boolean.TRUE.equals(item.preserveRanges()) && old != null;
+            List<Map<String, Object>> ranges = keepRanges ? ProjectMapping.parseRanges(old.getRanges()) : List.of();
+            Object ap = keepRanges ? old.getApPrice() : item.ap();
+            insertPartyRow(project.getId(), supId, combo, ap, i, ranges, old);
         }
         List<PricingHistoryInput.SupplierLine> historyAfter =
                 pricingHistoryHook.captureSupplier(project.getId(), supId);
@@ -179,8 +182,8 @@ public class ProjectPricingService {
 
     /** 供应商侧条目落库; old 非 null 时保留其 baseDone/doneQty (flat 重写不丢完成量) */
     private void insertPartyRow(long projectId, Long supId, PrjPricingEntity combo,
-            ProjectPartyRequest.Item item, int sortNo, List<Map<String, Object>> ranges, PrjPricingEntity old) {
-        pricingMapper.insert(factory.supplierLine(projectId, supId, combo, item.ap(), sortNo, ranges, old));
+            Object ap, int sortNo, List<Map<String, Object>> ranges, PrjPricingEntity old) {
+        pricingMapper.insert(factory.supplierLine(projectId, supId, combo, ap, sortNo, ranges, old));
     }
 
     /** ap 非 null → 起始区间 [今天, 2099-12-31] (ap null = 价未定, 不建区间) */

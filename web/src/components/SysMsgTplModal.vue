@@ -86,7 +86,7 @@ async function save(): Promise<void> {
       {{ tpl.k }} · 消息类型「{{ tpl.type }}」
     </template>
 
-    <div class="max-h-full overflow-y-auto">
+    <div>
       <div class="mb-4">
         <label class="text-[12.5px] font-semibold text-ink-2">标题 <span class="text-down">*</span></label>
         <input
