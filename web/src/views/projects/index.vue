@@ -5,7 +5,7 @@
 // 全部展示数据列在表头单入口合并排序筛选与交叉分面联动。
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
-import { Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { Plus, RefreshCw } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -377,21 +377,21 @@ useFilterRail(computed<FilterRailConfig>(() => ({
             <button
               v-if="canCustomer(row)"
               type="button"
-              class="btn blue sm"
+              class="oa-row-act"
               @click.stop="openCustomer(row)"
             >
               客户结算
             </button>
             <button
               v-if="auth.hasPoint(PT['project.delete'])"
-              v-oa-tip="delBlocked(row) || '申请删除'"
+              v-oa-tip="delBlocked(row) || undefined"
               type="button"
-              class="btn danger sm oa-act"
+              class="oa-row-act danger"
               aria-label="申请删除"
               :disabled="delBlocked(row) !== ''"
               @click.stop="openDelete(row)"
             >
-              <Trash2 class="h-[15px] w-[15px]" />
+              申请删除
             </button>
           </div>
         </template>

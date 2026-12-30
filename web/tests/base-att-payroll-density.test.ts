@@ -177,7 +177,10 @@ describe('工单 11 基地考勤与薪酬密度改造', () => {
     expect(rail).not.toBeNull()
     expect(rail?.textContent).toContain('全部')
     expect(rail?.textContent).toContain('仅看异常')
+    host.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await flush()
     const topbarText = host.querySelector('[data-test="topbar"]')?.textContent ?? ''
+    expect(topbarText).toContain('整组封账')
     expect(topbarText).toContain('导出 Excel')
     expect(topbarText).toContain('重算当前组')
   })
@@ -196,6 +199,8 @@ describe('工单 11 基地考勤与薪酬密度改造', () => {
     const arch = mountInShell(() => h(BasePayrollArchivePanel, { baseId: '10' }))
     await flush()
     expect(arch.host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
+    arch.host.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await flush()
     expect(arch.host.querySelector('[data-test="topbar"]')?.textContent).toContain('下载定薪模板')
   })
 

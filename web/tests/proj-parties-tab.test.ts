@@ -118,7 +118,7 @@ describe('行内「发起结算」按钮禁用 (ProjPartiesTab)', () => {
     const btns = settleBtns(el)
     expect(btns.length).toBe(D101.parties.length)
     expect(btns[0]!.disabled).toBe(false)
-    expect(hoverTip(btns[0]!)).toBe('发起结算') // 图标钮缺省提示 = 按钮词面
+    expect(hoverTip(btns[0]!)).toBe('') // 工单 01: 文字行钮无补充说明不出重复浮层
     expect(btns[1]!.disabled).toBe(true)
     expect(hoverTip(btns[1]!)).toBe('供应商「西安数联标注科技有限公司」材料已过期，更新材料后再发起结算')
   })
@@ -129,7 +129,7 @@ describe('行内「发起结算」按钮禁用 (ProjPartiesTab)', () => {
       const el = await mountTab(D101)
       const btns = settleBtns(el)
       expect(btns[1]!.disabled).toBe(false)
-      expect(hoverTip(btns[1]!)).toBe('发起结算')
+      expect(hoverTip(btns[1]!)).toBe('')
     } finally {
       s2.licenseExp = keep
     }

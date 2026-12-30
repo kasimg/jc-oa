@@ -11,14 +11,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { CENTER_META, CENTER_TABS } from '@/router/centers'
 import { MIGRATED_CENTERS } from '@/layouts/railLayout'
 import {
+  FILTER_RAIL_COLLAPSED_KEY,
   PORTAL_RAIL_COLLAPSED_KEY,
   RAIL_COLLAPSED_KEY,
-  RAIL_LAYOUT_MODE_KEY,
-  nextRailToggleMode,
+  readFilterRailCollapsed,
   readRailCollapsed,
-  readRailLayoutMode,
+  writeFilterRailCollapsed,
   writeRailCollapsed,
-  writeRailLayoutMode,
 } from '@/layouts/railCollapse'
 import { hasFilterRailContent } from '@/components/filterRailBridge'
 
@@ -82,20 +81,24 @@ describe('Ticket 22 · 全站主内容密度集成守卫', () => {
     expect(leaks).toEqual([])
   })
 
-  it('railCollapse 三态布局偏好持久化生命周期且与门户键独立', () => {
-    expect(readRailLayoutMode()).toBe('expanded')
-    writeRailLayoutMode('rails')
-    expect(localStorage.getItem(RAIL_LAYOUT_MODE_KEY)).toBe('rails')
-    expect(readRailLayoutMode()).toBe('rails')
+  it('railCollapse 主侧栏与筛选栏收起偏好各自独立持久化且与门户键隔离', () => {
+    expect(readRailCollapsed(RAIL_COLLAPSED_KEY)).toBe(false)
+    expect(readFilterRailCollapsed()).toBe(false)
+    expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(false)
+
+    writeFilterRailCollapsed(true)
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('1')
+    expect(readFilterRailCollapsed()).toBe(true)
     expect(readRailCollapsed(RAIL_COLLAPSED_KEY)).toBe(false)
 
-    writeRailLayoutMode('minimal')
-    expect(readRailLayoutMode()).toBe('minimal')
+    writeRailCollapsed(true, RAIL_COLLAPSED_KEY)
     expect(readRailCollapsed(RAIL_COLLAPSED_KEY)).toBe(true)
+    expect(readFilterRailCollapsed()).toBe(true)
 
     writeRailCollapsed(true, PORTAL_RAIL_COLLAPSED_KEY)
-    writeRailLayoutMode('expanded')
-    expect(readRailLayoutMode()).toBe('expanded')
+    writeFilterRailCollapsed(false)
+    writeRailCollapsed(false, RAIL_COLLAPSED_KEY)
+    expect(readFilterRailCollapsed()).toBe(false)
     expect(readRailCollapsed(RAIL_COLLAPSED_KEY)).toBe(false)
     expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(true)
   })
@@ -144,34 +147,12 @@ describe('Ticket 22 · 全站主内容密度集成守卫', () => {
     expect(hasFilterRailContent({ cols: [{ key: 'name', title: '名称' }] })).toBe(true)
   })
 
-  it('nextRailToggleMode 极简态切换记住进入前非极简态并在下次点击原样恢复', () => {
-    // expanded -> minimal -> expanded
-    const step1 = nextRailToggleMode('expanded', 'expanded')
-    expect(step1).toEqual({ mode: 'minimal', lastNonMinimal: 'expanded' })
-    expect(nextRailToggleMode(step1.mode, step1.lastNonMinimal)).toEqual({
-      mode: 'expanded',
-      lastNonMinimal: 'expanded',
-    })
-
-    // rails -> minimal -> rails
-    const step2 = nextRailToggleMode('rails', 'expanded')
-    expect(step2).toEqual({ mode: 'minimal', lastNonMinimal: 'rails' })
-    expect(nextRailToggleMode(step2.mode, step2.lastNonMinimal)).toEqual({
-      mode: 'rails',
-      lastNonMinimal: 'rails',
-    })
-
-    // 刷新直接处于 minimal 时默认恢复 expanded
-    expect(nextRailToggleMode('minimal', 'expanded')).toEqual({
-      mode: 'expanded',
-      lastNonMinimal: 'expanded',
-    })
-  })
-
-  it('MainLayout 接线：判空筛选栏、记住极简前状态与按 route.fullPath 恢复滚动位置', () => {
+  it('MainLayout 接线：判空筛选栏、主侧栏与筛选栏独立持久化、移除顶栏漏斗恢复钮与按 route.fullPath 恢复滚动位置', () => {
     const content = readFileSync(join(WEB, 'src/layouts/MainLayout.vue'), 'utf8')
     expect(content).toContain('hasFilterRailContent')
-    expect(content).toContain('nextRailToggleMode')
+    expect(content).toContain('readFilterRailCollapsed')
+    expect(content).toContain('writeFilterRailCollapsed')
+    expect(content).not.toContain('topbar-filter-toggle')
     expect(content).toContain('scrollPositions')
     expect(content).toContain('ref="mainEl"')
     expect(content).toContain('router.beforeEach')

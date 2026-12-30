@@ -127,6 +127,8 @@ describe('工单 12 · 财务收付与票据（筛选栏 + 顶栏动作 + 底部
     const main = el.querySelector('[data-testid="test-main"]')!
 
     expect(rail).toBeTruthy()
+    topbar.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await settle()
     expect(topbar.textContent).toContain('开票并生成待收款')
     expect(topbar.textContent).toContain('AR 手动录入')
     expect(topbar.textContent).toContain('批量确认收款')
@@ -154,6 +156,8 @@ describe('工单 12 · 财务收付与票据（筛选栏 + 顶栏动作 + 底部
     const main = el.querySelector('[data-testid="test-main"]')!
 
     expect(rail).toBeTruthy()
+    topbar.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await settle()
     expect(topbar.textContent).toContain('导出打款汇总表')
     expect(topbar.textContent).toContain('前往结算管理')
     expect(main.querySelector('input[placeholder*="搜索单号"]')).toBeNull()
@@ -175,6 +179,8 @@ describe('工单 12 · 财务收付与票据（筛选栏 + 顶栏动作 + 底部
     const main = el.querySelector('[data-testid="test-main"]')!
 
     expect(rail).toBeTruthy()
+    topbar.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await settle()
     expect(topbar.textContent).toContain('客户名称映射')
     expect(topbar.textContent).toContain('上传 PDF 发票并解析')
     expect(main.querySelector('input[placeholder*="搜索发票号码"]')).toBeNull()

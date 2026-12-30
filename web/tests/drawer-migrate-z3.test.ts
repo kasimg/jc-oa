@@ -25,7 +25,15 @@ async function renderAtClicks(path: string, clickTexts: string[]): Promise<strin
   app.mount(el)
   await flushPromises()
   for (const t of clickTexts) {
-    const btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t)
+    let btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t)
+    if (!btn) {
+      const more = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('更多') || b.getAttribute('aria-label') === '更多操作')
+      if (more) {
+        more.click()
+        await flushPromises()
+        btn = [...document.body.querySelectorAll('button')].find((b) => b.textContent?.includes(t) || b.getAttribute('aria-label') === t)
+      }
+    }
     expect(btn, `未找到文案为「${t}」的按钮`).toBeTruthy()
     btn?.click()
     await flushPromises()

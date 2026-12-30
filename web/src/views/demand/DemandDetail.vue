@@ -264,11 +264,13 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       </button>
       <button
         v-oa-tip="'刷新'"
-        class="btn sm oa-act"
+        type="button"
+        class="icon-btn"
+        aria-label="刷新"
         :disabled="loading"
         @click="reload"
       >
-        <RefreshCw class="h-[15px] w-[15px]" />
+        <RefreshCw class="h-4 w-4" />
       </button>
     </PageHeader>
 

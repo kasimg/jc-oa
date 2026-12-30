@@ -33,7 +33,6 @@ import {
   type BulkPlan,
 } from '@/components/oaTableBulk'
 import type { OaCol, OaRowAct } from '@/components/oaTableTypes'
-import { ACT_ICONS } from '@/components/oaActIcons'
 import type { PasteReject } from '@/components/oaTablePaste'
 import type { OaCellHistoryItem, OaCellOption } from '@/components/OaEditableCell.vue'
 
@@ -326,23 +325,29 @@ function isExpanded(row: T, i: number): boolean {
   return expandedSet.value.has(keyOf(row, i))
 }
 
-/** 行按钮同显上限: 超 3 个显前 3 个 + 「更多」菜单 (2026-11-16 三轮定案 13: 常驻 = 查看 + 主操作 + ⋯) */
-const ACT_MAX = 3
+/** 行按钮同显上限: 默认最多 2 个核心文案动作, 超出收「更多」下拉菜单 (ADR 0021) */
+const ACT_MAX = 2
 
 function rowActs(col: OaCol<T>, row: T): OaRowAct[] { return col.acts?.(row) ?? [] }
 function actMax(col: OaCol<T>): number { return col.actsMax ?? ACT_MAX }
 function shownActs(col: OaCol<T>, row: T): OaRowAct[] {
   return rowActs(col, row).slice(0, actMax(col))
 }
-function moreItems(col: OaCol<T>, row: T): { key: string; label: string; danger: boolean; disabled: boolean }[] {
+function moreItems(col: OaCol<T>, row: T): { key: string; label: string; title?: string; danger: boolean; disabled: boolean }[] {
   const all = rowActs(col, row)
   if (all.length <= actMax(col)) return []
-  return all.slice(actMax(col)).map((a) => ({ key: a.k, label: a.t, danger: a.danger === true, disabled: a.disabled === true }))
+  return all.slice(actMax(col)).map((a) => ({
+    key: a.k,
+    label: a.t,
+    title: a.title && a.title !== a.t ? a.title : undefined,
+    danger: a.danger === true,
+    disabled: a.disabled === true,
+  }))
 }
 
 function actClass(a: OaRowAct): string {
-  if (a.danger) return 'btn danger sm oa-act'
-  return a.primary ? 'btn primary sm oa-act' : 'btn blue sm oa-act'
+  if (a.danger) return 'oa-row-act danger'
+  return a.primary ? 'oa-row-act primary' : 'oa-row-act'
 }
 
 function keyOf(row: T, i: number): string | number {
@@ -596,18 +601,14 @@ async function runBulk(): Promise<void> {
                       <button
                         v-for="a in shownActs(col, row)"
                         :key="a.k"
-                        v-oa-tip="a.title ?? a.t"
+                        v-oa-tip="a.title && a.title !== a.t ? a.title : undefined"
                         type="button"
                         :class="actClass(a)"
                         :disabled="a.disabled"
                         :aria-label="a.t"
                         @click.stop="emit('act', row, a.k)"
                       >
-                        <component
-                          :is="ACT_ICONS[a.icon]"
-                          class="h-[15px] w-[15px]"
-                          aria-hidden="true"
-                        />
+                        {{ a.t }}
                       </button>
                       <ActionMenu
                         v-if="moreItems(col, row).length"

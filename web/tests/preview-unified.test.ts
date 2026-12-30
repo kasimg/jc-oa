@@ -237,7 +237,7 @@ describe('P2 员工详情附件操作双钮', () => {
       return btn
     }
 
-    expect(actsOf('毕业证.docx')).toEqual(['预览', '下载', '删除'])
+    expect(actsOf('毕业证.docx')).toEqual(['预览', '下载', '更多操作'])
     expect(actsOf('档案包.zip')).toEqual(['下载', '删除'])
     expect(actsOf('无实体件.pdf')).toEqual(['删除'])
     const pv = btnOf('毕业证.docx', '预览')

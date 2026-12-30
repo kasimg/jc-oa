@@ -148,7 +148,11 @@ describe('供应商列表行级停用/启用', () => {
     toggleResp('停用')
     const host = await mountSuppliers([supRow('S1', '甲供应商')], ['supplier.edit', 'supplier.delete'])
     const before = rowOf(host, '甲供应商')
-    const delBefore = before.querySelector<HTMLButtonElement>('button[aria-label="申请删除"]')
+    const moreBefore = before.querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')
+    moreBefore?.click()
+    await tick()
+    const delBefore = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === '申请删除')
+      ?? before.querySelector<HTMLButtonElement>('button[aria-label="申请删除"]')
     expect(delBefore?.disabled).toBe(true)
 
     const btn = statusBtn(before, '停用')
@@ -171,8 +175,16 @@ describe('供应商列表行级停用/启用', () => {
     expect(after.textContent).toContain('停用')
     expect(statusBtn(after, '停用')).toBeNull()
     expect(statusBtn(after, '启用')).not.toBeNull()
-    // #8: 停用后「申请删除」的前置状态满足, 钮解禁
-    expect(after.querySelector<HTMLButtonElement>('button[aria-label="申请删除"]')?.disabled).toBe(false)
+    // #8: 停用后「申请删除」的前置状态满足, 钮解禁 (可能收进「更多操作」菜单)
+    const moreAfter = after.querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')
+    if (moreAfter) {
+      moreAfter.click()
+      await tick()
+    }
+    const delAfter = [...after.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((b) => b.textContent?.trim() === '申请删除')
+      ?? after.querySelector<HTMLButtonElement>('button[aria-label="申请删除"]')
+    expect(delAfter?.disabled).toBe(false)
   })
 
   it('#2 行停用: 出「启用」钮, 确认后打 /supplier/toggle 并 toast「已启用，恢复进候选」', async () => {

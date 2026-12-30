@@ -56,8 +56,8 @@ afterEach(() => {
   mounted = null
 })
 
-describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBridge)', () => {
-  it('详情页注入第二竖栏 9 栏目与单行顶栏标题/状态/返回，切页卸载自动清空', async () => {
+describe('当前详情置顶区与单行详情顶栏桥接 (detailRailBridge)', () => {
+  it('详情页在侧栏搜索框下方呈现当前详情置顶区（标题、返回、9 栏目），下方系统主菜单完整保留', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     useAuthStore().adopt(makeAccount())
@@ -67,7 +67,7 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
       name: 'DetailStub',
       setup() {
         useDetailHeader(computed(() => ({
-          title: '华东语音标注三期',
+          title: '华东语音标注三期超长项目标题验证截断与提示',
           backTo: '/projects',
           badges: [
             { label: '执行中', tone: 'up' },
@@ -87,6 +87,7 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
       history: createMemoryHistory(),
       routes: [
         { path: '/projects', name: 'projects', component: { template: '<div data-test="list-body">list</div>' }, meta: { title: '项目管理', group: '主业务' } },
+        { path: '/projects/progress', name: 'board', component: { template: '<div data-test="board-body">board</div>' }, meta: { title: '项目进度看板', group: '主业务', menu: 'projects' } },
         {
           path: '/project/P1',
           name: 'project-detail',
@@ -102,26 +103,54 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
     await nextTick()
     await nextTick()
 
-    // 第一竖栏定位到「项目」
     const primaryRail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
-    const activePrimary = primaryRail.querySelector('[aria-current="page"]')
-    expect(activePrimary?.getAttribute('aria-label')).toBe('项目管理')
+    // 零原生 title
+    expect(primaryRail.querySelectorAll('[title]').length).toBe(0)
 
-    // 第二竖栏渲染项目 9 个栏目
-    const secondaryRail = host.querySelector('[data-test="secondary-rail"]') as HTMLElement
-    expect(secondaryRail).not.toBeNull()
-    const railButtons = [...secondaryRail.querySelectorAll('[data-test="subtab-action-btn"]')]
-    expect(railButtons.length).toBe(9)
-    expect(railButtons[0].getAttribute('aria-current')).toBe('page')
+    // 当前详情置顶区出现，含实体标题、返回按钮与 9 个内部栏目
+    const pinned = primaryRail.querySelector('[data-test="pinned-detail"]') as HTMLElement
+    expect(pinned).not.toBeNull()
+    expect(pinned.querySelector('[data-test="pinned-detail-title"]')?.textContent).toContain('华东语音标注三期')
+    const pinnedBtns = [...pinned.querySelectorAll<HTMLButtonElement>('[data-test="pinned-detail-tab"]')]
+    expect(pinnedBtns.length).toBe(9)
+    expect(pinnedBtns[0].getAttribute('aria-current')).toBe('page')
 
-    // 点击第二竖栏「日报」切换栏目
-    const dailyBtn = railButtons.find((el) => el.getAttribute('aria-label')?.startsWith('日报')) as HTMLButtonElement
-    expect(dailyBtn).not.toBeNull()
+    // 点击置顶区「日报」切换子视图
+    const dailyBtn = pinnedBtns.find((el) => el.getAttribute('aria-label')?.startsWith('日报'))!
+    expect(dailyBtn).not.toBeUndefined()
     dailyBtn.click()
     await nextTick()
     expect(selectedTab.value).toBe('daily')
     expect(host.querySelector('[data-test="detail-body"]')?.textContent).toBe('active=daily')
     expect(dailyBtn.getAttribute('aria-current')).toBe('page')
+
+    // 下方完整系统主菜单仍然保留（「项目管理」下的项目列表/进度看板/收支看板不消失）
+    const mainSubTabs = primaryRail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]') as HTMLElement
+    expect(mainSubTabs).not.toBeNull()
+    expect(mainSubTabs.textContent).toContain('项目列表')
+    expect(mainSubTabs.textContent).toContain('进度看板')
+    expect(mainSubTabs.textContent).toContain('收支看板')
+
+    // 输入搜索词时置顶区自动避让不遮挡
+    const searchInput = primaryRail.querySelector('[data-test="sidebar-search-input"]') as HTMLInputElement
+    searchInput.value = '客户'
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(primaryRail.querySelector('[data-test="pinned-detail"]')).toBeNull()
+    searchInput.value = ''
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(primaryRail.querySelector('[data-test="pinned-detail"]')).not.toBeNull()
+
+    // 收折为 56px 仅图标态时置顶区自动避让
+    const collapseBtn = host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
+    collapseBtn.click()
+    await nextTick()
+    expect(primaryRail.className).toContain('w-[56px]')
+    expect(primaryRail.querySelector('[data-test="pinned-detail"]')).toBeNull()
+    collapseBtn.click()
+    await nextTick()
+    expect(primaryRail.querySelector('[data-test="pinned-detail"]')).not.toBeNull()
 
     // 单行顶栏显示实体标题、状态徽标与独立返回
     const crumb = host.querySelector('[data-test="topbar-breadcrumb"]') as HTMLElement
@@ -129,18 +158,19 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
     const badges = [...host.querySelectorAll('[data-test="topbar-status-badge"]')].map((el) => el.textContent?.trim())
     expect(badges).toEqual(['执行中', '删除审核中'])
 
-    // 点击独立返回按钮回到 /projects，且不再保留删除审核中徽标
-    const backBtn = host.querySelector('[data-test="topbar-back-btn"]') as HTMLButtonElement
-    expect(backBtn).not.toBeNull()
-    backBtn.click()
+    // 点击置顶区返回按钮回到 /projects，并自动卸载置顶区与状态徽标
+    const pinnedBackBtn = primaryRail.querySelector('[data-test="pinned-detail-back"]') as HTMLButtonElement
+    expect(pinnedBackBtn).not.toBeNull()
+    pinnedBackBtn.click()
     await vi.waitFor(() => {
       expect(r.currentRoute.value.path).toBe('/projects')
     })
     await nextTick()
+    expect(primaryRail.querySelector('[data-test="pinned-detail"]')).toBeNull()
     expect(host.querySelectorAll('[data-test="topbar-status-badge"]').length).toBe(0)
   })
 
-  it('KeepAlive 失活与激活时自动撤除并恢复详情第二竖栏与顶栏元信息', async () => {
+  it('KeepAlive 失活与激活时自动撤除并恢复当前详情置顶区与顶栏元信息', async () => {
     const showDetail = ref(true)
     const Detail = defineComponent({
       name: 'DetailKeepAlive',
@@ -169,7 +199,15 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
             menuGroups: [],
             activeMenuKey: '',
             activeRouteName: railCtx.config.value?.activeKey ?? '',
-            subTabs: railCtx.config.value?.items ?? [],
+            subTabs: [],
+            detailPinned: railCtx.config.value
+              ? {
+                  title: headerCtx.meta.value?.title ?? '',
+                  groupTitle: '主业务',
+                  items: railCtx.config.value.items,
+                  activeKey: railCtx.config.value.activeKey,
+                }
+              : null,
             secondaryCollapsed: false,
             unreadCount: 0,
             supBadge: 0,
@@ -182,17 +220,17 @@ describe('通用详情页第二竖栏与单行详情顶栏桥接 (detailRailBrid
     }))
     await nextTick()
     expect(host.querySelector('[data-test="meta-title"]')?.textContent).toBe('项目A')
-    expect(host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    expect(host.querySelector('[data-test="pinned-detail"]')).not.toBeNull()
 
     showDetail.value = false
     await nextTick()
     expect(host.querySelector('[data-test="meta-title"]')?.textContent).toBe('')
-    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+    expect(host.querySelector('[data-test="pinned-detail"]')).toBeNull()
 
     showDetail.value = true
     await nextTick()
     expect(host.querySelector('[data-test="meta-title"]')?.textContent).toBe('项目A')
-    expect(host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    expect(host.querySelector('[data-test="pinned-detail"]')).not.toBeNull()
   })
 })
 

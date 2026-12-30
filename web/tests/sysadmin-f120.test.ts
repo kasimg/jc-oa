@@ -40,9 +40,17 @@ function btn(el: HTMLElement, text: string): HTMLButtonElement {
   return hit as HTMLButtonElement
 }
 
-/** 行钮 ≤5 全显 (列表优化刀 2026-11-12): 四枚不进菜单, 直取行钮 (图标钮 aria-label 承文案) */
+/** 工单 01 起每行最多常驻 2 枚操作钮，第 3 枚起收进「更多操作」下拉菜单 */
 async function menuBtn(row: HTMLElement, text: string): Promise<HTMLButtonElement> {
-  return btn(row, text)
+  const direct = [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text)
+  if (direct) return direct as HTMLButtonElement
+  const more = row.querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')
+  expect(more, `行内找不到「${text}」或「更多操作」钮`).toBeTruthy()
+  more!.click()
+  await nextTick()
+  const hit = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === text)
+  expect(hit, `更多操作菜单中找不到「${text}」`).toBeTruthy()
+  return hit!
 }
 
 describe('F120 系统管理账号页签', () => {

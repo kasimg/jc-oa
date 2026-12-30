@@ -154,12 +154,37 @@ describe('OaTable 列配置渲染', () => {
   })
 })
 
-describe('OaTable actions 列 (行内钮 28×28, 超三收更多 — 2026-11-16 三轮定案 13)', () => {
+describe('OaTable actions 列 (紧凑纯文字行钮, 默认同显 2 项, 超限收「更多」 — ADR 0021)', () => {
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('≤3 个全显图标方钮: 全称文案落 aria-label, svg 图标渲染, 普通蓝/danger 红/primary 实底; 点击回抛 act(row, key)', async () => {
+  it('≤2 个全显纯文字钮: 渲染中文文案且无图标 svg, 普通蓝/danger 红/primary 蓝加粗; 点击回抛 act(row, key) 且不触发 rowClick', async () => {
+    const rowClicks: Row[] = []
+    const m = mountTable({
+      cols: colsWith(() => [
+        { k: 'seal', t: '封账', icon: 'lock', primary: true },
+        { k: 'del', t: '删除', icon: 'trash', danger: true },
+      ]),
+      rows: ROWS,
+      rowClick: (r) => rowClicks.push(r),
+    })
+    const btns = [...cellsOf(bodyRows(m.host)[0]!)[3]!.querySelectorAll('button')]
+    expect(btns.map((b) => b.textContent?.trim())).toEqual(['封账', '删除'])
+    expect(btns.every((b) => b.querySelector('svg') === null)).toBe(true)
+    expect(btns.every((b) => b.classList.contains('oa-row-act'))).toBe(true)
+    expect(btns.some((b) => b.classList.contains('oa-act'))).toBe(false)
+    expect(btns[0]!.classList.contains('primary')).toBe(true)
+    expect(btns[1]!.classList.contains('danger')).toBe(true)
+    expect(m.host.querySelector('[aria-label="更多操作"]')).toBeNull()
+    btns[1]!.click()
+    await nextTick()
+    expect(m.acts).toEqual([[ROWS[0], 'del']])
+    expect(rowClicks).toEqual([])
+    m.unmount()
+  })
+
+  it('3 个动作: 默认仅直显前 2 个, 第 3 个收进纯文字「更多」下拉菜单 (配微型下箭头); actsMax 可显式覆写', async () => {
     const m = mountTable({
       cols: colsWith(() => [
         { k: 'edit', t: '编辑', icon: 'pencil' },
@@ -168,45 +193,70 @@ describe('OaTable actions 列 (行内钮 28×28, 超三收更多 — 2026-11-16 
       ]),
       rows: ROWS,
     })
-    const btns = [...cellsOf(bodyRows(m.host)[0]!)[3]!.querySelectorAll('button')]
-    expect(btns.map((b) => b.getAttribute('aria-label'))).toEqual(['编辑', '封账', '删除'])
-    expect(btns.map((b) => b.querySelector('svg') !== null)).toEqual([true, true, true])
-    expect(btns[0]!.className).toContain('blue')
-    expect(btns[1]!.className).toContain('primary')
-    expect(btns[2]!.className).toContain('danger')
-    expect(btns.every((b) => b.classList.contains('sm'))).toBe(true)
-    expect(btns.every((b) => b.classList.contains('oa-act'))).toBe(true)
-    expect(m.host.querySelector('[aria-label="更多操作"]')).toBeNull()
-    btns[2]!.click()
+    const cell = cellsOf(bodyRows(m.host)[0]!)[3]!
+    const direct = [...cell.querySelectorAll(':scope > div > button')]
+    expect(direct.map((b) => b.textContent?.trim())).toEqual(['编辑', '封账'])
+    expect(direct.every((b) => b.querySelector('svg') === null)).toBe(true)
+    const trigger = cell.querySelector<HTMLButtonElement>('[aria-label="更多操作"]')!
+    expect(trigger.textContent?.trim()).toBe('更多')
+    expect(trigger.querySelector('svg')).not.toBeNull()
+    trigger.click()
     await nextTick()
-    expect(m.acts).toEqual([[ROWS[0], 'del']])
+    const items = [...cell.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+    expect(items.map((b) => b.textContent?.trim())).toEqual(['删除'])
     m.unmount()
+
+    const custom = mountTable({
+      cols: [
+        { key: 'name', title: '员工' },
+        {
+          key: 'op',
+          title: '操作',
+          type: 'actions',
+          actsMax: 3,
+          acts: () => [
+            { k: 'edit', t: '编辑', icon: 'pencil' },
+            { k: 'seal', t: '封账', icon: 'lock', primary: true },
+            { k: 'del', t: '删除', icon: 'trash', danger: true },
+          ],
+        },
+      ],
+      rows: ROWS.slice(0, 1),
+    })
+    const customCell = cellsOf(bodyRows(custom.host)[0]!)[1]!
+    expect([...customCell.querySelectorAll(':scope > div > button')].map((b) => b.textContent?.trim())).toEqual(['编辑', '封账', '删除'])
+    expect(customCell.querySelector('[aria-label="更多操作"]')).toBeNull()
+    custom.unmount()
   })
 
-  it('>3 个: 显前 3 个, 其余收进「更多」菜单 (菜单项保全称文案), 菜单项同样回抛; disabled 透传', async () => {
+  it('>2 个: 显前 2 个, 其余收进「更多」菜单 (菜单项保全称文案), 菜单项同样回抛且不触发 rowClick; disabled 透传', async () => {
+    const rowClicks: Row[] = []
     const m = mountTable({
       cols: colsWith(() => [
         { k: 'detail', t: '明细', icon: 'eye' },
-        { k: 'recalc', t: '重算', icon: 'refresh', disabled: true },
+        { k: 'recalc', t: '重算', icon: 'refresh', disabled: true, title: '已封账不可重算' },
         { k: 'adjust', t: '改判', icon: 'pencil' },
         { k: 'urge', t: '催办', icon: 'bell' },
         { k: 'mark', t: '标记付款', icon: 'banknote' },
         { k: 'seal', t: '封账', icon: 'lock', primary: true },
       ]),
       rows: ROWS,
+      rowClick: (r) => rowClicks.push(r),
     })
     const cell = cellsOf(bodyRows(m.host)[0]!)[3]!
     const direct = [...cell.querySelectorAll(':scope > div > button')]
-    expect(direct.map((b) => b.getAttribute('aria-label'))).toEqual(['明细', '重算', '改判'])
+    expect(direct.map((b) => b.textContent?.trim())).toEqual(['明细', '重算'])
     expect((direct[1] as HTMLButtonElement).disabled).toBe(true)
+    expect(direct.every((b) => !b.hasAttribute('title'))).toBe(true)
     const trigger = cell.querySelector<HTMLButtonElement>('[aria-label="更多操作"]')!
     trigger.click()
     await nextTick()
     const items = [...cell.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-    expect(items.map((b) => b.textContent?.trim())).toEqual(['催办', '标记付款', '封账'])
-    items[0]!.click()
+    expect(items.map((b) => b.textContent?.trim())).toEqual(['改判', '催办', '标记付款', '封账'])
+    items[1]!.click()
     await nextTick()
     expect(m.acts).toEqual([[ROWS[0], 'urge']])
+    expect(rowClicks).toEqual([])
     m.unmount()
   })
 })

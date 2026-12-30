@@ -148,6 +148,11 @@ describe('考勤管理表头合并排序筛选交互', () => {
     expect(el.textContent).not.toContain('全部员工')
     expect(el.textContent).not.toContain('全部状态')
 
+    const moreBtn = el.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')
+    if (moreBtn) {
+      moreBtn.click()
+      await tick()
+    }
     const recalcBtn = [...el.querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => b.textContent?.includes('单人日结重算'))
     expect(recalcBtn?.disabled).toBe(true)
@@ -170,7 +175,14 @@ describe('考勤管理表头合并排序筛选交互', () => {
       .find((u) => u.startsWith('/attendance/punches?'))
     expect(punchAfterRange).toContain('from=2026-10-01')
     expect(punchAfterRange).toContain('to=2026-10-31')
-    expect(recalcBtn?.disabled).toBe(false)
+    const moreBtnAfter = el.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')
+    if (moreBtnAfter) {
+      moreBtnAfter.click()
+      await tick()
+    }
+    const recalcBtnAfter = [...el.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.includes('单人日结重算'))
+    expect(recalcBtnAfter?.disabled).toBe(false)
   })
 
   it('考勤月报撤除部门下拉，筛选清空批量勾选而仅排序保留勾选，仅异常胶囊可重置', async () => {

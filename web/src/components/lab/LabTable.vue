@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 组件工作台 · 表格节 — OaTable 全能力样张: 勾选列 / 列排序 / 行展开(浅底明细) / 合计行 tfoot /
-// 行钮(28×28 图标方钮, 超 3 个进 ⋯ ActionMenu) / EllipsisText 长文列 / badge 状态列 /
+// 行钮(紧凑纯文字 .oa-row-act, 默认超 2 个进「更多 ▾」ActionMenu) / EllipsisText 长文列 / badge 状态列 /
 // OaEditableCell 可编辑格 / TablePager 常驻分页; 页面模板统一刀补内嵌小表(showHeader+pager 关) /
 // 选中条 + #batch-actions(跨页计数) / 行悬浮双档(stripeKey 斑马 + rowClick)。
 // 数据一律组件内 mock; 排序走 useSort (计算归页面, 表头箭头受控), 编辑保存在行内回灌。
@@ -55,7 +55,7 @@ function toggleExpand(id: string): void {
   expandedKeys.value = cur.includes(id) ? cur.filter((k) => k !== id) : [...cur, id]
 }
 
-/** 行钮 6 个 > 3: 前 3 个直显 (查看 + 主操作 + ⋯ 入口), 余下进 ⋯ ActionMenu */
+/** 行钮 6 个 > 2: 前 2 个直显, 余下进「更多 ▾」ActionMenu */
 const ROW_ACTS: OaRowAct[] = [
   { k: 'view', t: '查看', icon: 'eye' },
   { k: 'edit', t: '编辑', icon: 'pencil', primary: true },
@@ -147,7 +147,7 @@ function openMini(row: MiniRow): void {
       表格
     </h3>
     <p class="mt-1 text-[12.5px] text-ink-3">
-      OaTable 全能力：勾选 / 排序 / 行展开（点行，明细落 panel-2 浅底）/ 合计行 / 行钮（超 3 个进 ⋯）/ 长文省略 / 状态徽标 / 金额格可编辑；分页条常驻。内嵌小表（关表头与分页条）/ 选中条 + #batch-actions / 行悬浮双档见下三块。
+      OaTable 全能力：勾选 / 排序 / 行展开（点行，明细落 panel-2 浅底）/ 合计行 / 行钮（默认超 2 个进「更多 ▾」）/ 长文省略 / 状态徽标 / 金额格可编辑；分页条常驻。内嵌小表（关表头与分页条）/ 选中条 + #batch-actions / 行悬浮双档见下三块。
     </p>
 
     <div class="card card-pad mt-4">

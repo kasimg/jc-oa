@@ -169,7 +169,11 @@ describe('工资条 (员工中心 › 工资条)', () => {
     expect(host.el.querySelector('tbody tr')?.textContent).toContain('2026 年 10 月')
     expect([...host.el.querySelectorAll<HTMLButtonElement>('tbody button')].some((b) => b.getAttribute('aria-label') === '确认无误')).toBe(true)
     ;[...host.el.querySelectorAll<HTMLButtonElement>('tbody button')]
-      .filter((b) => b.getAttribute('aria-label') === '提交异议')
+      .filter((b) => b.getAttribute('aria-label') === '更多操作')
+      .forEach((b) => b.click())
+    await flushPromises()
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .filter((b) => b.textContent?.trim() === '提交异议')
       .forEach((b) => b.click())
     await flushPromises()
     expect(host.el.textContent).toContain('对这条工资条提交异议')

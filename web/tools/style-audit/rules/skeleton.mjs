@@ -172,8 +172,15 @@ export const rules = [
     tier: 'base',
     // 树必须用 DeptTree, 禁手写树: 手写树共性签名 = 折叠切换函数 (function toggle*) + 折叠态
     // (collapsed) 共现 (org/orgworkplace/exptree 式手写树皆此形态; DeptTree 本体豁免。
-    // 分组折叠面板 (FilterAside/SysPermPanel) 与组织画布 (orgchart) 同签名, 复核定夺)
-    pick: (u) => mainFiles(u).filter((f) => !f.endsWith('DeptTree.vue')),
+    // 分组折叠面板 (FilterAside/SysPermPanel) 与组织画布 (orgchart) 同签名, 复核定夺；
+    // 全局导航侧栏 (DualRailNav) 与可收折筛选栏 (FilterRail) 为外壳组件而非手写业务树)
+    pick: (u) =>
+      mainFiles(u).filter(
+        (f) =>
+          !f.endsWith('DeptTree.vue') &&
+          !f.endsWith('DualRailNav.vue') &&
+          !f.endsWith('FilterRail.vue'),
+      ),
     detect: (text) =>
       /function toggle\w*\(/.test(text) && /\bcollapsed\b/.test(text) ? 1 : 0,
     bite: {

@@ -209,7 +209,38 @@ function buildCenterSubTabs(centerKey: string): RailSubTab[] {
   })
 }
 
-/** 根据当前路由名解析第二条竖栏功能页签；未迁移或无页签时返回空数组（不留空栏） */
+export type ModuleColorKey = 'personal' | 'business' | 'finance' | 'admin' | 'hr' | 'system'
+
+const GROUP_COLOR_KEYS: Record<string, ModuleColorKey> = {
+  个人中心: 'personal',
+  主业务: 'business',
+  财务: 'finance',
+  行政: 'admin',
+  人力资源管理中心: 'hr',
+  系统: 'system',
+}
+
+export const MODULE_COLOR_VARS: Record<ModuleColorKey, { color: string; soft: string }> = {
+  personal: { color: 'var(--color-mod-personal)', soft: 'var(--color-mod-personal-soft)' },
+  business: { color: 'var(--color-mod-business)', soft: 'var(--color-mod-business-soft)' },
+  finance: { color: 'var(--color-mod-finance)', soft: 'var(--color-mod-finance-soft)' },
+  admin: { color: 'var(--color-mod-admin)', soft: 'var(--color-mod-admin-soft)' },
+  hr: { color: 'var(--color-mod-hr)', soft: 'var(--color-mod-hr-soft)' },
+  system: { color: 'var(--color-mod-system)', soft: 'var(--color-mod-system-soft)' },
+}
+
+/** 一级模块分组标题 → 语义色键（未登记时兜底为 business） */
+export function resolveGroupColorKey(title: string): ModuleColorKey {
+  return GROUP_COLOR_KEYS[title] ?? 'business'
+}
+
+/** 按一级菜单键解析其静态路由级二级功能页签（供单栏导航常驻显性折叠箭头与展开态渲染） */
+export function resolveMenuSubTabs(menuKey: string): RailSubTab[] {
+  if (!menuKey || !MIGRATED_CENTERS.has(menuKey)) return []
+  return buildCenterSubTabs(menuKey)
+}
+
+/** 根据当前路由名解析二级功能页签；未迁移或无页签时返回空数组 */
 export function resolveSubTabs(routeName: string): RailSubTab[] {
   if (!routeName) return []
   for (const centerKey of MIGRATED_CENTERS) {

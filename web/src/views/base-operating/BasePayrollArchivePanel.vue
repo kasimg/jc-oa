@@ -2,7 +2,7 @@
 // 基地薪酬·个人定薪面板 (V463 ticket 07):
 // 按本基地在职花名册维护与 Excel 批量导入个人定薪（绝不复制或引用总部定薪）。
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { Download, Trash2, Upload } from 'lucide-vue-next'
+import { Download, Upload } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
@@ -400,11 +400,11 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
             </div>
             <button
               type="button"
-              class="btn sm danger"
+              class="oa-row-act danger"
               :disabled="busy"
               @click="removeVersion(v.id)"
             >
-              <Trash2 class="h-3.5 w-3.5" />
+              删除
             </button>
           </div>
           <div class="mt-2 flex flex-wrap gap-3 text-[12px] text-ink-2">

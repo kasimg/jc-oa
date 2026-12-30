@@ -319,8 +319,18 @@ describe('全部已读与推送渠道卡', () => {
     const el = await mountMessages()
     await markAllRead()
     toasts.splice(0, toasts.length)
-    click(btnExact(el, '全部已读'))
-    await flush()
+    async function clickAllRead(): Promise<void> {
+      let b = btnExact(el, '全部已读')
+      if (!b) {
+        const more = [...el.querySelectorAll('button')].find((x) => x.textContent?.trim().startsWith('更多'))
+        click(more)
+        await flush()
+        b = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === '全部已读')
+      }
+      click(b)
+      await flush()
+    }
+    await clickAllRead()
     expect(toasts.some((t) => t.msg === '没有未读消息')).toBe(true)
     const opts1 = await readOptionTexts(el)
     expect(opts1.some((t) => t.includes('未读') && t.includes('(0)'))).toBe(false)
@@ -339,8 +349,7 @@ describe('全部已读与推送渠道卡', () => {
     await flush()
     const opts2 = await readOptionTexts(el)
     expect(opts2.some((t) => t.includes('未读') && t.includes('(1)'))).toBe(true)
-    click(btnExact(el, '全部已读'))
-    await flush()
+    await clickAllRead()
     expect(toasts.some((t) => t.msg === '已全部标记为已读')).toBe(true)
     expect(unreadCount.value).toBe(0)
     el.remove()

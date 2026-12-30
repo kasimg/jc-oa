@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 工单 01：双 48px 竖栏主框架与项目管理二级功能页签行为测试
+// 工单 04：单栏层级导航核心（204px↔56px、6 模块分色、三层显性折叠与手风琴单开）行为测试
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App as VueApp } from 'vue'
@@ -9,12 +9,13 @@ vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
 import MainLayout from '@/layouts/MainLayout.vue'
 import DualRailNav from '@/components/DualRailNav.vue'
 import {
-  shortMenuLabel,
   resolveSubTabs,
+  resolveMenuSubTabs,
+  resolveGroupColorKey,
   type RailSubTab,
 } from '@/layouts/railLayout'
-import { RAIL_COLLAPSED_KEY } from '@/layouts/railCollapse'
-import { MENU_GROUPS, flattenMenuGroups } from '@/menus'
+import { RAIL_COLLAPSED_KEY, RAIL_OPEN_KEY } from '@/layouts/railCollapse'
+import { MENU_GROUPS } from '@/menus'
 import { useAuthStore } from '@/stores/auth'
 import { flushPromises } from './helpers/flushPromises'
 
@@ -28,7 +29,9 @@ function makeRouter(initial = '/projects'): Router {
       { path: '/projects', name: 'projects', component: stub, meta: { group: '主业务', title: '项目管理', menu: 'projects' } },
       { path: '/projects/progress', name: 'board', component: stub, meta: { group: '主业务', crumb: '项目管理', crumbTo: '/projects', title: '项目进度看板', menu: 'projects' } },
       { path: '/projects/finance', name: 'boardfin', component: stub, meta: { group: '主业务', crumb: '项目管理', crumbTo: '/projects', title: '项目收支看板', menu: 'projects' } },
+      { path: '/customers', name: 'customers', component: stub, meta: { group: '主业务', title: '客户管理', menu: 'customers' } },
       { path: '/org', name: 'org', component: stub, meta: { group: '人力资源管理中心', title: '组织架构', menu: 'org' } },
+      { path: '/org/chart', name: 'orgchart', component: stub, meta: { group: '人力资源管理中心', crumb: '组织架构', crumbTo: '/org', title: '组织架构图', menu: 'org' } },
       { path: '/lab', name: 'lab', component: stub, meta: { title: '组件工作台' } },
       { path: '/messages', name: 'messages', component: stub, meta: { group: '个人中心', title: '消息中心', menu: 'messages' } },
       { path: '/login', name: 'login', component: stub },
@@ -74,6 +77,11 @@ async function mountLayout(initial = '/projects', menus?: string[]): Promise<{ h
   return { host, router: r }
 }
 
+function groupToggle(host: HTMLElement, title: string): HTMLButtonElement | undefined {
+  return [...host.querySelectorAll<HTMLButtonElement>('[data-test="rail-group-toggle"]')]
+    .find((b) => b.textContent?.includes(title))
+}
+
 afterEach(() => {
   mounted?.app.unmount()
   mounted?.host.remove()
@@ -86,64 +94,60 @@ beforeEach(() => {
 })
 
 describe('railLayout 纯函数解析', () => {
-  it('全部可见菜单项短名称非空且组内无重名（不因简称合并入口）', () => {
-    for (const group of MENU_GROUPS) {
-      const seen = new Set<string>()
-      for (const item of group.items) {
-        const label = shortMenuLabel(item.title, item.name)
-        expect(label.length).toBeGreaterThan(0)
-        expect(label.length).toBeLessThanOrEqual(4)
-        expect(seen.has(label)).toBe(false)
-        seen.add(label)
-      }
-    }
-    expect(flattenMenuGroups().length).toBeGreaterThan(30)
+  it('6 大一级模块均映射到独立语义色键', () => {
+    const keys = MENU_GROUPS.map((g) => resolveGroupColorKey(g.title))
+    expect(keys.length).toBe(6)
+    expect(new Set(keys).size).toBe(6)
+    expect(keys).toEqual(['personal', 'business', 'finance', 'admin', 'hr', 'system'])
   })
 
-  it('项目管理 3 个子路由均解析出对应第二条竖栏功能页签', () => {
+  it('项目管理 3 个子路由及菜单键均解析出对应二级功能页签', () => {
     for (const name of ['projects', 'board', 'boardfin']) {
       const tabs = resolveSubTabs(name)
       expect(tabs.map((t) => t.name)).toEqual(['projects', 'board', 'boardfin'])
       expect(tabs.map((t) => t.title)).toEqual(['项目列表', '进度看板', '收支看板'])
     }
-  })
-
-  it('组织架构、员工管理与考勤管理已迁入第二条竖栏，未迁移页面（lab / customers）返回空列表不留空栏', () => {
-    expect(resolveSubTabs('org').length).toBe(6)
-    expect(resolveSubTabs('personnel').length).toBe(8)
-    expect(resolveSubTabs('attendance').length).toBe(3)
-    expect(resolveSubTabs('lab')).toEqual([])
-    expect(resolveSubTabs('customers')).toEqual([])
-    expect(resolveSubTabs('')).toEqual([])
+    expect(resolveMenuSubTabs('projects').map((t) => t.name)).toEqual(['projects', 'board', 'boardfin'])
+    expect(resolveMenuSubTabs('org').length).toBe(6)
+    expect(resolveMenuSubTabs('personnel').length).toBe(8)
+    expect(resolveMenuSubTabs('attendance').length).toBe(3)
+    expect(resolveMenuSubTabs('customers')).toEqual([])
+    expect(resolveMenuSubTabs('lab')).toEqual([])
   })
 })
 
-describe('DualRailNav 双 48px 竖栏交互', () => {
-  it('项目管理下渲染两条 48px 竖栏，悬停 title 为全称，支持点击切换 3 个子页', async () => {
+describe('单栏层级导航核心交互', () => {
+  it('取消独立第二竖栏，展开宽 204px 显示完整中文全称，无底部数量角标且零原生 title', async () => {
     const { host, router } = await mountLayout('/projects')
-    const primary = host.querySelector('[data-test="primary-rail"]') as HTMLElement
-    const secondary = host.querySelector('[data-test="secondary-rail"]') as HTMLElement
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    expect(rail).not.toBeNull()
+    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+    expect(host.querySelector('[data-test="visible-modules"]')).toBeNull()
+    expect(rail.className).toContain('w-[204px]')
+    expect(rail.className).toContain('overflow-y-auto')
 
-    expect(primary).not.toBeNull()
-    expect(secondary).not.toBeNull()
-    expect(primary.className).toContain('w-[48px]')
-    expect(secondary.className).toContain('w-[48px]')
-    expect(primary.className).toContain('overflow-y-auto')
+    // 侧栏内禁止原生 title 属性
+    expect(rail.querySelectorAll('[title]').length).toBe(0)
 
-    // 第一条竖栏的菜单项带悬停全称 title
-    const projLink = primary.querySelector('a[href="/projects"]') as HTMLAnchorElement
+    // 显示完整中文名称
+    const projLink = rail.querySelector('a[href="/projects"]') as HTMLAnchorElement
     expect(projLink).not.toBeNull()
-    expect(projLink.getAttribute('title')).toBe('项目管理')
+    expect(projLink.textContent).toContain('项目管理')
+    expect(rail.textContent).toContain('客户管理')
+    expect(rail.textContent).toContain('历史计价台账')
 
-    // 第二条竖栏 3 个功能页签带悬停全称 title
-    const listLink = secondary.querySelector('a[href="/projects"]') as HTMLAnchorElement
-    const boardLink = secondary.querySelector('a[href="/projects/progress"]') as HTMLAnchorElement
-    const finLink = secondary.querySelector('a[href="/projects/finance"]') as HTMLAnchorElement
-    expect(listLink?.getAttribute('title')).toBe('项目列表')
-    expect(boardLink?.getAttribute('title')).toBe('进度看板')
-    expect(finLink?.getAttribute('title')).toBe('收支看板')
+    // 二级功能页签在所属一级菜单下方就地缩进展开于左侧 2px 模块色引导竖线内
+    const subList = rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]') as HTMLElement
+    expect(subList).not.toBeNull()
+    expect(subList.className).toContain('border-l-2')
 
-    // 当前页「项目列表」激活
+    const listLink = subList.querySelector('a[href="/projects"]') as HTMLAnchorElement
+    const boardLink = subList.querySelector('a[href="/projects/progress"]') as HTMLAnchorElement
+    const finLink = subList.querySelector('a[href="/projects/finance"]') as HTMLAnchorElement
+    expect(listLink?.textContent).toContain('项目列表')
+    expect(boardLink?.textContent).toContain('进度看板')
+    expect(finLink?.textContent).toContain('收支看板')
+
     expect(listLink.getAttribute('aria-current')).toBe('page')
     expect(boardLink.getAttribute('aria-current')).toBeNull()
 
@@ -160,66 +164,118 @@ describe('DualRailNav 双 48px 竖栏交互', () => {
     expect(finLink.getAttribute('aria-current')).toBe('page')
   })
 
-  it('直达 /projects/finance 也能直接定位第二条竖栏激活项', async () => {
-    const { host } = await mountLayout('/projects/finance')
-    const secondary = host.querySelector('[data-test="secondary-rail"]') as HTMLElement
-    expect(secondary).not.toBeNull()
-    const finLink = secondary.querySelector('a[href="/projects/finance"]') as HTMLAnchorElement
-    expect(finLink?.getAttribute('aria-current')).toBe('page')
+  it('带子页签的一级菜单常驻显性折叠箭头，无子页签项不显箭头；模块分组头带色点与折叠箭头且无数字徽标', async () => {
+    const { host } = await mountLayout('/projects')
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+
+    // 6 个模块分组头均带色点与折叠箭头
+    const toggles = [...rail.querySelectorAll<HTMLButtonElement>('[data-test="rail-group-toggle"]')]
+    expect(toggles.length).toBe(6)
+    for (const btn of toggles) {
+      expect(btn.querySelector('[data-test="group-color-dot"]')).not.toBeNull()
+      expect(btn.querySelector('svg')).not.toBeNull()
+      // 分组头不显数量数字
+      expect(btn.textContent?.trim()).not.toMatch(/\d+/)
+    }
+
+    // 有子页签的「项目管理」常驻折叠箭头
+    expect(rail.querySelector('[data-test="menu-subtab-toggle"][data-menu-key="projects"]')).not.toBeNull()
+    // 无子页签的「客户管理」不显折叠箭头
+    expect(rail.querySelector('[data-test="menu-subtab-toggle"][data-menu-key="customers"]')).toBeNull()
   })
 
-  it('无功能页签页面（/lab）不渲染第二条竖栏；已迁移的 /org 渲染第二条竖栏', async () => {
-    const { host } = await mountLayout('/lab')
-    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+  it('手风琴单开：跳入另一带子页签的一级菜单自动展开当前并收起上一个，点击折叠箭头可手动收起/展开', async () => {
+    const { host, router } = await mountLayout('/projects')
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
 
-    mounted?.app.unmount()
-    mounted?.host.remove()
-    mounted = null
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
 
-    const org = await mountLayout('/org')
-    expect(org.host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(org.host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    // 手动收起「项目管理」子页签
+    const projToggle = rail.querySelector('[data-test="menu-subtab-toggle"][data-menu-key="projects"]') as HTMLButtonElement
+    projToggle.click()
+    await nextTick()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
+
+    // 再次点击展开
+    projToggle.click()
+    await nextTick()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
+
+    // 路由跳入「组织架构」：自动展开 org、收起 projects
+    await router.push('/org')
+    await flushPromises()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="org"]')).not.toBeNull()
+    expect(rail.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).toBeNull()
   })
 
-  it('双栏可收至只留第一条 48px 竖栏并恢复，重新打开主站沿用上次布局选择', async () => {
+  it('模块分组允许多组并开并记住手动折叠偏好', async () => {
+    const { host } = await mountLayout('/projects')
+    const personalBtn = groupToggle(host, '个人中心')!
+    const financeBtn = groupToggle(host, '财务')!
+    expect(personalBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(financeBtn.getAttribute('aria-expanded')).toBe('false')
+
+    personalBtn.click()
+    financeBtn.click()
+    await nextTick()
+    expect(personalBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(financeBtn.getAttribute('aria-expanded')).toBe('true')
+    const saved = JSON.parse(localStorage.getItem(RAIL_OPEN_KEY) ?? '{}') as Record<string, boolean>
+    expect(saved['个人中心']).toBe(true)
+    expect(saved['财务']).toBe(true)
+  })
+
+  it('展开 204px ↔ 收折 56px 仅图标窄条并独立持久化，图标严格正方形 shrink-0', async () => {
     const { host } = await mountLayout('/projects')
     const btn = host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
-    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    expect(rail.className).toContain('w-[204px]')
 
     btn.click()
     await nextTick()
-    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+    expect(rail.className).toContain('w-[56px]')
+    expect(rail.className).not.toContain('w-[204px]')
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
+    // 收折态下不展开二级子页签
+    expect(rail.querySelector('[data-test="menu-subtabs"]')).toBeNull()
+    // 图标保持正方形 shrink-0
+    const icons = [...rail.querySelectorAll('a svg')]
+    expect(icons.length).toBeGreaterThan(0)
+    for (const svg of icons) {
+      const cls = svg.getAttribute('class') ?? ''
+      expect(cls).toContain('shrink-0')
+      expect(cls).toContain('h-[16px]')
+      expect(cls).toContain('w-[16px]')
+    }
+    // 零原生 title
+    expect(rail.querySelectorAll('[title]').length).toBe(0)
 
-    // 卸载后重新挂载，应沿用持久化状态（仅第一条）
+    // 卸载后重挂沿用 56px 收折态
     mounted?.app.unmount()
     mounted?.host.remove()
     mounted = null
 
     const reopened = await mountLayout('/projects')
-    expect(reopened.host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(reopened.host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+    const rail2 = reopened.host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    expect(rail2.className).toContain('w-[56px]')
 
     const btn2 = reopened.host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
     btn2.click()
     await nextTick()
-    expect(reopened.host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    expect(rail2.className).toContain('w-[204px]')
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('0')
   })
 
-  it('受限账号只看到被授权的菜单项（隐藏实页不新增菜单项）', async () => {
+  it('受限账号只看到被授权的菜单项（隐藏实页不进侧栏）', async () => {
     const { host } = await mountLayout('/projects', ['projects'])
-    const primary = host.querySelector('[data-test="primary-rail"]') as HTMLElement
-    const links = [...primary.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-    expect(links).toEqual(['/projects'])
-    expect(links).not.toContain('/contracts')
-    expect(links).not.toContain('/bank')
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    const menuLinks = [...rail.querySelectorAll('[data-test="rail-menu-link"]')].map((a) => a.getAttribute('href'))
+    expect(menuLinks).toEqual(['/projects'])
+    expect(menuLinks).not.toContain('/contracts')
+    expect(menuLinks).not.toContain('/bank')
   })
 
-  it('第二条竖栏支持两级功能页签在栏内纵向展开/折叠', async () => {
+  it('支持两级功能页签在栏内纵向展开/折叠且无原生 title', async () => {
     const r = makeRouter('/projects')
     await r.push('/projects')
     await r.isReady()
@@ -250,26 +306,25 @@ describe('DualRailNav 双 48px 竖栏交互', () => {
         supBadge: 0,
       }),
     })
+    app.directive('oa-tip', {})
     app.use(r)
     app.mount(host)
     mounted = { app, host }
     await nextTick()
 
-    const secondary = host.querySelector('[data-test="secondary-rail"]') as HTMLElement
-    const groupBtn = secondary.querySelector('[data-test="subtab-group-toggle"]') as HTMLButtonElement
+    const rail = host.querySelector('[data-test="primary-rail"]') as HTMLElement
+    const groupBtn = rail.querySelector('[data-test="subtab-group-toggle"]') as HTMLButtonElement
     expect(groupBtn).not.toBeNull()
-    expect(groupBtn.getAttribute('title')).toBe('项目看板')
-    // 当前激活页在组内，默认展开
-    expect(secondary.querySelector('a[href="/projects/progress"]')).not.toBeNull()
+    expect(groupBtn.getAttribute('title')).toBeNull()
+    expect(groupBtn.textContent).toContain('项目看板')
+    expect(rail.querySelector('a[href="/projects/progress"]')).not.toBeNull()
 
-    // 点击折叠
     groupBtn.click()
     await nextTick()
-    expect(secondary.querySelector('a[href="/projects/progress"]')).toBeNull()
+    expect(rail.querySelector('a[href="/projects/progress"]')).toBeNull()
 
-    // 再次点击展开
     groupBtn.click()
     await nextTick()
-    expect(secondary.querySelector('a[href="/projects/progress"]')).not.toBeNull()
+    expect(rail.querySelector('a[href="/projects/progress"]')).not.toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 组件工作台 · 选择节 — OaSelect (单选, 打字筛选常驻) / MultiSelect (chips 多选) / ActionMenu (⋯ 菜单)。
+// 组件工作台 · 选择节 — OaSelect (单选, 打字筛选常驻) / MultiSelect (chips 多选) / ActionMenu (更多 ▾ 菜单)。
 // 2026-11-16 三轮定案: 单选退格 = 清空 (无输入时), × 有值常驻; 壳宽不随值跳。
 // mock 全部组件内自持 (lab 铁律: 不引 data 层、不发请求)。
 import { shallowRef } from 'vue'

@@ -129,7 +129,7 @@ describe('OaTable 三处接入 (表头 / 单元格 / 行钮, 原生 title 退位
     { key: 'op', title: '操作', type: 'actions', acts: ACTS },
   ]
 
-  it('表头 thTip / 单元格 tip / 行钮 title 各自出浮层; 行钮无自定义 title 时回落文案 a.t', () => {
+  it('表头 thTip / 单元格 tip / 行钮 title 各自出浮层; 行钮无自定义 title 时不出重复文案浮层', () => {
     fakeTimers()
     const m = mountTable(COLS())
     const th = m.host.querySelector<HTMLTableCellElement>('thead th')!
@@ -150,7 +150,7 @@ describe('OaTable 三处接入 (表头 / 单元格 / 行钮, 原生 title 退位
     leave(btns[0]!)
     enter(btns[1]!)
     vi.advanceTimersByTime(OA_TIP_DELAY)
-    expect(tipEl()?.textContent).toBe('删除') // 无 title 回落 a.t
+    expect(tipEl()).toBeNull() // 工单 01: 文字行钮无补充 title 时不重复出浮层
     leave(btns[1]!)
     m.unmount()
   })

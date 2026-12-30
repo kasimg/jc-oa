@@ -1,23 +1,22 @@
 <script setup lang="ts">
-// 顶栏单行页面/栏目动作条 — 常用操作直接展示，低频(secondary)或超限操作收进「更多」下拉。
+// 顶栏单行页面/栏目动作条 — 0 项不渲染；仅 1 项直显；≥2 项至多常驻首个 primary（非 secondary 优先），其余收进「更多 ▾」。
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
-import { MoreHorizontal } from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import type { TopbarActionItem } from '@/components/topbarActionsBridge'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   actions: TopbarActionItem[]
-  /** 顶栏直接展示的常规动作上限（超出部分自动收进「更多」） */
-  maxVisible?: number
-}>(), {
-  maxVisible: 3,
-})
+}>()
 
 const moreOpen = shallowRef(false)
 const rootRef = shallowRef<HTMLElement | null>(null)
 
 const visibleActions = computed<TopbarActionItem[]>(() => {
-  const normal = props.actions.filter((a) => !a.secondary)
-  return normal.slice(0, Math.max(0, props.maxVisible))
+  const list = props.actions
+  if (list.length === 0) return []
+  if (list.length === 1) return list.slice(0, 1)
+  const primary = list.find((a) => a.primary && !a.secondary) ?? list.find((a) => a.primary)
+  return primary ? [primary] : []
 })
 
 const overflowActions = computed<TopbarActionItem[]>(() => {
@@ -72,6 +71,7 @@ onBeforeUnmount(() => {
       class="btn sm shrink-0 whitespace-nowrap"
       :class="item.primary ? 'primary' : ''"
       :disabled="item.disabled"
+      :aria-busy="item.loading || undefined"
       data-test="topbar-action-btn"
       @click="item.onClick()"
     >
@@ -94,8 +94,11 @@ onBeforeUnmount(() => {
         data-test="topbar-more-btn"
         @click.stop="moreOpen = !moreOpen"
       >
-        <MoreHorizontal class="h-3.5 w-3.5 shrink-0" />
         <span>更多</span>
+        <ChevronDown
+          class="h-3.5 w-3.5 shrink-0 transition-transform"
+          :class="moreOpen ? 'rotate-180' : ''"
+        />
       </button>
 
       <div
@@ -112,6 +115,7 @@ onBeforeUnmount(() => {
           role="menuitem"
           class="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-ink transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="item.disabled"
+          :aria-busy="item.loading || undefined"
           data-test="topbar-more-item"
           @click="runOverflow(item)"
         >

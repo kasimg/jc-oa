@@ -16,10 +16,13 @@ import FilterRail from '@/components/FilterRail.vue'
 import ProjectsPage from '@/views/projects/index.vue'
 import { get } from '@/api/http'
 import {
+  FILTER_RAIL_COLLAPSED_KEY,
+  PORTAL_RAIL_COLLAPSED_KEY,
   RAIL_COLLAPSED_KEY,
-  RAIL_LAYOUT_MODE_KEY,
-  readRailLayoutMode,
-  writeRailLayoutMode,
+  readFilterRailCollapsed,
+  readRailCollapsed,
+  writeFilterRailCollapsed,
+  writeRailCollapsed,
 } from '@/layouts/railCollapse'
 import { PROJ_TABS, PROJ_TAB_HIDDEN, PROJ_TAB_ROWS } from '@/data/projectTabs'
 import { BOOT_ERRORS } from '@/data/helpers'
@@ -168,18 +171,29 @@ afterEach(() => {
   clearToasts()
 })
 
-describe('railCollapse 三态布局偏好持久化', () => {
-  it('默认 expanded，支持 expanded / rails / minimal 读写并同步 RAIL_COLLAPSED_KEY', () => {
-    expect(readRailLayoutMode()).toBe('expanded')
-    writeRailLayoutMode('rails')
-    expect(localStorage.getItem(RAIL_LAYOUT_MODE_KEY)).toBe('rails')
-    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('0')
-    expect(readRailLayoutMode()).toBe('rails')
+describe('railCollapse 主侧栏与筛选栏独立持久化', () => {
+  it('默认均展开，三个持久化键互相独立且不覆盖彼此', () => {
+    expect(readRailCollapsed()).toBe(false)
+    expect(readFilterRailCollapsed()).toBe(false)
+    expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(false)
 
-    writeRailLayoutMode('minimal')
-    expect(localStorage.getItem(RAIL_LAYOUT_MODE_KEY)).toBe('minimal')
+    writeFilterRailCollapsed(true)
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('1')
+    expect(readFilterRailCollapsed()).toBe(true)
+    expect(readRailCollapsed()).toBe(false)
+    expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(false)
+
+    writeRailCollapsed(true)
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
-    expect(readRailLayoutMode()).toBe('minimal')
+    expect(readRailCollapsed()).toBe(true)
+    expect(readFilterRailCollapsed()).toBe(true)
+    expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(false)
+
+    writeRailCollapsed(true, PORTAL_RAIL_COLLAPSED_KEY)
+    writeFilterRailCollapsed(false)
+    expect(readFilterRailCollapsed()).toBe(false)
+    expect(readRailCollapsed()).toBe(true)
+    expect(readRailCollapsed(PORTAL_RAIL_COLLAPSED_KEY)).toBe(true)
   })
 })
 
@@ -229,14 +243,16 @@ describe('OaHeaderFilterTrigger 漏斗视觉态', () => {
   })
 })
 
-describe('项目列表迁移至 182px 左侧筛选栏与三态收展', () => {
-  it('完整展开时渲染 48+48+182=278px，移除正文旧筛选条与内层 PageTabs，保留授权视角', async () => {
+describe('项目列表迁移至 200px 左侧筛选栏与原位窄展开把手', () => {
+  it('完整展开时宽 200px、字号提升至 12–13px 且无原生 title，移除正文旧筛选条与内层 PageTabs', async () => {
     const { host } = await mountApp('/projects')
     expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
+    expect(host.querySelector('[data-test="secondary-rail"]')).toBeNull()
+    expect(host.querySelector('[data-test="menu-subtabs"][data-menu-key="projects"]')).not.toBeNull()
     const rail = host.querySelector('[data-test="filter-rail"]') as HTMLElement | null
     expect(rail).not.toBeNull()
-    expect(rail?.className).toContain('w-[182px]')
+    expect(rail?.className).toMatch(/w-\[(19[6-9]|200)px\]/)
+    expect(rail?.querySelectorAll('[title]').length).toBe(0)
 
     // 上半区只列出授权视角
     const scopes = [...host.querySelectorAll<HTMLButtonElement>('[data-test="filter-rail-scope"]')]
@@ -254,10 +270,31 @@ describe('项目列表迁移至 182px 左侧筛选栏与三态收展', () => {
     expect(main.textContent).toContain('Gamma清洗')
   })
 
-  it('三态收展：收起筛选栏→96px，顶栏显示范围与条件数；点击展开恢复；切看板不占空位', async () => {
+  it('原位窄把手：收起后显示 28–32px 竖向把手（含展开图标、竖排筛选、条件数徽标且 0 不显），顶栏无漏斗按钮', async () => {
     const { host, router } = await mountApp('/projects')
     const collapseFilterBtn = host.querySelector('[data-test="filter-rail-collapse-btn"]') as HTMLButtonElement
     expect(collapseFilterBtn).not.toBeNull()
+    expect(host.querySelector('[data-test="topbar-filter-toggle"]')).toBeNull()
+
+    // 0 个生效条件时收起：不显零值徽标
+    collapseFilterBtn.click()
+    await tick()
+    expect(host.querySelector('[data-test="filter-rail"]')).toBeNull()
+    expect(host.querySelector('[data-test="topbar-filter-toggle"]')).toBeNull()
+    const handleEmpty = host.querySelector('[data-test="filter-rail-handle"]') as HTMLButtonElement | null
+    expect(handleEmpty).not.toBeNull()
+    expect(handleEmpty?.className).toMatch(/w-\[(2[89]|3[0-2])px\]/)
+    expect(handleEmpty?.querySelector('svg')).not.toBeNull()
+    expect(handleEmpty?.textContent).toContain('筛选')
+    expect(handleEmpty?.querySelector('[data-test="filter-rail-handle-badge"]')).toBeNull()
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('1')
+
+    // 点击把手恢复展开
+    handleEmpty!.click()
+    await tick()
+    expect(host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
+    expect(host.querySelector('[data-test="filter-rail-handle"]')).toBeNull()
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('0')
 
     // 输入关键词让生效条件数为 1（OaSearch 防抖 300ms，回车立即落值）
     const searchInput = host.querySelector('[data-test="filter-rail-search"] input') as HTMLInputElement
@@ -266,33 +303,27 @@ describe('项目列表迁移至 182px 左侧筛选栏与三态收展', () => {
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await tick()
 
-    collapseFilterBtn.click()
+    ;(host.querySelector('[data-test="filter-rail-collapse-btn"]') as HTMLButtonElement).click()
     await tick()
 
-    // 96px: 双竖栏保留，筛选栏隐藏
-    expect(host.querySelector('[data-test="primary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="secondary-rail"]')).not.toBeNull()
-    expect(host.querySelector('[data-test="filter-rail"]')).toBeNull()
-    expect(localStorage.getItem(RAIL_LAYOUT_MODE_KEY)).toBe('rails')
-
-    // 顶栏显示紧凑入口（含当前数据范围 + 生效条件数）且结果未变
-    const topToggle = host.querySelector('[data-test="topbar-filter-toggle"]') as HTMLButtonElement
-    expect(topToggle).not.toBeNull()
-    expect(topToggle.textContent).toContain('项目负责人')
-    expect(topToggle.textContent).toContain('1')
+    // 原位把手显示生效条件数 1 且结果未变
+    const handleWithBadge = host.querySelector('[data-test="filter-rail-handle"]') as HTMLButtonElement
+    expect(handleWithBadge).not.toBeNull()
+    expect(handleWithBadge.querySelector('[data-test="filter-rail-handle-badge"]')?.textContent?.trim()).toBe('1')
     expect(host.querySelector('main')?.textContent).toContain('Alpha标注')
     expect(host.querySelector('main')?.textContent).not.toContain('Beta审核')
 
-    // 点击顶栏紧凑入口恢复展开
-    topToggle.click()
+    // 点击把手恢复展开
+    handleWithBadge.click()
     await tick()
     expect(host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
-    expect(localStorage.getItem(RAIL_LAYOUT_MODE_KEY)).toBe('expanded')
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('0')
 
-    // 切到进度看板：无筛选内容时不占空位
+    // 切到进度看板：无筛选内容时既不渲染筛选栏也不渲染原位把手
     await router.push('/projects/progress')
     await tick()
     expect(host.querySelector('[data-test="filter-rail"]')).toBeNull()
+    expect(host.querySelector('[data-test="filter-rail-handle"]')).toBeNull()
     expect(host.querySelector('[data-test="topbar-filter-toggle"]')).toBeNull()
 
     // 切回项目列表：KeepAlive 保留关键词条件
@@ -301,6 +332,50 @@ describe('项目列表迁移至 182px 左侧筛选栏与三态收展', () => {
     expect(host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
     expect(host.querySelector('main')?.textContent).toContain('Alpha标注')
     expect(host.querySelector('main')?.textContent).not.toContain('Beta审核')
+  })
+
+  it('主侧栏收折与筛选栏收起彻底解耦：四种组合态自由切换并在重挂载后记住', async () => {
+    const first = await mountApp('/projects')
+    const railToggle = () => first.host.querySelector('[data-test="rail-collapse-btn"]') as HTMLButtonElement
+    const filterCollapse = () => first.host.querySelector('[data-test="filter-rail-collapse-btn"]') as HTMLButtonElement
+    const filterHandle = () => first.host.querySelector('[data-test="filter-rail-handle"]') as HTMLButtonElement
+
+    const primaryRail = (h: HTMLElement) => h.querySelector('[data-test="primary-rail"]') as HTMLElement
+
+    // 1) 全展 (false, false)
+    expect(first.host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
+    expect(primaryRail(first.host).className).toContain('w-[204px]')
+
+    // 2) 展侧栏 + 收筛选 (false, true)
+    filterCollapse().click()
+    await tick()
+    expect(first.host.querySelector('[data-test="filter-rail"]')).toBeNull()
+    expect(filterHandle()).not.toBeNull()
+    expect(primaryRail(first.host).className).toContain('w-[204px]')
+    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBeNull()
+    expect(readRailCollapsed()).toBe(false)
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('1')
+
+    // 3) 全收 (true, true) —— 不会锁死筛选栏
+    railToggle().click()
+    await tick()
+    expect(primaryRail(first.host).className).toContain('w-[56px]')
+    expect(filterHandle()).not.toBeNull()
+    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('1')
+
+    // 4) 收侧栏 + 展筛选 (true, false)
+    filterHandle().click()
+    await tick()
+    expect(primaryRail(first.host).className).toContain('w-[56px]')
+    expect(first.host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
+    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
+    expect(localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY)).toBe('0')
+
+    // 重挂载后记住 (true, false)
+    const second = await mountApp('/projects')
+    expect(primaryRail(second.host).className).toContain('w-[56px]')
+    expect(second.host.querySelector('[data-test="filter-rail"]')).not.toBeNull()
   })
 
   it('侧栏与表头双向同步、清空常规条件保留视角、换视角清理失权列条件', async () => {

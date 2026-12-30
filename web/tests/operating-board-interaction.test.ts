@@ -85,7 +85,9 @@ describe('operating 看板页签切换全区域刷新', () => {
     app.use(router)
     app.mount(el)
     await flushPromises()
-    const refreshBtn = [...el.querySelectorAll('[data-test="topbar-action-btn"]')]
+    el.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await flushPromises()
+    const refreshBtn = [...el.querySelectorAll('[data-test="topbar-action-btn"], [data-test="topbar-more-item"]')]
       .find((b) => (b.textContent ?? '').includes('刷新')) as HTMLButtonElement
     refreshBtn.click()
     await flushPromises()

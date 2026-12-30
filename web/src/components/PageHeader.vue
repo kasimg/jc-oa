@@ -70,9 +70,9 @@ function currentTeleportTarget(): HTMLElement | null {
           v-oa-tip="backText ?? '返回列表'"
           :to="back"
           :aria-label="backText ?? '返回列表'"
-          class="btn sm oa-act shrink-0"
+          class="icon-btn shrink-0"
         >
-          <ArrowLeft class="h-[15px] w-[15px]" />
+          <ArrowLeft class="h-4 w-4" />
         </RouterLink>
         <h1 class="page-title mt-0 text-[21px] font-bold tracking-[-.02em] text-ink">
           {{ title }}

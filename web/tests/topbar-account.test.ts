@@ -2,7 +2,7 @@
 // 工单 02 验收测试：单行顶栏只读面包屑与独立返回、头像个人菜单与退出登录、页面/栏目动作注入与「更多」折叠
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { KeepAlive, computed, createApp, defineComponent, h, nextTick, ref, type App as VueApp } from 'vue'
+import { KeepAlive, computed, createApp, defineComponent, h, markRaw, nextTick, ref, type App as VueApp } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
@@ -201,64 +201,158 @@ describe('头像个人菜单与退出登录', () => {
   })
 })
 
-describe('顶栏页面/栏目动作注入与「更多」折叠', () => {
-  it('空动作不渲染操作区；超限或标记 secondary 的低频操作收进「更多」下拉且可执行', async () => {
+describe('顶栏页面/栏目动作注入与「至多 1 主动作 + 更多 ▾」收敛', () => {
+  it('空动作不渲染操作区；仅 1 项动作（无论 primary / secondary）直接展示且不套「更多」下拉', async () => {
     const clicked: string[] = []
     const actions = ref<TopbarActionItem[]>([])
     const host = mountComp(defineComponent({
-      setup: () => () => h(TopbarActionsBar, { actions: actions.value, maxVisible: 2 }),
+      setup: () => () => h(TopbarActionsBar, { actions: actions.value }),
     }))
 
     expect(host.querySelector('[data-test="topbar-actions"]')).toBeNull()
 
-    actions.value = [
+    for (const single of [
+      { id: 'only-normal', label: '导出', onClick: () => clicked.push('only-normal') },
+      { id: 'only-primary', label: '新建项目', primary: true, onClick: () => clicked.push('only-primary') },
+      { id: 'only-secondary', label: '导入', secondary: true, onClick: () => clicked.push('only-secondary') },
+    ] satisfies TopbarActionItem[]) {
+      actions.value = [single]
+      await nextTick()
+      const bar = host.querySelector('[data-test="topbar-actions"]') as HTMLElement
+      expect(bar).not.toBeNull()
+      const inlineBtns = [...bar.querySelectorAll('[data-test="topbar-action-btn"]')]
+      expect(inlineBtns.map((el) => el.textContent?.trim())).toEqual([single.label])
+      expect(bar.querySelector('[data-test="topbar-more-btn"]')).toBeNull()
+      ;(inlineBtns[0] as HTMLButtonElement).click()
+    }
+    expect(clicked).toEqual(['only-normal', 'only-primary', 'only-secondary'])
+  })
+
+  it('≥ 2 项且含 primary 时仅常驻首个非 secondary 主动作，其余（含额外 primary/normal/secondary）收进「更多」下拉', async () => {
+    const clicked: string[] = []
+    const actions = ref<TopbarActionItem[]>([
       { id: 'a1', label: '刷新', onClick: () => clicked.push('a1') },
-      { id: 'a2', label: '导入', secondary: true, onClick: () => clicked.push('a2') },
+      { id: 'a2', label: '次要主动作', primary: true, secondary: true, onClick: () => clicked.push('a2') },
       { id: 'a3', label: '新建项目', primary: true, onClick: () => clicked.push('a3') },
-      { id: 'a4', label: '批量导出', onClick: () => clicked.push('a4') },
-    ]
+      { id: 'a4', label: '批量导出', primary: true, onClick: () => clicked.push('a4') },
+      { id: 'a5', label: '导入', secondary: true, onClick: () => clicked.push('a5') },
+    ])
+    const host = mountComp(defineComponent({
+      setup: () => () => h(TopbarActionsBar, { actions: actions.value }),
+    }))
     await nextTick()
 
     const bar = host.querySelector('[data-test="topbar-actions"]') as HTMLElement
-    expect(bar).not.toBeNull()
-    // 内联可见仅保留前 2 个非 secondary：刷新、新建项目
     const inlineLabels = [...bar.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())
-    expect(inlineLabels).toEqual(['刷新', '新建项目'])
+    expect(inlineLabels).toEqual(['新建项目'])
 
-    // 更多下拉含：导入、批量导出
     const moreBtn = bar.querySelector('[data-test="topbar-more-btn"]') as HTMLButtonElement
     expect(moreBtn).not.toBeNull()
+    expect(moreBtn.textContent?.trim()).toBe('更多')
+    expect(moreBtn.textContent).not.toContain('辅助操作')
+    expect(moreBtn.querySelector('svg')).not.toBeNull()
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false')
+
     moreBtn.click()
     await nextTick()
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('true')
     const menu = bar.querySelector('[data-test="topbar-more-menu"]') as HTMLElement
     expect(menu).not.toBeNull()
     const moreItems = [...menu.querySelectorAll('[data-test="topbar-more-item"]')]
-    expect(moreItems.map((el) => el.textContent?.trim())).toEqual(['导入', '批量导出'])
+    expect(moreItems.map((el) => el.textContent?.trim())).toEqual(['刷新', '次要主动作', '批量导出', '导入'])
 
     ;(moreItems[0] as HTMLButtonElement).click()
     await nextTick()
-    expect(clicked).toEqual(['a2'])
+    expect(clicked).toEqual(['a1'])
+    expect(bar.querySelector('[data-test="topbar-more-menu"]')).toBeNull()
+
+    // 若唯一 primary 标记为 secondary，仍常驻该主动作
+    actions.value = [
+      { id: 'n1', label: '刷新', onClick: () => clicked.push('n1') },
+      { id: 'p-sec', label: '主导出', primary: true, secondary: true, onClick: () => clicked.push('p-sec') },
+    ]
+    await nextTick()
+    expect([...bar.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['主导出'])
+    moreBtn.click()
+    await nextTick()
+    expect([...bar.querySelectorAll('[data-test="topbar-more-item"]')].map((el) => el.textContent?.trim())).toEqual(['刷新'])
+  })
+
+  it('≥ 2 项且无 primary 时不常驻业务按钮，全部收入「更多」；支持外部点击/Esc 关闭及 disabled/loading 透传', async () => {
+    const clicked: string[] = []
+    const DummyIcon = markRaw(defineComponent({
+      render: () => h('svg', { 'data-test': 'dummy-icon' }),
+    }))
+    const actions = ref<TopbarActionItem[]>([
+      { id: 'r1', label: '导出', onClick: () => clicked.push('r1') },
+      { id: 'r2', label: '刷新', icon: DummyIcon, loading: true, onClick: () => clicked.push('r2') },
+      { id: 'r3', label: '导入', disabled: true, onClick: () => clicked.push('r3') },
+    ])
+    const host = mountComp(defineComponent({
+      setup: () => () => h(TopbarActionsBar, { actions: actions.value }),
+    }))
+    await nextTick()
+
+    const bar = host.querySelector('[data-test="topbar-actions"]') as HTMLElement
+    expect(bar.querySelectorAll('[data-test="topbar-action-btn"]').length).toBe(0)
+
+    const moreBtn = bar.querySelector('[data-test="topbar-more-btn"]') as HTMLButtonElement
+    moreBtn.click()
+    await nextTick()
+    const items = [...bar.querySelectorAll('[data-test="topbar-more-item"]')] as HTMLButtonElement[]
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['导出', '刷新', '导入'])
+
+    // loading 状态透传到图标动画与 aria-busy
+    expect(items[1].getAttribute('aria-busy')).toBe('true')
+    expect(items[1].querySelector('svg')?.classList.contains('animate-spin')).toBe(true)
+
+    // disabled 拦截点击
+    expect(items[2].disabled).toBe(true)
+    items[2].click()
+    await nextTick()
+    expect(clicked).toEqual([])
+    expect(bar.querySelector('[data-test="topbar-more-menu"]')).not.toBeNull()
+
+    // Escape 关闭
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(bar.querySelector('[data-test="topbar-more-menu"]')).toBeNull()
+
+    // 点击外部区域关闭
+    moreBtn.click()
+    await nextTick()
+    expect(bar.querySelector('[data-test="topbar-more-menu"]')).not.toBeNull()
+    document.body.click()
+    await nextTick()
     expect(bar.querySelector('[data-test="topbar-more-menu"]')).toBeNull()
   })
 
-  it('KeepAlive 切换页面与切换栏目时自动更新顶栏动作，无动作不留空槽', async () => {
+  it('KeepAlive 切换页面与切换栏目时自动更新顶栏主动作与「更多」下拉项，无动作不留空槽', async () => {
     const activePage = ref<'a' | 'b'>('a')
     const tab = ref<'record' | 'bill'>('bill')
 
     const PageA = defineComponent({
       name: 'PageA',
       setup() {
-        useTopbarActions(computed(() => (
-          tab.value === 'bill'
-            ? [{ id: 'export', label: '导出', onClick: () => undefined }]
-            : []
-        )))
+        useTopbarActions(computed<TopbarActionItem[]>(() => {
+          if (tab.value === 'bill') {
+            return [
+              { id: 'export', label: '导出', onClick: () => undefined },
+              { id: 'new-bill', label: '新建结算单', primary: true, onClick: () => undefined },
+              { id: 'import', label: '导入', secondary: true, onClick: () => undefined },
+            ]
+          }
+          return []
+        }))
         return () => h('div', 'PageA')
       },
     })
     const PageB = defineComponent({
       name: 'PageB',
-      setup: () => () => h('div', 'PageB'),
+      setup() {
+        useTopbarActions([{ id: 'only-b', label: '刷新', onClick: () => undefined }])
+        return () => h('div', 'PageB')
+      },
     })
 
     const host = mountComp(defineComponent({
@@ -273,7 +367,8 @@ describe('顶栏页面/栏目动作注入与「更多」折叠', () => {
       },
     }))
     await nextTick()
-    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+    expect([...host.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['新建结算单'])
+    expect(host.querySelector('[data-test="topbar-more-btn"]')).not.toBeNull()
 
     // 切换栏目到无动作签
     tab.value = 'record'
@@ -283,16 +378,19 @@ describe('顶栏页面/栏目动作注入与「更多」折叠', () => {
     // 切回有动作签
     tab.value = 'bill'
     await nextTick()
-    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+    expect([...host.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['新建结算单'])
+    expect(host.querySelector('[data-test="topbar-more-btn"]')).not.toBeNull()
 
-    // KeepAlive 切到未接入页面 B：旧页面动作必须清空
+    // KeepAlive 切到仅 1 项动作的页面 B：直接展示单按钮且无「更多」
     activePage.value = 'b'
     await nextTick()
-    expect(host.querySelector('[data-test="topbar-actions"]')).toBeNull()
+    expect([...host.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['刷新'])
+    expect(host.querySelector('[data-test="topbar-more-btn"]')).toBeNull()
 
-    // 切回页面 A：动作自动恢复
+    // 切回页面 A：主动作与「更多」自动恢复
     activePage.value = 'a'
     await nextTick()
-    expect(host.querySelector('[data-test="topbar-actions"]')?.textContent).toContain('导出')
+    expect([...host.querySelectorAll('[data-test="topbar-action-btn"]')].map((el) => el.textContent?.trim())).toEqual(['新建结算单'])
+    expect(host.querySelector('[data-test="topbar-more-btn"]')).not.toBeNull()
   })
 })

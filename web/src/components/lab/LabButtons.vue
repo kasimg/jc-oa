@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// 组件工作台 · 按钮节 — 两形态铁律 (2026-11-16 四轮定案 21①: 高度档说清):
+// 组件工作台 · 按钮节 — 两形态铁律 (ADR 0021):
 //   ① 标准钮 = 高 34 (表单档: Drawer / 卡片内) 图标+文字 + min-w 76 (文案长的自然延展, 不钉像素等宽);
 //      高 36 = 筛选条档 (OaSelect md / 筛选行同排), 属筛选行输入族 —— 按钮本身用 34。
-//   ② 行内钮 = 28×28 纯图标 + 必配 v-oa-tip (表格行/密集位).
-// 没有第三种: 纯文字钮 / 34 方 .icon-btn / 28 文字档全退役 —— 本节只演目标态, 不再展示退役档。
+//   ② 行级操作钮 = 紧凑纯文字 .oa-row-act (去厚重外框、悬停显轻底、蓝/主/红语义字色), 默认同显 ≤2 项, 超出进「更多 ▾」。
 // busy = 状态非形态: 图标不变、词面翻转、disabled, 不改尺寸不做转圈。
 import { shallowRef } from 'vue'
-import { Download, Eraser, Eye, Pencil, Plus, Save, Trash2 } from 'lucide-vue-next'
+import { ChevronDown, Download, Eraser, Eye, Plus, Save, Trash2 } from 'lucide-vue-next'
 import { toast } from '@/stores/toast'
 
 function ping(label: string): void {
@@ -31,7 +30,7 @@ function fakeSave(): void {
       按钮
     </h3>
     <p class="mt-1 text-[12.5px] text-ink-3">
-      标准钮 = 高 34 + 图标 + 文字 + min-w 76（文案长的自然延展）; 高 36 = 筛选条档（OaSelect md / 筛选行同排, 属筛选行输入族）。行内钮唯一一档 = 28×28 纯图标 + v-oa-tip。busy 是状态不是形态。
+      标准钮 = 高 34 + 图标 + 文字 + min-w 76（文案长的自然延展）; 高 36 = 筛选条档（OaSelect md / 筛选行同排, 属筛选行输入族）。行级操作钮统一 = 紧凑纯文字 .oa-row-act（默认同显 ≤2 项，超出收进「更多 ▾」）。busy 是状态不是形态。
     </p>
     <div class="card card-pad mt-3 flex flex-col gap-4">
       <div>
@@ -85,42 +84,49 @@ function fakeSave(): void {
       </div>
       <div>
         <div class="text-[11.5px] font-semibold text-ink-3">
-          行内钮 · 28×28 纯图标 + tip（悬停出提示）
+          行级操作钮 · 紧凑纯文字（.oa-row-act，默认同显 ≤2 项）
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2.5">
           <button
-            v-oa-tip="'查看'"
-            class="btn blue sm oa-act"
-            aria-label="查看"
+            type="button"
+            class="oa-row-act"
             @click="ping('行内 · 查看')"
           >
-            <Eye class="h-[15px] w-[15px]" />
+            查看
           </button>
           <button
-            v-oa-tip="'编辑'"
-            class="btn primary sm oa-act"
-            aria-label="编辑"
+            type="button"
+            class="oa-row-act primary"
             @click="ping('行内 · 编辑')"
           >
-            <Pencil class="h-[15px] w-[15px]" />
+            编辑
           </button>
           <button
-            v-oa-tip="'导出'"
-            class="btn blue sm oa-act"
-            aria-label="导出"
-            @click="ping('行内 · 导出')"
-          >
-            <Download class="h-[15px] w-[15px]" />
-          </button>
-          <button
-            v-oa-tip="'删除'"
-            class="btn danger sm oa-act"
-            aria-label="删除"
+            type="button"
+            class="oa-row-act danger"
             @click="ping('行内 · 删除')"
           >
-            <Trash2 class="h-[15px] w-[15px]" />
+            删除
           </button>
-          <span class="text-[11.5px] text-ink-3">表格行内 ≤3 常驻，超出进 ⋯</span>
+          <button
+            v-oa-tip="'已封账不可重算'"
+            type="button"
+            class="oa-row-act"
+            disabled
+          >
+            重算
+          </button>
+          <button
+            type="button"
+            class="oa-row-act more"
+            @click="ping('行内 · 更多')"
+          >
+            更多<ChevronDown
+              class="h-3 w-3 shrink-0"
+              aria-hidden="true"
+            />
+          </button>
+          <span class="text-[11.5px] text-ink-3">表格行内默认 ≤2 常驻，超出进「更多 ▾」；禁用原因经 v-oa-tip 展示</span>
         </div>
       </div>
       <div>

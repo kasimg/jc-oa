@@ -170,8 +170,12 @@ describe('W5 资料树预览钮', () => {
     expect(btnOf(badRow, '下载')!.disabled).toBe(true)
     expect(actLabels(badRow)).toEqual(['下载', '删除'])
 
-    // 删除照旧: 点删除弹「删除文件」确认框
-    btnOf(rowOf(el, '报告.docx'), '删除')!.click()
+    // 删除照旧: 工单 01 起第 3 项收进「更多操作」, 展开后点删除弹「删除文件」确认框
+    btnOf(rowOf(el, '报告.docx'), '更多操作')!.click()
+    await tick()
+    const delItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === '删除')
+    expect(delItem).toBeTruthy()
+    delItem!.click()
     await tick()
     expect(el.textContent).toContain('删除文件')
     expect(el.textContent).toContain('将删除文件「报告.docx」')
@@ -185,7 +189,7 @@ describe('W6 资料树操作列宽度', () => {
 
     const ownRow = rowOf(el, '报告.docx')
     const otherRow = rowOf(el, '制度.pdf')
-    expect(actLabels(ownRow)).toEqual(['预览', '下载', '删除'])
+    expect(actLabels(ownRow)).toEqual(['预览', '下载', '更多操作'])
     expect(actLabels(otherRow)).toEqual(['预览', '下载'])
 
     // 操作列表头定宽 ≥ 3 钮一行 (28px×3 + gap 1.5×2 + 格内距 14×2 = 124px), 旧 100px 不够

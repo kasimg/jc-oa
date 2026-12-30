@@ -181,11 +181,11 @@ afterEach(() => {
 })
 
 describe('工单 08 结算管理密度改造', () => {
-  it('三个一级目的地进入第二条 48px 竖栏，正文无重复横向页签', async () => {
+  it('三个一级目的地进入单栏层级导航二级页签，正文无重复横向页签', async () => {
     const { host } = await mountSettleApp('/settle')
-    const secondaryRail = host.querySelector('[data-test="secondary-rail"]')
-    expect(secondaryRail).not.toBeNull()
-    const railText = secondaryRail?.textContent ?? ''
+    const subTabsEl = host.querySelector('[data-test="menu-subtabs"][data-menu-key="settle"]')
+    expect(subTabsEl).not.toBeNull()
+    const railText = subTabsEl?.textContent ?? ''
     expect(railText).toContain('记录')
     expect(railText).toContain('结算单')
     expect(railText).toContain('催促')
@@ -194,11 +194,11 @@ describe('工单 08 结算管理密度改造', () => {
 
   it('受限账号仅见获授权目的地且无「全部」视角与顶栏导出按钮', async () => {
     const { host } = await mountSettleApp('/settle', ['settle.tab.record'])
-    const secondaryRail = host.querySelector('[data-test="secondary-rail"]')
-    expect(secondaryRail).not.toBeNull()
-    expect(secondaryRail?.textContent).toContain('记录')
-    expect(secondaryRail?.textContent).not.toContain('结算单')
-    expect(secondaryRail?.textContent).not.toContain('催促')
+    const subTabsEl = host.querySelector('[data-test="menu-subtabs"][data-menu-key="settle"]')
+    expect(subTabsEl).not.toBeNull()
+    expect(subTabsEl?.textContent).toContain('记录')
+    expect(subTabsEl?.textContent).not.toContain('结算单')
+    expect(subTabsEl?.textContent).not.toContain('催促')
 
     const filterRail = host.querySelector('[data-test="filter-rail"]')
     expect(filterRail).not.toBeNull()
@@ -268,11 +268,11 @@ describe('工单 08 结算管理密度改造', () => {
     }
     expect(host.querySelectorAll('tbody tr.hover\\:bg-hover, tbody input[type="checkbox"]').length).toBe(1)
 
-    const recordRailBtn = [...host.querySelectorAll('[data-test="secondary-rail"] button, [data-test="secondary-rail"] a')]
+    const recordRailBtn = [...host.querySelectorAll('[data-test="menu-subtabs"] button, [data-test="menu-subtabs"] a')]
       .find((el) => el.textContent?.includes('记录')) as HTMLElement | undefined
     recordRailBtn?.click()
     await tick()
-    const billRailBtn = [...host.querySelectorAll('[data-test="secondary-rail"] button, [data-test="secondary-rail"] a')]
+    const billRailBtn = [...host.querySelectorAll('[data-test="menu-subtabs"] button, [data-test="menu-subtabs"] a')]
       .find((el) => el.textContent?.includes('结算单')) as HTMLElement | undefined
     billRailBtn?.click()
     await tick()

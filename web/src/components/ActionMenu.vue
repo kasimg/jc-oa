@@ -4,12 +4,13 @@
 // 翻向走 useFlipUp 单源 (2026-11-30 分页下拉翻向刀: 按裁切容器剩余空间, 不再只量窗口)。
 // 关闭时机: 点外部 / Esc / 选中项; 菜单项点击 stopPropagation, 不触发宿主行点击。
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { MoreHorizontal } from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import { useFlipUp } from '@/composables/useFlipUp'
 
 interface ActionMenuItem {
   key: string
   label: string
+  title?: string
   danger?: boolean
   disabled?: boolean
 }
@@ -69,13 +70,16 @@ onBeforeUnmount(() => {
     >
       <button
         type="button"
-        class="grid h-5 w-5 place-items-center rounded-[6px] text-ink-3 hover:bg-panel-2 hover:text-ink"
+        class="oa-row-act more"
         :aria-expanded="open"
         aria-haspopup="menu"
         aria-label="更多操作"
         @click="toggle"
       >
-        <MoreHorizontal class="h-3.5 w-3.5" />
+        更多<ChevronDown
+          class="h-3 w-3 shrink-0"
+          aria-hidden="true"
+        />
       </button>
     </slot>
     <div
@@ -88,6 +92,7 @@ onBeforeUnmount(() => {
       <button
         v-for="item in items"
         :key="item.key"
+        v-oa-tip="item.title || undefined"
         type="button"
         role="menuitem"
         class="block w-full cursor-pointer px-3 py-1.5 text-left text-[12.5px] hover:bg-panel-2 disabled:cursor-default disabled:opacity-50"

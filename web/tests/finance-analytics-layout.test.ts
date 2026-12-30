@@ -127,6 +127,8 @@ describe('工单 13：财务看板与经营分析布局归位', () => {
   it('reconcile 顶栏按权限显示导出；左侧筛选栏含对账看板/项目明细视角，看板无强制列筛选，明细隐藏旧顶部筛选行', async () => {
     const elNoExp = await mountInShell(ReconcilePage, '/reconcile', [])
     const topbarNoExp = elNoExp.querySelector('[data-test="mock-topbar"]') as HTMLElement
+    topbarNoExp.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     expect(topbarNoExp.textContent).not.toContain('导出')
     expect(topbarNoExp.textContent).toContain('刷新')
 
@@ -157,6 +159,8 @@ describe('工单 13：财务看板与经营分析布局归位', () => {
   it('operating 顶栏按权限显示保存视图/导出，左侧筛选栏承载视角切换且不破坏无权限限制', async () => {
     const el = await mountInShell(OperatingPage, '/operating', ['operating.view', 'operating.export'])
     const topbar = el.querySelector('[data-test="mock-topbar"]') as HTMLElement
+    topbar.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     expect(topbar.textContent).toContain('刷新')
     expect(topbar.textContent).toContain('导出')
     expect(topbar.textContent).toContain('保存视图')

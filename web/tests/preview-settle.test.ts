@@ -262,8 +262,7 @@ describe('S2 结算单行 pvInv 预览发票', () => {
     const el = await mountSettlePage()
 
     const labels = actLabels(billRow(el, withInv.id))
-    expect(labels.slice(0, 3)).toEqual(['详情', '预览发票', '下载'])
-    expect(labels.indexOf('预览发票')).toBeLessThan(labels.indexOf('下载'))
+    expect(labels.slice(0, 3)).toEqual(['详情', '预览发票', '更多操作'])
 
     // 打包下载保留 («已退回» 只剩 3 个常驻位, 下载发票收在「更多」里)
     const more = billRow(el, withInv.id).querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')
@@ -278,8 +277,8 @@ describe('S2 结算单行 pvInv 预览发票', () => {
     await tick()
     expect(opened).toEqual([[PREVIEW('settle/inv.pdf'), '_blank']])
 
-    // 无预览发票的单不出此钮 (发票带 id 仍给「下载发票」)
-    expect(actLabels(billRow(el, 'SB-T-903'))).toEqual(['详情', '下载', '下载发票'])
+    // 无预览发票的单不出此钮 (工单 01 起前 2 常驻 + 第 3 枚起收进「更多操作」)
+    expect(actLabels(billRow(el, 'SB-T-903'))).toEqual(['详情', '下载', '更多操作'])
   })
 })
 

@@ -4,7 +4,7 @@
 //   /work-places | /work-districts; 写 POST /work-area/{create,update,bulk-delete} 与
 //   /work-place/{create,update,delete}。区划字典是沙箱自建 GB/T 2260 子集 (原站 id 不可观测)。
 import { computed, reactive, ref } from 'vue'
-import { ChevronDown, ChevronRight, History, Plus, Save, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, Plus, Save, X } from 'lucide-vue-next'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import Drawer from '@/components/Drawer.vue'
@@ -333,11 +333,12 @@ const overviewSections = computed<KvSectionData[]>(() => {
                 改名
               </button>
               <button
-                class="icon-btn h-6 w-6"
+                type="button"
+                class="oa-row-act"
                 :aria-label="`查看 ${row.node.name} 的记录`"
                 @click="openHistory(row.node)"
               >
-                <History class="h-3.5 w-3.5 text-ink-3" />
+                记录
               </button>
               <button
                 class="btn xs danger"

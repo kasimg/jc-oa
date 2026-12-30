@@ -17,9 +17,8 @@ export const RAIL_OPEN_KEY = 'oa-copy.rail-open'
 export const RAIL_COLLAPSED_KEY = 'oa-copy.rail-collapsed'
 export const PORTAL_RAIL_COLLAPSED_KEY = 'oa-copy.portal-rail-collapsed'
 
-/** 主站三态布局偏好：expanded(48+48+182=278px) / rails(48+48=96px) / minimal(48px) */
-export type RailLayoutMode = 'expanded' | 'rails' | 'minimal'
-export const RAIL_LAYOUT_MODE_KEY = 'oa-copy.rail-layout-mode'
+/** 左侧筛选栏收起/展开存档键（与主侧栏、供应商门户折叠键严格独立，互不覆盖） */
+export const FILTER_RAIL_COLLAPSED_KEY = 'oa-copy.filter-rail-collapsed'
 
 export function readRailCollapsed(key = RAIL_COLLAPSED_KEY): boolean {
   try {
@@ -37,34 +36,20 @@ export function writeRailCollapsed(collapsed: boolean, key = RAIL_COLLAPSED_KEY)
   }
 }
 
-export function readRailLayoutMode(): RailLayoutMode {
+export function readFilterRailCollapsed(): boolean {
   try {
-    const raw = localStorage.getItem(RAIL_LAYOUT_MODE_KEY)
-    if (raw === 'expanded' || raw === 'rails' || raw === 'minimal') return raw
-    return readRailCollapsed() ? 'minimal' : 'expanded'
+    return localStorage.getItem(FILTER_RAIL_COLLAPSED_KEY) === '1'
   } catch {
-    return 'expanded'
+    return false
   }
 }
 
-export function writeRailLayoutMode(mode: RailLayoutMode): void {
+export function writeFilterRailCollapsed(collapsed: boolean): void {
   try {
-    localStorage.setItem(RAIL_LAYOUT_MODE_KEY, mode)
-    writeRailCollapsed(mode === 'minimal')
+    localStorage.setItem(FILTER_RAIL_COLLAPSED_KEY, collapsed ? '1' : '0')
   } catch {
     /* 隐私模式存不了就算了 */
   }
-}
-
-/** 一键极简切换：记住进入 minimal 前的非极简态，再次切换原样恢复（刷新直接进入 minimal 时默认恢复 expanded） */
-export function nextRailToggleMode(
-  current: RailLayoutMode,
-  lastNonMinimal: 'expanded' | 'rails',
-): { mode: RailLayoutMode; lastNonMinimal: 'expanded' | 'rails' } {
-  if (current === 'minimal') {
-    return { mode: lastNonMinimal, lastNonMinimal }
-  }
-  return { mode: 'minimal', lastNonMinimal: current }
 }
 
 /** 人手 toggle 过的记录：{ 组名: 展开? }。没出现过的组走默认规则 */

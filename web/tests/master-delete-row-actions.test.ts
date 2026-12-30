@@ -137,6 +137,16 @@ function delBtnOf(row: Element): HTMLButtonElement | null {
   return row.querySelector<HTMLButtonElement>(`button[aria-label="${DEL_LABEL}"]`)
 }
 
+/** 超过默认 2 钮上限时，打开行内「更多」菜单查找溢出菜单项 */
+async function openMoreDel(row: Element): Promise<HTMLButtonElement | null> {
+  const moreBtn = row.querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')
+  if (!moreBtn) return null
+  moreBtn.click()
+  await tick()
+  return [...row.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+    .find((b) => b.textContent?.trim() === DEL_LABEL) ?? null
+}
+
 /** 悬停文案 (v-oa-tip 指令 80ms 出浮层) */
 function tipOf(el: HTMLElement): string {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -202,11 +212,12 @@ describe('客户列表行级删除', () => {
     expect(tipOf(btn!)).toBe('客户须先停用才能申请删除')
   })
 
-  it('#2 行状态停用: 钮可点, 悬停「申请删除」, 点开弹窗, 提交打 customer delete-apply 成功后重拉客户列表', async () => {
+  it('#2 行状态停用: 钮可点, 显示「申请删除」文案且无重复悬停提示, 点开弹窗, 提交打 customer delete-apply 成功后重拉客户列表', async () => {
     const host = await mountCustomers([custRow('C1', '甲客户', { status: '停用' })], ['customer.delete'])
     const btn = delBtnOf(rowOf(host, '甲客户'))!
     expect(btn.disabled).toBe(false)
-    expect(tipOf(btn)).toBe('申请删除')
+    expect(btn.textContent?.trim()).toBe('申请删除')
+    expect(tipOf(btn)).toBe('')
 
     btn.click()
     await tick()
@@ -242,10 +253,11 @@ describe('客户列表行级删除', () => {
 
 // ──── 供应商列表 (#4 #5 #6 #10 #11) ────
 describe('供应商列表行级删除', () => {
-  it('#4 持 supplier.delete + 行状态启用: 钮置灰悬停「供应商须先停用才能申请删除」, 「重发口令」钮照旧', async () => {
+  it('#4 持 supplier.delete + 行状态启用: 默认2钮下「申请删除」进更多菜单且置灰悬停「供应商须先停用才能申请删除」, 「重发口令」钮照旧', async () => {
     const host = await mountSuppliers([supRow('S1', '甲供应商', { status: '启用' })], ['supplier.delete', 'supplier.edit'])
     const row = rowOf(host, '甲供应商')
-    const btn = delBtnOf(row)!
+    const btn = (await openMoreDel(row))!
+    expect(btn).not.toBeNull()
     expect(btn.disabled).toBe(true)
     expect(tipOf(btn)).toBe('供应商须先停用才能申请删除')
     // 重发口令显示判据与行为不变 (建过号 + supplier.edit)
@@ -256,11 +268,12 @@ describe('供应商列表行级删除', () => {
     expect(host.el.textContent).toContain('重发')
   })
 
-  it('#5 行状态停用: 钮可点悬停「申请删除」, 提交打 supplier delete-apply 并重拉供应商列表 + 重抄本页 list', async () => {
+  it('#5 行状态停用: 更多菜单中「申请删除」可点且无重复悬停提示, 提交打 supplier delete-apply 并重拉供应商列表 + 重抄本页 list', async () => {
     const host = await mountSuppliers([supRow('S1', '甲供应商', { status: '停用' })], ['supplier.delete', 'supplier.edit'])
-    const btn = delBtnOf(rowOf(host, '甲供应商'))!
+    const btn = (await openMoreDel(rowOf(host, '甲供应商')))!
+    expect(btn).not.toBeNull()
     expect(btn.disabled).toBe(false)
-    expect(tipOf(btn)).toBe('申请删除')
+    expect(tipOf(btn)).toBe('')
 
     btn.click()
     await tick()
@@ -276,11 +289,12 @@ describe('供应商列表行级删除', () => {
     expect(rowOf(host, '甲供应商').textContent).toContain('删除审核中')
   })
 
-  it('#6 行 deletePending: 状态列旁出徽标 + 钮置灰悬停「删除审核中」+ 点击不弹窗 (#11)', async () => {
+  it('#6 行 deletePending: 状态列旁出徽标 + 更多菜单中钮置灰悬停「删除审核中」+ 点击不弹窗 (#11)', async () => {
     const host = await mountSuppliers([supRow('S1', '甲供应商', { status: '停用', deletePending: true })], ['supplier.delete', 'supplier.edit'])
     const row = rowOf(host, '甲供应商')
     expect(row.querySelector('.badge.warn.plain')?.textContent).toBe('删除审核中')
-    const btn = delBtnOf(row)!
+    const btn = (await openMoreDel(row))!
+    expect(btn).not.toBeNull()
     expect(btn.disabled).toBe(true)
     expect(tipOf(btn)).toBe('删除审核中')
     btn.click()
@@ -293,6 +307,7 @@ describe('供应商列表行级删除', () => {
     const host = await mountSuppliers([supRow('S1', '甲供应商', { status: '停用' })], ['supplier.edit'])
     const row = rowOf(host, '甲供应商')
     expect(delBtnOf(row)).toBeNull()
+    expect(await openMoreDel(row)).toBeNull()
     expect(row.querySelector('button[aria-label="重发口令"]')).not.toBeNull()
   })
 })
@@ -307,7 +322,7 @@ describe('项目列表行级删除', () => {
     expect(tipOf(btn)).toBe('项目须先终止才能申请删除')
     const settleBtn = [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === '客户结算')
     expect(settleBtn).toBeTruthy()
-    // 两钮同排不换行 (客户结算 + 垃圾桶行钮): 共用一层 flex nowrap 包裹, 否则格宽不足会堆成两行
+    // 两钮同排不换行 (客户结算 + 申请删除行钮): 共用一层 flex nowrap 包裹, 否则格宽不足会堆成两行
     const wrap = btn.parentElement
     expect(wrap).toBe(settleBtn!.parentElement)
     expect(wrap!.className).toContain('flex')
@@ -318,11 +333,12 @@ describe('项目列表行级删除', () => {
     expect(host.router.currentRoute.value.path).toBe('/project/P1')
   })
 
-  it('#8 行状态已终止: 钮可点悬停「申请删除」, 点击不触发整行跳详情并开弹窗, 提交打 project delete-apply 后刷新当前签', async () => {
+  it('#8 行状态已终止: 钮可点且显示「申请删除」文案无重复悬停提示, 点击不触发整行跳详情并开弹窗, 提交打 project delete-apply 后刷新当前签', async () => {
     const host = await mountProjects([projRow('P1', '甲项目', { state: '已终止' })], ['project.tab.pm', 'project.delete'])
     const btn = delBtnOf(rowOf(host, '甲项目'))!
     expect(btn.disabled).toBe(false)
-    expect(tipOf(btn)).toBe('申请删除')
+    expect(btn.textContent?.trim()).toBe('申请删除')
+    expect(tipOf(btn)).toBe('')
 
     btn.click()
     await tick()

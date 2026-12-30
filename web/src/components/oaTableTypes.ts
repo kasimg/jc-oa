@@ -3,20 +3,20 @@ import type { OaActIcon } from '@/components/oaActIcons'
 import type { OaCellHistoryItem, OaCellOption } from '@/components/OaEditableCell.vue'
 import type { ColFilterType } from '@/biz/tableFilter'
 
-/** actions 列单个按钮 (照 billRowActs 的 {k, t, icon, primary} 形状, 补 danger/disabled/title) */
+/** actions 列单个按钮 (紧凑纯文字行级操作钮, ADR 0021) */
 export interface OaRowAct {
   /** 动作键, act 事件原样回抛 */
   k: string
-  /** 按钮文案: 图标钮下作 aria-label 与缺省悬浮 title, 「更多」菜单里作菜单项词面 */
+  /** 按钮文案: 行内按钮直接渲染中文文案, 「更多」菜单里作菜单项词面 */
   t: string
-  /** 图标语义键 (ACT_ICONS) */
-  icon: OaActIcon
-  /** 停用/删除类: 红钮 */
+  /** 历史图标语义键 (ACT_ICONS, 现仅兼容保留) */
+  icon?: OaActIcon
+  /** 停用/删除类: 红字 */
   danger?: boolean
-  /** 行内主动作: 实底钮 (每行至多一个) */
+  /** 行内主动作: 蓝字加粗 (每行至多一个) */
   primary?: boolean
   disabled?: boolean
-  /** 悬浮说明 (说清动作后果) */
+  /** 补充悬浮说明 (与 t 不同时经 v-oa-tip 展示, 如禁用原因) */
   title?: string
 }
 
@@ -67,7 +67,7 @@ export interface OaCol<T = unknown> {
   text?: (row: T) => string
   /** badge 列色档 (teal/up/down/warn/info/mute, 空串 = 灰牌) —— 映射本体住 data/biz */
   tone?: (row: T) => string
-  /** actions 列按钮组 (actsMax 缺省 3, 超限收「更多」) */
+  /** actions 列按钮组 (actsMax 缺省 2, 超限收「更多」) */
   acts?: (row: T) => OaRowAct[]
   actsMax?: number
   // ── editable 列三回调 (数据通道, 列配置即全部; 组件内部态自管, 不透传组件 props) ──

@@ -271,7 +271,9 @@ describe('花名册服务端筛选改造 (Ticket 06)', () => {
     }
     expect(m.el.querySelector('main [data-col-key="op"]')).toBeNull()
 
-    // 顶栏承接刷新/导出/导入/新增动作
+    // 顶栏承接刷新/导出/导入/新增动作（仅主动作常驻，其余收进「更多」）
+    m.el.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     const topbarText = m.el.querySelector('header')?.textContent ?? ''
     expect(topbarText).toContain('刷新')
     expect(topbarText).toContain('导出花名册')
@@ -326,7 +328,9 @@ describe('花名册服务端筛选改造 (Ticket 06)', () => {
     ;[...popover().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === '从早到晚')!.click()
     await tick()
 
-    // 顶栏「导出花名册」必须携带当前生效的 colFilters 与 sortKey/sortDir
+    // 顶栏「更多 → 导出花名册」必须携带当前生效的 colFilters 与 sortKey/sortDir
+    m.el.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     const exportBtn = [...m.el.querySelectorAll<HTMLButtonElement>('header button')].find((b) => b.textContent?.includes('导出花名册'))!
     exportBtn.click()
     await tick()

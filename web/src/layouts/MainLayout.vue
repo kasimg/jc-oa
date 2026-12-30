@@ -2,13 +2,13 @@
 // 主框架 — 对照原站 rail/topbar 结构与样式 (docs/reference/original.css)
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Bell, Filter } from 'lucide-vue-next'
-import { filterMenuGroups, visibleMenuCount } from '@/menus'
+import { ArrowLeft, Bell } from 'lucide-vue-next'
+import { filterMenuGroups } from '@/menus'
 import {
-  nextRailToggleMode,
-  readRailLayoutMode,
-  writeRailLayoutMode,
-  type RailLayoutMode,
+  readFilterRailCollapsed,
+  readRailCollapsed,
+  writeFilterRailCollapsed,
+  writeRailCollapsed,
 } from '@/layouts/railCollapse'
 import { resolveSubTabs } from '@/layouts/railLayout'
 import DualRailNav from '@/components/DualRailNav.vue'
@@ -16,7 +16,6 @@ import FilterRail from '@/components/FilterRail.vue'
 import { hasFilterRailContent, provideFilterRail } from '@/components/filterRailBridge'
 import { provideDetailHeader, provideDetailRail } from '@/components/detailRailBridge'
 import BellPop from '@/components/BellPop.vue'
-import MenuSearch from '@/components/MenuSearch.vue'
 import NotifyBadge from '@/components/NotifyBadge.vue'
 import RailCollapseBtn from '@/components/RailCollapseBtn.vue'
 import ToastHost from '@/components/ToastHost.vue'
@@ -74,35 +73,29 @@ const supBadge = computed(() =>
  */
 const menuGroups = computed(() => filterMenuGroups(auth.account?.menus))
 
-/** 脚注那句「可见 N 个模块」的真数（原来硬编码「全部」是明写的谎） */
-const moduleCount = computed(() => visibleMenuCount(auth.account?.menus))
-
-/** 三态布局偏好：expanded(278px) / rails(96px) / minimal(48px)，持久化并同步兼容旧 RAIL_COLLAPSED_KEY */
-const layoutMode = ref<RailLayoutMode>(readRailLayoutMode())
-const lastNonMinimalMode = ref<'expanded' | 'rails'>(
-  layoutMode.value === 'rails' ? 'rails' : 'expanded',
-)
-const railCollapsed = computed(() => layoutMode.value === 'minimal')
-
-function setLayoutMode(next: RailLayoutMode): void {
-  if (next !== 'minimal') lastNonMinimalMode.value = next
-  layoutMode.value = next
-  writeRailLayoutMode(next)
-}
+/** 主侧栏收折与左侧筛选栏收起彻底解耦，各自独立持久化 */
+const railCollapsed = ref<boolean>(readRailCollapsed())
+const filterRailCollapsed = ref<boolean>(readFilterRailCollapsed())
 
 function toggleRailCollapsed(): void {
-  const { mode, lastNonMinimal } = nextRailToggleMode(layoutMode.value, lastNonMinimalMode.value)
-  lastNonMinimalMode.value = lastNonMinimal
-  layoutMode.value = mode
-  writeRailLayoutMode(mode)
+  railCollapsed.value = !railCollapsed.value
+  writeRailCollapsed(railCollapsed.value)
+}
+
+function expandRail(): void {
+  if (!railCollapsed.value) return
+  railCollapsed.value = false
+  writeRailCollapsed(false)
 }
 
 function collapseFilterRail(): void {
-  setLayoutMode('rails')
+  filterRailCollapsed.value = true
+  writeFilterRailCollapsed(true)
 }
 
 function expandFilterRail(): void {
-  setLayoutMode('expanded')
+  filterRailCollapsed.value = false
+  writeFilterRailCollapsed(false)
 }
 
 /** 当前路由的菜单键: 页签容器子页带 meta.menu (容器菜单名), 其余即 route.name */
@@ -118,12 +111,19 @@ const filterRailCtx = provideFilterRail()
 const detailRailCtx = provideDetailRail()
 const detailHeaderCtx = provideDetailHeader()
 const filterRailHasContent = computed(() => hasFilterRailContent(filterRailCtx.config.value))
-const showFilterRail = computed(() => filterRailHasContent.value && layoutMode.value === 'expanded')
-const showTopbarFilterToggle = computed(() => filterRailHasContent.value && layoutMode.value !== 'expanded')
 
-/** 第二竖栏有效页签与激活键：详情页动态注入优先，否则按中心容器路由解析 */
-const effectiveSubTabs = computed(() => detailRailCtx.config.value?.items ?? subTabs.value)
-const effectiveSubTabActive = computed(() => detailRailCtx.config.value?.activeKey ?? routeName.value)
+/** 当前详情置顶区配置：独立详情页注入栏目时在搜索框下方呈置顶卡片，不影响下方完整系统主菜单 */
+const detailPinned = computed(() => {
+  const cfg = detailRailCtx.config.value
+  if (!cfg || !cfg.items.length) return null
+  return {
+    title: detailHeaderCtx.meta.value?.title || String(route.meta.title ?? ''),
+    backTo: detailHeaderCtx.meta.value?.backTo || String(route.meta.crumbTo ?? ''),
+    groupTitle: String(route.meta.group ?? ''),
+    items: cfg.items,
+    activeKey: cfg.activeKey,
+  }
+})
 function onSelectSubTab(key: string): void {
   detailRailCtx.config.value?.onSelect(key)
 }
@@ -196,20 +196,24 @@ onUnmounted(() => {
     <DualRailNav
       :menu-groups="menuGroups"
       :active-menu-key="menuKey"
-      :active-route-name="effectiveSubTabActive"
-      :sub-tabs="effectiveSubTabs"
+      :active-route-name="routeName"
+      :sub-tabs="subTabs"
+      :detail-pinned="detailPinned"
       :secondary-collapsed="railCollapsed"
       :unread-count="unread()"
       :sup-badge="supBadge"
       :account-name="auth.account?.name"
-      :module-count="moduleCount"
       @select-sub-tab="onSelectSubTab"
+      @expand-rail="expandRail"
+      @detail-back="goBack"
     />
 
     <FilterRail
-      v-if="showFilterRail && filterRailCtx.config.value"
+      v-if="filterRailHasContent && filterRailCtx.config.value"
       :config="filterRailCtx.config.value"
+      :collapsed="filterRailCollapsed"
       @collapse="collapseFilterRail"
+      @expand="expandFilterRail"
     />
 
     <div class="flex min-w-0 flex-1 flex-col">
@@ -251,28 +255,10 @@ onUnmounted(() => {
           >{{ b.label }}</span>
         </div>
         <div class="ml-auto flex shrink-0 items-center gap-[10px]">
-          <button
-            v-if="showTopbarFilterToggle"
-            type="button"
-            data-test="topbar-filter-toggle"
-            class="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-[7px] border border-line bg-bg px-2.5 text-[12px] text-ink-2 transition-colors hover:border-accent hover:text-accent"
-            @click="expandFilterRail"
-          >
-            <Filter class="h-3.5 w-3.5" />
-            <span v-if="filterRailCtx.scopeLabel.value">{{ filterRailCtx.scopeLabel.value }}</span>
-            <span v-else>筛选</span>
-            <span
-              v-if="filterRailCtx.activeCount.value > 0"
-              class="rounded bg-accent-soft px-1 text-[11px] font-semibold text-accent"
-            >{{ filterRailCtx.activeCount.value }}</span>
-          </button>
           <TopbarActionsBar
             v-if="topbarCtx.actions.value.length"
             :actions="topbarCtx.actions.value"
           />
-          <!-- 全局功能搜索 (2026-11-12): 吃已按权限过滤的 menuGroups, 与侧栏同口径;
-               2026-11-07 撤掉的三枚装饰钮里那颗「搜索 ⌘K」是死按钮, 这枚是真的 -->
-          <MenuSearch :groups="menuGroups" />
           <button
             class="icon-btn relative shrink-0"
             :aria-label="unread() ? `消息中心，${unread()} 条未读` : '消息中心'"

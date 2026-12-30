@@ -331,21 +331,26 @@ describe('M3/M4 余额流水多附件行钮', () => {
     vi.stubGlobal('open', (url: string, target?: string) => { opened.push([url, target]); return null })
     const el = await mountPage()
 
-    // L1: pdf 预览+下载, zip 仅下载 (3 钮, 不折「更多」)
+    // L1: pdf 预览+下载, zip 仅下载 (工单 01 起前 2 显 + 「更多操作」收第 3 枚)
     const l1 = rowByText(el, '张三')
-    expect(btnLabels(l1)).toEqual(['预览 证明.pdf', '下载 证明.pdf', '下载 附件.zip'])
-    // L2: 2 个可预览附件 = 4 钮 → 前 3 显 + 「更多」收第 4 枚
+    expect(btnLabels(l1)).toEqual(['预览 证明.pdf', '下载 证明.pdf', '更多操作'])
+    // L2: 2 个可预览附件 = 4 钮 → 前 2 显 + 「更多操作」收其余
     const l2 = rowByText(el, '李四')
-    expect(btnLabels(l2)).toEqual(['预览 a.pdf', '下载 a.pdf', '预览 b.pdf', '更多操作'])
+    expect(btnLabels(l2)).toEqual(['预览 a.pdf', '下载 a.pdf', '更多操作'])
     // L3: 无附件无钮
     expect(btnLabels(rowByText(el, '王五'))).toEqual([])
     // L4: 空 path 无钮, txt 仅下载 (不出死链不显预览)
     expect(btnLabels(rowByText(el, '赵六'))).toEqual(['下载 记录.txt'])
 
-    // 点 L1 预览 → previewUrl; 点 L1 zip 下载 → downloadUrl
+    // 点 L1 预览 → previewUrl; 点 L1 zip 下载 → 经「更多操作」菜单点击
     const l1Btns = [...l1.querySelectorAll<HTMLButtonElement>('button')]
     l1Btns[0]!.click()
     l1Btns[2]!.click()
+    await tick()
+    const zipItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((b) => b.textContent?.trim() === '下载 附件.zip')
+    expect(zipItem, '更多操作菜单中应有「下载 附件.zip」').toBeTruthy()
+    zipItem!.click()
     await tick()
     expect(opened).toEqual([
       ['/api/file/preview?path=leave%2F202612%2Fx1.pdf', '_blank'],

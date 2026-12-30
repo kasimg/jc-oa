@@ -74,7 +74,13 @@ describe('缺陷② 门户驳回按钮按权限点显隐', () => {
   it('mock 轨 (无权限上下文) 恒放行: 待确认行照旧出「驳回」+「确认无误」', async () => {
     SETTLE_APPLIES.splice(0, SETTLE_APPLIES.length, supApply())
     const m = await mount()
-    const texts = btnTexts(m.el)
+    const more = findBtn(m.el, '更多操作')
+    if (more) {
+      more.click()
+      await flushPromises()
+      await nextTick()
+    }
+    const texts = [...btnTexts(m.el), ...[...document.body.querySelectorAll('[role="menuitem"]')].map((e) => (e.textContent ?? '').trim())]
     expect(texts).toContain('驳回')
     expect(texts).toContain('确认无误')
     teardown(m)
@@ -108,6 +114,18 @@ describe('缺陷③ 已驳回结算单行有重传入口', () => {
 // —— portal 确认适配 (W11 / W13, 2026-12-21): 已确认 (supplierConfirmed) 行钮、提示文案、详情可用性、首页计数 ——
 const findBtn = (el: HTMLElement, label: string): HTMLButtonElement | undefined =>
   [...el.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === label || b.getAttribute('aria-label') === label)
+async function clickRowAct(el: HTMLElement, label: string): Promise<void> {
+  const direct = findBtn(el, label)
+  if (direct) { direct.click(); return }
+  const more = findBtn(el, '更多操作')
+  expect(more, `找不到行钮或更多操作菜单来点击「${label}」`).toBeTruthy()
+  more!.click()
+  await flushPromises()
+  await nextTick()
+  const item = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => (b.textContent ?? '').trim() === label)
+  expect(item, `更多操作菜单中找不到「${label}」`).toBeTruthy()
+  item!.click()
+}
 function supApplyOf(id: string, patch: Partial<SettleApply> = {}): SettleApply {
   return { ...supApply(), id, ...patch }
 }
@@ -118,7 +136,13 @@ describe('W11 门户列表行钮与提示', () => {
       supApplyOf('SA-2610-901'),
       supApplyOf('SA-2610-902', { supplierConfirmed: true }))
     const m = await mount()
-    const texts = btnTexts(m.el)
+    const more = findBtn(m.el, '更多操作')
+    if (more) {
+      more.click()
+      await flushPromises()
+      await nextTick()
+    }
+    const texts = [...new Set([...btnTexts(m.el), ...[...document.body.querySelectorAll('[role="menuitem"]')].map((e) => (e.textContent ?? '').trim())])]
     expect(texts.filter((t) => t === '确认无误')).toHaveLength(1)
     expect(texts.filter((t) => t === '驳回')).toHaveLength(1)
     const done = findBtn(m.el, '已确认')
@@ -130,7 +154,7 @@ describe('W11 门户列表行钮与提示', () => {
   it('单张批确认即推进: 提示含供应商词面「当前状态 →「已确认」」（不泄内部态）', async () => {
     SETTLE_APPLIES.splice(0, SETTLE_APPLIES.length, supApplyOf('SA-2610-901'))
     const m = await mount()
-    findBtn(m.el, '确认无误')!.click()
+    await clickRowAct(m.el, '确认无误')
     await flushPromises()
     await nextTick()
     expect(m.el.textContent).toContain('当前状态 →「已确认」')
@@ -143,7 +167,7 @@ describe('W11 门户列表行钮与提示', () => {
       supApplyOf('SA-2610-901', { batch: 'BT-202610-001' }),
       supApplyOf('SA-2610-902', { batch: 'BT-202610-001', sup: 'S-0099', supplierName: '别家供应商' }))
     const m = await mount()
-    findBtn(m.el, '确认无误')!.click()
+    await clickRowAct(m.el, '确认无误')
     await flushPromises()
     await nextTick()
     const text = m.el.textContent ?? ''

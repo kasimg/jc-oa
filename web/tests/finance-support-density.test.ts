@@ -169,6 +169,8 @@ describe('会计科目 acctsubject 顶栏动作与侧栏筛选', () => {
 describe('支出分类树 exptree 顶栏动作与结构保护', () => {
   it('新增一级分类与新增映射注入顶栏（按权限闸），不强行挤占 FilterRail 破坏树结构', async () => {
     const { host } = await mountInLayout('/exptree', ['exp.tree', 'exp.map'])
+    host.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     expect(topbarText(host)).toContain('新增一级分类')
     expect(topbarText(host)).toContain('新增映射')
     expect(hasFilterRail(host)).toBe(false)
@@ -200,6 +202,8 @@ describe('业务时间线 timeline 顶栏动作、侧栏筛选与深链日期条
 describe('客户合同 contracts（隐藏台账）顶栏动作、侧栏筛选与权限闸', () => {
   it('合同台账签将导出与新建注入顶栏（受权限闸），两签均接入 FilterRail', async () => {
     const { host } = await mountInLayout('/contracts', ['contract.edit'])
+    host.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')?.click()
+    await tick()
     expect(topbarText(host)).toContain('导出合同台账')
     expect(topbarText(host)).toContain('新建合同')
     expect(hasFilterRail(host)).toBe(true)
@@ -220,14 +224,14 @@ describe('客户合同 contracts（隐藏台账）顶栏动作、侧栏筛选与
 describe('银行流水 bank（隐藏台账）顶栏动作、侧栏筛选与权限闸', () => {
   it('流水明细签接入 FilterRail 与顶栏动作；切到导入批次/解析规则隐藏 FilterRail', async () => {
     const { host } = await mountInLayout('/bank', ['bank.import', 'bank.rule', 'flow.match'])
-    expect(topbarText(host)).toContain('导出流水统计表')
-    expect(topbarText(host)).toContain('导入流水')
-    expect(topbarText(host)).toContain('手工录入')
     const moreBtn = host.querySelector<HTMLButtonElement>('[data-test="topbar-more-btn"]')
     if (moreBtn) {
       moreBtn.click()
       await tick()
     }
+    expect(topbarText(host)).toContain('导出流水统计表')
+    expect(topbarText(host)).toContain('导入流水')
+    expect(topbarText(host)).toContain('手工录入')
     expect(host.querySelector('[data-test="topbar-actions"]')?.textContent ?? '').toContain('支出解析流程')
     expect(hasFilterRail(host)).toBe(true)
 

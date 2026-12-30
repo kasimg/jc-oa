@@ -227,7 +227,13 @@ describe('S2 申请动作判据吃 applyPortalStatus (两轨同判)', () => {
       for (const [track, patch] of [['mock', c.internal], ['投影', c.projected]] as const) {
         SETTLE_APPLIES.splice(0, SETTLE_APPLIES.length, applyRow('SA-2610-901', patch))
         const m = await mount()
-        const labels = btnLabels(m.el)
+        const more = [...m.el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === '更多操作')
+        if (more) {
+          more.click()
+          await flushPromises()
+          await nextTick()
+        }
+        const labels = [...btnLabels(m.el), ...[...document.body.querySelectorAll('[role="menuitem"]')].map((e) => (e.textContent ?? '').trim())]
         if (c.word === '待确认') {
           expect(labels, `${track} 待确认出确认+驳回`).toContain('确认无误')
           expect(labels, `${track} 待确认出确认+驳回`).toContain('驳回')
@@ -276,8 +282,15 @@ describe('S1/S2 结算单状态徽标+次行与动作判据吃 billPortalStatus 
       applyRow('SA-2610-901', { state: '待确认', batch: 'BT-202610-001' }),
       applyRow('SA-2610-902', { state: '待确认', batch: 'BT-202610-001', sup: 'S-0099', supplierName: '别家供应商' }))
     const m = await mount()
-    const btn = [...m.el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === '确认无误')!
-    btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    let btn = [...m.el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === '确认无误')
+    if (!btn) {
+      const more = [...m.el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === '更多操作')
+      more?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      await nextTick()
+      btn = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => (b.textContent ?? '').trim() === '确认无误')
+    }
+    btn!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
     await nextTick()
     expect(m.el.textContent).toContain('已确认')

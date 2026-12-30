@@ -47,7 +47,7 @@ export const rules = [
   {
     id: 'ctrl.btn-tier',
     tier: 'hard',
-    // 按钮 class 必须含 .btn (或 .oa-act/.icon-btn); 禁自拼 bg-* 彩底操作钮 —— 初筛只咬
+    // 按钮 class 必须含 .btn (或 .oa-row-act/.icon-btn); 禁自拼 bg-* 彩底操作钮 —— 初筛只咬
     // 「无 btn 词 + 语义色实底」形态; 文字链 (hover:underline, 定案 11 合法形态) 与中性底
     // (bg-bg 分段签/排序头) 不咬, .btn 档上的 bg- 覆盖同咬
     pick: mainFiles,
@@ -56,7 +56,7 @@ export const rules = [
         .map((m) => m[1])
         .filter(
           (cls) =>
-            !/(^|\s)(btn|oa-act|icon-btn)(\s|$)/.test(cls) &&
+            !/(^|\s)(btn|oa-row-act|icon-btn)(\s|$)/.test(cls) &&
             /(?<![\w-])bg-(?:accent|up|down|warn|info)(?![\w-])/.test(cls),
         ).length,
     bite: {

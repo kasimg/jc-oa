@@ -284,13 +284,13 @@ describe('U2 旧 /kbfiles 公司资料页预览+打包下载', () => {
     vi.stubGlobal('open', (url: string, target?: string) => { opened.push([url, target]); return null })
 
     const multi = trFor(el, '多附件资料')
-    // 常驻前 3 钮: 预览 pdf、预览 docx、打包下载 (复制链接收进「更多」)
-    expect(btnLabels(multi)).toEqual(['预览 制度.pdf', '预览 补充.docx', '打包下载(4)', '更多操作'])
-    // 打开「更多」: 复制链接保留, 且没有 zip/txt/空 path 的预览动作
+    // 工单 01 起常驻前 2 钮: 预览 pdf、预览 docx (打包下载、复制链接收进「更多操作」)
+    expect(btnLabels(multi)).toEqual(['预览 制度.pdf', '预览 补充.docx', '更多操作'])
+    // 打开「更多」: 打包下载与复制链接保留, 且没有 zip/txt/空 path 的预览动作
     multi.querySelector<HTMLButtonElement>('button[aria-label="更多操作"]')!.click()
     await tick()
     const menuItems = [...multi.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.textContent?.trim())
-    expect(menuItems).toEqual(['复制链接'])
+    expect(menuItems).toEqual(['打包下载(4)', '复制链接'])
 
     // 预览点按走 previewLink (新窗)
     for (const label of ['预览 制度.pdf', '预览 补充.docx']) {
@@ -309,7 +309,7 @@ describe('U2 旧 /kbfiles 公司资料页预览+打包下载', () => {
     const router = await makeRouter('/kbfiles')
     const el = await mountComp(KbFilesPage, {}, { router, pinia: true })
     const single = trFor(el, '单附件资料')
-    expect(btnLabels(single)).toEqual(['预览', '下载附件', '复制链接'])
+    expect(btnLabels(single)).toEqual(['预览', '下载附件', '更多操作'])
     const pv = single.querySelector<HTMLButtonElement>('button[aria-label="预览"]')!
     const dl = single.querySelector<HTMLButtonElement>('button[aria-label="下载附件"]')!
     expect(pv.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -324,7 +324,7 @@ describe('U2 旧 /kbfiles 公司资料页预览+打包下载', () => {
     const router = await makeRouter('/kbfiles')
     const el = await mountComp(KbFilesPage, {}, { router, pinia: true })
     const single = trFor(el, '单附件资料')
-    expect(btnLabels(single)).toEqual(['预览', '下载附件', '复制链接', '更多操作'])
+    expect(btnLabels(single)).toEqual(['预览', '下载附件', '更多操作'])
   })
 
   it('U4 历史无 path 行: 不出预览也不出死下载钮 (只剩基础动作)', async () => {

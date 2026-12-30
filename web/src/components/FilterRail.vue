@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// 左侧 182px 通用筛选栏（工单 05 通用底座，供 06~21 全部列表页复用）
+// 左侧 200px 通用筛选栏（工单 05 通用底座，供 06~21 全部列表页复用）
 // 上半区：数据视角（可配置列表，无视角时不占位）
 // 下半区：跨列关键词搜索 + 已生效条件 + 全部可筛选展示列（常用优先，可滚动）
+// 收起态：在左侧原位渲染 30px 竖向展开把手（展开图标 + 竖排「筛选」+ 生效条件数徽标）
 // 与 OaTable 表头共用同一份 colFilters / facetLoader / conflictCols，双向同步。
 import { computed, ref, watch } from 'vue'
-import { ChevronDown, ChevronRight, PanelLeftClose, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
 import OaSearch from '@/components/OaSearch.vue'
-import type { FilterRailConfig } from '@/components/filterRailBridge'
+import { countFilterRailActive, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/oaTableTypes'
 import {
   colFilterTypeOf,
@@ -16,13 +17,32 @@ import {
   type FacetOption,
 } from '@/biz/tableFilter'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   config: FilterRailConfig
-}>()
+  collapsed?: boolean
+}>(), {
+  collapsed: false,
+})
 
 const emit = defineEmits<{
   collapse: []
+  expand: []
 }>()
+
+const activeCount = computed<number>(() => countFilterRailActive(props.config))
+
+const activeScopeLabel = computed<string>(() => {
+  if (props.config.scopeLabel) return props.config.scopeLabel
+  if (props.config.scopes?.length && props.config.activeScope) {
+    const hit = props.config.scopes.find((s) => s.key === props.config.activeScope)
+    if (hit) return hit.shortLabel ?? hit.label
+  }
+  return ''
+})
+
+const handleTip = computed<string>(() =>
+  activeScopeLabel.value ? `${activeScopeLabel.value} · 展开筛选栏` : '展开筛选栏',
+)
 
 const expandedKeys = ref<Record<string, boolean>>({})
 const facetOptions = ref<Record<string, FacetOption[]>>({})
@@ -211,14 +231,33 @@ function isDateCol(col: OaCol<any>): boolean {
 </script>
 
 <template>
+  <button
+    v-if="collapsed"
+    v-oa-tip="handleTip"
+    type="button"
+    data-test="filter-rail-handle"
+    aria-label="展开筛选栏"
+    class="sticky top-0 flex h-screen w-[30px] shrink-0 flex-col items-center gap-2 border-r border-line bg-bg py-3 text-ink-2 transition-colors hover:bg-panel-2 hover:text-accent"
+    @click="emit('expand')"
+  >
+    <PanelLeftOpen class="h-3.5 w-3.5 shrink-0" />
+    <span class="select-none text-[12px] font-medium tracking-[0.15em] [writing-mode:vertical-rl]">筛选</span>
+    <span
+      v-if="activeCount > 0"
+      data-test="filter-rail-handle-badge"
+      class="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 text-[11.5px] font-semibold leading-none text-accent"
+    >{{ activeCount }}</span>
+  </button>
+
   <aside
+    v-else
     data-test="filter-rail"
     aria-label="筛选栏"
-    class="sticky top-0 z-10 flex h-screen w-[182px] shrink-0 flex-col border-r border-line bg-bg text-[12px]"
+    class="sticky top-0 z-10 flex h-screen w-[200px] shrink-0 flex-col border-r border-line bg-bg text-[12.5px]"
   >
     <!-- 顶部标题与收起按钮 -->
     <div class="flex h-topbar shrink-0 items-center justify-between border-b border-line px-2.5">
-      <span class="font-semibold text-ink">筛选</span>
+      <span class="text-[13px] font-semibold text-ink">筛选</span>
       <button
         v-oa-tip="'收起筛选栏'"
         type="button"
@@ -238,19 +277,19 @@ function isDateCol(col: OaCol<any>): boolean {
         class="shrink-0 border-b border-line px-2 py-2"
         aria-label="数据视角"
       >
-        <div class="mb-1 px-1 text-[10.5px] font-semibold text-ink-3">
+        <div class="mb-1 px-1 text-[12px] font-semibold text-ink-3">
           数据视角
         </div>
         <div class="flex flex-col gap-0.5">
           <button
             v-for="scope in config.scopes"
             :key="scope.key"
+            v-oa-tip="scope.label"
             type="button"
             data-test="filter-rail-scope"
             :data-scope-key="scope.key"
             :aria-pressed="scope.key === config.activeScope"
-            :title="scope.label"
-            class="flex w-full items-center rounded-[6px] px-2 py-1.5 text-left text-[11.5px] leading-snug transition-colors"
+            class="flex w-full items-center rounded-[6px] px-2 py-1.5 text-left text-[12.5px] leading-snug transition-colors"
             :class="scope.key === config.activeScope
               ? 'bg-accent-soft font-semibold text-accent'
               : 'text-ink-2 hover:bg-panel-2 hover:text-ink'"
@@ -284,14 +323,14 @@ function isDateCol(col: OaCol<any>): boolean {
         <div
           v-if="hasAnyActive"
           data-test="filter-rail-active"
-          class="flex flex-col gap-1 rounded-[6px] border border-line bg-page/70 p-1.5"
+          class="flex flex-col gap-1.5 rounded-[6px] border border-line bg-page/70 p-1.5"
         >
           <div class="flex items-center justify-between px-0.5">
-            <span class="text-[10.5px] font-semibold text-ink-3">已选条件</span>
+            <span class="text-[12px] font-semibold text-ink-3">已选条件</span>
             <button
               type="button"
               data-test="filter-rail-clear"
-              class="text-[10.5px] font-medium text-accent hover:underline"
+              class="text-[12px] font-medium text-accent hover:underline"
               @click="clearAll"
             >
               清空
@@ -300,34 +339,38 @@ function isDateCol(col: OaCol<any>): boolean {
           <div class="flex flex-wrap gap-1">
             <span
               v-if="hasSearch"
-              class="inline-flex max-w-full items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent"
+              v-oa-tip="`关键词: ${config.search?.trim()}`"
+              class="inline-flex max-w-full items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent"
             >
               <span class="truncate">关键词: {{ config.search?.trim() }}</span>
               <button
+                v-oa-tip="'清除关键词'"
                 type="button"
                 aria-label="清除关键词"
                 class="shrink-0 hover:text-ink"
                 @click="clearKeyword"
               >
-                <X class="h-2.5 w-2.5" />
+                <X class="h-3 w-3" />
               </button>
             </span>
             <span
               v-for="item in activeColEntries"
               :key="item.col.key"
-              class="inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px]"
+              v-oa-tip="`${item.col.title}: ${item.summary}${item.conflict ? ' (0)' : ''}`"
+              class="inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px]"
               :class="item.conflict ? 'bg-warn-soft text-warn' : 'bg-accent-soft text-accent'"
             >
               <span class="truncate">
                 {{ item.col.title }}: {{ item.summary }}<template v-if="item.conflict"> (0)</template>
               </span>
               <button
+                v-oa-tip="`清除${item.col.title}筛选`"
                 type="button"
                 :aria-label="`清除${item.col.title}筛选`"
                 class="shrink-0 hover:text-ink"
                 @click="clearCol(item.col.key)"
               >
-                <X class="h-2.5 w-2.5" />
+                <X class="h-3 w-3" />
               </button>
             </span>
           </div>
@@ -344,8 +387,9 @@ function isDateCol(col: OaCol<any>): boolean {
             :class="isColumnFilterActive(activeFilters[col.key]) ? 'bg-page/60' : ''"
           >
             <button
+              v-oa-tip="col.title"
               type="button"
-              class="flex w-full items-center justify-between gap-1 rounded-[5px] px-1.5 py-1.5 text-left text-[11.5px] transition-colors hover:bg-panel-2"
+              class="flex w-full items-center justify-between gap-1 rounded-[5px] px-1.5 py-1.5 text-left text-[12.5px] transition-colors hover:bg-panel-2"
               :class="conflictSet.has(col.key)
                 ? 'font-semibold text-warn'
                 : isColumnFilterActive(activeFilters[col.key])
@@ -358,19 +402,19 @@ function isDateCol(col: OaCol<any>): boolean {
               <span class="flex shrink-0 items-center gap-1">
                 <span
                   v-if="conflictSet.has(col.key)"
-                  class="text-[10.5px] text-warn"
+                  class="text-[11.5px] text-warn"
                 >(0)</span>
                 <span
                   v-else-if="activeFilters[col.key]?.values?.length"
-                  class="rounded bg-accent-soft px-1 text-[10.5px] text-accent"
+                  class="rounded bg-accent-soft px-1 text-[11.5px] text-accent"
                 >{{ activeFilters[col.key]?.values?.length }}</span>
                 <ChevronDown
                   v-if="expandedKeys[col.key]"
-                  class="h-3 w-3 opacity-60"
+                  class="h-3.5 w-3.5 opacity-60"
                 />
                 <ChevronRight
                   v-else
-                  class="h-3 w-3 opacity-60"
+                  class="h-3.5 w-3.5 opacity-60"
                 />
               </span>
             </button>
@@ -383,7 +427,7 @@ function isDateCol(col: OaCol<any>): boolean {
               <input
                 v-if="isTextCol(col)"
                 type="text"
-                class="w-full rounded border border-line bg-bg px-1.5 py-1 text-[11px] text-ink outline-none focus:border-accent"
+                class="w-full rounded border border-line bg-bg px-1.5 py-1 text-[12px] text-ink outline-none focus:border-accent"
                 :placeholder="`包含${col.title}…`"
                 :value="activeFilters[col.key]?.contains ?? ''"
                 @input="onContainsInput(col.key, ($event.target as HTMLInputElement).value)"
@@ -396,7 +440,7 @@ function isDateCol(col: OaCol<any>): boolean {
               >
                 <input
                   type="number"
-                  class="w-0 flex-1 rounded border border-line bg-bg px-1.5 py-1 text-[11px] text-ink outline-none focus:border-accent"
+                  class="w-0 flex-1 rounded border border-line bg-bg px-1.5 py-1 text-[12px] text-ink outline-none focus:border-accent"
                   placeholder="最小"
                   :value="activeFilters[col.key]?.min ?? ''"
                   @input="onBoundInput(col.key, 'min', ($event.target as HTMLInputElement).value)"
@@ -404,7 +448,7 @@ function isDateCol(col: OaCol<any>): boolean {
                 <span class="text-ink-3">-</span>
                 <input
                   type="number"
-                  class="w-0 flex-1 rounded border border-line bg-bg px-1.5 py-1 text-[11px] text-ink outline-none focus:border-accent"
+                  class="w-0 flex-1 rounded border border-line bg-bg px-1.5 py-1 text-[12px] text-ink outline-none focus:border-accent"
                   placeholder="最大"
                   :value="activeFilters[col.key]?.max ?? ''"
                   @input="onBoundInput(col.key, 'max', ($event.target as HTMLInputElement).value)"
@@ -418,14 +462,14 @@ function isDateCol(col: OaCol<any>): boolean {
               >
                 <input
                   type="date"
-                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
+                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
                   aria-label="开始日期"
                   :value="activeFilters[col.key]?.min ?? ''"
                   @input="onBoundInput(col.key, 'min', ($event.target as HTMLInputElement).value)"
                 >
                 <input
                   type="date"
-                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
+                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
                   aria-label="结束日期"
                   :value="activeFilters[col.key]?.max ?? ''"
                   @input="onBoundInput(col.key, 'max', ($event.target as HTMLInputElement).value)"
@@ -437,20 +481,20 @@ function isDateCol(col: OaCol<any>): boolean {
                 <input
                   v-if="(facetOptions[col.key]?.length ?? 0) > 6 || (colSearch[col.key] ?? '') !== ''"
                   type="text"
-                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[11px] text-ink outline-none focus:border-accent"
+                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
                   placeholder="筛选项…"
                   :value="colSearch[col.key] ?? ''"
                   @input="onColSearchInput(col.key, ($event.target as HTMLInputElement).value)"
                 >
                 <div
                   v-if="facetLoading[col.key]"
-                  class="py-1 text-center text-[10.5px] text-ink-3"
+                  class="py-1 text-center text-[11.5px] text-ink-3"
                 >
                   加载中…
                 </div>
                 <div
                   v-else-if="!(facetOptions[col.key]?.length)"
-                  class="py-1 text-center text-[10.5px] text-ink-3"
+                  class="py-1 text-center text-[11.5px] text-ink-3"
                 >
                   无候选项
                 </div>
@@ -461,8 +505,9 @@ function isDateCol(col: OaCol<any>): boolean {
                   <label
                     v-for="opt in facetOptions[col.key]"
                     :key="opt.value"
+                    v-oa-tip="opt.label"
                     data-test="filter-rail-option"
-                    class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[11px] hover:bg-panel-2"
+                    class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[12px] hover:bg-panel-2"
                     :class="opt.count === 0 && isOptionSelected(col.key, opt.value)
                       ? 'text-warn'
                       : 'text-ink-2'"
@@ -475,7 +520,7 @@ function isDateCol(col: OaCol<any>): boolean {
                     >
                     <span class="min-w-0 flex-1 truncate">{{ opt.label }}</span>
                     <span
-                      class="shrink-0 text-[10.5px]"
+                      class="shrink-0 text-[11.5px]"
                       :class="opt.count === 0 ? 'text-warn' : 'text-ink-3'"
                     >({{ opt.count }})</span>
                   </label>
