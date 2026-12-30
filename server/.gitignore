@@ -1,0 +1,14 @@
+node_modules
+dist/
+coverage/
+target/
+*.local
+*.local.*
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+uploads/
+*.local.properties
+db.env

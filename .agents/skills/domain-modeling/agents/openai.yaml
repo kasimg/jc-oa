@@ -1,0 +1,3 @@
+interface:
+  display_name: "领域建模"
+  short_description: "建立并打磨项目术语表与架构决策记录"

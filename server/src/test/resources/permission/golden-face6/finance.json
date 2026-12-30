@@ -1,0 +1,43 @@
+{
+  "customers" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "9962",
+      "code" : "FA6-C2",
+      "name" : "面6金样客户乙",
+      "short" : "",
+      "industry" : "",
+      "bizOwners" : [ "管理员" ],
+      "bizOwner" : "管理员",
+      "contacts" : [ ],
+      "status" : "启用",
+      "note" : "",
+      "createdAt" : "2099-01-01 08:00:00",
+      "invoices" : [ ],
+      "deletePending" : false
+    }, {
+      "id" : "9961",
+      "code" : "FA6-C1",
+      "name" : "面6金样客户甲",
+      "short" : "面6甲",
+      "industry" : "信息技术",
+      "bizOwners" : [ "管理员" ],
+      "bizOwner" : "管理员",
+      "contacts" : [ ],
+      "status" : "启用",
+      "note" : "面6备注",
+      "createdAt" : "2099-01-01 08:00:00",
+      "invoices" : [ {
+        "title" : "面6开票抬头",
+        "taxNo" : "91110108MA01C1234A",
+        "tel" : "13800009961",
+        "bank" : "面6银行",
+        "acct" : "110908019910901",
+        "addr" : "面6地址",
+        "mail" : "fa6@x.y"
+      } ],
+      "deletePending" : false
+    } ]
+  },
+  "columnAcl" : { }
+}

@@ -1,0 +1,3 @@
+# 正例: PT 键=值 一致且 server 词面在 / 无内联字面量行
+PT supplier.edit supplier.edit server有
+PT dict dict server有

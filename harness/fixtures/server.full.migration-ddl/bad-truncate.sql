@@ -1,0 +1,1 @@
+TRUNCATE TABLE sys_user;

@@ -1,0 +1,207 @@
+# application.yml — 公共配置 (工程细化 §1.1: 环境差异进 application-dev/staging.yml)
+spring:
+  application:
+    name: oa-copy-server
+  profiles:
+    default: dev
+  jackson:
+    time-zone: Asia/Shanghai
+  session:
+    timeout: 8h            # 会话超时 (工程细化 §11.5); Boot3 按类路径自动启 JDBC 会话仓
+    jdbc:
+      cleanup-cron: "0 0 4 * * *"   # 每日 04:00 清过期会话行
+  # 附件上传大小闸 (E5; FX8 放宽 30MB 收 VI 源文件/扫描册子; 前端 web/src/api/upload.ts MAX_FILE_MB 是同一条口径, 两处同批改; 超限 → FILE-0003)
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 32MB
+
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        # Secure 仅 prod (compose.prod.yml 以 OA_COOKIE_SECURE=true 注入)
+        secure: ${OA_COOKIE_SECURE:false}
+
+# MyBatis-Plus 公共约定 (工程细化 §1.3: 逻辑删; §1.4: 驼峰映射)
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # record 构造参数名对齐 SQL 别名 (刀⑤ Mapper Map→具名 record; 依赖 -parameters, boot 默认开)
+    arg-name-based-constructor-auto-mapping: true
+  type-handlers-package: com.jc.oa.common.base.handler
+  mapper-locations: classpath*:mapper/**/*.xml
+  global-config:
+    banner: false
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: true
+      logic-not-delete-value: false
+
+# 本仓自定义配置 (E5): 附件磁盘根, 目录内文件不入库不入 git, 生产以 OA_UPLOAD_DIR 指到挂载卷
+oa:
+  upload-dir: ${OA_UPLOAD_DIR:./uploads}
+  # 供应商门户落地页 origin (邀约链接前缀)
+  portal-origin: ${OA_PORTAL_ORIGIN:http://localhost:5175}
+  # springdoc 契约源文案 (OaProps.apiTitle/apiVersion/apiDescription; 改了记得对前端 api/ 层重生成)
+  api-title: "oa-copy-server API"
+  api-version: "v1"
+  api-description: "嘉创 OA 自研系统 — envelope 统一响应, 业务接口 HTTP 恒 200"
+  # 初始管理员口令走环境密钥 (OaProps.adminInitPassword); 空则启动随机生成
+  admin-init-password: ${ADMIN_INIT_PASSWORD:}
+  # 框架值桥接 (项目零 @Value): 端口/应用名原属 spring.*, 经占位收进 oa.*
+  api-port: ${server.port:8083}
+  app-name: ${spring.application.name}
+  # push 渠道: uniCloud unipush-relay 中继 (双空 = 渠道静默禁用, 只走站内信); 键平铺对齐
+  # OaProps 组件名 pushRelayUrl/pushRelaySecret (宽松绑定 = oa.push-relay-url, 嵌套块绑不到)
+  push-relay-url: ${PUSH_RELAY_URL:}
+  push-relay-secret: ${PUSH_RELAY_SECRET:}
+  # 企微客户群群发 (WecomProps): 凭据只走环境变量 (真值落目标机 server/dev-env.local), 双空 =
+  # 调用折 WECOM-0001 明确报错 (群发是用户主动动作, 不照 push 渠道静默禁用); 键平铺对齐 record
+  # 组件名 corpId/secret (宽松绑定 = oa.wecom.corp-id, 照 push-relay-* 先例); 外呼超时默认值在代码
+  wecom.corp-id: ${WECOM_CORP_ID:}
+  wecom.secret: ${WECOM_SECRET:}
+  # 打卡人脸比对 (腾讯云人脸识别 CompareFace, 1:1): 密钥只走环境变量, id/key 双空 = 比对静默禁用
+  # (打卡仍落表, faceSimilarity/facePass 出 null); 阈值 = 云端 Score 0~100
+  face-secret-id: ${TENCENT_FACE_SECRET_ID:}
+  face-secret-key: ${TENCENT_FACE_SECRET_KEY:}
+  face-region: ${TENCENT_FACE_REGION:}
+  face-threshold: ${TENCENT_FACE_THRESHOLD:70}
+  # 打卡人脸通道 (百度 V3: 在线图片活体 + 人脸对比): 双空 = baidu 通道静默禁用 (打卡照常判定);
+  # 供应商切换 = oa.face.provider 配置 (mock 缺省 / tencent / baidu), 联调环境在 dev-env.local 系文件设
+  face-baidu-api-key: ${BAIDU_FACE_API_KEY:}
+  face-baidu-secret-key: ${BAIDU_FACE_SECRET_KEY:}
+  # 通用图片识别提取 (智谱 GLM 多模态, 单据类型注册制): key 只走环境变量; 空 = 识别关闭,
+  # 调用折 OCR-0001 明确报错 (识别是用户主动动作, 不静默); 模型名可换 (视觉模型, 如 glm-4.5v)
+  glm-api-key: ${OA_GLM_API_KEY:}
+  glm-model: ${OA_GLM_MODEL:glm-5.3-flash}
+  glm-endpoint: ${OA_GLM_ENDPOINT:https://open.bigmodel.cn/api/paas/v4/chat/completions}
+  # ==== 业务参数 (2026-11 配置化刀: 按域嵌套块, 默认值与迁移前代码常量同值, 不配置 = 行为不变;
+  # ==== 改值重启生效, 服务器侧走 OA_* 环境变量覆盖 (data/db.env); 全键台账 server/docs/业务参数配置.md;
+  # ==== 前端消费的白名单键经 GET /api/config 以 param.* 下发, 防作弊/密钥类键永不下发) ====
+  # 算薪口径 (PayrollProps; V282 老规则退役后只剩月计薪天数一项)
+  payroll:
+    # 月计薪天数 (组未配自定义天数时的缺省值; 计时工资月工时 = 该值 × 8)
+    month-work-days: ${OA_PAYROLL_MONTH_WORK_DAYS:21.75}
+  # 考勤口径 (AttendanceProps; 年假配给 cron 留在代码不动)
+  attendance:
+    # 日工时口径 (小时; 考勤与审批时长折算共用)
+    hours-per-day: ${OA_ATT_HOURS_PER_DAY:8}
+    # 迟到计次: 当日迟到 ≥ 该值分钟记 1 次 / 小于它连续 streak-days 天记 1 次
+    late-count-minutes: ${OA_ATT_LATE_COUNT_MINUTES:5}
+    late-streak-days: ${OA_ATT_LATE_STREAK_DAYS:3}
+    # 满勤日分钟回落 (调休折分钟等场景班次缺失时; 应 = hours-per-day × 60)
+    fallback-day-minutes: ${OA_ATT_FALLBACK_DAY_MINUTES:480}
+    # 年假自动配给: 首配分界 (上年报到在该月日含之前配 early 天数, 之后配 late 天数)
+    annual-first-split-month: ${OA_ATT_ANNUAL_SPLIT_MONTH:7}
+    annual-first-split-day: ${OA_ATT_ANNUAL_SPLIT_DAY:1}
+    annual-first-days-early: ${OA_ATT_ANNUAL_DAYS_EARLY:5}
+    annual-first-days-late: ${OA_ATT_ANNUAL_DAYS_LATE:3}
+    # 年假病假超档年资档: 司龄 <years1 → months1 / [years1,years2) → months2 / ≥years2 → months3
+    # (上年度病假月数超档 = 当年 0 天); 病假折天基准 = 分钟 ÷ sick-days-per-month
+    annual-sick-bar-years-1: ${OA_ATT_SICK_BAR_YEARS_1:10}
+    annual-sick-bar-years-2: ${OA_ATT_SICK_BAR_YEARS_2:20}
+    annual-sick-bar-months-1: ${OA_ATT_SICK_BAR_MONTHS_1:2}
+    annual-sick-bar-months-2: ${OA_ATT_SICK_BAR_MONTHS_2:3}
+    annual-sick-bar-months-3: ${OA_ATT_SICK_BAR_MONTHS_3:4}
+    sick-days-per-month: ${OA_ATT_SICK_DAYS_PER_MONTH:30}
+    # 补卡月度上限: 员工发起按补卡日期所在自然月已批+在途计数, ≥ 该值拒 (0 = 不限; 人事补录不受限)
+    patch-card-monthly-limit: ${OA_ATT_PATCH_CARD_MONTHLY_LIMIT:5}
+  # 审批域结构上限 (ApprovalProps)
+  approval:
+    # 审批单附件数上限 (个)
+    attach-max-files: ${OA_APPROVAL_ATTACH_MAX:10}
+    # 审批链长度上限 (级)
+    chain-max-size: ${OA_APPROVAL_CHAIN_MAX:10}
+    # 时长折算上限天 (路由条件防呆; 法定产假最长 ≈190)
+    max-duration-days: ${OA_APPROVAL_MAX_DURATION_DAYS:200}
+  # 打卡防作弊判定阈值 (CheckinProps; 安全判定线, 永不经 /api/config 下发前端)
+  checkin:
+    # 定位精度上限 (米, 超过 = 可疑)
+    accuracy-max-m: ${OA_CHECKIN_ACCURACY_MAX_M:100}
+    # 客户端与服务端时间偏差上限 (秒, 超过 = 可疑)
+    time-skew-max-sec: ${OA_CHECKIN_TIME_SKEW_MAX_SEC:120}
+    # 同点聚集判定: 窗口 (秒) 内记录数达 min-count (含本次) = 可疑
+    crowd-window-sec: ${OA_CHECKIN_CROWD_WINDOW_SEC:60}
+    crowd-min-count: ${OA_CHECKIN_CROWD_MIN_COUNT:3}
+    # 照片 EXIF 坐标与上报坐标偏差上限 (米, 超过 = 可疑)
+    exif-max-diff-m: ${OA_CHECKIN_EXIF_MAX_DIFF_M:500}
+    # 瞬移判定速度上限 (km/h)
+    teleport-speed-kmh: ${OA_CHECKIN_TELEPORT_SPEED_KMH:300}
+    # 打卡间隔下限 (秒, 距本人上一条不足 = 拒绝; 企微「5 分钟」同口径)
+    punch-interval-sec: ${OA_CHECKIN_PUNCH_INTERVAL_SEC:300}
+    # mock 人脸通道恒过相似度 (链路点亮用)
+    mock-similarity: ${OA_CHECKIN_MOCK_SIMILARITY:0.92}
+  # 人脸比对通道调优 (CheckinFaceProps; 密钥仍在上方 oa.face-* 环境键)
+  face:
+    # 供应商切换 (mock 缺省 / tencent / baidu; @ConditionalOnProperty 条件键, 非 CheckinFaceProps 组件):
+    # 走 OA_FACE_PROVIDER 环境键占位 —— dev-env.local 须 shell 安全 (点号键破坏 properties/shell 双兼容)
+    provider: ${OA_FACE_PROVIDER:mock}
+    # 腾讯云人脸识别端点 (签名 host 由该 URL 派生)
+    tencent-endpoint: ${OA_FACE_TENCENT_ENDPOINT:https://faceid.tencentcloudapi.com}
+    # 腾讯外呼超时 (毫秒; 打卡是当面等结果的交互)
+    tencent-connect-timeout-ms: ${OA_FACE_CONNECT_TIMEOUT_MS:3000}
+    tencent-read-timeout-ms: ${OA_FACE_READ_TIMEOUT_MS:8000}
+    # 百度活体 HIGH 档阈值 (≥ 过) 与合成图判定阈值 (> 视为攻击; 0.9 档实测 6/6 拦翻拍)
+    baidu-live-threshold: ${OA_FACE_BAIDU_LIVE_THRESHOLD:0.9}
+    baidu-spoof-threshold: ${OA_FACE_BAIDU_SPOOF_THRESHOLD:0.00048}
+  # 通用图片识别调优 (OcrProps; GLM 密钥/模型仍在 oa.glm-*)
+  ocr:
+    # 送识别前长边压缩上限 (像素)
+    send-max-px: ${OA_OCR_SEND_MAX_PX:1600}
+    # GLM 外呼超时 (毫秒; 视觉推理偏慢读超时放宽到分钟内)
+    connect-timeout-ms: ${OA_OCR_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${OA_OCR_READ_TIMEOUT_MS:60000}
+  # push 渠道调优 (PushProps; 中继地址/secret 开关仍在 oa.push-relay-*)
+  push:
+    # 中继单批上限 (unipush-relay 逐条协议, 超批切开)
+    batch-max: ${OA_PUSH_BATCH_MAX:100}
+    # 中继外呼超时 (毫秒)
+    connect-timeout-ms: ${OA_PUSH_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${OA_PUSH_READ_TIMEOUT_MS:10000}
+  # 登录防爆破 (AuthProps; 供应商门户独立档见 supplier-portal)
+  auth:
+    # 密码连续错误达该次数 → 锁定
+    max-wrong-count: ${OA_AUTH_MAX_WRONG_COUNT:5}
+    # 锁定时长 (分钟)
+    lock-minutes: ${OA_AUTH_LOCK_MINUTES:15}
+  # 供应商门户 (SupplierPortalProps)
+  supplier-portal:
+    # 门户登录锁定档 (独立于主站)
+    max-wrong-count: ${OA_SUPPLIER_PORTAL_MAX_WRONG_COUNT:5}
+    lock-minutes: ${OA_SUPPLIER_PORTAL_LOCK_MINUTES:10}
+    # 邀约 token 有效期 (天)
+    invite-token-ttl-days: ${OA_SUPPLIER_PORTAL_TOKEN_TTL_DAYS:7}
+  # 人事生命周期 (PersonnelProps; 人事清扫 cron 留在代码)
+  personnel:
+    # 试用期月数上限 (入职表单闸)
+    probation-max-months: ${OA_PERSONNEL_PROBATION_MAX_MONTHS:6}
+    # 回收站保留天数 (超期物理删)
+    recycle-keep-days: ${OA_PERSONNEL_RECYCLE_KEEP_DAYS:30}
+    # 入职登记表 token 有效期 (天)
+    entry-link-ttl-days: ${OA_PERSONNEL_ENTRY_LINK_TTL_DAYS:7}
+    # 试用到期提醒窗口 (天)
+    probation-remind-days: ${OA_PERSONNEL_PROBATION_REMIND_DAYS:30}
+  # 合同到期窗口 (ContractProps; 人事合同与电子合同两族共用)
+  contract:
+    expiring-soon-days: ${OA_CONTRACT_EXPIRING_SOON_DAYS:30}
+  # 附件按业务域大小闸 (FileProps; 全局 multipart 30MB 仍在 spring.servlet.multipart)
+  upload:
+    # 人事档案单文件上限 (MB; 前端经 /api/config 同步)
+    personnel-max-file-mb: ${OA_UPLOAD_PERSONNEL_MAX_MB:10}
+    # 打卡照片单文件上限 (MB)
+    checkin-max-file-mb: ${OA_UPLOAD_CHECKIN_MAX_MB:10}
+
+# springdoc = 前端 api/ 层唯一契约源 (技术栈规范 §4.1-1)
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# 日志带 traceId (技术栈规范 §2.7 配套-2: 全局 MDC traceId)
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{36} - %msg%n"

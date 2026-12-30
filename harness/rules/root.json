@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "scope": "root",
+  "rules": [
+    {
+      "id": "root.harness.meta",
+      "title": "harness 注册表元门禁",
+      "scope": "root",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/meta-check.mjs"
+      ],
+      "fixturePolicy": "self",
+      "fixtures": [],
+      "baseline": null,
+      "budgetMs": 22000,
+      "timeoutMs": 300000,
+      "message": "注册表字段齐全、id 唯一、fixture 正反可执行、文档锚点存在、生成文档新鲜、基线只减不增、hook 只调编排器（post-checkout 例外：自带补拷逻辑，钉存在/可执行/三件本机配置与依赖自愈）、任何新 hook 必须在 validateHooks 登记。",
+      "triggerPaths": [
+        "harness",
+        ".githooks",
+        "AGENTS.md",
+        "scripts/finish.sh",
+        ".agents",
+        ".claude",
+        ".qoder",
+        ".codex"
+      ]
+    },
+    {
+      "id": "root.harness.integrity",
+      "title": "引擎适配层自检",
+      "scope": "root",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/harness-integrity.mjs"
+      ],
+      "fixturePolicy": "self",
+      "fixtures": [],
+      "baseline": null,
+      "budgetMs": 10500,
+      "message": "引擎适配层/守卫接线/主入口字节上限自检失败：按报错修补 .qoder/.claude/.codex 钩子、技能软链或文档体积。",
+      "triggerPaths": [
+        "harness",
+        ".githooks",
+        "AGENTS.md",
+        "scripts/finish.sh",
+        ".agents",
+        ".claude",
+        ".qoder",
+        ".codex"
+      ]
+    },
+    {
+      "id": "root.secrets.gitleaks",
+      "title": "全仓 diff 密钥扫描（gitleaks）",
+      "scope": "root",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/gitleaks-diff.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.secrets.gitleaks/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad",
+          "file": "harness/fixtures/root.secrets.gitleaks/bad.txt",
+          "expect": 2
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 2000,
+      "message": "全仓 diff 命中疑似口令/密钥（gitleaks fail-closed）：新内容不许带口令/密钥；历史旧值路径在 .gitleaks.toml 豁免。按 gitleaks 明细清掉，真密钥只走环境变量。"
+    },
+    {
+      "id": "root.finish.review",
+      "title": "收工审查物证",
+      "scope": "root",
+      "kind": "node",
+      "tier": "hook",
+      "check": [
+        "harness/checks/finish-review.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good-code",
+          "file": "harness/fixtures/root.finish.review/good-code.txt",
+          "expect": 0,
+          "env": {
+            "FR_BRANCH": "feat/demo-1223",
+            "FR_DIFF": "server/src/main/java/com/jc/oa/ar/service/Foo.java"
+          }
+        },
+        {
+          "name": "good-docs",
+          "file": "harness/fixtures/root.finish.review/good-docs.txt",
+          "expect": 0,
+          "env": {
+            "FR_BRANCH": "docs/demo-1223",
+            "FR_DIFF": "docs/README.md"
+          }
+        },
+        {
+          "name": "bad-missing-summary",
+          "file": "harness/fixtures/root.finish.review/bad-missing-summary.txt",
+          "expect": 2,
+          "env": {
+            "FR_BRANCH": "feat/demo-1223",
+            "FR_DIFF": "docs/README.md"
+          }
+        },
+        {
+          "name": "bad-decisions",
+          "file": "harness/fixtures/root.finish.review/bad-decisions.txt",
+          "expect": 2,
+          "env": {
+            "FR_BRANCH": "feat/demo-1223",
+            "FR_DIFF": "docs/README.md"
+          }
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 1000,
+      "message": "收工审查记录缺失或超限：在 HEAD commit body 写入「收工审查: <一句>」与「裁决题: <0~3>」（见 skill finish-review）。"
+    },
+    {
+      "id": "root.git.commit-msg",
+      "title": "提交信息格式",
+      "scope": "root",
+      "kind": "node",
+      "tier": "hook",
+      "check": [
+        "harness/checks/commit-msg.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.git.commit-msg/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "good-merge",
+          "file": "harness/fixtures/root.git.commit-msg/good-merge.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-empty",
+          "file": "harness/fixtures/root.git.commit-msg/bad-empty.txt",
+          "expect": 2
+        },
+        {
+          "name": "bad-ascii",
+          "file": "harness/fixtures/root.git.commit-msg/bad-ascii.txt",
+          "expect": 2
+        },
+        {
+          "name": "bad-fixup",
+          "file": "harness/fixtures/root.git.commit-msg/bad-fixup.txt",
+          "expect": 2
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 1000,
+      "message": "提交主题非空、中文（Merge/Revert 自动消息例外）、≤2000 字符、禁 fixup!/squash!。软引导（不机拦）：一行式说清「为什么 + 改了什么 + 怎么证明的（测试/走查证据）」——ub-mode 蒸馏刀 2026-11-08。"
+    },
+    {
+      "id": "root.git.branch-flow",
+      "title": "分支先行",
+      "scope": "root",
+      "kind": "node",
+      "tier": "hook",
+      "check": [
+        "harness/checks/branch-flow.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.git.branch-flow/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-main",
+          "file": "harness/fixtures/root.git.branch-flow/bad.txt",
+          "expect": 2
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 1000,
+      "message": "main 工作区不承载执行改动；接到任务先建 Orca 工作树：orca worktree create --name <名> --branch <分支> --base-branch main --json，在返回的 path 动手。"
+    },
+    {
+      "id": "root.git.branch-name",
+      "title": "分支命名",
+      "scope": "root",
+      "kind": "node",
+      "tier": "hook",
+      "check": [
+        "harness/checks/branch-name.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.git.branch-name/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad",
+          "file": "harness/fixtures/root.git.branch-name/bad.txt",
+          "expect": 2
+        },
+        {
+          "name": "removed-legacy",
+          "file": "harness/fixtures/root.git.branch-name/removed-legacy.txt",
+          "expect": 2
+        },
+        {
+          "name": "main",
+          "file": "harness/fixtures/root.git.branch-name/main.txt",
+          "expect": 0
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 1000,
+      "message": "执行分支名用 <type>/<名称>（type 小写，如 feat/fix/harness/docs）；无旧分支基线（零基线硬拦）。"
+    },
+    {
+      "id": "root.git.private-remote",
+      "title": "remote 主机白名单",
+      "scope": "root",
+      "kind": "node",
+      "tier": "push",
+      "check": [
+        "harness/checks/private-remote.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.git.private-remote/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "good-private",
+          "file": "harness/fixtures/root.git.private-remote/good-private.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-public",
+          "file": "harness/fixtures/root.git.private-remote/bad.txt",
+          "expect": 2
+        },
+        {
+          "name": "allow-public",
+          "file": "harness/fixtures/root.git.private-remote/override.txt",
+          "expect": 0,
+          "env": {
+            "ALLOW_PUBLIC_REMOTE": "1"
+          }
+        }
+      ],
+      "baseline": null,
+      "allowedHosts": [
+        "git.internal.example"
+      ],
+      "budgetMs": 2000,
+      "message": "remote 主机校验：私有主机可加入 rule.allowedHosts 或 HARNESS_PRIVATE_REMOTES；推送公开仓库请设 ALLOW_PUBLIC_REMOTE=1。"
+    },
+    {
+      "id": "root.git.no-direct-main-push",
+      "title": "禁直推 main",
+      "scope": "root",
+      "kind": "node",
+      "tier": "push",
+      "stdin": true,
+      "check": [
+        "harness/checks/no-direct-main-push.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/root.git.no-direct-main-push/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-main",
+          "file": "harness/fixtures/root.git.no-direct-main-push/bad.txt",
+          "expect": 2
+        },
+        {
+          "name": "finish",
+          "file": "harness/fixtures/root.git.no-direct-main-push/finish.txt",
+          "expect": 0,
+          "env": {
+            "FINISH_PUSH": "1"
+          }
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 1000,
+      "message": "main 只能由用户确认后的 scripts/finish.sh 推送（FINISH_PUSH=1）；pre-push 对任何其它 main 推送 exit 2。"
+    }
+  ]
+}

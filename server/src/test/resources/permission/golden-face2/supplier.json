@@ -1,0 +1,11 @@
+{
+  "receivables" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "invoices" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "columnAcl" : { }
+}

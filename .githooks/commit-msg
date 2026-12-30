@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# commit-msg 门禁：提交主题格式（中文、非空、无 fixup/squash）。
+# 规则真值在 harness/rules/root.json 的 root.git.commit-msg。
+set -uo pipefail
+
+ROOT="$(unset GIT_DIR GIT_WORK_TREE; git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+exec node harness/verify.mjs hook --only root.git.commit-msg --arg "$1"

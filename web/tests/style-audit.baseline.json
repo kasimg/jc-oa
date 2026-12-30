@@ -1,0 +1,75 @@
+{
+  "generatedFrom": "04e335db6",
+  "universe": {
+    "routerPages": 60,
+    "viewFiles": 90,
+    "componentFiles": 272,
+    "layoutsFiles": 1,
+    "portalFiles": 11,
+    "total": 374
+  },
+  "rules": {
+    "page.btn-sunk": {
+      "src/views/reim/index.vue": 1
+    },
+    "page.list-pane": {
+      "src/views/project/index.vue": 1
+    },
+    "page.kanban-tab": {
+      "src/components/ApFundPlan.vue": 1,
+      "src/components/ApInvoiceTab.vue": 1,
+      "src/components/ApReimList.vue": 1,
+      "src/components/AttendanceMonthlyDetailDrawer.vue": 1,
+      "src/components/BankWriteoffPanel.vue": 1,
+      "src/components/PayrollReportPanel.vue": 1
+    },
+    "page.tree-sign": {
+      "src/views/org/index.vue": 1,
+      "src/views/orgchart/index.vue": 1,
+      "src/views/orgpositions/index.vue": 1,
+      "src/views/orgworkplace/index.vue": 1
+    },
+    "count-outside-pager": {
+      "src/views/task/TaskDetailDrawer.vue": 1
+    },
+    "ctrl.z-index": {
+      "src/components/ActionMenu.vue": 1,
+      "src/components/BellPop.vue": 1,
+      "src/components/BoardDrillModal.vue": 1,
+      "src/components/ConfirmBox.vue": 1,
+      "src/components/Drawer.vue": 1,
+      "src/components/FinComboChart.vue": 1,
+      "src/components/FlowCanvasList.vue": 2,
+      "src/components/MenuSearch.vue": 1,
+      "src/components/OaEditableCell.vue": 1,
+      "src/components/OrgDeptEmployeeDrawer.vue": 1,
+      "src/components/SettleBillActModal.vue": 2,
+      "src/components/SysFieldAclPanel.vue": 1,
+      "src/components/ToastHost.vue": 1,
+      "src/layouts/MainLayout.vue": 1
+    },
+    "table-card-padding": {
+      "src/components/ApFundPlan.vue": 3,
+      "src/components/AttendanceBalancePanel.vue": 1,
+      "src/components/AttendanceMatrixPanel.vue": 1,
+      "src/components/BankWriteoffPanel.vue": 3,
+      "src/components/OrgJobPositionPanel.vue": 1
+    },
+    "handwritten-search": {
+      "src/components/ApprovalDetailDrawer.vue": 1,
+      "src/components/AttendanceBalancePanel.vue": 1,
+      "src/components/AttendanceMatrixPanel.vue": 1,
+      "src/components/AttendanceMonthlyPanel.vue": 1,
+      "src/components/AttendanceSpecialDayDrawer.vue": 1,
+      "src/components/CustMapPanel.vue": 1,
+      "src/components/FinBoardPanel.vue": 1,
+      "src/components/FinCostPanel.vue": 1,
+      "src/components/OrgDeptEmployeeDrawer.vue": 1,
+      "src/components/PayrollReportPanel.vue": 1,
+      "src/components/ProjSettleBatchItemEditor.vue": 1,
+      "src/components/SettleUrgePanel.vue": 1,
+      "src/components/SysFieldAclPanel.vue": 1,
+      "src/components/SysJobTab.vue": 1
+    }
+  }
+}

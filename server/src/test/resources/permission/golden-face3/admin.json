@@ -1,0 +1,105 @@
+{
+  "bankAccounts" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "BA-9921",
+      "name" : "面3工商户",
+      "entity" : "面3付款主体甲",
+      "bank" : "工商银行",
+      "rule" : "面3-工商银行（csv）",
+      "monthIn" : 1860000,
+      "monthOut" : 1240000.5,
+      "balance" : 3820000
+    }, {
+      "id" : "BA-9922",
+      "name" : "面3建设户",
+      "entity" : "面3付款主体乙",
+      "bank" : "建设银行",
+      "rule" : "",
+      "monthIn" : 0,
+      "monthOut" : 0,
+      "balance" : 1234.55
+    } ]
+  },
+  "bankFlows" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "BF-9931",
+      "date" : "2026-09-12",
+      "dir" : "支出",
+      "summary" : "面3房租季结",
+      "corrected" : true,
+      "detailNode" : "E3-1",
+      "source" : "自动匹配",
+      "state" : "待核销",
+      "amount" : 96000,
+      "payer" : "面3物业公司",
+      "account" : "面3工商户",
+      "proj" : "",
+      "projName" : "",
+      "writeOffTo" : "",
+      "matchNote" : ""
+    }, {
+      "id" : "BF-9932",
+      "date" : "2026-09-05",
+      "dir" : "收入",
+      "summary" : "面3客户回款",
+      "detailNode" : "",
+      "source" : "",
+      "state" : "待核销",
+      "amount" : 88.55,
+      "payer" : "面3客户甲",
+      "account" : "面3工商户",
+      "proj" : "",
+      "projName" : "",
+      "writeOffTo" : "",
+      "matchNote" : ""
+    }, {
+      "id" : "BF-9933",
+      "date" : "2026-08-30",
+      "dir" : "支出",
+      "summary" : "面3互转清洗",
+      "detailNode" : "",
+      "source" : "",
+      "state" : "已剔除",
+      "amount" : 500.25,
+      "payer" : "面3付款主体甲",
+      "account" : "面3工商户",
+      "proj" : "",
+      "projName" : "",
+      "writeOffTo" : "",
+      "matchNote" : ""
+    }, {
+      "id" : "BF-9934",
+      "date" : "2026-08-20",
+      "dir" : "支出",
+      "summary" : "面3结算款",
+      "detailNode" : "",
+      "source" : "",
+      "state" : "已核销",
+      "amount" : 214800,
+      "payer" : "面3项目乙方",
+      "account" : "面3工商户",
+      "proj" : "PRJ-FA3C",
+      "projName" : "面3金样项目",
+      "writeOffTo" : "SB-2607-S001",
+      "matchNote" : ""
+    }, {
+      "id" : "BF-9935",
+      "date" : "2026-08-15",
+      "dir" : "支出",
+      "summary" : "面3月末批表态",
+      "detailNode" : "",
+      "source" : "",
+      "state" : "已核销",
+      "amount" : 880,
+      "payer" : "面3供应商丙",
+      "account" : "面3工商户",
+      "proj" : "",
+      "projName" : "",
+      "writeOffTo" : "",
+      "matchNote" : "与供应商电话核对, 本笔为月末批"
+    } ]
+  },
+  "columnAcl" : { }
+}

@@ -1,0 +1,58 @@
+# gatrondata-oa 后端服务单元（Spring Boot 可执行 jar）
+#
+#   安装：sudo cp deploy/gatrondata-oa.service /etc/systemd/system/gatrondata-oa.service
+#         sudo systemctl daemon-reload
+#   由 deploy/deploy.sh --cutover / --reload-unit 自动完成，一般不用手动装。
+#
+# 四条从生产踩过来的课（借鉴 SRC/deploy/jiachuang-oa-java.service，逐条留着是因为
+# 每一条都对应一次"不报错但配置没生效"的事故）：
+#
+# 1) 口令不写在这里。EnvironmentFile=- 从数据目录读 db.env（600 权限、不进 git、
+#    不参与发布）。前缀 - = 文件不存在时不算启动失败；但本仓 staging profile 的连接
+#    串**没有缺省值**（application-staging.yml 三个 ${OA_DB_*} 都是必填），缺 env 会
+#    在启动时明确抛错退出 —— 那比连上一个错误的库然后把空系统下发给全员要好。
+# 2) JAVA_OPTS 整个赋值必须加引号。systemd 的 Environment= 按空格切分，不加引号时
+#    只有第一个参数生效，其余被当成一条条独立赋值静默丢掉（-XX:+X 没有等号会报
+#    Invalid environment assignment；-Dx=y 更糟：会被当成一个叫 -Dx 的环境变量，
+#    一声不响地设进去）。这个坑不影响启动，只是参数没了 —— 只有看
+#    /proc/<pid>/environ 才发现，所以 deploy.sh 在换单元后主动回读一次。
+# 3) -XX:+ExitOnOutOfMemoryError：内存打满时直接退出让 systemd 拉起，而不是留一个
+#    还在响应、但每次请求都可能失败的半死进程 —— 后者更难发现。
+# 4) 时区与编码显式钉死，不依赖机器的 locale：现在这台机器恰好是 UTF-8 + CST，
+#    但那是环境给的，不是我们要求的。会话 8h 超时、月报按自然月聚合，都吃这个。
+#
+# 与本仓拓扑相配的两点（与原站不同，别照着原站改回来）：
+#   - 本仓 jar 里**没有前端**（前后端分仓），所以原站那套「静态覆盖目录 OA_STATIC_DIR：
+#     改前端不重打包」在这里没有载体；前端发布走自己的通路，见 docs/deploy.md。
+#   - 附件不在 jar 里也不在 app 目录：$OA_UPLOAD_DIR 指到数据目录，发布只换 jar，
+#     **不碰数据目录**（原站同款戒律），回滚 jar 也就不会把上传件一起弄丢。
+[Unit]
+Description=嘉创 OA 克隆 · 后端 API（oa-copy-server）
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/gatrondata-oa/app
+Environment=SERVER_PORT=8083
+# 生产用 staging profile：它的 datasource 三件套没有缺省值（口令只从 db.env 来）。
+# 想要 cookie 走 Secure（上 HTTPS/反代之后）就在这里加 Environment=OA_COOKIE_SECURE=true
+Environment=SPRING_PROFILES_ACTIVE=staging
+# 附件磁盘根。目录内文件不入库、不进 git；发布只换 jar，所以它跨版本存活
+Environment=OA_UPLOAD_DIR=/opt/gatrondata-oa/data/uploads
+Environment="JAVA_OPTS=-Xmx512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai"
+# 数据库连接串与口令。文件在数据目录里（600 权限、不参与代码同步、不进 git）
+# 键名见 deploy/db.env.example
+EnvironmentFile=-/opt/gatrondata-oa/data/db.env
+ExecStart=/bin/sh -c '/usr/bin/java $JAVA_OPTS -jar /opt/gatrondata-oa/app/oa-copy-server.jar'
+# 进程异常退出自动拉起；但配置错误（缺 OA_DB_URL、迁移读不出来）时会直接退出，
+# 那种情况不该反复重启刷屏，所以给一个启动限流：10 分钟内超过 5 次就停下等人来看
+Restart=always
+RestartSec=3
+StartLimitBurst=5
+StartLimitIntervalSec=600
+StandardOutput=append:/opt/gatrondata-oa/app.log
+StandardError=append:/opt/gatrondata-oa/app.log
+
+[Install]
+WantedBy=multi-user.target

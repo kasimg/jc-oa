@@ -1,0 +1,11 @@
+{
+  "bankAccounts" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "bankFlows" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "columnAcl" : { }
+}

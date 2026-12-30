@@ -1,0 +1,3 @@
+interface:
+  display_name: "代码库设计"
+  short_description: "深模块、接口与接缝设计的统一词汇与原则"

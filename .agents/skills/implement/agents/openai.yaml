@@ -1,0 +1,5 @@
+interface:
+  display_name: "按单实施"
+  short_description: "依据规格或工单实施代码并自审"
+policy:
+  allow_implicit_invocation: false

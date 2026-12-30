@@ -1,0 +1,73 @@
+{
+  "projects" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "PRJ-FA4A",
+      "name" : "面4金样项目",
+      "pm" : "面4项目经理",
+      "state" : "执行中",
+      "customer" : "",
+      "customerShort" : "",
+      "customerContacts" : [ ],
+      "started" : "2026-06-01",
+      "deadline" : "",
+      "accuracy" : "",
+      "createdAt" : "",
+      "stages" : [ ],
+      "tags" : [ ],
+      "members" : [ ],
+      "insiders" : 0,
+      "parties" : [ {
+        "sup" : "S-0983",
+        "items" : [ {
+          "type" : "面4标注",
+          "unit" : "条",
+          "stage" : "一阶段",
+          "done" : 20,
+          "baseDone" : 20,
+          "people" : 10,
+          "ranges" : [ {
+            "from" : "2026-06-01",
+            "to" : "2026-06-30",
+            "note" : ""
+          } ],
+          "qtyLogs" : [ ],
+          "priceLogs" : [ ],
+          "rangeLogs" : [ ],
+          "comboId" : "9952",
+          "unmountLocked" : false,
+          "unmountLockReasons" : [ ]
+        } ],
+        "supAccount" : false
+      } ],
+      "pricing" : [ ],
+      "lines" : [ ],
+      "customerStageId" : "",
+      "customerStageName" : "",
+      "logs" : [ ],
+      "pricingLogs" : [ ],
+      "daily" : [ ],
+      "dailyLogs" : [ ],
+      "urges" : [ ],
+      "pms" : [ ],
+      "bizOwners" : [ ],
+      "bizOwner" : "",
+      "assistants" : [ ],
+      "createdBy" : "",
+      "customerStageIds" : [ ],
+      "customerStageNames" : [ ],
+      "pricingRows" : [ ],
+      "deletePending" : false,
+      "customerLocked" : false,
+      "customerLockReasons" : [ ],
+      "customerChangeGuide" : "",
+      "customerChangeHasLinks" : false,
+      "customerChangeUnlinks" : [ ]
+    } ]
+  },
+  "costs" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "columnAcl" : { }
+}

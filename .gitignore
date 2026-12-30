@@ -1,0 +1,66 @@
+# 构建产物与依赖（各子树自带 .gitignore，此处兜底；不带尾斜杠 = 同时忽略 worktree 里的软链）
+node_modules
+dist/
+target/
+.vite/
+*.timestamp-*.mjs
+# Python 字节码缓存（check-standards 跑 code-only.py 的运行产物；不忽略会被 git add -A 当改动带进提交）
+__pycache__/
+
+# 本地凭据、环境覆盖与密钥证书（全局兜底，永不入库）
+*.local
+*.local.*
+.env
+.env.*
+!.env.example
+!.env.*.example
+!app/.env
+!app/.env.production
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.secret
+deploy.conf
+db.env
+wecom.env
+.zsign_cache/
+.DS_Store
+
+# 本机工具、上传附件与外包参考件（不入库）
+.serena/
+.vscode/
+refer
+web/refer/
+server/uploads/
+web/docs/shots/
+web/docs/api-samples/
+# IDE/JDT 元数据（worktree 由语言服务生成；不忽略会被 verify 当代码改动触发对应作用域门禁）
+.classpath
+.project
+.factorypath
+.settings/
+
+# dev.sh 运行时痕迹（pid/日志）
+.run/
+
+# Qoder 个人本机设置（项目接线 .qoder/settings.json 入库，本机覆盖不入库）
+.qoder/settings.local.json
+
+# 平台本地实现（scripts/local/ = 平台实现本地产物，唯一例外 reference/ 参考实现入库）
+scripts/local/*
+!scripts/local/reference/
+
+# e2e 运行痕迹兜底 (工件正身在仓外 ~/.local/state/jc-oa-e2e/)
+e2e/playwright-report
+e2e/test-results
+e2e/.auth
+
+# Orca 编排运行痕迹（不入库；收尾报告/台账按需 git add -f）
+/ops/runs/*/*
+
+# Local Markdown issue tracker
+/.scratch/

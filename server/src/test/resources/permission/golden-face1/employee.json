@@ -1,0 +1,63 @@
+{
+  "contracts" : {
+    "present" : true,
+    "rows" : [ ]
+  },
+  "suppliers" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "S-0980",
+      "name" : "面1金样供应商",
+      "status" : "启用",
+      "type" : "企业",
+      "cat" : "数据标注",
+      "overseas" : false,
+      "addrDetail" : "高新区天府三街",
+      "foundedAt" : "2019-09-01",
+      "firstCoop" : "2026-09-01",
+      "people" : 40,
+      "licenseExp" : "2027-12-31",
+      "special" : true,
+      "taxRate" : "6%",
+      "agreement" : true,
+      "credit" : "A级",
+      "agreementNo" : "FA2-AG-01",
+      "agreementSignedOn" : "",
+      "legalIdExp" : "",
+      "idType" : "居民身份证",
+      "idNo" : "IDNO-P980",
+      "idExp" : "2030-12-31",
+      "creditExp" : "2027-01-01",
+      "tags" : [ ],
+      "contacts" : [ {
+        "name" : "面1联系人",
+        "title" : "",
+        "phone" : "13900000980",
+        "email" : "",
+        "wechat" : "",
+        "role" : "主对接人",
+        "main" : true
+      } ],
+      "accounts" : [ ],
+      "bases" : [ ],
+      "licenseFiles" : [ ],
+      "legalIdFrontFiles" : [ ],
+      "legalIdBackFiles" : [ ],
+      "creditFiles" : [ ],
+      "taxFiles" : [ ],
+      "otherFiles" : [ ],
+      "exp" : [ {
+        "name" : "一期",
+        "intro" : "日均 20 万条",
+        "party" : "C69",
+        "scale" : "500 万",
+        "unit" : "万元"
+      } ],
+      "changeReqs" : [ ],
+      "logs" : [ ],
+      "createdAt" : "2026-09-01 08:00:00",
+      "deletePending" : false
+    } ]
+  },
+  "columnAcl" : { }
+}

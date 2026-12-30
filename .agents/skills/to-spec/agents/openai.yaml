@@ -1,0 +1,5 @@
+interface:
+  display_name: "转规格"
+  short_description: "将当前对话汇总为规格说明书"
+policy:
+  allow_implicit_invocation: false

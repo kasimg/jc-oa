@@ -1,0 +1,45 @@
+// 费用科目 mock 轨演示种子 (Q24 外置二批, 2026-10-14): 科目树与映射演示数据只住这里,
+// exptree.ts 只留类型/口径/双轨逻辑。纯字面量裸常量出稿 (只 import type)。
+import type { ExpMapRow, ExpNode } from './exptree'
+
+/** 科目映射演示档(原样搬迁, 不改一字) */
+export const EXP_TREE_SEED: ExpNode[] = [  { id: 'E1', pid: '', name: '生产成本-人工成本' },
+  { id: 'E1-1', pid: 'E1', name: '工资' },
+  { id: 'E1-2', pid: 'E1', name: '社保' },
+  { id: 'E1-3', pid: 'E1', name: '公积金' },
+  { id: 'E2', pid: '', name: '生产成本-项目成本' },
+  { id: 'E2-1', pid: 'E2', name: '标注服务费' },
+  { id: 'E2-2', pid: 'E2', name: '技术服务费' },
+  { id: 'E2-3', pid: 'E2', name: '采集服务费' },
+  { id: 'E2-4', pid: 'E2', name: '外协采购' },
+  { id: 'E3', pid: '', name: '生产成本-管理成本' },
+  { id: 'E3-1', pid: 'E3', name: '房租' },
+  { id: 'E3-2', pid: 'E3', name: '水电' },
+  { id: 'E3-2-1', pid: 'E3-2', name: '电费' },
+  { id: 'E3-2-2', pid: 'E3-2', name: '水费' },
+  { id: 'E3-3', pid: 'E3', name: '物业' },
+  { id: 'E3-4', pid: 'E3', name: '办公采购' },
+  { id: 'E3-5', pid: 'E3', name: '差旅费' },
+  { id: 'E3-6', pid: 'E3', name: '业务招待' },
+  { id: 'E4', pid: '', name: '财务成本' },
+  { id: 'E4-1', pid: 'E4', name: '手续费' },
+  { id: 'E4-2', pid: 'E4', name: '贷款利息' },
+  { id: 'E5', pid: '', name: '税费成本' },
+  { id: 'E5-1', pid: 'E5', name: '增值税' },
+  { id: 'E5-2', pid: 'E5', name: '附加税' },
+  { id: 'E5-3', pid: 'E5', name: '企业所得税' },
+  { id: 'E9', pid: '', name: '其他', sys: true },
+]
+
+/** 科目映射演示档(原样搬迁, 不改一字) */
+export const EXP_MAP_SEED: ExpMapRow[] = [  { id: 'M1', note: '工资', node: 'E1-1', at: '2026-08-01', by: '系统预置' },
+  { id: 'M2', note: '服务费', node: 'E2-1', at: '2026-08-01', by: '系统预置' },
+  { id: 'M3', note: '费用报销', node: 'E3', at: '2026-08-01', by: '系统预置' },
+  { id: 'M4', note: '技术服务费', node: 'E2-2', at: '2026-08-01', by: '系统预置' },
+  { id: 'M5', note: '差旅费报销', node: 'E3-5', at: '2026-08-01', by: '系统预置' },
+  { id: 'M6', note: '房租', node: 'E3-1', at: '2026-08-31', by: '系统预置' },
+  { id: 'M7', note: '电费', node: 'E3-2-1', at: '2026-08-31', by: '系统预置' },
+  { id: 'M8', note: '水费', node: 'E3-2-2', at: '2026-08-31', by: '系统预置' },
+  { id: 'M9', note: '物业', node: 'E3-3', at: '2026-08-31', by: '系统预置' },
+  { id: 'M10', note: '手续费', node: 'E4-1', at: '2026-08-31', by: '系统预置' },
+]

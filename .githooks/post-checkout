@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# .githooks/post-checkout — 新 worktree / 新克隆自动补主工作区本机凭据 + 刷新过期依赖。
+# 新工作树缺 node_modules 时不再急切 pnpm install（由 verify/dev 按作用域懒装）；已有但锁文件更新时才刷新。
+# 失败语义: 装失败以非 0 退出让 git 报错，检出本身不回滚；门禁会再拦缺依赖。
+set -uo pipefail
+ROOT="$(unset GIT_DIR GIT_WORK_TREE; git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[[ -f $ROOT/web/package.json && -f $ROOT/app/package.json ]] || exit 0
+# 主工作区有而本检出没有的 gitignored 本机凭据 → 自动拷贝 (dev-env.local 老出问题的根因:
+# 新 worktree 缺文件, full 集成泳道拿不到真 PG 凭据)。main 工作区自身跳过 (它是拷贝源)。
+BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null)"
+if [[ -n $BRANCH && $BRANCH != main ]]; then
+  # 主工作区 = worktree list 里另一条检出 (本仓恒有主工作区+若干 worktree; 克隆单检出场景找不到就跳过)
+  MAIN_DIR="$(git -C "$ROOT" worktree list --porcelain | grep '^worktree ' | sed 's/^worktree //' | grep -v "^$ROOT$" | head -1)"
+  if [[ -n ${MAIN_DIR:-} && -f $MAIN_DIR/server/dev-env.local && ! -f $ROOT/server/dev-env.local ]]; then
+    cp "$MAIN_DIR/server/dev-env.local" "$ROOT/server/dev-env.local"
+    echo "[post-checkout] 已从主工作区补拷 server/dev-env.local"
+  fi
+  # 真机联调地址只进 .env.development.local (app/.env 头注口径) —— 不用 .env.local:
+  # 它按 Vite 约定 production 构建也加载, 会把 LAN 地址打进正式包
+  if [[ -n ${MAIN_DIR:-} && -f $MAIN_DIR/app/.env.development.local && ! -f $ROOT/app/.env.development.local ]]; then
+    cp "$MAIN_DIR/app/.env.development.local" "$ROOT/app/.env.development.local"
+    echo "[post-checkout] 已从主工作区补拷 app/.env.development.local"
+  fi
+  # F-D11 (2026-11-05): Spring 只认 *.properties 扩展名 —— application-dev.yml 的
+  # spring.config.import 指 dev-env.local.properties 符号链接, 只拷 dev-env.local 本体时
+  # 新 worktree 起 api 报「no password」; scripts/local/ 平台实现不入库, 同理指回主工作区
+  # (机器级单源, 不随分支漂移)。失败不阻断检出 (bash 3.2 无 ln 语义差异, 只在极端 FS 下挂)。
+  if [[ -n ${MAIN_DIR:-} && -f $ROOT/server/dev-env.local ]]; then
+    if [[ ! -e $ROOT/server/dev-env.local.properties ]] && ln -s dev-env.local "$ROOT/server/dev-env.local.properties" 2>/dev/null; then
+      echo "[post-checkout] 已补建 server/dev-env.local.properties 符号链接"
+    fi
+  fi
+  # scripts/local/ 下 reference/ 入库 (新检出恒带, 整目录软链因此永远不成立 —— 2026-11-07 修死代码),
+  # 平台目录 (linux/mac/…) 不入库: 逐个指回主工作区, 新检出缺哪个平台目录就链哪个。
+  if [[ -n ${MAIN_DIR:-} && -d $MAIN_DIR/scripts/local ]]; then
+    for src in "$MAIN_DIR"/scripts/local/*/; do
+      src="${src%/}"
+      name="${src##*/}"
+      [[ -d $src && $name != reference ]] || continue
+      [[ -e $ROOT/scripts/local/$name || -L $ROOT/scripts/local/$name ]] && continue
+      if mkdir -p "$ROOT/scripts/local" 2>/dev/null && ln -s "$src" "$ROOT/scripts/local/$name" 2>/dev/null; then
+        echo "[post-checkout] 已从主工作区软链 scripts/local/$name 平台实现"
+      fi
+    done
+  fi
+fi
+# 池化复用位跨分支可能带来锁文件变化 (2026-11-14 池化刀): 锁文件新于 node_modules = 依赖过期, 只刷新已有目录的过期依赖。
+need_refresh() { [[ -d $1/node_modules && $1/pnpm-lock.yaml -nt $1/node_modules ]]; }
+refresh=0
+need_refresh "$ROOT/web" && refresh=1
+need_refresh "$ROOT/app" && refresh=1
+if (( ! refresh )); then
+  if [[ ! -d $ROOT/web/node_modules || ! -d $ROOT/app/node_modules ]]; then
+    echo "[post-checkout] 依赖缺失，首次门禁/dev 时按作用域自动 pnpm install"
+  fi
+  exit 0
+fi
+echo "[post-checkout] 锁文件更新, 刷新过期依赖 web/app ..."
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "[post-checkout] pnpm 不在 PATH, 跳过自动装 — 手动: pnpm --dir $ROOT/web install && pnpm --dir $ROOT/app install" >&2
+  exit 0
+fi
+# 用 cd 而不是 pnpm --dir: corepack 按 cwd 向上找 packageManager 选 pnpm 版本, --dir 不参与选版。
+# (仓库根无 packageManager -> corepack 取 latest, 与 web 钉的 9.15.9 冲突 -> ERR_PNPM_BAD_PM_VERSION)
+# 装成后 touch 目录 mtime: pnpm no-op 装不动 node_modules 目录本身, 不顶新的话锁文件未再变时每次 checkout 都空触发。
+need_refresh "$ROOT/web" && { (cd "$ROOT/web" && pnpm install) || exit 1; touch "$ROOT/web/node_modules"; }
+need_refresh "$ROOT/app" && { (cd "$ROOT/app" && pnpm install) || exit 1; touch "$ROOT/app/node_modules"; }
+echo "[post-checkout] 依赖就绪 ($ROOT)"

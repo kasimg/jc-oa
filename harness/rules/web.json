@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "scope": "web",
+  "rules": [
+    {
+      "id": "web.fast.check-web",
+      "title": "前端 diff 红线",
+      "scope": "web",
+      "kind": "legacy",
+      "tier": "fast",
+      "check": [
+        "bash",
+        "web/.agents/scripts/check-web.sh"
+      ],
+      "fixturePolicy": "legacy-debt",
+      "fixtures": [],
+      "baseline": "harness/baselines/legacy-steps.json",
+      "budgetMs": 4000,
+      "message": "前端 diff 红线命中：v-html/localStorage 直读/遮罩关闭自挂/未登记依赖。按命中项改；新增依赖先登记白名单。"
+    },
+    {
+      "id": "web.fast.giant-files",
+      "title": "巨文件闸（src 超 800 行零基线硬拦）",
+      "scope": "web",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/web-giant-files.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/web.fast.giant-files/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-new",
+          "file": "harness/fixtures/web.fast.giant-files/bad-new.txt",
+          "expect": 2
+        }
+      ],
+      "baseline": null,
+      "paths": [
+        "web/src/**/*.ts",
+        "web/src/**/*.vue"
+      ],
+      "budgetMs": 1000,
+      "message": "src/ 下 >800 行文件零基线硬拦（红线总纲 G 章）：任一文件超线 = 拆到线内再提交；无存量名单、不收新欠账。"
+    },
+    {
+      "id": "web.fast.eslint",
+      "title": "ESLint 0 warning",
+      "scope": "web",
+      "kind": "legacy",
+      "tier": "fast",
+      "check": [
+        "bash",
+        "web/.agents/scripts/check-eslint.sh"
+      ],
+      "fixturePolicy": "legacy-debt",
+      "fixtures": [],
+      "baseline": "harness/baselines/legacy-steps.json",
+      "budgetMs": 60000,
+      "message": "ESLint 有 warning/error：本项目 0 warning 门槛，按 eslint 提示修（豁免走 eslint.config.js 块注释登记）。"
+    },
+    {
+      "id": "web.fast.vitest",
+      "title": "Vitest 全量单测",
+      "scope": "web",
+      "kind": "legacy",
+      "tier": "fast",
+      "check": [
+        "bash",
+        "web/.agents/scripts/check-vitest.sh"
+      ],
+      "fixturePolicy": "legacy-debt",
+      "fixtures": [],
+      "baseline": "harness/baselines/legacy-steps.json",
+      "budgetMs": 70000,
+      "message": "Vitest 红：修失败用例或实现；每个测试的 unhandled rejection 也会让进程退出 1，按输出定位。"
+    },
+    {
+      "id": "web.fast.vue-tsc",
+      "title": "vue-tsc 主档",
+      "scope": "web",
+      "kind": "legacy",
+      "tier": "fast",
+      "check": [
+        "bash",
+        "web/.agents/scripts/check-vue-tsc.sh"
+      ],
+      "fixturePolicy": "legacy-debt",
+      "fixtures": [],
+      "baseline": "harness/baselines/legacy-steps.json",
+      "budgetMs": 60000,
+      "message": "vue-tsc 主档类型错误：按报错修类型，不许 @ts-ignore/@ts-nocheck（@ts-expect-error 带说明除外）。"
+    },
+    {
+      "id": "web.fast.vue-tsc-tests",
+      "title": "vue-tsc 测试档",
+      "scope": "web",
+      "kind": "legacy",
+      "tier": "fast",
+      "check": [
+        "bash",
+        "web/.agents/scripts/check-vue-tsc-tests.sh"
+      ],
+      "fixturePolicy": "legacy-debt",
+      "fixtures": [],
+      "baseline": "harness/baselines/legacy-steps.json",
+      "budgetMs": 60000,
+      "message": "vue-tsc 测试档类型错误：测试代码同样要过类型检查，按 tsconfig.tests.json 报错修。"
+    },
+    {
+      "id": "web.fast.type-aware",
+      "title": "type-aware ESLint（按改动文件，fast 前移闸）",
+      "scope": "web",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/web-type-aware.mjs"
+      ],
+      "fixturePolicy": "self",
+      "fixtures": [],
+      "baseline": null,
+      "budgetMs": 45000,
+      "timeoutMs": 180000,
+      "message": "type-aware ESLint 红（2026-12-21 从 full 前移到 fast，只查 web/src、web/portal/src 下改动 .ts/.vue）：按报错修 no-unnecessary-condition / restrict-template-expressions；不许 @ts-ignore/@ts-nocheck（@ts-expect-error 带说明除外），改了行为同步跑定向 vitest。全量复现: bash web/.agents/scripts/check-type-aware.sh。"
+    },
+    {
+      "id": "web.fast.perm-points",
+      "title": "权限点对账闸 (PT 单源 + server 词面对账, 内联字面量零存在)",
+      "scope": "web",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/web-perm-points.mjs"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/web.fast.perm-points/good.txt",
+          "expect": 0
+        },
+        {
+          "name": "bad-missing",
+          "file": "harness/fixtures/web.fast.perm-points/bad-missing.txt",
+          "expect": 2
+        },
+        {
+          "name": "bad-inline",
+          "file": "harness/fixtures/web.fast.perm-points/bad-inline.txt",
+          "expect": 2
+        }
+      ],
+      "paths": [
+        "web/src/permPoints.ts",
+        "web/src/**/*.ts",
+        "web/src/**/*.vue",
+        "server/src/main/java/**/*.java",
+        "server/src/main/resources/**/*.json",
+        "server/db/**/*.sql"
+      ],
+      "budgetMs": 1000,
+      "message": "权限点对账 (K2 刀): web/src 的 hasPoint/hasAnyPoint/holds 实参一律引 permPoints.ts 的 PT 词表 (键=值, 内联字面量回潮即红); PT 每个值必须能在 server 词面 (Constants/policy/迁移种子的 act: 词, 归一剥前缀) 里找到 —— web 点位 server 无定义 = 断链即红。本闸只钉词面不动权限面。"
+    },
+    {
+      "id": "web.fast.money-precision",
+      "title": "前端金额精度防回潮（Web/门户业务域禁裸 toFixed / 浮点舍入）",
+      "scope": "web",
+      "kind": "node",
+      "tier": "fast",
+      "check": [
+        "harness/checks/money-precision.mjs",
+        "web"
+      ],
+      "fixturePolicy": "required",
+      "fixtures": [
+        {
+          "name": "good",
+          "file": "harness/fixtures/web.fast.money-precision/good.ts",
+          "expect": 0
+        },
+        {
+          "name": "bad",
+          "file": "harness/fixtures/web.fast.money-precision/bad.ts",
+          "expect": 2
+        }
+      ],
+      "baseline": null,
+      "budgetMs": 4000,
+      "message": "前端金额精度门禁红 (ADR 0005)：结算/对账/经营/项目计价/客户/合同/报销/财务业务域禁止裸 .toFixed() 与 Math.round(... * 100) / 100，统一走 web/src/biz/money.ts；公共金额模块与人事薪资/社保模块豁免。"
+    }
+  ]
+}

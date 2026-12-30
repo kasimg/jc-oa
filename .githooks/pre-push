@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# pre-push 门禁：remote 白名单 + 禁直推 main；非 finish 收工链补跑 fast。
+# 规则真值在 harness/rules/root.json；stdin 由 git 传入，原样交给编排器。
+set -uo pipefail
+
+ROOT="$(unset GIT_DIR GIT_WORK_TREE; git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+exec node harness/verify.mjs push --changed origin/main

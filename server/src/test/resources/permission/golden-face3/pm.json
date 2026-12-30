@@ -1,0 +1,27 @@
+{
+  "bankAccounts" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "BA-9921",
+      "name" : "面3工商户",
+      "entity" : "面3付款主体甲",
+      "bank" : "工商银行",
+      "rule" : "面3-工商银行（csv）",
+      "monthIn" : 1860000,
+      "monthOut" : 1240000.5
+    }, {
+      "id" : "BA-9922",
+      "name" : "面3建设户",
+      "entity" : "面3付款主体乙",
+      "bank" : "建设银行",
+      "rule" : "",
+      "monthIn" : 0,
+      "monthOut" : 0
+    } ]
+  },
+  "bankFlows" : {
+    "present" : false,
+    "rows" : [ ]
+  },
+  "columnAcl" : { }
+}

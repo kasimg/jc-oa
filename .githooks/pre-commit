@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# pre-commit 门禁：先拦分支位/命名，再按改动路径跑 harness fast。
+# 规则真值在 harness/rules/*.json；本文件只做入口，不复制规则正文。
+set -uo pipefail
+
+ROOT="$(unset GIT_DIR GIT_WORK_TREE; git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+node harness/verify.mjs hook --only root.git.branch-flow --only root.git.branch-name || exit 1
+node harness/verify.mjs fast --changed HEAD

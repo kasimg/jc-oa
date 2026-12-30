@@ -1,0 +1,2 @@
+# 反例: PT 值在 server 词面缺失 (web 点位 server 无定义 = 断链)
+PT settle.pay settle.pay server缺

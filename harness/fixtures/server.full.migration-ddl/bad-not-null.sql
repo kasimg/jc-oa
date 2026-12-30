@@ -1,0 +1,1 @@
+ALTER TABLE settle_bill ADD COLUMN tenant_code VARCHAR(32) NOT NULL;

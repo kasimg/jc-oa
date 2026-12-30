@@ -1,0 +1,5 @@
+interface:
+  display_name: "按规格编排实施"
+  short_description: "按 /to-spec 与 /to-tickets 任务图并发编排落地"
+policy:
+  allow_implicit_invocation: false

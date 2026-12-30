@@ -1,0 +1,92 @@
+{
+    "name" : "嘉创OA",
+    "appid" : "__UNI__REPLACE_ME",
+    "description" : "嘉创科技 OA 移动端",
+    "versionName" : "1.0.1",
+    "versionCode" : "101",
+    "transformPx" : false,
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        "modules" : {
+            "Push" : "unipush",
+            "Geolocation" : {},
+            "Camera" : {}
+        },
+        "compatible" : {
+            "ignoreVersion" : true
+        },
+        "distribute" : {
+            "android" : {
+                "packagename" : "com.gatrondata.oa",
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>"
+                ]
+            },
+            "icons" : {
+                "android" : {
+                    "hdpi" : "src/static/icons/icon-72.png",
+                    "xhdpi" : "src/static/icons/icon-96.png",
+                    "xxhdpi" : "src/static/icons/icon-144.png",
+                    "xxxhdpi" : "src/static/icons/icon-192.png"
+                },
+                "ios" : {
+                    "appstore" : "src/static/icons/ios/icon-1024.png",
+                    "iphone" : {
+                        "app@2x" : "src/static/icons/ios/icon-120.png",
+                        "app@3x" : "src/static/icons/ios/icon-180.png",
+                        "spotlight@2x" : "src/static/icons/ios/icon-80.png",
+                        "spotlight@3x" : "src/static/icons/ios/icon-120.png",
+                        "settings@2x" : "src/static/icons/ios/icon-58.png",
+                        "settings@3x" : "src/static/icons/ios/icon-87.png",
+                        "notification@2x" : "src/static/icons/ios/icon-40.png",
+                        "notification@3x" : "src/static/icons/ios/icon-60.png"
+                    }
+                }
+            },
+            "ios" : {
+                "dSYMs" : false,
+                "privacyDescription" : {
+                    "NSLocationWhenInUseUsageDescription" : "打卡时读取当前位置，用于判断是否在打卡范围内",
+                    "NSCameraUsageDescription" : "打卡时只能现场拍照，用于确认本人在岗并留存位置佐证"
+                }
+            },
+            "sdkConfigs" : {
+                "push" : {
+                    "unipush" : {
+                        "version" : "2",
+                        "offline" : true
+                    }
+                },
+                "geolocation" : {
+                    "system" : {
+                        "__platform__" : [ "ios", "android" ]
+                    },
+                    "amap" : {
+                        "appkey_android" : "",
+                        "appkey_ios" : ""
+                    }
+                }
+            }
+        }
+    },
+    "uniStatistics" : {
+        "enable" : false
+    },
+    "vueVersion" : "3"
+}

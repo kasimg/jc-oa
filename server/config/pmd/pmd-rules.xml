@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<ruleset name="jc-oa-pmd"
+        xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 http://pmd.sourceforge.net/ruleset_2_0_0.xsd">
+  <description>JC-OA PMD 门禁（2026-11-08 ub-mode 蒸馏刀扩到两条）：
+      ①AvoidDuplicateLiterals 魔法字符串（改进文档⑥，threshold 用 PMD7 默认值 4，出现 ≥4 次即报）
+      ②CyclomaticComplexity 方法圈复杂度（ub-mode CRAP 小于 10 锚定值；PMD7 默认 methodReportLevel=10
+      与阈值 10 一致，行数闸管「多长」、本条管「多绕」，Checkstyle 分工空位）。
+      存量违规走 excludeFromFailureFile 基线（config/pmd/pmd-baseline.properties），只罚新增；
+      基线卫生（陈旧即红 + 只减不增）由 server.fast.pmd-baseline 机器闸管。
+      刻意不写 properties 块：2026-10-10 实测 maven-pmd-plugin 对 ref 引用规则设属性会报
+      "Cannot set non-existent property" 导致整个 ruleset 加载失败，裸 ref 正常——
+      两条规则的默认阈值恰好都是我们要的钉值，裸 ref 即达标。
+      其余规则靠 Checkstyle/ArchUnit/check-standards 分工。</description>
+  <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>
+  <rule ref="category/java/design.xml/CyclomaticComplexity"/>
+</ruleset>

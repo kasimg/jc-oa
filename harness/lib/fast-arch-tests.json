@@ -1,0 +1,15 @@
+[
+  "ArchitectureTest",
+  "NamingGateTest",
+  "DisciplineRulesTest",
+  "ConvergeRulesTest",
+  "WriteEndpointArchTest",
+  "PermissionPolicyFreshTest",
+  "DomainBoundaryTest",
+  "DomainFacadeTest",
+  "HrosCycleTest",
+  "TxnBoundaryTest",
+  "EntityBaseTest",
+  "OaMetaObjectHandlerTest",
+  "PayrollEngineIsolationTest"
+]

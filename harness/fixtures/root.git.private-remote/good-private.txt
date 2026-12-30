@@ -1,0 +1,2 @@
+origin	git@10.0.0.10:oa/jc-oa.git (fetch)
+origin	git@10.0.0.10:oa/jc-oa.git (push)

@@ -1,0 +1,7 @@
+allowBuilds:
+  '@parcel/watcher': true
+  core-js: false
+  core-js-pure: false
+  esbuild: true
+patchedDependencies:
+  '@dcloudio/uni-cli-shared': patches/@dcloudio__uni-cli-shared.patch

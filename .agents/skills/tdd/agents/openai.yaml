@@ -1,0 +1,3 @@
+interface:
+  display_name: "测试驱动开发（TDD）"
+  short_description: "红绿循环与接缝测试纪律"

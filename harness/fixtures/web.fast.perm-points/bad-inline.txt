@@ -1,0 +1,2 @@
+# 反例: hasPoint 内联字面量回潮
+INLINE views/x.vue hasPoint('settle.pay')

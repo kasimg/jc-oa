@@ -1,0 +1,400 @@
+<!doctype html>
+<!-- 供应商使用手册 (免登录静态页, vite.portal.config.ts 第二构建入口 → 门户产物根 /guide.html)
+     底稿 web/docs/manual/门户/*.md; 口径以代码为准 (账号 s00xx / 登录仅放行启用档 / 结算单由供应商发起) -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="嘉创科技供应商门户使用手册：激活账号、完善资料、确认结算、发起结算单、上传盖章件与发票。" />
+    <title>使用手册 · 嘉创科技供应商门户</title>
+    <style>
+      :root {
+        --page: #f4f5f7;
+        --bg: #fff;
+        --panel-2: #eef0f3;
+        --line: rgba(11, 15, 20, 0.09);
+        --ink: #0f2322;
+        --ink-2: #3a4b4a;
+        --ink-3: #6b7d7c;
+        --accent: #0b6fa8;
+        --accent-soft: rgba(11, 111, 168, 0.08);
+        --warn-soft: rgba(183, 122, 22, 0.12);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink-2);
+        font: 15px/1.8 'HarmonyOS Sans SC', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      a { color: var(--accent); }
+      b { color: var(--ink); }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px calc(56px + env(safe-area-inset-bottom)); }
+      header { text-align: center; padding: 8px 0 12px; }
+      header img { max-width: 168px; }
+      h1 { margin: 14px 0 2px; font-size: 22px; color: var(--ink); letter-spacing: -0.02em; }
+      .sub { font-size: 13px; color: var(--ink-3); }
+      nav {
+        position: sticky; top: 0; z-index: 5;
+        display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+        margin: 0 -16px; padding: 10px 16px; background: var(--page);
+      }
+      nav::-webkit-scrollbar { display: none; }
+      nav a {
+        flex: none; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px;
+        background: var(--bg); color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap;
+      }
+      section {
+        margin-top: 14px; padding: 20px 18px; scroll-margin-top: 56px;
+        background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+        box-shadow: 0 1px 3px rgba(19, 61, 74, 0.05);
+      }
+      section.hero { border-color: rgba(11, 111, 168, 0.28); }
+      section.hero h2 { color: var(--accent); }
+      h2 { margin: 0 0 8px; font-size: 18px; color: var(--ink); }
+      h3 { margin: 22px 0 4px; font-size: 15.5px; color: var(--ink); }
+      p { margin: 8px 0; }
+      ul { margin: 8px 0; padding-left: 20px; }
+      li { margin: 5px 0; }
+      ol.steps { counter-reset: s; list-style: none; margin: 10px 0; padding: 0; }
+      ol.steps > li { counter-increment: s; position: relative; margin: 10px 0; padding-left: 36px; }
+      ol.steps > li::before {
+        content: counter(s); position: absolute; left: 0; top: 3px;
+        width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+        color: #fff; font-size: 13px; font-weight: 600; line-height: 24px; text-align: center;
+      }
+      .tip, .warn, .flow { margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+      .tip { background: var(--accent-soft); }
+      .warn { background: var(--warn-soft); }
+      .flow { background: var(--panel-2); line-height: 2; }
+      details { padding: 12px 0; border-top: 1px solid var(--line); }
+      details:first-of-type { border-top: 0; padding-top: 4px; }
+      summary { position: relative; padding-right: 24px; font-weight: 600; color: var(--ink); cursor: pointer; list-style: none; }
+      summary::-webkit-details-marker { display: none; }
+      summary::after { content: '+'; position: absolute; right: 2px; top: 0; font-weight: 400; color: var(--ink-3); }
+      details[open] summary::after { content: '−'; }
+      details p { margin: 6px 0 0; }
+      footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--ink-3); }
+      footer .contact { margin-bottom: 8px; font-size: 15px; color: var(--ink); }
+      .totop {
+        position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom));
+        display: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line);
+        background: var(--bg); box-shadow: 0 6px 18px -8px rgba(19, 61, 74, 0.22);
+        color: var(--ink-2); font-size: 18px; line-height: 38px; text-align: center; text-decoration: none;
+      }
+      @media (min-width: 768px) {
+        .wrap { padding-top: 40px; }
+        section { padding: 26px 28px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="top"
+      class="wrap"
+    >
+      <header>
+        <img
+          src="/logo-lockup.png"
+          alt="嘉创科技 GATRON DATA"
+        />
+        <h1>供应商门户使用手册</h1>
+        <div class="sub">第一次使用，先看「三步开始用」</div>
+      </header>
+
+      <nav aria-label="手册目录">
+        <a href="#start">三步开始用</a>
+        <a href="#login">激活与登录</a>
+        <a href="#home">首页与项目</a>
+        <a href="#settle">结算与对账</a>
+        <a href="#profile">消息与资料</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+
+      <section
+        id="start"
+        class="hero"
+      >
+        <h2>三步开始用</h2>
+        <ol class="steps">
+          <li>
+            <b>打开邀请链接，设置登录密码。</b>点开商务发给你的邀请链接，页面上已经写好你的<b>登录账号</b>（s 开头的编号，例如 s0012）。自己设一个密码（至少 6 位，输两遍），点「设置密码并开始填写」。
+          </li>
+          <li>
+            <b>一次填完公司资料，提交给我方确认。</b>设好密码会自动登录，并打开「完善供应商信息」。把公司信息、联系人、收款账户、资质材料填齐，滚到最下面点「提交待我方确认」。
+          </li>
+          <li>
+            <b>我方确认后，开始合作。</b>确认之后就能正常登录，左边的「我的项目」「结算与对账」也会开放。以后有需要你处理的事，首页会列出来，同时会发站内消息提醒你。
+          </li>
+        </ol>
+        <div class="warn">
+          <b>第 2 步请尽量一次做完。</b>我方确认之前，从登录页是进不去的：输入正确的密码后，页面会直接告诉你卡在哪一步——提示「资料已提交，正在等待我方确认」就等我方确认，确认后即可登录；提示资料还未提交（或已被驳回），说明中途关掉了页面，邀请链接也只能用一次，请联系商务对接人重新发一条链接，打开后接着填。
+        </div>
+        <div class="tip">
+          <b>以后怎么登录？</b>打开门户首页（<a
+            data-host
+            href="/"
+          >本站首页</a>，建议收藏），账号填 s 开头的编号，密码是你自己设的那个。手机、电脑的浏览器都能用。
+        </div>
+        <div class="warn">
+          <b>邀请链接只能用一次，7 天内有效。</b>谁先打开它谁就能设密码，请不要转发给别人或发到群里。链接过期或已经用过，请找商务对接人重新发一条。
+        </div>
+      </section>
+
+      <section id="login">
+        <h2>一、激活账号与登录</h2>
+
+        <h3>打开邀请链接</h3>
+        <p>页面标题是「你收到一封入驻邀请」，下面写着为哪家公司开通账号。</p>
+        <ul>
+          <li><b>登录账号</b>：已经绑定好，不能修改，以后登录就填它。</li>
+          <li><b>设置登录密码</b>：至少 6 位，这就是你今后的登录密码。</li>
+          <li><b>确认登录密码</b>：再输一遍，两次不一致会当场提示。</li>
+        </ul>
+        <p>点「设置密码并开始填写」后会自动登录，这条链接同时作废。以后请从门户首页登录，不要再用这条链接。</p>
+        <div class="tip">
+          如果页面标题是「重置门户登录密码」，说明这个账号已经激活过，这条链接是商务帮你<b>重置密码</b>用的：设好新密码后，原密码立即失效。
+        </div>
+
+        <h3>第一次填写资料</h3>
+        <p>激活后自动进入「我的资料」，右边打开「完善供应商信息」，从上到下依次是基础信息、联系人、收款账户、资质材料。</p>
+        <ul>
+          <li><b>供应商名称</b>按营业执照上的全称填；<b>团队类型</b>选企业或个人，选错会影响后面要传的材料和开票。</li>
+          <li><b>联系人至少 2 位</b>：每位都要填姓名和 11 位手机号，两人的手机号不能相同，并指定一位<b>主对接人</b>。</li>
+          <li><b>收款账户</b>：银行、行号、账号、开户名四项都要填齐。这是我方给你打款的账户，请仔细核对。</li>
+          <li>
+            <b>资质材料</b>：营业执照、法人身份证、信用报告等按分组上传。上传营业执照、身份证照片后，可以试试「识别营业执照」「识别身份证」自动带出信息，识别结果请核对，识别不出来就手工填写。
+          </li>
+        </ul>
+        <p>填完滚到最下面，点「提交待我方确认」。缺了必填项会当场用红字指出来，补齐再提交即可。</p>
+        <div class="warn">
+          提交后<b>要等我方确认才生效</b>。我方确认之前，左边「我的项目」「结算与对账」带着小锁、点不开，这是正常的。<b>不需要重复提交</b>，想催进度请直接联系商务对接人。
+        </div>
+        <div class="tip">资料项多、要传不少文件，建议用电脑填写。</div>
+
+        <h3>日常登录</h3>
+        <p>打开门户首页，填账号和密码，点「登录」。</p>
+        <ul>
+          <li><b>账号</b>是那串 s 开头的编号（邀请页面上写着），不是手机号，也不是公司名。</li>
+          <li>密码错会提示「账号或密码错误」。<b>连续输错 5 次，账号会临时锁定 10 分钟</b>，稍后再试。</li>
+          <li>密码正确但暂时不能进门户时（资料还没提交、正在等我方确认、账号已停用），页面会直接说明原因和该找谁，<b>这种情况不算输错次数</b>。</li>
+          <li>门户上<b>没有「忘记密码」按钮</b>。忘了密码请联系商务对接人：商务会发你一条新的一次性链接，打开后重新设置密码即可。</li>
+        </ul>
+      </section>
+
+      <section id="home">
+        <h2>二、首页与我的项目</h2>
+        <p>
+          登录后默认进首页。首页只回答一个问题：<b>现在有没有需要你处理的事</b>。左边菜单共五项：首页、消息通知、我的项目、结算与对账、我的资料。
+        </p>
+
+        <h3>首页</h3>
+        <ul>
+          <li>
+            <b>等你确认</b>：停在你这一步的事项，包括待确认的结算申请、可以发起的结算单、待上传盖章件与发票的结算单、待确认已签署的供应商合同。小字写着最久的一条等了几天。点每一行右边的「去处理」，直接跳到办这件事的页面。
+          </li>
+          <li><b>材料到期</b>：已过期或 30 天内快到期的材料份数。点下面清单里的某一行，右边直接打开变更抽屉，当场续传。</li>
+          <li><b>在合作的项目</b>：我方商务把你加进项目后会出现在这里。项目的详细情况以左边「我的项目」为准。</li>
+        </ul>
+        <p>没有待办时，首页显示「没有等你确认的单据」。我方发起结算或合同后会出现在这里，同时给你发站内消息。</p>
+
+        <h3>续一份快到期的材料</h3>
+        <ol class="steps">
+          <li>在首页「材料到期」清单里点那一行（也可以在「我的资料」页点「提交变更申请」）。</li>
+          <li>在抽屉的「材料与资质附件」里找到对应的一组，点「添加附件」上传新文件。</li>
+          <li>在同一张抽屉里把到期日改成新的：「营业执照有效期」「信用报告到期日」「负责人证件有效期」。</li>
+          <li>点「提交变更申请」，我方确认后生效。</li>
+        </ol>
+        <div class="warn">
+          <b>信用报告每个季度要续一次。</b>材料过期后，页面顶部会出现橙色横幅，账号进入受限状态：「结算与对账」照常能用，「我的项目」要等材料恢复有效后才能看。
+        </div>
+
+        <h3>我的项目</h3>
+        <p>列出你参与的全部项目，可以按项目名或编号搜索，点表头可以排序。</p>
+        <ul>
+          <li><b>我的计价组合</b>：你在这个项目里的计价类别（数据类型 · 计价单位）。这里不显示单价，<b>单价要点进项目看</b>。</li>
+          <li><b>累计完成量、已填日报、合格率</b>：<b>只统计我方已确认的产量</b>，还没确认的暂时不算在内。</li>
+        </ul>
+        <p>点项目名进入详情，有三个页签：</p>
+        <ul>
+          <li><b>概览</b>：项目编号、状态、起止时间、<b>我方项目负责人</b>（产量由他确认，项目上的事可以找他）。</li>
+          <li><b>我的计价明细</b>：你在这个项目里的全部计价档位和执行单价。</li>
+          <li>
+            <b>月度对账</b>：已确认产量 × 执行单价，按月汇总，右上角可以切换月份。这里只用来核对量和价，<b>最终金额以结算申请为准</b>（含税与奖惩）。
+          </li>
+        </ul>
+        <div class="tip">
+          项目页面<b>全部只读</b>：项目信息、单价、产量确认都由我方维护。看不到某个项目，说明还没有把你加进这个项目，请联系商务对接人。
+        </div>
+      </section>
+
+      <section id="settle">
+        <h2>三、结算与对账</h2>
+        <p>从左边「结算与对账」进入（页面标题是「结算管理」），或者点首页的「去处理」直接跳过来。你在这里要做三件事：</p>
+        <ol class="steps">
+          <li><b>确认结算申请</b>：核对我方算好的金额，确认或驳回。</li>
+          <li><b>发起结算单</b>：把「已结算」的申请汇总成结算单并提交。</li>
+          <li><b>上传盖章件与发票</b>：回传盖章的结算单和发票，等待我方确认与付款。</li>
+        </ol>
+        <div class="flow">
+          结算申请：我方发起 → <b>待确认（你确认）</b> → 已确认 → 已结算（或已回退）<br />
+          结算单：<b>你发起</b> → 待上传材料（<b>你上传</b>）→ 材料已提交 → 待付款 → 支付中 → 支付成功（或支付失败 / 待重新上传 / 已退回）
+        </div>
+        <div class="tip">账号因为材料过期被受限时，这一页照常可用。</div>
+
+        <h3>1. 确认或驳回结算申请</h3>
+        <ol class="steps">
+          <li>在「结算申请」页签找到带「确认无误」按钮的那一行。只有状态是「待确认」的单据才有这个按钮。</li>
+          <li>先点「明细」，把结算数量、单价、小计、奖惩金额和你自己的台账对一遍。</li>
+          <li>没问题就点「确认无误」，申请状态变为「已确认」；之后由我方完成剩余流程，全部完成后状态变为「已结算」。</li>
+        </ol>
+        <p>
+          有问题就点「驳回」，在「意见」里写清楚哪里不对（例如「8 月质检量核对不符，扣罚金额需重算」），再点「确认驳回」。<b>意见必须填写</b>：单据会退回我方发起人，按你的意见修改后会重新发给你确认。
+        </p>
+        <div class="tip">确认之后明细就锁定了，不能再改；要改只能驳回。</div>
+
+        <h3>2. 发起结算单</h3>
+        <p>结算申请状态变为「已结算」后，首页会出现「可发起结算单」的待办。</p>
+        <ol class="steps">
+          <li>点待办的「去处理」，或在「结算单」页签点「发起结算单」。</li>
+          <li>弹窗里按「付款月份 × 打款公司」列出会进单的申请和金额。<b>全部可结算的申请一次性成单，不能挑选</b>，请先核对。</li>
+          <li>「框架协议号」选填（例如 HT-2026-001）；勾选「把协议号回写到我的档案」，下次发起会自动带出。</li>
+          <li>点「发起结算单」，结算单状态变为「已发起」。</li>
+        </ol>
+
+        <h3>3. 上传盖章件与发票</h3>
+        <ol class="steps">
+          <li>结算单状态变为「待上传材料」后，点那一行的「上传材料并确认」。</li>
+          <li>点「下载原件」，把结算单打印出来盖章，再扫描成 PDF。</li>
+          <li>「盖章件」「发票」两段各点「添加文件」上传。<b>两类都至少一份，只收 PDF</b>；传错了点文件后面的 × 删掉重传。</li>
+          <li>点「提交并确认」，结算单进入「材料已提交」。之后的付款由我方处理，付款进度会依次显示为「待付款」「支付中」，最终显示「支付成功」或「支付失败」；材料被驳回会显示「待重新上传」，被退回会显示「已退回」。</li>
+        </ol>
+        <div class="tip">付款记录里可能出现一行负数（红冲行）：那是我方更正记错的付款登记，原登记行仍保留并标已冲正，负数行写明原因，双方对账以合计为准。</div>
+        <div class="tip">
+          页面上的「当前绑定收款账户」就是打款账户。要换账户，请到「我的资料」提交变更申请，我方确认后才生效。支付失败请先联系商务对接人核对账户，不要重复上传材料。
+        </div>
+      </section>
+
+      <section id="profile">
+        <h2>四、消息通知与我的资料</h2>
+
+        <h3>消息通知</h3>
+        <p>需要你办事的时候（比如结算申请等你确认、材料快到期），系统会自动给你发一条站内消息。从左边「消息通知」进入，或点右上角的铃铛。</p>
+        <ul>
+          <li>点消息右边的「去处理」，直接跳到办事的页面。</li>
+          <li>点「全部已读」可以一次清掉所有未读提醒。</li>
+          <li>消息只是提醒，事情办没办完以单据本身的状态为准。</li>
+        </ul>
+
+        <h3>我的资料</h3>
+        <p>这里是贵司在嘉创的档案：公司信息、证照材料、联系人、收款账户都在这里，随时可以查看。常用的页签：</p>
+        <ul>
+          <li><b>基础与资质</b>：公司基本信息、统一社会信用代码、营业执照有效期、开票税点等。</li>
+          <li><b>材料有效期</b>：供应商合同、信用报告、营业执照、法人身份证件四类材料的到期日，快到期或已过期会有标记。</li>
+          <li><b>合同</b>：我方发来的供应商合同，在这里查看和确认。</li>
+          <li><b>联系人</b>、<b>收款账户</b>：对接人名单和打款账户。账号显示成 4402****9981 这样带星号的样式，是为了防止泄露，属于正常现象。</li>
+          <li><b>信息变更</b>：你提交过的变更申请和处理状态。</li>
+          <li><b>变更日志</b>：每一次生效的修改记录，可以查到改了什么、什么时候改的。</li>
+        </ul>
+
+        <h3>修改资料（提交变更申请）</h3>
+        <ol class="steps">
+          <li>在「我的资料」页右上角点「提交变更申请」，右边打开变更抽屉。</li>
+          <li>修改需要改的内容。联系人手机号要填 11 位真实手机号；收款账户的四项要填齐。</li>
+          <li>滚到最下面点「提交变更申请」。</li>
+          <li>到「信息变更」页签可以看到这条申请，状态为「待我方确认」，点开能看到每一项的原值和新值。</li>
+        </ol>
+        <div class="warn">
+          所有修改都<b>要等我方确认后才生效</b>，提交后当场看不到变化是正常的。<b>等待期间不用重复提交</b>，重复提交只会多出一条一样的申请。改收款账户尤其要仔细核对，它决定打款去向。
+        </div>
+      </section>
+
+      <section id="faq">
+        <h2>五、常见问题</h2>
+        <details>
+          <summary>忘记密码怎么办？</summary>
+          <p>门户上没有自助找回。请联系你的商务对接人重置：商务会发你一条新的一次性链接，打开后重新设置密码，原密码同时失效。</p>
+        </details>
+        <details>
+          <summary>邀请链接打开后提示「邀请链接已失效」？</summary>
+          <p>链接 7 天内有效、只能用一次。过期或已经用过，请找商务对接人重新发一条；新链接生成后，旧链接自动作废。</p>
+        </details>
+        <details>
+          <summary>密码明明没错，登录却提示「账号或密码错误」？</summary>
+          <p>
+            先确认账号填的是 s 开头的编号（不是手机号，也不是公司名），再确认密码大小写。这个提示只在账号或密码确实对不上时出现；连续输错 5 次会锁定 10 分钟。
+          </p>
+        </details>
+        <details>
+          <summary>密码输对了，却提示「资料已提交，正在等待我方确认」或「资料还未提交」？</summary>
+          <p>
+            说明你的资料还没经我方确认，暂时进不了门户。提示「正在等待我方确认」就等我方处理，确认后即可正常登录，着急可以联系商务对接人；提示资料还未提交（或已被驳回），请联系商务对接人重新发一条邀请链接，打开后接着填写并提交。提示「账号已停用」请联系商务对接人。这几种提示都不算输错次数。
+          </p>
+        </details>
+        <details>
+          <summary>登录后提示「须先改为本人密码」？</summary>
+          <p>说明这个账号的密码是我方设置的初始密码。按页面提示设置新密码即可：至少 8 位，并且同时包含字母和数字。</p>
+        </details>
+        <details>
+          <summary>资料已经提交了，为什么还没生效？</summary>
+          <p>
+            提交的资料要等我方确认后才会生效，我方确认之前「我的项目」「结算与对账」带着小锁。不需要重复提交，到「我的资料」→「信息变更」页签可以看到申请状态，催进度请联系商务对接人。
+          </p>
+        </details>
+        <details>
+          <summary>结算页上找不到「确认无误」按钮？</summary>
+          <p>
+            大多是单据还没走到你这一步。只有状态是「待确认」的结算申请才有「确认无误」和「驳回」；可以用列表上方的状态筛选直接找这一类。结算单同理：只有状态是「待上传材料」或「待重新上传」的才有上传入口。
+          </p>
+        </details>
+        <details>
+          <summary>盖章件和发票有什么要求？</summary>
+          <p>两类都至少一份，<b>只收 PDF 文件</b>。盖章件是在上传窗口里点「下载原件」得到的结算单，打印盖章后扫描成 PDF 上传。</p>
+        </details>
+        <details>
+          <summary>材料过期了会怎样？</summary>
+          <p>
+            页面顶部会出现橙色横幅，点名是哪份材料过期，账号进入受限状态：「结算与对账」照常能用，「我的项目」暂时看不了。到「我的资料」提交变更申请，上传新材料并更新到期日，我方确认后恢复正常。
+          </p>
+        </details>
+        <details>
+          <summary>项目页面上的数字和我自己的台账对不上？</summary>
+          <p>完成量、合格率和月度对账都只统计我方已确认的产量，还没确认的暂时不算。最终结算金额以结算申请为准（含税与奖惩）。</p>
+        </details>
+        <details>
+          <summary>怎么修改收款账户或联系人？</summary>
+          <p>到「我的资料」点「提交变更申请」修改，我方确认后生效。我方确认之前，结算页上显示的还是原来的收款账户，这是正常的，不用重复提交。</p>
+        </details>
+        <details>
+          <summary>可以用手机操作吗？</summary>
+          <p>可以，手机和电脑的浏览器都能用。填资料、上传盖章件和发票这类要传文件的操作，用电脑会更方便。</p>
+        </details>
+      </section>
+
+      <footer>
+        <div class="contact">如有疑问，请联系您的商务对接人。</div>
+        <div>本手册随门户功能更新 · 更新于 2026-12-22</div>
+        <div>© 2026 镇江嘉创网络科技有限公司</div>
+      </footer>
+    </div>
+
+    <a
+      class="totop"
+      href="#top"
+      aria-label="回到顶部"
+    >↑</a>
+
+    <script>
+      // 门户首页地址随部署环境显示 (测试环境/正式环境各显示各的域名; 取不到时保留「本站首页」)
+      document.querySelectorAll('[data-host]').forEach(function (el) {
+        if (location.host) el.textContent = location.host
+      })
+      // 回到顶部按钮滚过首屏才出现, 不压首屏正文
+      var totop = document.querySelector('.totop')
+      addEventListener('scroll', function () {
+        totop.style.display = scrollY > 600 ? 'block' : 'none'
+      }, { passive: true })
+    </script>
+  </body>
+</html>

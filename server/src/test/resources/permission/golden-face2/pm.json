@@ -1,0 +1,61 @@
+{
+  "receivables" : {
+    "present" : true,
+    "rows" : [ {
+      "id" : "AR-FA2B-01",
+      "customer" : "9901",
+      "customerShort" : "",
+      "proj" : "PRJ-FA2B",
+      "state" : "已回款",
+      "due" : "2026-08-08",
+      "gotAt" : "2026-08-05",
+      "invoice" : "25********01",
+      "dunning" : 2
+    } ]
+  },
+  "invoices" : {
+    "present" : true,
+    "rows" : [ {
+      "no" : "FA2B-INV-01",
+      "dir" : "销项",
+      "pay" : "未收款",
+      "date" : "2026-07-08",
+      "proj" : "PRJ-FA2B",
+      "type" : "专票",
+      "deduct" : "全额抵扣",
+      "customer" : "9901",
+      "customerShort" : "",
+      "id" : "9901",
+      "buyerName" : "",
+      "buyerTaxId" : "",
+      "sellerName" : "",
+      "sellerTaxId" : "",
+      "linkStatus" : "待关联结算",
+      "receivableId" : "",
+      "receivableState" : "",
+      "receivedOn" : "",
+      "version" : 1
+    }, {
+      "no" : "FA2B-INV-03",
+      "dir" : "进项",
+      "pay" : "已收款",
+      "date" : "2026-06-20",
+      "proj" : "PRJ-FA2B",
+      "type" : "专票",
+      "deduct" : "不抵扣",
+      "customer" : "S-0981",
+      "customerShort" : "",
+      "id" : "9903",
+      "buyerName" : "",
+      "buyerTaxId" : "",
+      "sellerName" : "",
+      "sellerTaxId" : "",
+      "linkStatus" : "",
+      "receivableId" : "",
+      "receivableState" : "",
+      "receivedOn" : "",
+      "version" : 1
+    } ]
+  },
+  "columnAcl" : { }
+}

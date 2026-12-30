@@ -1,0 +1,15 @@
+node_modules
+dist/
+coverage/
+*.local
+*.local.*
+.env
+.env.*
+!.env.example
+.DS_Store
+refer
+
+# 黑盒走查的证据截图 (node tests/walk.mjs 每次跑重生成, 只作当轮证据, 不入库)
+# docs/shots 与 docs/api-samples 已删除退役, 整目录忽略防再入库
+docs/shots/
+docs/api-samples/

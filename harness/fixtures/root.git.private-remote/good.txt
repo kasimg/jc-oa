@@ -1,0 +1,2 @@
+origin	ssh://git@git.internal.example:2222/team/jc-oa.git (fetch)
+origin	ssh://git@git.internal.example:2222/team/jc-oa.git (push)

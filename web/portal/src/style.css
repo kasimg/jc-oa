@@ -1,0 +1,3 @@
+/* 门户样式入口: 复用主站设计令牌与字体(main.css 已含 fonts.css); @source 让 tailwind 扫到共享 src/ 里的类 */
+@import '../../src/assets/main.css';
+@source '../../src';

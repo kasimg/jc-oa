@@ -1,0 +1,23 @@
+# application-dev.yml — 本机开发 (后端 8083 / dev 库 oa_dev)
+# 通过本机 server/dev-env.local（已 gitignore）或环境变量 OA_DB_* 注入数据库连接与口令。
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  # 启动自动吃本机凭据 (server/ 或仓根启动都覆盖); dev-env.local.properties 是
+  # gitignored dev-env.local 的符号链接 (.local 扩展名 Spring 不认, *.local.properties 已入 ignore)
+  config:
+    import: optional:file:./dev-env.local.properties,optional:file:../dev-env.local.properties
+  datasource:
+    url: ${OA_DB_URL:jdbc:postgresql://127.0.0.1:15432/oa_dev}
+    username: ${OA_DB_USERNAME:oa_dev}
+    # 口令不入库：真值落本机 server/dev-env.local（*.local 已被 .gitignore 忽略）或环境变量 OA_DB_PASSWORD
+    password: ${OA_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 多分支并行各自落 migration, 合并后低号补落是常态 (V52→V59→V60 让号链, V59 field_acl 晚于 V60 daily 合入), 放行乱序补落; checksum/description 一致性校验不受影响
+    out-of-order: true

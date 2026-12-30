@@ -1,0 +1,10 @@
+{
+  // tests 专用档: 继承主档全严, 仅关 noUncheckedIndexedAccess ——
+  // 测试语义就是「没有第 0 条就该炸」, 逐处加判空是反噪音 (拷问轮2-Q9 落地调整, 2026-10-14)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["tests/**/*.ts"]
+}

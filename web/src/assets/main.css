@@ -1,0 +1,583 @@
+/* 设计令牌 — 从原站 index-BLPUIsJo.css 的 :root 抽取, 命名与原站变量一一对应便于逐页对照 */
+@import 'tailwindcss';
+@import './fonts.css';
+
+@theme {
+  /* 颜色 */
+  --color-page: #f4f5f7;
+  --color-bg: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-2: #eef0f3;
+  --color-line: rgba(11, 15, 20, 0.09);
+  --color-line-2: rgba(11, 15, 20, 0.15);
+  --color-ink: #0f2322;
+  --color-ink-2: #3a4b4a;
+  --color-ink-3: #6b7d7c;
+  --color-accent: #0b6fa8;
+  --color-accent-2: #0e5c7e;
+  --color-accent-soft: rgba(11, 111, 168, 0.08);
+  --color-accent-soft-2: rgba(14, 92, 126, 0.1);
+  --color-on-accent: #ffffff;
+  --color-up: #2c7a62;
+  --color-up-soft: rgba(44, 122, 98, 0.11);
+  --color-down: #c0453c;
+  --color-down-soft: rgba(192, 69, 60, 0.1);
+  --color-warn: #b77a16;
+  --color-warn-soft: rgba(183, 122, 22, 0.12);
+  --color-info: #3a6b8a;
+  --color-info-soft: rgba(58, 107, 138, 0.1);
+  --color-chart-line: #c2661c;
+  --color-chart-line-soft: rgba(194, 102, 28, 0.14);
+  --color-glow: rgba(11, 111, 168, 0.3);
+  /* toast 浮层专属实底 (2026-10-20 拷问定稿): 浮在内容之上的浮层禁用 *-soft 浅底
+     (alpha ≈0.1 与页面文字重叠看不清); *-soft 只留给内嵌场景 (badge/chip/横幅)。 */
+  --color-toast-ok: #2c7a62;
+  --color-toast-err: #c0453c;
+  --color-toast-warn: #b77a16;
+  --color-toast-info: #3a4b4a;
+  /* 全局水印字色 (feature/web-watermark): ink 同族低透明度, SVG 平铺字用 (Watermark.vue 运行时解析) */
+  --color-watermark: rgba(11, 15, 20, 0.05);
+
+  /* 字体 */
+  --font-sans: 'HarmonyOS Sans SC', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  /* 圆角 */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-btn: 9px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+
+  /* 布局: 侧边栏 / 顶栏 */
+  --spacing-rail: 238px;
+  --spacing-topbar: 60px;
+  /* 分栏页视口帽余量 (原 .page-bounded 改为整页纵滚后, 仅云盘等左树右表双栏页保留):
+     顶栏 60 + main 上内边距 14 + 下内边距 20 (MainLayout), 改尺寸须同步这里 */
+  --spacing-page-chrome: 94px;
+  /* 列表区横内距单源 (2026-11-16 tab 页优化): 筛选卡 / 表格单元格 / 分页条三点同线;
+     只覆盖列表区, 全局 card-pad 仍 16px */
+  --spacing-list-pad: 14px;
+
+  /* 阴影 */
+  --shadow-card: 0 1px 3px rgba(19, 61, 74, 0.05);
+  --shadow-md: 0 6px 18px -8px rgba(19, 61, 74, 0.22);
+  --shadow-lg: 0 40px 90px -50px rgba(19, 61, 74, 0.34);
+  --shadow-overlay: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+
+body {
+  @apply bg-page text-ink font-sans antialiased;
+}
+
+/* 表头默认左对齐 (表格对齐刀 2026-11-04): 浏览器 UA 对 th 默认居中, 裸 utility 表
+   (人事/薪酬/考勤等面板) 的表头没写对齐类就落居中, 与左对齐的数据格错位。
+   必须留在 base 层 —— utilities 层的 text-right/text-center 照常压过它, 数字列/勾选列不受影响。 */
+@layer base {
+  th {
+    text-align: left;
+  }
+
+  /* 可点按钮一律小手 (2026-11-05 拍板): .btn/.icon-btn 族已带 cursor-pointer, 但裸 utility 按钮
+     (登录页大钮、看板筛选全选/清空等约 38 处) 没有 —— Tailwind preflight 对 button 不落 cursor,
+     浏览器默认 default。base 层一条盖全站; 禁用态与 .btn:disabled 同落 not-allowed。 */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  /* 以下组件类一一对应原站同名类 (docs/reference/original.css), 值从原站规则抄录 */
+  /* 两形态铁律 (2026-11-16 三轮定案): 标准钮唯一一档 = 高 34 图标+文字, min-w 76 兜底,
+     文案长的自然延展 (不钉像素等宽); 行内钮唯一一档 = .btn.sm.oa-act 28×28 纯图标 + v-oa-tip。
+     .sm 文字档 / .xs 之外的「大中小」/ 34 方 .icon-btn / 纯文字钮 = 第三形态, 存量只减不增。 */
+  .btn {
+    @apply inline-flex h-[34px] min-w-[76px] cursor-pointer items-center justify-center gap-[7px] whitespace-nowrap rounded-[10px] border border-line-2 bg-bg px-[14px] text-[13px] font-semibold text-ink shadow-[0_1px_1px_#10182808] transition-colors;
+  }
+  .btn:hover {
+    @apply bg-panel-2;
+  }
+  .btn:active {
+    @apply translate-y-px shadow-none;
+  }
+  /* 原站 .btn:disabled 的半透明与 not-allowed；**不抄它末尾那句 pointer-events:none** ——
+     那一句让 title 提示弹不出来，而「总经办审批通过」在未定档时正是 disabled + title 说理由 (F109)。 */
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .btn.primary {
+    @apply border-transparent bg-accent text-on-accent shadow-[0_8px_20px_-12px_var(--color-accent-soft-2)];
+  }
+  .btn.primary:hover {
+    @apply bg-accent brightness-[1.08];
+  }
+  /* 危险动作钮 (original.css 同名规则): 红字红边白底, 悬停落 down-soft —— ConfirmBox 的确认钮 (F120) */
+  .btn.danger {
+    @apply border-[#c0453c47] bg-bg text-down;
+  }
+  .btn.danger:hover {
+    @apply bg-down-soft;
+  }
+  /* 退役档 (只减不增): 28 高文字钮 —— 新代码禁; 清零随切片 3。此处清掉标准钮 min-w,
+     免存量行内小钮被 76px 撑开造成布局回流 */
+  .btn.sm {
+    @apply h-[28px] rounded-[8px] px-[11px] text-[12.5px];
+    min-width: 0;
+  }
+  /* 特小钮 (original.css 同名规则 .btn.xs{padding:3px 8px;font-size:12px}, 高度跟 .btn) —— exptree/coacct 行内钮 (F148) */
+  .btn.xs {
+    @apply px-[8px] py-[3px] text-[12px];
+    /* 横幅内嵌例外档: 不吃标准钮 min-w 76 (会撑爆横幅条) */
+    min-width: 0;
+  }
+  /* 普通行操作钮: 蓝字蓝边白底, 悬停落 accent-soft —— 与 .btn.danger 同构一红一蓝。
+     偏离源码, 依 0923-3#4 (甲方: 列表操作钮不要灰色, 普通操作蓝/停用删除红, 全站统一; 原站 .btn 终态灰底) (F148) */
+  .btn.blue {
+    @apply border-accent/30 bg-bg text-accent;
+  }
+  .btn.blue:hover {
+    @apply bg-accent-soft;
+  }
+  /* 可恢复操作档 (2026-11-16 三轮定案 13): 「清空筛选」这类不毁数据但改变视图的动作
+     = 黄系描边 + 浅底 + 黄字, 与 danger(不可逆红) / blue(只读蓝) 区分; ghost 透明清空钮退役。 */
+  .btn.warn {
+    @apply border-warn/40 bg-warn-soft text-warn;
+  }
+  .btn.warn:hover {
+    @apply bg-warn-soft brightness-[.98];
+  }
+  /* 行钮图标方钮 (列表优化刀 2026-11-12): OaTable 行级操作钮 = 28×28 等宽图标钮 (语义色沿 blue/primary/danger),
+     全称文案进 title/aria 与「更多」菜单; 图标尺寸由组件内联给 */
+  .btn.sm.oa-act {
+    @apply w-[28px] p-0;
+    /* 行内钮 = 28×28, 必须清掉标准钮 min-w 76 */
+    min-width: 0;
+  }
+  /* 描边次级钮 (2026-11-16 四轮定案 20): 白底 + 边框较标准钮 line-2 轻一档 + ink-2 字 ——
+     筛选栏「取消/清空」等工具钮 (F127); 不再是透明无边框 */
+  .btn.ghost {
+    @apply border-line bg-bg text-ink-2 shadow-none;
+  }
+  .btn.ghost:hover {
+    @apply bg-panel-2;
+  }
+  .icon-btn {
+    @apply grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-[9px] border border-line bg-bg shadow-card transition-colors;
+  }
+  .icon-btn:hover {
+    @apply bg-panel-2;
+  }
+  .icon-btn svg {
+    @apply h-4 w-4 text-ink-2;
+  }
+  .inp {
+    @apply h-[34px] w-full rounded-sm border border-line-2 bg-bg px-[11px] text-[13px] text-ink transition-colors;
+  }
+  .inp:hover {
+    @apply border-ink-3;
+  }
+  .inp:focus {
+    @apply outline-none border-accent ring-[3px] ring-accent-soft;
+  }
+  /* 禁用态照原站同名规则 (original.css): 灰底 panel-2 + 灰字 ink-3 */
+  .inp:disabled,
+  .sel:disabled {
+    @apply cursor-not-allowed border-line-2 bg-panel-2 text-ink-3;
+  }
+  /* 输入宽度四档 (2026-11-16 三轮定案): 全输入类控件同一套, 禁档外 px;
+     选择件/OaSearch/OaChoiceField 同吃。fill = 撑满容器 (缺省行为)。 */
+  .iw-s {
+    width: 120px;
+  }
+  .iw-m {
+    width: 170px;
+  }
+  .iw-l {
+    width: 240px;
+  }
+  .iw-fill {
+    width: 100%;
+  }
+  .badge {
+    @apply inline-flex items-center gap-[5px] whitespace-nowrap rounded-full bg-panel-2 px-[9px] py-[2.5px] text-[11.5px] font-semibold text-ink-2;
+  }
+  .badge::before {
+    content: '';
+    @apply h-[5px] w-[5px] rounded-full bg-current opacity-80;
+  }
+  .badge.plain::before {
+    @apply hidden;
+  }
+  .badge.teal {
+    @apply bg-accent-soft text-accent;
+  }
+  .badge.up {
+    @apply bg-up-soft text-up;
+  }
+  .badge.down {
+    @apply bg-down-soft text-down;
+  }
+  .badge.warn {
+    @apply bg-warn-soft text-warn;
+  }
+  .badge.info {
+    @apply bg-info-soft text-info;
+  }
+  /* 停用态灰牌 (original.css .badge.mute: panel-2 底 + ink-3 字) —— 系统账号列表停用不再打红 (F120) */
+  .badge.mute {
+    @apply bg-panel-2 text-ink-3;
+  }
+  /* 悬浮提示浮层 (图标统一刀 刀A 2026-11-14): v-oa-tip 指令单源 components/oaTip.ts 创建/定位,
+     定位 fixed + 坐标由指令按触发元素算; 实底 toast-info + 白字 (E4 浮层禁 *-soft);
+     pointer-events-none 防浮层挡 hover 连锁。 */
+  .oa-tip {
+    @apply pointer-events-none fixed z-[60] max-w-[min(78vw,420px)] rounded-sm bg-toast-info px-[10px] py-[5px] text-center text-[12px] font-medium leading-[1.6] text-on-accent shadow-md;
+  }
+  .card {
+    @apply rounded-[10px] border border-line bg-bg;
+  }
+  /* 卡片内距单档 (样式统一战役 刀1): 现状众数 16px 收成这一个类; 新卡片一律 card card-pad,
+     裸写 p-* 自拼内距只减不增 (守卫 style-unify)。 */
+  .card-pad {
+    @apply p-4;
+  }
+  /* 列表页纵向排版壳 (2026-12-29 列表密度改造): 解除一屏视口帽改为整页纵滚, 表格按当页条数自然撑高
+     (宽表仅保留 .oa-scroll 表内横滚); 仅云盘等左树右表分栏页改用 .page-split-bounded 保留双栏定高。 */
+  .page-bounded {
+    @apply flex flex-col gap-3;
+  }
+  .page-split-bounded {
+    @apply flex flex-col gap-3;
+    max-height: calc(100dvh - var(--spacing-page-chrome));
+  }
+  /* OaTable 内滚高度帽 (列表优化刀 2026-11-12): 无帽上下文 (详情页签/面板内表) 限高 ~10 行,
+     数据少自然高、切每页条数高度基本不动; 挂 .page-bounded / .page-split-bounded 的页面豁免;
+     抽屉/弹窗内表经 :cap="false" (落 .oa-nocap) 点名豁免, 维持「滚动归抽屉壳」面板级滚动旧约。 */
+  .oa-scroll {
+    max-height: 460px;
+  }
+  .page-bounded .oa-scroll,
+  .page-split-bounded .oa-scroll,
+  .oa-scroll.oa-nocap {
+    max-height: none;
+  }
+  .tag-chip {
+    @apply inline-flex items-center gap-[5px] whitespace-nowrap rounded-[8px] border border-line bg-panel-2 px-[9px] py-[3px] text-[11.5px] text-ink-2;
+  }
+  /* 派生标签（系统算出来的、不是人申请的）—— 与 original.css 同名类同三条声明 */
+  .tag-chip.derived {
+    @apply border-transparent bg-info-soft text-info;
+  }
+  .tbl {
+    @apply w-full border-collapse text-[13px];
+  }
+  .tbl thead th {
+    @apply whitespace-nowrap border-b border-line bg-panel-2 px-[var(--spacing-list-pad)] py-[7px] text-left text-[11.5px] font-semibold tracking-[.03em] text-ink-3;
+  }
+  .tbl tbody td {
+    @apply border-b border-line px-[var(--spacing-list-pad)] py-[6px] align-middle leading-[1.35];
+  }
+  /* 合计行 (tfoot) 与 tbody td 同档内边距 (杂项修复刀 2026-11-13): 此前 tfoot td 无 padding,
+     合计文案贴左贴底、金额右缘比行金额多伸 14px; 报表三页 (statreport/statannual/stattrend) 同受益 */
+  .tbl tfoot td {
+    @apply px-[var(--spacing-list-pad)] py-[6px] align-middle;
+  }
+  /* 宽表（结算单 12 列这类）专用：定宽 + 列头允许折行 + 左右内边距收到 9px。
+     12 列 × 28px 内边距就是 336px，加上 nowrap 的长列头，操作列会被推出 1280 视口
+     —— 同 F80 那条「横向滚把操作列挤没」的教训；原站这张表也是定宽折行才塞进视口的。
+     列宽由表头 th 上的 w-[..] 给定，合计须 ≤ 内容区宽度。 */
+  .tbl-wide {
+    table-layout: fixed;
+  }
+  .tbl-wide thead th {
+    @apply whitespace-normal leading-[1.35];
+  }
+  .tbl-wide thead th,
+  .tbl-wide tbody td {
+    @apply px-[9px];
+  }
+  .tbl-wide tbody td {
+    @apply break-words;
+  }
+  /* 表格展开明细行 (2026-11-16 三轮定案 16): 该类名此前只有壳、CSS 零规则 → 透出卡片白底;
+     现落 panel-2 浅底 + 上下分隔, 与正文区分但不抢行。 */
+  .oa-expand-row > td {
+    @apply border-b border-line bg-panel-2 px-[14px] py-[7px];
+  }
+  /* 合计条 (页面模板统一刀 2026-11-17): OaTable #summary 承接位 = 表格滚动区之后、分页条之前,
+     钉表底不随表体滚; 内距/字号与 .tbl 单元格及 TablePager 同族 */
+  .oa-sum-bar {
+    @apply flex flex-wrap items-center gap-x-[18px] gap-y-2 border-t border-line px-[var(--spacing-list-pad)] py-[7px] text-[12.5px] text-ink-3;
+  }
+  .num {
+    @apply text-right tabular-nums tracking-[-.01em];
+  }
+  /* 数字列表头右对齐 (表格对齐刀 2026-11-04): `.tbl thead th` 的 text-left 与 .num 同层,
+     但特异度更高, 把 th 上裸 .num 的 text-right 压掉了 —— 表头左/值右错位;
+     原站 refer base.css:261 本有 .tbl thead th.num{text-align:right}, 移植时丢失, 此处补回。
+     td.num 不受影响 (.tbl tbody td 未设 text-align)。 */
+  .tbl thead th.num {
+    @apply text-right;
+  }
+  /* 启停开关 — 照抄原站 .switch (轨道 border-2→line-2, 滑块阴影 shadow→shadow-card) */
+  .switch {
+    @apply inline-flex cursor-pointer items-center gap-2 text-[13px];
+  }
+  .switch input {
+    @apply relative h-[20px] w-[36px] flex-none cursor-pointer appearance-none rounded-full bg-line-2 transition-[background] duration-[180ms] ease-linear;
+  }
+  .switch input::after {
+    content: '';
+    @apply absolute left-[2px] top-[2px] h-[16px] w-[16px] rounded-full bg-bg shadow-card transition-transform duration-[180ms] ease-linear;
+  }
+  .switch input:checked {
+    @apply bg-accent;
+  }
+  .switch input:checked::after {
+    @apply translate-x-[16px];
+  }
+  /* ── 自研下拉弹层壳 (2026-11-05 统一刀): OaSelect(单选)/MultiSelect(多选) 双件同壳,
+     原生 select 的 OS 弹层样式/定位管不了 (财务看板面板盖触发框的根源), 自研弹层此前在
+     两组件 scoped 里各一份, 收成单源 —— 改观感只动这里。scoped 里禁 @apply (本仓约定),
+     这组类走设计令牌裸值。 ── */
+  .oa-pop {
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: calc(100% + 4px);
+    z-index: 30;
+    max-height: 240px;
+    overflow: auto;
+    background: var(--color-bg);
+    border: 1px solid var(--color-line-2);
+    border-radius: 10px;
+    box-shadow: var(--shadow-md);
+    /* 底部 10px (2026-11-16 三轮定案 8): 4px 时末项贴着弹层底边; 选项行内距不动 */
+    padding: 4px 4px 10px;
+  }
+  /* 下方装不下时翻到框上方 (OaSelect 展开时量视口加 .up; 判定阈值同上方 max-height) */
+  .oas.up .oa-pop {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+  .oa-opt {
+    padding: 7px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .oa-opt.cur {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+  .oa-opt.sel {
+    color: var(--color-accent);
+  }
+  /* 多选工具栏 (2026-11-25 批量选择刀): 候选面板顶部, 已选计数 + 全选/取消全选 + 清空;
+     在 role=listbox 之外 (工具栏不是选项)。文字链形态 (hover 下划线) 不上彩底 */
+  .oa-pop-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    padding: 3px 6px 7px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .oa-bar-count {
+    font-size: 12px;
+    color: var(--color-ink-3);
+  }
+  .oa-bar-acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .oa-bar-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+  .oa-bar-btn:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+  .oa-bar-btn:disabled {
+    color: var(--color-ink-3);
+    cursor: default;
+  }
+  .oa-empty {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    color: var(--color-ink-3);
+  }
+  /* ── 键值摘要块 — 照抄 SRC design-system.css 的 .kv（0924-01）──
+     一行排多项、标签在上值在下；原先「一行一对、标签左值右」十来个字段竖满一屏，中间大片空白。
+     值长的那一项（去标签后 >24 字，判据在组件里）占两格，免得在一格里折成四五行 */
+  .kv {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    @apply gap-x-[26px] gap-y-[14px] rounded bg-panel-2 px-[18px] py-[14px];
+  }
+  .kv-item {
+    @apply min-w-0;
+  }
+  .kv-item.wide {
+    grid-column: span 2;
+  }
+  .kv-k {
+    @apply mb-[3px] text-[11.5px] tracking-[.02em] text-ink-3;
+  }
+  .kv-v {
+    @apply text-[13px] font-semibold leading-[1.5] break-words text-ink;
+  }
+  /* ── 审批流时间轴 — 照抄 SRC design-system.css 的 .afl（v3 §2 统一审批节点）──
+     竖向时间轴 + 逐节点标业务/财务，四态靠颜色区分；原先本仓各弹窗自己抄了一份「已发生/待发生」
+     两段式，没有连线也没有分类，当前卡在哪个节点看不出来 */
+  .afl {
+    @apply relative py-[2px];
+  }
+  .afl-item {
+    @apply relative min-h-[22px] pb-[18px] pl-[26px];
+  }
+  .afl-item:last-child {
+    @apply pb-0;
+  }
+  /* 连线从本节点的点贯通到下一个点：节点高度不固定（有的带时间、有的带意见），
+     只能用 top+bottom 拉伸，写死 height 会在节点变高时断成一截一截 */
+  .afl-line {
+    @apply absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-ink-3/35;
+  }
+  .afl-item.done .afl-line {
+    @apply bg-up;
+  }
+  .afl-item.no .afl-line {
+    @apply bg-down;
+  }
+  .afl-dot {
+    @apply absolute left-0 top-[5px] h-3 w-3 box-border rounded-full border-2 border-ink-3/45 bg-panel;
+  }
+  .afl-item.done .afl-dot {
+    @apply border-up bg-up;
+  }
+  .afl-item.cur .afl-dot {
+    @apply border-up bg-panel ring-[3px] ring-up/20;
+  }
+  .afl-item.no .afl-dot {
+    @apply border-down bg-down;
+  }
+  .afl-head {
+    @apply flex flex-wrap items-center gap-2 leading-[1.5];
+  }
+  .afl-name {
+    @apply text-[13px] font-semibold text-ink;
+  }
+  .afl-at {
+    @apply text-[11px] text-ink-3;
+  }
+  /* 左侧分类标识（BR-NODE-3）：业务 / 财务 */
+  .afl-kind {
+    @apply flex-none rounded-[4px] px-[5px] text-[10px] font-semibold leading-[16px] tracking-[.02em];
+  }
+  .afl-kind.k-biz {
+    @apply bg-accent-soft text-accent-2;
+  }
+  .afl-kind.k-fin {
+    @apply bg-warn-soft text-warn;
+  }
+  .afl-sub {
+    @apply mt-px text-[12px] text-ink-3;
+  }
+  /* 供应商确认节点逐家标记（名字 + ✓ / 灰字） */
+  .afl-sups {
+    @apply inline-flex flex-wrap gap-x-[12px];
+  }
+  .afl-sup.ok {
+    @apply font-semibold text-ink;
+  }
+  .afl-sup.wait {
+    @apply text-ink-3;
+  }
+  /* 供应商确认节点已回退时的驳回方标记 */
+  .afl-sup-reject {
+    @apply mt-[2px] text-[12px] font-semibold text-down;
+  }
+  .afl-cand.bad {
+    @apply text-down;
+  }
+  .afl-act {
+    @apply mt-[2px] text-[12px] font-semibold text-ink-3;
+  }
+  .afl-item.done .afl-act {
+    @apply text-up;
+  }
+  .afl-item.cur .afl-act,
+  .afl-item.no .afl-act {
+    @apply text-down;
+  }
+  .afl-note {
+    @apply font-normal text-ink-3;
+  }
+  /* 驳回/退回格的实际处置人用红字（与红点/红动作行同色） */
+  .afl-item.no .afl-who {
+    @apply text-down;
+  }
+  /* 只读镜像节点（付款）：它不是审批节点，进度是从结算单那边引过来的一句话 */
+  .afl-item.mirror .afl-name::after {
+    content: '只读';
+    @apply ml-[6px] text-[10px] font-normal text-ink-3;
+  }
+  /* ── 流转留痕时间轴 — 照抄 SRC base.css 的 .tl（F149 报销查看抽屉「流转留痕」段同款）──
+     最新一条在顶标 cur（蓝点光环），其余 ok（绿点）；数据层 logs 正序存，展示层 reverse */
+  .tl {
+    @apply relative py-[2px] pl-[22px];
+  }
+  .tl::before {
+    content: '';
+    @apply absolute bottom-[6px] left-[5px] top-[6px] w-[1.5px] rounded-[1px] bg-ink-3/35;
+  }
+  .tl-item {
+    @apply relative pb-[18px];
+  }
+  .tl-item:last-child {
+    @apply pb-0;
+  }
+  .tl-item::before {
+    content: '';
+    @apply absolute left-[-21px] top-[5px] h-[11px] w-[11px] rounded-full border-[2.5px] border-ink-3/45 bg-bg;
+  }
+  .tl-item.ok::before {
+    @apply border-up;
+  }
+  .tl-item.no::before {
+    @apply border-down;
+  }
+  .tl-item.cur::before {
+    @apply border-accent ring-[3px] ring-accent-soft;
+  }
+  .tl-t {
+    @apply text-[13px] font-semibold text-ink;
+  }
+  .tl-m {
+    @apply mt-[2px] text-[12px] text-ink-3;
+  }
+  /* 页头动作区与页签行动作宿主 (2026-12-29 UI 优化):
+     内部无实际可见节点时彻底隐藏（含 Teleport 宿主），避免产生空行与父级 flex gap；
+     仅当签级槽与页面级槽运行时均非空时渲染分隔竖线。 */
+  .ph-acts:not(:has(> .ph-tab-acts:not(:empty))):not(:has(> .ph-page-acts:not(:empty))) {
+    display: none;
+  }
+  .ph-acts:has(> .ph-tab-acts:not(:empty)):has(> .ph-page-acts:not(:empty)) > .ph-sep {
+    display: block;
+  }
+  .tab-row-acts:not(:has(> .ph-acts > .ph-tab-acts:not(:empty))):not(:has(> .ph-acts > .ph-page-acts:not(:empty))) {
+    display: none;
+  }
+}
+

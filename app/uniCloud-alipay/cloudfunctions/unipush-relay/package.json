@@ -1,0 +1,10 @@
+{
+  "name": "unipush-relay",
+  "version": "1.0.0",
+  "description": "嘉创 OA UniPush 中继云函数",
+  "main": "index.js",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-push": {}
+  }
+}

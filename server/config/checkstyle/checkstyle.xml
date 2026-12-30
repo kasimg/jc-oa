@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- checkstyle 门禁 (工程细化 §3 / 技术栈规范 §2.6-2): 类≤300 行 / 方法≤40 行 / 禁 hutool·Date·Calendar / 禁 System.out -->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+
+    <!-- §2.6-2 类上限 300 行 -->
+    <module name="FileLength">
+        <property name="max" value="300"/>
+    </module>
+
+    <module name="LineLength">
+        <property name="max" value="160"/>
+        <property name="ignorePattern" value="^package.*|^import.*|href|http://|https://"/>
+    </module>
+
+    <module name="TreeWalker">
+        <!-- §2.6-2 方法上限 40 行 -->
+        <module name="MethodLength">
+            <property name="max" value="40"/>
+        </module>
+
+        <module name="ModifierOrder"/>
+        <module name="UnusedImports"/>
+        <module name="AvoidStarImport"/>
+
+        <!-- §2.7 白名单: 禁 hutool 全家桶 / 禁 java.util.Date·Calendar (§2.8-5 ④) -->
+        <module name="IllegalImport">
+            <property name="illegalClasses" value="java.util.Date, java.util.Calendar"/>
+            <property name="illegalPkgs" value="cn.hutool"/>
+        </module>
+
+        <!-- §2.7: 禁 System.out / printStackTrace (§2.8-5 ⑥, grep 兜底双保险) -->
+        <module name="RegexpSinglelineJava">
+            <property name="format" value="System\.out\.print"/>
+            <property name="message" value="禁 System.out, 用 @Slf4j (§2.7)"/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="format" value="printStackTrace"/>
+            <property name="message" value="禁 printStackTrace, 用日志 (§2.7)"/>
+        </module>
+    </module>
+</module>

@@ -1,0 +1,31 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.DS_Store
+dist
+unpackage/
+*.local
+*.local.*
+.env.*.local
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+# vite 配置时间戳产物 (vite.config.mts 改一次落一个, 非源码)
+vite.config.mts.timestamp-*.mjs
+
+# Editor directories and files
+.idea
+.hbuilderx/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

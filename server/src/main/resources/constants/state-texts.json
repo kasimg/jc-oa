@@ -1,0 +1,1026 @@
+{
+  "version": 1,
+  "comment": "状态常量单源 (C1 立档, 2026-10-16)。词面口径: 各状态族照 server 现词面(server 是运行时真相); 两处按裁决先行立目标态 —— ① settle 申请链「总经理」三词(状态/节点/角色)按 0924-2 改名裁决立作「总经办」, C3 才跟改 Java; ② 链序照 server 实序(财务审批在链尾, /pass status+1 为准), web SETTLE_FLOW 财务在第 2 格是漂移, C4 跟改。value = 库值码, null = 库值即词面本身或由日志现算; order = 库序/链序。生成链(C2)与对账(C3)用法见 server/README.md「状态常量单源」节。",
+  "families": [
+    {
+      "family": "project.state",
+      "storage": "prj_project.status SMALLINT (V10/V31 列注释 0~6)",
+      "server": "ProjectMapping.STATE_TEXT (ProjectConstants PRJ_*)",
+      "web": "web/src/biz/proj.ts PROJECT_STATES",
+      "items": [
+        {
+          "key": "trial",
+          "value": 0,
+          "label": "试标中",
+          "order": 0
+        },
+        {
+          "key": "running",
+          "value": 1,
+          "label": "执行中",
+          "order": 1
+        },
+        {
+          "key": "accepted",
+          "value": 2,
+          "label": "已验收",
+          "order": 2
+        },
+        {
+          "key": "reconciled",
+          "value": 3,
+          "label": "已对账",
+          "order": 3
+        },
+        {
+          "key": "invoiced",
+          "value": 4,
+          "label": "已开票",
+          "order": 4
+        },
+        {
+          "key": "paid",
+          "value": 5,
+          "label": "已收款",
+          "order": 5
+        },
+        {
+          "key": "done",
+          "value": 6,
+          "label": "已终止",
+          "order": 6
+        }
+      ]
+    },
+    {
+      "family": "settle.apply_state",
+      "storage": "settle_apply.status SMALLINT (V15 列注释 0~6)",
+      "server": "SettleMapping.STATE_TEXT (SettleConstants STATE_*)",
+      "web": "web/src/biz/settle.ts APPLY_STATES / SETTLE_FLOW / SETTLE_RETURNED",
+      "note": "gm 槽位按 0924-2 目标态立「待总经办审批」; server 现词面 SettleConstants.STATE_GM=待总经理审批, C3 跟改。",
+      "items": [
+        {
+          "key": "draft",
+          "value": 0,
+          "label": "草稿",
+          "order": 0
+        },
+        {
+          "key": "biz",
+          "value": 1,
+          "label": "待商务审批",
+          "order": 1
+        },
+        {
+          "key": "sup",
+          "value": 2,
+          "label": "待供应商确认",
+          "order": 2
+        },
+        {
+          "key": "gm",
+          "value": 3,
+          "label": "待总经办审批",
+          "order": 3
+        },
+        {
+          "key": "fin",
+          "value": 4,
+          "label": "待财务审批",
+          "order": 4
+        },
+        {
+          "key": "done",
+          "value": 5,
+          "label": "已结算",
+          "order": 5
+        },
+        {
+          "key": "returned",
+          "value": 6,
+          "label": "已回退",
+          "order": 6
+        }
+      ]
+    },
+    {
+      "family": "settle.chain",
+      "storage": "settle_apply.status 推进 (/pass status+1, SettleApplyService); settle_apply_step.node/role 留痕",
+      "server": "SettleMapping.NODE_ROLE / ROLE_BY_NODE (SettleConstants NODE_*/ROLE_*)",
+      "web": "web/src/biz/settle.ts APPLY_NODES / NODE_ROLE / SETTLE_FLOW",
+      "note": "gm 节点名与角色按 0924-2 目标态立(总经办审批/总经办); server 现 NODE_GM=总经理审批、ROLE_GM=总经理, C3 跟改。链序照 server 实序: 财务审批在链尾(status 4), web SETTLE_FLOW 财务在第 2 格是漂移, C4 跟改。链序在 JSON 是记录+对账性质, 重排审批链=动状态机, 已裁决不做。",
+      "items": [
+        {
+          "key": "pm",
+          "node": "PM 提交",
+          "role": "项目经理",
+          "state": "草稿",
+          "value": 0,
+          "order": 0
+        },
+        {
+          "key": "biz",
+          "node": "商务审批",
+          "role": "商务专员",
+          "state": "待商务审批",
+          "value": 1,
+          "order": 1
+        },
+        {
+          "key": "sup",
+          "node": "供应商确认",
+          "role": "供应商",
+          "state": "待供应商确认",
+          "value": 2,
+          "order": 2
+        },
+        {
+          "key": "gm",
+          "node": "总经办审批",
+          "role": "总经办",
+          "state": "待总经办审批",
+          "value": 3,
+          "order": 3
+        },
+        {
+          "key": "fin",
+          "node": "财务审批",
+          "role": "财务",
+          "state": "待财务审批",
+          "value": 4,
+          "order": 4
+        }
+      ],
+      "chain": [
+        "草稿",
+        "待商务审批",
+        "待供应商确认",
+        "待总经办审批",
+        "待财务审批",
+        "已结算"
+      ],
+      "offChain": [
+        "已回退"
+      ],
+      "payMirror": {
+        "node": "付款",
+        "role": "财务",
+        "note": "结算单侧只读镜像节点(ROLE_BY_NODE 含 NODE_PAY), 不在申请链上"
+      }
+    },
+    {
+      "family": "settle.bill_state",
+      "storage": "settle_bill.status SMALLINT (V15 列注释 0~5 + 新链扩 6/7 + V319 扩 8 支付中)",
+      "server": "SettleMapping.BILL_STATE_TEXT (SettleConstants BILL_*/PAY_*)",
+      "web": "web/src/biz/settle.ts BILL_STATES / BILL_KEYS / BILL_FLOW",
+      "note": "库序与 web 展示链序不同(web 首格是 fin=码 6); 词面双端逐字一致。",
+      "items": [
+        {
+          "key": "upload",
+          "value": 0,
+          "label": "待供应商上传确认",
+          "order": 0
+        },
+        {
+          "key": "confirm",
+          "value": 1,
+          "label": "待财务确认",
+          "order": 1
+        },
+        {
+          "key": "pay",
+          "value": 2,
+          "label": "待付款",
+          "order": 2
+        },
+        {
+          "key": "paid",
+          "value": 3,
+          "label": "支付成功",
+          "order": 3
+        },
+        {
+          "key": "fail",
+          "value": 4,
+          "label": "支付失败",
+          "order": 4
+        },
+        {
+          "key": "rejected",
+          "value": 5,
+          "label": "已驳回",
+          "order": 5
+        },
+        {
+          "key": "fin",
+          "value": 6,
+          "label": "待财务审批",
+          "order": 6
+        },
+        {
+          "key": "returned",
+          "value": 7,
+          "label": "已退回",
+          "order": 7
+        },
+        {
+          "key": "paying",
+          "value": 8,
+          "label": "支付中",
+          "order": 8
+        }
+      ]
+    },
+    {
+      "family": "settle.pay_way",
+      "storage": "settle_apply.pay_way (V15: 1 月中 2 月末 3 各半)",
+      "server": "SettleMapping.WAY_TEXT (SettleConstants WAY_*; wayValue contains/startsWith 判定)",
+      "web": "web/src/data/settles.ts WAYS",
+      "items": [
+        {
+          "key": "midAll",
+          "value": 1,
+          "label": "月中（15日）全付",
+          "order": 0
+        },
+        {
+          "key": "endAll",
+          "value": 2,
+          "label": "月末全付",
+          "order": 1
+        },
+        {
+          "key": "half",
+          "value": 3,
+          "label": "月中月末各半",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "supplier.status",
+      "storage": "sup_supplier.status SMALLINT (V31 列注释 0 启用 1 停用 2 待供应商完善)",
+      "server": "SupplierMapping.STATE_TEXT (SupplierConstants STATUS_*)",
+      "web": "web/src/biz/supplier.ts SUPPLIER_STATES",
+      "items": [
+        {
+          "key": "active",
+          "value": 0,
+          "label": "启用",
+          "order": 0
+        },
+        {
+          "key": "disabled",
+          "value": 1,
+          "label": "停用",
+          "order": 1
+        },
+        {
+          "key": "pending",
+          "value": 2,
+          "label": "待供应商完善",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "supplier.change_state",
+      "storage": "sup_change_req.state VARCHAR —— 库值即词面本身",
+      "server": "SupplierConstants REQ_PENDING / REQ_APPLIED / REQ_REJECTED",
+      "web": "web/src/biz/supplier.ts CHANGE_STATES",
+      "items": [
+        {
+          "key": "pending",
+          "value": null,
+          "label": "待商务确认",
+          "order": 0
+        },
+        {
+          "key": "rejected",
+          "value": null,
+          "label": "已驳回",
+          "order": 1
+        },
+        {
+          "key": "active",
+          "value": null,
+          "label": "已生效",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "customer.status",
+      "storage": "cus_customer.status SMALLINT (0 启用 1 停用)",
+      "server": "CustomerMapping STATUS_ON/STATUS_OFF (CustomerConstants STATUS_ON/STATUS_OFF)",
+      "web": "web/src/data/customers.ts CUSTOMER_STATES",
+      "items": [
+        {
+          "key": "active",
+          "value": 0,
+          "label": "启用",
+          "order": 0
+        },
+        {
+          "key": "disabled",
+          "value": 1,
+          "label": "停用",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "reim.state",
+      "storage": "reim_reimbursement.state SMALLINT (V18 列注释 0~4; 1 号位显示名 0924-01 起叫总经办)",
+      "server": "ReimMapping.STATE_TEXT (ReimConstants STATE_*)",
+      "web": "web/src/biz/reim.ts REIM_STATES",
+      "items": [
+        {
+          "key": "fin",
+          "value": 0,
+          "label": "待财务审批",
+          "order": 0
+        },
+        {
+          "key": "gm",
+          "value": 1,
+          "label": "待总经办审批",
+          "order": 1
+        },
+        {
+          "key": "pay",
+          "value": 2,
+          "label": "待付款",
+          "order": 2
+        },
+        {
+          "key": "paid",
+          "value": 3,
+          "label": "已付款",
+          "order": 3
+        },
+        {
+          "key": "rejected",
+          "value": 4,
+          "label": "已驳回",
+          "order": 4
+        }
+      ]
+    },
+    {
+      "family": "reim.fee_type",
+      "storage": "reim_reimbursement.fee_type SMALLINT (1 项目 2 非项目 3 研发; 0 号位占位不用)",
+      "server": "ReimMapping FEE_TEXT (ReimConstants FEE_*)",
+      "web": "web/src/biz/reim.ts REIM_FEE_TYPES",
+      "items": [
+        {
+          "key": "proj",
+          "value": 1,
+          "label": "项目费用",
+          "order": 0
+        },
+        {
+          "key": "nonProj",
+          "value": 2,
+          "label": "非项目费用",
+          "order": 1
+        },
+        {
+          "key": "rd",
+          "value": 3,
+          "label": "研发项目",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "asset.state",
+      "storage": "不落列 —— 由 asset_log 最后一条状态日志现算 (AssetMapping.statusOf)",
+      "server": "AssetConstants IDLE/IN_SERVICE/REPAIRING/SCRAPPED/LOST",
+      "web": "web/src/data/assets.ts ASSET_STATES",
+      "items": [
+        {
+          "key": "idle",
+          "value": null,
+          "label": "闲置",
+          "order": 0
+        },
+        {
+          "key": "inUse",
+          "value": null,
+          "label": "在用",
+          "order": 1
+        },
+        {
+          "key": "repair",
+          "value": null,
+          "label": "维修中",
+          "order": 2
+        },
+        {
+          "key": "scrapped",
+          "value": null,
+          "label": "已报废",
+          "order": 3
+        },
+        {
+          "key": "lost",
+          "value": null,
+          "label": "已丢失",
+          "order": 4
+        }
+      ]
+    },
+    {
+      "family": "asset.kind",
+      "storage": "asset_log.kind SMALLINT (1~8; 资产状态子动作族, 状态机见 AssetKindEnum)",
+      "server": "AssetKindEnum (code/text/allowedFrom/result 三合一)",
+      "web": "web/src/data/assets.ts FlowKind / statusOf / FLOW_ACTIONS",
+      "items": [
+        {
+          "key": "issue",
+          "value": 1,
+          "label": "领用",
+          "order": 0
+        },
+        {
+          "key": "return",
+          "value": 2,
+          "label": "归还",
+          "order": 1
+        },
+        {
+          "key": "transfer",
+          "value": 3,
+          "label": "调拨",
+          "order": 2
+        },
+        {
+          "key": "repair",
+          "value": 4,
+          "label": "送修",
+          "order": 3
+        },
+        {
+          "key": "fixed",
+          "value": 5,
+          "label": "修复",
+          "order": 4
+        },
+        {
+          "key": "scrap",
+          "value": 6,
+          "label": "报废",
+          "order": 5
+        },
+        {
+          "key": "lost",
+          "value": 7,
+          "label": "丢失",
+          "order": 6
+        },
+        {
+          "key": "check",
+          "value": 8,
+          "label": "盘点",
+          "order": 7
+        }
+      ]
+    },
+    {
+      "family": "asset.holder",
+      "storage": "不落列 —— asset_log.who 哨兵文本 (在库 = 空持有人的显示/导入值; 公共 = 公共设备哨兵, 与人名同存同流转, 读面按人查看排除)",
+      "server": "AssetConstants HOLDER_IN_STOCK/HOLDER_PUBLIC",
+      "web": "web/src/data/assets.ts ASSET_HOLDERS",
+      "items": [
+        {
+          "key": "inStock",
+          "value": null,
+          "label": "在库",
+          "order": 0
+        },
+        {
+          "key": "public",
+          "value": null,
+          "label": "公共",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "ar.state",
+      "storage": "fin_receivable.status SMALLINT (V16 列注释 0~2)",
+      "server": "ArConstants REC_ORGANIZING / REC_ENTERED / REC_PAID",
+      "web": "web/src/biz/receivables.ts AR_STATES",
+      "items": [
+        {
+          "key": "pending",
+          "value": 0,
+          "label": "整理中",
+          "order": 0
+        },
+        {
+          "key": "entered",
+          "value": 1,
+          "label": "已录入",
+          "order": 1
+        },
+        {
+          "key": "paid",
+          "value": 2,
+          "label": "已回款",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "ar.dun_way",
+      "storage": "fin_ar_dunning.method SMALLINT (V16 列注释 1 电话 2 邮件 3 企微 4 上门)",
+      "server": "ArConstants METHOD_PHONE / METHOD_MAIL / METHOD_WECOM / METHOD_VISIT",
+      "web": "web/src/data/receivables.ts AR_DUN_WAYS",
+      "items": [
+        {
+          "key": "phone",
+          "value": 1,
+          "label": "电话",
+          "order": 0
+        },
+        {
+          "key": "mail",
+          "value": 2,
+          "label": "邮件",
+          "order": 1
+        },
+        {
+          "key": "wecom",
+          "value": 3,
+          "label": "企业微信",
+          "order": 2
+        },
+        {
+          "key": "visit",
+          "value": 4,
+          "label": "上门",
+          "order": 3
+        }
+      ]
+    },
+    {
+      "family": "invoice.pay_state",
+      "storage": "fin_invoice.pay_state SMALLINT (V16 列注释 0 未收款 1 已收款 2 红冲)",
+      "server": "ArConstants PAY_UNPAID / PAY_PAID / PAY_RED_OFF",
+      "web": "web/src/data/invoices.ts PAY_STATES",
+      "items": [
+        {
+          "key": "unpaid",
+          "value": 0,
+          "label": "未收款",
+          "order": 0
+        },
+        {
+          "key": "paid",
+          "value": 1,
+          "label": "已收款",
+          "order": 1
+        },
+        {
+          "key": "reversed",
+          "value": 2,
+          "label": "红冲",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "invoice.deduct",
+      "storage": "fin_invoice.deduct_type SMALLINT (V16 列注释 1~3)",
+      "server": "ArConstants DEDUCT_FULL / DEDUCT_NONE / DEDUCT_PENDING",
+      "web": "web/src/data/invoices.ts INV_DEDUCTS",
+      "items": [
+        {
+          "key": "full",
+          "value": 1,
+          "label": "全额抵扣",
+          "order": 0
+        },
+        {
+          "key": "none",
+          "value": 2,
+          "label": "不抵扣",
+          "order": 1
+        },
+        {
+          "key": "pending",
+          "value": 3,
+          "label": "待认证",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "invoice.dir",
+      "storage": "fin_invoice.direction SMALLINT (V16 列注释 1 销项 2 进项)",
+      "server": "ArConstants INV_OUT / INV_IN",
+      "web": "web/src/data/invoices.ts InvoiceRow dir 联合类型 '销项' | '进项'",
+      "items": [
+        {
+          "key": "out",
+          "value": 1,
+          "label": "销项",
+          "order": 0
+        },
+        {
+          "key": "in",
+          "value": 2,
+          "label": "进项",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "bank.recon_state",
+      "storage": "bank_pull_batch.state SMALLINT (V19: 0/1/2) + 流水核销态读侧现算",
+      "server": "FinConstants BATCH_PENDING/BATCH_POSTED/BATCH_EXCLUDED + WRITE_OFF_TODO/WRITE_OFF_DONE",
+      "web": "web/src/biz/bank.ts RECON_STATES",
+      "note": "toWrite/written 两态不落库, FinQueryService 读侧现算, value=null。",
+      "items": [
+        {
+          "key": "pending",
+          "value": 0,
+          "label": "待确认",
+          "order": 0
+        },
+        {
+          "key": "landed",
+          "value": 1,
+          "label": "已落表",
+          "order": 1
+        },
+        {
+          "key": "toWrite",
+          "value": null,
+          "label": "待核销",
+          "order": 2
+        },
+        {
+          "key": "written",
+          "value": null,
+          "label": "已核销",
+          "order": 3
+        },
+        {
+          "key": "dropped",
+          "value": 2,
+          "label": "已剔除",
+          "order": 4
+        }
+      ]
+    },
+    {
+      "family": "flow.instance_state",
+      "storage": "flow_instance.status SMALLINT (V14: 0 审批中 1 已通过 2 已驳回 3 已撤回)",
+      "server": "FlowTexts.STATES",
+      "web": "web/src/biz/flowView.ts FLOW_STATES",
+      "items": [
+        {
+          "key": "running",
+          "value": 0,
+          "label": "审批中",
+          "order": 0
+        },
+        {
+          "key": "passed",
+          "value": 1,
+          "label": "已通过",
+          "order": 1
+        },
+        {
+          "key": "rejected",
+          "value": 2,
+          "label": "已驳回",
+          "order": 2
+        },
+        {
+          "key": "withdrawn",
+          "value": 3,
+          "label": "已撤回",
+          "order": 3
+        }
+      ]
+    },
+    {
+      "family": "demand.state",
+      "storage": "demand_main.status SMALLINT (V273 列注释 0~5)",
+      "server": "DemandTexts.STATE_TEXT (DemandTexts STATE_*)",
+      "web": "web/src/biz/demand.ts DEMAND_STATES",
+      "items": [
+        {
+          "key": "pending",
+          "value": 0,
+          "label": "待受理",
+          "order": 0
+        },
+        {
+          "key": "processing",
+          "value": 1,
+          "label": "处理中",
+          "order": 1
+        },
+        {
+          "key": "waitingAccept",
+          "value": 2,
+          "label": "待验收",
+          "order": 2
+        },
+        {
+          "key": "done",
+          "value": 3,
+          "label": "已完成",
+          "order": 3
+        },
+        {
+          "key": "rejected",
+          "value": 4,
+          "label": "已驳回",
+          "order": 4
+        },
+        {
+          "key": "cancelled",
+          "value": 5,
+          "label": "已取消",
+          "order": 5
+        }
+      ]
+    },
+    {
+      "family": "reconcile.check_state",
+      "storage": "recon_invoice_diff.check_state VARCHAR —— 库值即词面本身",
+      "server": "ReconcileConstants CHECK_PENDING_LINK / CHECK_MATCHED / CHECK_TO_CONFIRM / CHECK_CONFIRMED",
+      "web": "web/src/biz/state-texts.gen.ts RECON_CHECK_STATES",
+      "items": [
+        {
+          "key": "pendingLink",
+          "value": null,
+          "label": "待关联结算",
+          "order": 0
+        },
+        {
+          "key": "matched",
+          "value": null,
+          "label": "一致",
+          "order": 1
+        },
+        {
+          "key": "toConfirm",
+          "value": null,
+          "label": "待确认",
+          "order": 2
+        },
+        {
+          "key": "confirmed",
+          "value": null,
+          "label": "已确认",
+          "order": 3
+        }
+      ]
+    },
+    {
+      "family": "reconcile.progress_state",
+      "storage": "recon_invoice_diff.progress_state VARCHAR —— 库值即词面本身 (初次相符空=不创建差异事项)",
+      "server": "ReconcileConstants PROGRESS_TODO / PROGRESS_PENDING / PROGRESS_IN_PROGRESS / PROGRESS_CONFIRMED / PROGRESS_RESOLVED",
+      "web": "web/src/biz/state-texts.gen.ts RECON_PROGRESS_STATES",
+      "items": [
+        {
+          "key": "todo",
+          "value": null,
+          "label": "待办",
+          "order": 0
+        },
+        {
+          "key": "pending",
+          "value": null,
+          "label": "待处理",
+          "order": 1
+        },
+        {
+          "key": "inProgress",
+          "value": null,
+          "label": "处理中",
+          "order": 2
+        },
+        {
+          "key": "confirmed",
+          "value": null,
+          "label": "已确认",
+          "order": 3
+        },
+        {
+          "key": "resolved",
+          "value": null,
+          "label": "已解决",
+          "order": 4
+        }
+      ]
+    },
+    {
+      "family": "reconcile.settlement_state",
+      "storage": "读侧现算: 归属月是否有客户结算期 (SettleReconcileConstants SETTLED/UNSETTLED)",
+      "server": "SettleReconcileConstants SETTLED / UNSETTLED",
+      "web": "web/src/biz/state-texts.gen.ts RECONCILE_SETTLEMENT_STATES",
+      "items": [
+        {
+          "key": "settled",
+          "value": null,
+          "label": "已结算",
+          "order": 0
+        },
+        {
+          "key": "unsettled",
+          "value": null,
+          "label": "未结算",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "reconcile.verify_state",
+      "storage": "读侧现算: 历史快照/存量回款/存量结算单缺失项标注 (SettleReconcileConstants VERIFIED/PENDING_VERIFY)",
+      "server": "SettleReconcileConstants VERIFIED / PENDING_VERIFY",
+      "web": "web/src/biz/state-texts.gen.ts RECONCILE_VERIFY_STATES",
+      "items": [
+        {
+          "key": "verified",
+          "value": null,
+          "label": "已核实",
+          "order": 0
+        },
+        {
+          "key": "pending",
+          "value": null,
+          "label": "待核实",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "reconcile.exception_kind",
+      "storage": "读侧现算: 对账异常中心行类型 (ReconcileExceptionConstants KIND_TODO/KIND_EXCEPTION)",
+      "server": "ReconcileExceptionConstants KIND_TODO / KIND_EXCEPTION",
+      "web": "web/src/biz/state-texts.gen.ts RECON_EXCEPTION_KINDS",
+      "items": [
+        {
+          "key": "todo",
+          "value": null,
+          "label": "待办",
+          "order": 0
+        },
+        {
+          "key": "exception",
+          "value": null,
+          "label": "异常",
+          "order": 1
+        }
+      ]
+    },
+    {
+      "family": "reconcile.exception_category",
+      "storage": "读侧现算: 对账异常中心分类 (ReconcileExceptionConstants CAT_*)",
+      "server": "ReconcileExceptionConstants CAT_* / TEXT_*",
+      "web": "web/src/biz/state-texts.gen.ts RECON_EXCEPTION_CATEGORIES",
+      "items": [
+        {
+          "key": "invoicePendingLink",
+          "value": null,
+          "label": "先开票待关联结算",
+          "order": 0
+        },
+        {
+          "key": "settleUninvoiced",
+          "value": null,
+          "label": "客户已结算未开票",
+          "order": 1
+        },
+        {
+          "key": "invoiceDiff",
+          "value": null,
+          "label": "逐票结算开票差异",
+          "order": 2
+        },
+        {
+          "key": "receiptDiff",
+          "value": null,
+          "label": "回款金额差异",
+          "order": 3
+        },
+        {
+          "key": "invoiceUnpaid",
+          "value": null,
+          "label": "已开票未回款",
+          "order": 4
+        },
+        {
+          "key": "invoiceOverdue",
+          "value": null,
+          "label": "已开票未回款（逾期）",
+          "order": 5
+        },
+        {
+          "key": "applyUnbilled",
+          "value": null,
+          "label": "供应商已结算未成单",
+          "order": 6
+        },
+        {
+          "key": "billUnpaid",
+          "value": null,
+          "label": "结算单未付清",
+          "order": 7
+        },
+        {
+          "key": "cumulativeOverspend",
+          "value": null,
+          "label": "累计超支",
+          "order": 8
+        }
+      ]
+    },
+    {
+      "family": "inquiry.status",
+      "storage": "inquiry_quote.status SMALLINT (V383 列注释 0~2)",
+      "server": "InquiryTexts.STATE_TEXT (InquiryTexts STATE_*)",
+      "web": "web/src/biz/state-texts.gen.ts INQUIRY_STATES",
+      "items": [
+        {
+          "key": "open",
+          "value": 0,
+          "label": "跟进中",
+          "order": 0
+        },
+        {
+          "key": "won",
+          "value": 1,
+          "label": "已成交",
+          "order": 1
+        },
+        {
+          "key": "lost",
+          "value": 2,
+          "label": "未成交",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "expense.kind",
+      "storage": "fin_expense.kind VARCHAR (project 项目专项费用 / pending 待归属费用 / public 公司公共费用)",
+      "server": "ExpenseConstants KIND_PROJECT / KIND_PENDING / KIND_PUBLIC (TEXT_*)",
+      "web": "web/src/biz/state-texts.gen.ts EXPENSE_KINDS",
+      "items": [
+        {
+          "key": "project",
+          "value": "project",
+          "label": "项目专项费用",
+          "order": 0
+        },
+        {
+          "key": "pending",
+          "value": "pending",
+          "label": "待归属费用",
+          "order": 1
+        },
+        {
+          "key": "public",
+          "value": "public",
+          "label": "公司公共费用",
+          "order": 2
+        }
+      ]
+    },
+    {
+      "family": "project.accounting_state",
+      "storage": "派生值 (prj_project.status + 已确认收支/人工确认项; 不落库为独立列)",
+      "server": "ProjectAccountingConstants STATE_TEXT (ProjectForecastMapping.stateText)",
+      "web": "web/src/biz/state-texts.gen.ts ACCOUNTING_STATES",
+      "items": [
+        {
+          "key": "running",
+          "value": "running",
+          "label": "执行中",
+          "order": 0
+        },
+        {
+          "key": "pending",
+          "value": "pending",
+          "label": "待核算完成",
+          "order": 1
+        },
+        {
+          "key": "completed",
+          "value": "completed",
+          "label": "核算完成",
+          "order": 2
+        }
+      ]
+    }
+  ]
+}

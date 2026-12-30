@@ -1,0 +1,11 @@
+# 实体基类欠账登记 (只减不增, 陈旧即红 — EntityBaseTest)
+# 格式: 类名|理由。表列残缺/形状不符无法继承 BaseEntity/AppendOnlyEntity 的存量, 随表结构迁移刀收敛。
+# 收编 (补继承/删自持字段) 后对应行必须删除; 类删除或形状变化同样红。
+AssetWarnCfgEntity|配置表自然键 asset_cat PK + 仅 updated 两列, 无 id/created 列
+CostHookEntity|配置表自然键 hook_key PK + 仅 updated 两列, 无 id/created 列
+ExpNodeEntity|五列审计无 deleted (v7 原生表), 收编须先补 deleted 列 (迁移链)
+ExpNoteMapEntity|同 exp_node — 五列审计无 deleted, 收编须先补 deleted 列
+OrgCompanyEntity|仅 updated_at 一列 (无 created_*/updated_by/deleted)
+PersonnelEmpListHeaderEntity|自然键 action PK + 仅 updated_at 一列
+SupInviteEntity|created_by 列是 VARCHAR 显示名 (基类 Long 形状不符), 激活 UPDATE 无审计留痕列
+KbDirEntity|公司资料树 V306 exp_node 形状: 审计四列无 deleted (空子树连带物理删, 用户拍板 2026-12-16), 同 ExpNodeEntity 欠账形状

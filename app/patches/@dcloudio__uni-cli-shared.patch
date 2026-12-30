@@ -1,0 +1,34 @@
+diff --git a/dist/hbx/pluginPaths.js b/dist/hbx/pluginPaths.js
+index 1346e0fac2b8e574c5457abd8cbc7e944a6b5531..5adb7130546714b5c9c5a2463346383416e80792 100644
+--- a/dist/hbx/pluginPaths.js
++++ b/dist/hbx/pluginPaths.js
+@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.resolveHBuilderXPluginPath = void 0;
+ const path_1 = __importDefault(require("path"));
++const fs_1 = __importDefault(require("fs"));
+ const uni_shared_1 = require("@dcloudio/uni-shared");
+ const getHBuilderXPluginPaths = (0, uni_shared_1.once)(() => {
+     const raw = process.env.HX_PLUGIN_PATHS;
+@@ -21,10 +22,18 @@ const getHBuilderXPluginPaths = (0, uni_shared_1.once)(() => {
+ });
+ function resolveHBuilderXPluginPath(pluginName, ...subpaths) {
+     const pluginPaths = getHBuilderXPluginPaths();
+-    const pluginPath = pluginPaths
++    // jc-oa: HX_PLUGIN_PATHS 白名单 map 缺 compile-typescript（HBuilderX 5.33 硬编码缺口），
++    // map 查不到时依次回退 UNI_HBUILDERX_PLUGINS / 本机 HX 插件目录，不改 HBuilderX 本体
++    //（其防篡改自检会还原文件）。2026-10-27 定案。
++    const fallbackDir = process.env.UNI_HBUILDERX_PLUGINS ||
++        (process.platform === 'darwin' &&
++            fs_1.default.existsSync('/Applications/HBuilderX.app/Contents/HBuilderX/plugins')
++            ? '/Applications/HBuilderX.app/Contents/HBuilderX/plugins'
++            : undefined);
++    const pluginPath = (pluginPaths && pluginPaths[pluginName])
+         ? pluginPaths[pluginName]
+-        : process.env.UNI_HBUILDERX_PLUGINS
+-            ? path_1.default.resolve(process.env.UNI_HBUILDERX_PLUGINS, pluginName)
++        : fallbackDir
++            ? path_1.default.resolve(fallbackDir, pluginName)
+             : undefined;
+     return pluginPath ? path_1.default.resolve(pluginPath, ...subpaths) : undefined;
+ }

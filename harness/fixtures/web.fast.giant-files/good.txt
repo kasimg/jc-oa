@@ -1,0 +1,4 @@
+# 正例: 线内 / 恰好压线 800 行
+web/src/data/c.ts 300
+web/src/data/d.ts 800
+web/src/data/f.ts -

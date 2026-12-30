@@ -1,0 +1,17 @@
+# 全仓 diff 密钥扫描配置（root.secrets.gitleaks 单源；原 server/.gitleaks.toml 与 app 构建产物 allowlist 并入）。
+# 只管「新内容不许带敏感值」：默认规则全量继承。
+# 历史已接受内容现阶段不处理（2026-10-10 用户裁 d8c8072）——删改这些路径的旧行属正常编辑，在此豁免。
+[extend]
+useDefault = true
+
+[allowlist]
+description = "历史旧值路径与永不入仓的构建产物/依赖目录（仅影响 diff 新增行扫描的误报豁免）"
+paths = [
+  '''server/db/seed/''',
+  '''server/docs/''',
+  '''server/.agents/''',
+  '''harness/fixtures/''',  # 门禁夹具含假凭据样本（正反例用），不是真密钥
+  '''(^|/)dist/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)unpackage/''',
+]

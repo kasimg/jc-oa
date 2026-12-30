@@ -1,0 +1,12 @@
+# 共享载体表归属 override（表→域，确定性归属，跨平台一致）
+#
+# 背景：表→域由 @TableName 全仓推导、setdefault first-wins 占位，os.walk 目录序平台相关
+#   （Windows NTFS 字母序 supplier 先于 system；Linux ext4 创建序 system 先）——
+#   多实体映射同表时归属漂移，同代码异平台红绿不一致（2026-12-16 固资数据权限刀实证：
+#   sys_field_data 被 supplier/SupExtDataEntity 与 system/SysFieldDataEntity 双映射，
+#   Windows 判给 supplier → system 的 SysFieldDataRowMapper 反成跨域 R+W 红）。
+#
+# 本文件对多归属共享载体表钉死权威域，walk 推导后覆盖；只登记确有共享载体的表，
+# 不放宽跨域判据（归属域内的读写仍照判，跨域访问仍须登记/特批）。
+# 格式：<table> <domain>（# 起头为注释；domain 取 domain_of 口径，如 system / hros.attendance）
+sys_field_data system

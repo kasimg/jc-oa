@@ -1,0 +1,1855 @@
+[
+  {
+    "id": "S-0001",
+    "name": "数点科技有限公司",
+    "status": "启用",
+    "type": "企业",
+    "cat": "标注团队",
+    "overseas": false,
+    "legal": "肥嘟嘟",
+    "regAddr": "的风格梵蒂冈电饭锅的",
+    "addrDetail": "的风格梵蒂冈电饭锅地方",
+    "capital": 555,
+    "foundedAt": "2020-01-06",
+    "firstCoop": "2026-09-03",
+    "lastRevenue": 222,
+    "revShare": "20",
+    "people": 2,
+    "usci": "564564565464564564",
+    "licenseExp": "2026-09-02",
+    "special": true,
+    "taxRate": "6%",
+    "agreement": true,
+    "credit": "1",
+    "agreementNo": "5464565",
+    "agreementSignedOn": "2024-06-01",
+    "legalIdNo": "440300199001010024",
+    "legalIdExp": "2026-09-25",
+    "idType": "身份证",
+    "idNo": "440300199001010024",
+    "idExp": "2026-09-25",
+    "creditExp": "2026-09-26",
+    "tags": [],
+    "contacts": [
+      {
+        "name": "护甲",
+        "title": "",
+        "phone": "13800000111",
+        "email": "",
+        "wechat": "",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "规划局和",
+        "title": "",
+        "phone": "13800000112",
+        "email": "",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "刚刚好结核杆菌",
+        "bankNo": "564564560013",
+        "acct": "4564645654",
+        "holder": "规范化鼓风机",
+        "def": true
+      }
+    ],
+    "bases": [
+      {
+        "name": "刘1.jpg",
+        "size": 64157
+      }
+    ],
+    "licenseFiles": [
+      {
+        "name": "刘1.jpg",
+        "size": 64157
+      }
+    ],
+    "legalIdFrontFiles": [
+      {
+        "name": "刘1.jpg",
+        "size": 64157
+      }
+    ],
+    "legalIdBackFiles": [],
+    "creditFiles": [
+      {
+        "name": "刘1.jpg",
+        "size": 64157
+      }
+    ],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-17 10:12:01",
+        "who": "沈枭雄",
+        "field": "创建",
+        "from": "—",
+        "to": "新增供应商"
+      }
+    ],
+    "createdAt": "2026-09-17 10:12:01"
+  },
+  {
+    "id": "S-0002",
+    "name": "kasim",
+    "status": "启用",
+    "type": "企业",
+    "cat": "标注团队",
+    "overseas": false,
+    "legal": "kk",
+    "regAddr": "打发打发",
+    "addrDetail": "打发士大夫",
+    "capital": 100,
+    "foundedAt": "2026-09-10",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "9",
+    "people": 0,
+    "usci": "91330100MA2C8Y5U6D",
+    "licenseExp": "2029-01-11",
+    "special": true,
+    "taxRate": "9%",
+    "agreement": true,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "320102198808088818",
+    "legalIdExp": "2026-09-11",
+    "idType": "身份证",
+    "idNo": "320102198808088818",
+    "idExp": "2026-09-11",
+    "creditExp": "2026-09-05",
+    "tags": [],
+    "contacts": [
+      {
+        "name": "1",
+        "title": "",
+        "phone": "13333333333",
+        "email": "",
+        "wechat": "",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "2",
+        "title": "",
+        "phone": "13322222222",
+        "email": "",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "123",
+        "bankNo": "332000000001",
+        "acct": "111100000001",
+        "holder": "33333",
+        "def": false
+      }
+    ],
+    "bases": [
+      {
+        "name": "新建 Office Open XML 电子表格.xlsx",
+        "size": 5433
+      }
+    ],
+    "licenseFiles": [
+      {
+        "name": "新建 Office Open XML 电子表格.xlsx",
+        "size": 5433
+      }
+    ],
+    "legalIdFrontFiles": [
+      {
+        "name": "新建 Office Open XML 电子表格.xlsx",
+        "size": 5433
+      }
+    ],
+    "legalIdBackFiles": [],
+    "creditFiles": [
+      {
+        "name": "新建 Office Open XML 电子表格.xlsx",
+        "size": 5433
+      }
+    ],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [
+      {
+        "id": "SRmuaprc44",
+        "at": "2026-09-21 11:49:12",
+        "by": "kasim",
+        "state": "已生效",
+        "reviewedBy": "管理员",
+        "reviewedAt": "2026-09-21 11:57:16",
+        "fields": [
+          {
+            "k": "licenseExp",
+            "label": "营业执照有效期",
+            "from": "2026-09-11",
+            "to": "2029-01-11"
+          }
+        ]
+      },
+      {
+        "id": "SRmuapdwpo",
+        "at": "2026-09-21 11:43:19",
+        "by": "kasim",
+        "state": "已生效",
+        "reviewedBy": "管理员",
+        "reviewedAt": "2026-09-21 11:46:30",
+        "fields": [
+          {
+            "k": "type",
+            "label": "团队类型",
+            "from": "—",
+            "to": "企业"
+          },
+          {
+            "k": "cat",
+            "label": "团队分类",
+            "from": "—",
+            "to": "标注团队"
+          },
+          {
+            "k": "overseas",
+            "label": "overseas",
+            "from": "—",
+            "to": "false"
+          },
+          {
+            "k": "legal",
+            "label": "法人姓名",
+            "from": "—",
+            "to": "kk"
+          },
+          {
+            "k": "regAddr",
+            "label": "注册地址",
+            "from": "—",
+            "to": "打发打发"
+          },
+          {
+            "k": "addrDetail",
+            "label": "详细地址",
+            "from": "—",
+            "to": "打发士大夫"
+          },
+          {
+            "k": "capital",
+            "label": "注册资金（万）",
+            "from": "—",
+            "to": "100"
+          },
+          {
+            "k": "foundedAt",
+            "label": "成立时间",
+            "from": "—",
+            "to": "2026-09-10"
+          },
+          {
+            "k": "lastRevenue",
+            "label": "上年度营收",
+            "from": "—",
+            "to": "0"
+          },
+          {
+            "k": "revShare",
+            "label": "revShare",
+            "from": "—",
+            "to": "9"
+          },
+          {
+            "k": "people",
+            "label": "人数",
+            "from": "—",
+            "to": "0"
+          },
+          {
+            "k": "status",
+            "label": "status",
+            "from": "待供应商完善",
+            "to": "启用"
+          },
+          {
+            "k": "usci",
+            "label": "统一社会信用代码",
+            "from": "—",
+            "to": "123"
+          },
+          {
+            "k": "licenseExp",
+            "label": "营业执照有效期",
+            "from": "—",
+            "to": "2026-09-11"
+          },
+          {
+            "k": "special",
+            "label": "special",
+            "from": "—",
+            "to": "true"
+          },
+          {
+            "k": "taxRate",
+            "label": "开票税点",
+            "from": "—",
+            "to": "9%"
+          },
+          {
+            "k": "agreement",
+            "label": "agreement",
+            "from": "—",
+            "to": "true"
+          },
+          {
+            "k": "legalIdNo",
+            "label": "法人身份证号",
+            "from": "—",
+            "to": "321"
+          },
+          {
+            "k": "idType",
+            "label": "负责人证件类型",
+            "from": "—",
+            "to": "身份证"
+          },
+          {
+            "k": "idExp",
+            "label": "负责人证件有效期",
+            "from": "—",
+            "to": "2026-09-11"
+          },
+          {
+            "k": "creditExp",
+            "label": "creditExp",
+            "from": "—",
+            "to": "2026-09-05"
+          },
+          {
+            "k": "bases",
+            "label": "基地展示（附件）",
+            "from": "无",
+            "to": "新建 Office Open XML 电子表格.xlsx"
+          },
+          {
+            "k": "licenseFiles",
+            "label": "营业执照（附件）",
+            "from": "无",
+            "to": "新建 Office Open XML 电子表格.xlsx"
+          },
+          {
+            "k": "legalIdFiles",
+            "label": "法人身份证（附件）",
+            "from": "无",
+            "to": "新建 Office Open XML 电子表格.xlsx"
+          },
+          {
+            "k": "creditFiles",
+            "label": "信用报告（附件）",
+            "from": "无",
+            "to": "新建 Office Open XML 电子表格.xlsx"
+          },
+          {
+            "k": "otherFiles",
+            "label": "其他证件（附件）",
+            "from": "无",
+            "to": "无"
+          },
+          {
+            "k": "taxFiles",
+            "label": "完税凭证（附件）",
+            "from": "无",
+            "to": "无"
+          },
+          {
+            "k": "contacts",
+            "label": "联系人",
+            "from": "0 位",
+            "to": "2 位"
+          },
+          {
+            "k": "accounts.bank",
+            "label": "收款账户 · 收款银行",
+            "from": "—",
+            "to": "123"
+          },
+          {
+            "k": "accounts.bankNo",
+            "label": "收款账户 · 银行行号",
+            "from": "—",
+            "to": "332"
+          },
+          {
+            "k": "accounts.acct",
+            "label": "收款账户 · 收款人账号",
+            "from": "—",
+            "to": "1111"
+          },
+          {
+            "k": "accounts.holder",
+            "label": "收款账户 · 开户名",
+            "from": "—",
+            "to": "33333"
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "at": "2026-09-21 11:57:16",
+        "who": "管理员",
+        "field": "营业执照有效期",
+        "from": "2026-09-11",
+        "to": "2029-01-11"
+      },
+      {
+        "at": "2026-09-21 11:57:16",
+        "who": "管理员",
+        "field": "信息变更申请",
+        "from": "SRmuaprc44",
+        "to": "商务确认生效，1 个字段"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "团队类型",
+        "from": "—",
+        "to": "企业"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "团队分类",
+        "from": "—",
+        "to": "标注团队"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "overseas",
+        "from": "—",
+        "to": "false"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "法人姓名",
+        "from": "—",
+        "to": "kk"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "注册地址",
+        "from": "—",
+        "to": "打发打发"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "详细地址",
+        "from": "—",
+        "to": "打发士大夫"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "注册资金（万）",
+        "from": "—",
+        "to": "100"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "成立时间",
+        "from": "—",
+        "to": "2026-09-10"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "上年度营收",
+        "from": "—",
+        "to": "0"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "revShare",
+        "from": "—",
+        "to": "9"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "人数",
+        "from": "—",
+        "to": "0"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "status",
+        "from": "待供应商完善",
+        "to": "启用"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "统一社会信用代码",
+        "from": "—",
+        "to": "123"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "营业执照有效期",
+        "from": "—",
+        "to": "2026-09-11"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "special",
+        "from": "—",
+        "to": "true"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "开票税点",
+        "from": "—",
+        "to": "9%"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "agreement",
+        "from": "—",
+        "to": "true"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "法人身份证号",
+        "from": "—",
+        "to": "321"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "负责人证件类型",
+        "from": "—",
+        "to": "身份证"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "负责人证件有效期",
+        "from": "—",
+        "to": "2026-09-11"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "creditExp",
+        "from": "—",
+        "to": "2026-09-05"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "基地展示（附件）",
+        "from": "无",
+        "to": "新建 Office Open XML 电子表格.xlsx"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "营业执照（附件）",
+        "from": "无",
+        "to": "新建 Office Open XML 电子表格.xlsx"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "法人身份证（附件）",
+        "from": "无",
+        "to": "新建 Office Open XML 电子表格.xlsx"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "信用报告（附件）",
+        "from": "无",
+        "to": "新建 Office Open XML 电子表格.xlsx"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "其他证件（附件）",
+        "from": "无",
+        "to": "无"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "完税凭证（附件）",
+        "from": "无",
+        "to": "无"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "联系人",
+        "from": "0 位",
+        "to": "2 位"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "收款账户 · 收款银行",
+        "from": "—",
+        "to": "123"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "收款账户 · 银行行号",
+        "from": "—",
+        "to": "332"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "收款账户 · 收款人账号",
+        "from": "—",
+        "to": "1111"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "收款账户 · 开户名",
+        "from": "—",
+        "to": "33333"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "状态",
+        "from": "待供应商完善",
+        "to": "启用"
+      },
+      {
+        "at": "2026-09-21 11:46:30",
+        "who": "管理员",
+        "field": "信息变更申请",
+        "from": "SRmuapdwpo",
+        "to": "商务确认生效，32 个字段"
+      },
+      {
+        "at": "2026-09-19 12:00",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-19 12:00"
+  },
+  {
+    "id": "S-0025",
+    "name": "贵州言构",
+    "status": "待供应商完善",
+    "type": "",
+    "cat": "",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "",
+    "addrDetail": "",
+    "capital": 0,
+    "foundedAt": "",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "",
+    "people": 0,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "",
+    "agreement": false,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "",
+    "idNo": "",
+    "idExp": "",
+    "creditExp": "",
+    "tags": [],
+    "contacts": [],
+    "accounts": [],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-20 09:02",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-20 09:02"
+  },
+  {
+    "id": "S001",
+    "name": "成都云标数据服务有限公司",
+    "status": "启用",
+    "type": "企业",
+    "cat": "标注团队",
+    "overseas": false,
+    "legal": "张云",
+    "regAddr": "中国/四川省/成都市",
+    "addrDetail": "高新区天府三街 88 号",
+    "capital": 500,
+    "foundedAt": "2016-03-11",
+    "firstCoop": "2023-04-02",
+    "lastRevenue": 0,
+    "revShare": "35%",
+    "people": 120,
+    "usci": "91510100MA6C7T2X3B",
+    "licenseExp": "2031-05-12",
+    "special": true,
+    "taxRate": "6%",
+    "agreement": true,
+    "credit": "A",
+    "agreementNo": "KJ-2023-0412",
+    "agreementSignedOn": "2023-04-02",
+    "legalIdNo": "510124198203124525",
+    "legalIdExp": "2029-08-01",
+    "idType": "",
+    "idNo": "510124198203124525",
+    "idExp": "2029-08-01",
+    "creditExp": "",
+    "tags": [
+      "图像标注",
+      "点云标注",
+      "中文",
+      "24h 排班"
+    ],
+    "contacts": [
+      {
+        "name": "张云",
+        "title": "总经理",
+        "phone": "13800006677",
+        "email": "zhang@ybdata.cn",
+        "wechat": "zhangyun",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "刘珊",
+        "title": "商务",
+        "phone": "13900001122",
+        "email": "liu@ybdata.cn",
+        "wechat": "liushan",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "工商银行成都分行",
+        "bankNo": "102651000123",
+        "acct": "4402200000009981",
+        "holder": "成都云标数据服务有限公司",
+        "def": true
+      },
+      {
+        "bank": "招商银行成都分行",
+        "bankNo": "",
+        "acct": "7712000000003345",
+        "holder": "成都云标数据服务有限公司",
+        "def": false
+      }
+    ],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "legacyFiles": [
+      {
+        "name": "营业执照.pdf"
+      },
+      {
+        "name": "法人身份证正.jpg"
+      },
+      {
+        "name": "法人身份证反.jpg"
+      },
+      {
+        "name": "办公证明.jpg"
+      },
+      {
+        "name": "银行开户证明.pdf"
+      }
+    ],
+    "exp": [
+      {
+        "name": "短视频内容审核标注",
+        "intro": "日均 20 万条",
+        "party": "某短视频平台",
+        "scale": "千万级",
+        "amount": 320
+      }
+    ],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-07-02 10:21",
+        "who": "林川",
+        "field": "开票税点",
+        "from": "3%",
+        "to": "6%"
+      },
+      {
+        "at": "2026-05-18 15:02",
+        "who": "林川",
+        "field": "收款账户",
+        "from": "—",
+        "to": "新增招商银行账户"
+      }
+    ],
+    "createdAt": ""
+  },
+  {
+    "id": "S002",
+    "name": "西安数联标注科技有限公司",
+    "status": "启用",
+    "type": "企业",
+    "cat": "标注团队",
+    "overseas": false,
+    "legal": "孙毅",
+    "regAddr": "中国/陕西省/西安市",
+    "addrDetail": "雁塔区科技二路 5 号",
+    "capital": 200,
+    "foundedAt": "2018-07-20",
+    "firstCoop": "2024-01-15",
+    "lastRevenue": 0,
+    "revShare": "18%",
+    "people": 64,
+    "usci": "91610100MA6U7T2X2X",
+    "licenseExp": "2026-09-05",
+    "special": true,
+    "taxRate": "6%",
+    "agreement": true,
+    "credit": "B",
+    "agreementNo": "KJ-2024-0115",
+    "agreementSignedOn": "2024-01-15",
+    "legalIdNo": "610103198507263518",
+    "legalIdExp": "2027-03-20",
+    "idType": "",
+    "idNo": "610103198507263518",
+    "idExp": "2027-03-20",
+    "creditExp": "",
+    "tags": [
+      "语音转写",
+      "方言",
+      "夜班"
+    ],
+    "contacts": [
+      {
+        "name": "孙毅",
+        "title": "负责人",
+        "phone": "13700008890",
+        "email": "sun@shulian.cn",
+        "wechat": "sunyi",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "李欣",
+        "title": "商务",
+        "phone": "13700008891",
+        "email": "li@shulian.cn",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "建设银行西安分行",
+        "bankNo": "610651000222",
+        "acct": "6210000000004432",
+        "holder": "西安数联标注科技有限公司",
+        "def": true
+      }
+    ],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-06-11 09:40",
+        "who": "林川",
+        "field": "状态",
+        "from": "停用",
+        "to": "启用"
+      }
+    ],
+    "createdAt": ""
+  },
+  {
+    "id": "S003",
+    "name": "黄敏（个人）",
+    "status": "启用",
+    "type": "个人",
+    "cat": "技术外包",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "中国/广东省/深圳市",
+    "addrDetail": "南山区科技园",
+    "capital": 0,
+    "foundedAt": "—",
+    "firstCoop": "2025-09-01",
+    "lastRevenue": 0,
+    "revShare": "6%",
+    "people": 1,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "1%",
+    "agreement": true,
+    "credit": "—",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "身份证",
+    "idNo": "",
+    "idExp": "2026-08-28",
+    "creditExp": "",
+    "tags": [
+      "算法外包",
+      "英文"
+    ],
+    "contacts": [
+      {
+        "name": "黄敏",
+        "title": "本人",
+        "phone": "13500002200",
+        "email": "hm@qq.com",
+        "wechat": "huangmin",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "黄蕾",
+        "title": "财务",
+        "phone": "13500002201",
+        "email": "huanglei@qq.com",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "招商银行深圳分行",
+        "bankNo": "308584000033",
+        "acct": "6225000000007788",
+        "holder": "黄敏",
+        "def": true
+      }
+    ],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [],
+    "createdAt": ""
+  },
+  {
+    "id": "S004",
+    "name": "马尼拉 BPO Data Services Inc.",
+    "status": "启用",
+    "type": "企业",
+    "cat": "采集团队",
+    "overseas": true,
+    "legal": "R. Cruz",
+    "regAddr": "菲律宾/NCR/马尼拉",
+    "addrDetail": "Makati City",
+    "capital": 0,
+    "foundedAt": "2019-02-01",
+    "firstCoop": "2026-02-10",
+    "lastRevenue": 0,
+    "revShare": "4%",
+    "people": 45,
+    "usci": "PH2019BPQ000000088",
+    "licenseExp": "2028-11-30",
+    "special": false,
+    "taxRate": "—",
+    "agreement": true,
+    "credit": "—",
+    "agreementNo": "KJ-2026-0210",
+    "agreementSignedOn": "2026-02-10",
+    "legalIdNo": "PAS-PH-E012345675",
+    "legalIdExp": "2030-01-10",
+    "idType": "护照",
+    "idNo": "PAS-PH-E012345675",
+    "idExp": "2030-01-10",
+    "creditExp": "",
+    "tags": [
+      "英文",
+      "东南亚语种",
+      "数据采集"
+    ],
+    "contacts": [
+      {
+        "name": "R. Cruz",
+        "title": "Director",
+        "phone": "13600003321",
+        "email": "cruz@bpods.ph",
+        "wechat": "—",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "M. Santos",
+        "title": "Coordinator",
+        "phone": "13600003322",
+        "email": "santos@bpods.ph",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "BDO Unibank",
+        "bankNo": "010010000044",
+        "acct": "0023000000001190",
+        "holder": "BPO Data Services Inc.",
+        "def": true
+      }
+    ],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [],
+    "createdAt": ""
+  },
+  {
+    "id": "S-0026",
+    "name": "言构技术公司",
+    "status": "待供应商完善",
+    "type": "",
+    "cat": "",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "",
+    "addrDetail": "",
+    "capital": 0,
+    "foundedAt": "",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "",
+    "people": 0,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "",
+    "agreement": false,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "",
+    "idNo": "",
+    "idExp": "",
+    "creditExp": "",
+    "tags": [],
+    "contacts": [],
+    "accounts": [],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-20 17:32",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-20 17:32"
+  },
+  {
+    "id": "S-0027",
+    "name": "分手的方式地方333333",
+    "status": "待供应商完善",
+    "type": "",
+    "cat": "",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "",
+    "addrDetail": "",
+    "capital": 0,
+    "foundedAt": "",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "",
+    "people": 0,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "",
+    "agreement": false,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "",
+    "idNo": "",
+    "idExp": "",
+    "creditExp": "",
+    "tags": [],
+    "contacts": [],
+    "accounts": [],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-20 17:35",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-20 17:35"
+  },
+  {
+    "id": "S-0028",
+    "name": "kasim1",
+    "status": "待供应商完善",
+    "type": "",
+    "cat": "",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "",
+    "addrDetail": "",
+    "capital": 0,
+    "foundedAt": "",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "",
+    "people": 0,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "",
+    "agreement": false,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "",
+    "idNo": "",
+    "idExp": "",
+    "creditExp": "",
+    "tags": [],
+    "contacts": [],
+    "accounts": [],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-20 17:36",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-20 17:36"
+  },
+  {
+    "id": "S-0029",
+    "name": "TEST供应商（手动）",
+    "status": "待供应商完善",
+    "type": "",
+    "cat": "",
+    "overseas": false,
+    "legal": "",
+    "regAddr": "",
+    "addrDetail": "",
+    "capital": 0,
+    "foundedAt": "",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "",
+    "people": 0,
+    "usci": "",
+    "licenseExp": "",
+    "special": false,
+    "taxRate": "",
+    "agreement": false,
+    "credit": "",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "",
+    "legalIdExp": "",
+    "idType": "",
+    "idNo": "",
+    "idExp": "",
+    "creditExp": "",
+    "tags": [],
+    "contacts": [],
+    "accounts": [],
+    "bases": [],
+    "licenseFiles": [],
+    "legalIdFrontFiles": [],
+    "legalIdBackFiles": [],
+    "creditFiles": [],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [],
+    "logs": [
+      {
+        "at": "2026-09-21 13:47",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-21 13:47"
+  },
+  {
+    "id": "S-0030",
+    "name": "[UI测试]邀约侦察供应商",
+    "status": "启用",
+    "type": "企业",
+    "cat": "标注团队",
+    "overseas": false,
+    "legal": "[UI测试]法人甲",
+    "regAddr": "广东省深圳市",
+    "addrDetail": "南山区科技园[UI测试]8栋",
+    "capital": 100,
+    "foundedAt": "2020-01-01",
+    "firstCoop": "",
+    "lastRevenue": 0,
+    "revShare": "50%",
+    "people": 10,
+    "usci": "91440300MA5K0U3T30",
+    "licenseExp": "2030-12-31",
+    "special": false,
+    "taxRate": "6%",
+    "agreement": false,
+    "credit": "B",
+    "agreementNo": "",
+    "agreementSignedOn": "",
+    "legalIdNo": "440300199001010016",
+    "legalIdExp": "2030-01-01",
+    "idType": "身份证",
+    "idNo": "440300199001010016",
+    "idExp": "2030-01-01",
+    "creditExp": "2026-12-31",
+    "tags": [],
+    "contacts": [
+      {
+        "name": "[UI测试]联系人甲",
+        "title": "",
+        "phone": "13900000030",
+        "email": "",
+        "wechat": "",
+        "role": "主对接人",
+        "main": true
+      },
+      {
+        "name": "[UI测试]联系人乙",
+        "title": "",
+        "phone": "13900000031",
+        "email": "",
+        "wechat": "",
+        "role": "备用对接人",
+        "main": false
+      }
+    ],
+    "accounts": [
+      {
+        "bank": "招商银行深圳分行",
+        "bankNo": "308584000013",
+        "acct": "7559000300001",
+        "holder": "[UI测试]邀约侦察供应商",
+        "def": false
+      }
+    ],
+    "bases": [
+      {
+        "name": "ui-test-logo.png",
+        "size": 70
+      }
+    ],
+    "licenseFiles": [
+      {
+        "name": "ui-test-license.png",
+        "size": 70
+      }
+    ],
+    "legalIdFrontFiles": [
+      {
+        "name": "ui-test-idcard.png",
+        "size": 70
+      },
+      {
+        "name": "ui-test-idcard.png",
+        "size": 70
+      }
+    ],
+    "legalIdBackFiles": [],
+    "creditFiles": [
+      {
+        "name": "ui-test-credit.png",
+        "size": 70
+      }
+    ],
+    "taxFiles": [],
+    "otherFiles": [],
+    "exp": [],
+    "changeReqs": [
+      {
+        "id": "SRmuawappa",
+        "at": "2026-09-21 14:52:52",
+        "by": "[UI测试]邀约侦察供应商",
+        "state": "已生效",
+        "reviewedBy": "管理员",
+        "reviewedAt": "2026-09-21 15:01:51",
+        "fields": [
+          {
+            "k": "type",
+            "label": "团队类型",
+            "from": "—",
+            "to": "企业"
+          },
+          {
+            "k": "cat",
+            "label": "团队分类",
+            "from": "—",
+            "to": "标注团队"
+          },
+          {
+            "k": "overseas",
+            "label": "overseas",
+            "from": "—",
+            "to": "false"
+          },
+          {
+            "k": "legal",
+            "label": "法人姓名",
+            "from": "—",
+            "to": "[UI测试]法人甲"
+          },
+          {
+            "k": "regAddr",
+            "label": "注册地址",
+            "from": "—",
+            "to": "广东省深圳市"
+          },
+          {
+            "k": "addrDetail",
+            "label": "详细地址",
+            "from": "—",
+            "to": "南山区科技园[UI测试]8栋"
+          },
+          {
+            "k": "capital",
+            "label": "注册资金（万）",
+            "from": "—",
+            "to": "100"
+          },
+          {
+            "k": "foundedAt",
+            "label": "成立时间",
+            "from": "—",
+            "to": "2020-01-01"
+          },
+          {
+            "k": "lastRevenue",
+            "label": "上年度营收",
+            "from": "—",
+            "to": "0"
+          },
+          {
+            "k": "revShare",
+            "label": "revShare",
+            "from": "—",
+            "to": "50%"
+          },
+          {
+            "k": "people",
+            "label": "人数",
+            "from": "—",
+            "to": "10"
+          },
+          {
+            "k": "status",
+            "label": "status",
+            "from": "待供应商完善",
+            "to": "启用"
+          },
+          {
+            "k": "usci",
+            "label": "统一社会信用代码",
+            "from": "—",
+            "to": "91440300MA5K0U3T30"
+          },
+          {
+            "k": "licenseExp",
+            "label": "营业执照有效期",
+            "from": "—",
+            "to": "2030-12-31"
+          },
+          {
+            "k": "special",
+            "label": "special",
+            "from": "—",
+            "to": "false"
+          },
+          {
+            "k": "taxRate",
+            "label": "开票税点",
+            "from": "—",
+            "to": "6%"
+          },
+          {
+            "k": "agreement",
+            "label": "agreement",
+            "from": "—",
+            "to": "false"
+          },
+          {
+            "k": "credit",
+            "label": "纳税信用级别",
+            "from": "—",
+            "to": "B"
+          },
+          {
+            "k": "legalIdNo",
+            "label": "法人身份证号",
+            "from": "—",
+            "to": "440300199001010000"
+          },
+          {
+            "k": "idType",
+            "label": "负责人证件类型",
+            "from": "—",
+            "to": "身份证"
+          },
+          {
+            "k": "idExp",
+            "label": "负责人证件有效期",
+            "from": "—",
+            "to": "2030-01-01"
+          },
+          {
+            "k": "creditExp",
+            "label": "creditExp",
+            "from": "—",
+            "to": "2026-12-31"
+          },
+          {
+            "k": "bases",
+            "label": "基地展示（附件）",
+            "from": "无",
+            "to": "ui-test-logo.png"
+          },
+          {
+            "k": "licenseFiles",
+            "label": "营业执照（附件）",
+            "from": "无",
+            "to": "ui-test-license.png"
+          },
+          {
+            "k": "legalIdFiles",
+            "label": "法人身份证（附件）",
+            "from": "无",
+            "to": "ui-test-idcard.png、ui-test-idcard.png"
+          },
+          {
+            "k": "creditFiles",
+            "label": "信用报告（附件）",
+            "from": "无",
+            "to": "ui-test-credit.png"
+          },
+          {
+            "k": "otherFiles",
+            "label": "其他证件（附件）",
+            "from": "无",
+            "to": "无"
+          },
+          {
+            "k": "taxFiles",
+            "label": "完税凭证（附件）",
+            "from": "无",
+            "to": "无"
+          },
+          {
+            "k": "contacts",
+            "label": "联系人",
+            "from": "0 位",
+            "to": "2 位"
+          },
+          {
+            "k": "accounts.bank",
+            "label": "收款账户 · 收款银行",
+            "from": "—",
+            "to": "招商银行深圳分行"
+          },
+          {
+            "k": "accounts.bankNo",
+            "label": "收款账户 · 银行行号",
+            "from": "—",
+            "to": "308584000013"
+          },
+          {
+            "k": "accounts.acct",
+            "label": "收款账户 · 收款人账号",
+            "from": "—",
+            "to": "7559000300001"
+          },
+          {
+            "k": "accounts.holder",
+            "label": "收款账户 · 开户名",
+            "from": "—",
+            "to": "[UI测试]邀约侦察供应商"
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "团队类型",
+        "from": "—",
+        "to": "企业"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "团队分类",
+        "from": "—",
+        "to": "标注团队"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "overseas",
+        "from": "—",
+        "to": "false"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "法人姓名",
+        "from": "—",
+        "to": "[UI测试]法人甲"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "注册地址",
+        "from": "—",
+        "to": "广东省深圳市"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "详细地址",
+        "from": "—",
+        "to": "南山区科技园[UI测试]8栋"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "注册资金（万）",
+        "from": "—",
+        "to": "100"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "成立时间",
+        "from": "—",
+        "to": "2020-01-01"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "上年度营收",
+        "from": "—",
+        "to": "0"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "revShare",
+        "from": "—",
+        "to": "50%"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "人数",
+        "from": "—",
+        "to": "10"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "status",
+        "from": "待供应商完善",
+        "to": "启用"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "统一社会信用代码",
+        "from": "—",
+        "to": "91440300MA5K0U3T30"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "营业执照有效期",
+        "from": "—",
+        "to": "2030-12-31"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "special",
+        "from": "—",
+        "to": "false"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "开票税点",
+        "from": "—",
+        "to": "6%"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "agreement",
+        "from": "—",
+        "to": "false"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "纳税信用级别",
+        "from": "—",
+        "to": "B"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "法人身份证号",
+        "from": "—",
+        "to": "440300199001010000"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "负责人证件类型",
+        "from": "—",
+        "to": "身份证"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "负责人证件有效期",
+        "from": "—",
+        "to": "2030-01-01"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "creditExp",
+        "from": "—",
+        "to": "2026-12-31"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "基地展示（附件）",
+        "from": "无",
+        "to": "ui-test-logo.png"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "营业执照（附件）",
+        "from": "无",
+        "to": "ui-test-license.png"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "法人身份证（附件）",
+        "from": "无",
+        "to": "ui-test-idcard.png、ui-test-idcard.png"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "信用报告（附件）",
+        "from": "无",
+        "to": "ui-test-credit.png"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "其他证件（附件）",
+        "from": "无",
+        "to": "无"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "完税凭证（附件）",
+        "from": "无",
+        "to": "无"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "联系人",
+        "from": "0 位",
+        "to": "2 位"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "收款账户 · 收款银行",
+        "from": "—",
+        "to": "招商银行深圳分行"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "收款账户 · 银行行号",
+        "from": "—",
+        "to": "308584000013"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "收款账户 · 收款人账号",
+        "from": "—",
+        "to": "7559000300001"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "收款账户 · 开户名",
+        "from": "—",
+        "to": "[UI测试]邀约侦察供应商"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "状态",
+        "from": "待供应商完善",
+        "to": "启用"
+      },
+      {
+        "at": "2026-09-21 15:01:51",
+        "who": "管理员",
+        "field": "信息变更申请",
+        "from": "SRmuawappa",
+        "to": "商务确认生效，33 个字段"
+      },
+      {
+        "at": "2026-09-21 14:40",
+        "who": "管理员",
+        "field": "创建",
+        "from": "—",
+        "to": "邀请建号，等待供应商自行完善主档"
+      }
+    ],
+    "createdAt": "2026-09-21 14:40"
+  }
+]
