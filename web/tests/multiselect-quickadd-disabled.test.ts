@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 // 样式组件统一刀5: MultiSelect 两处增强的行为钉 —— disabled 候选不可选 (点击/键盘都不落),
 // quickAdd 底部新增项把输入交给 act 并在成功后清空输入 (照 OaSelect 语义)。
-import { describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, shallowRef } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, shallowRef, type App } from 'vue'
 import MultiSelect from '../src/components/MultiSelect.vue'
+
+const apps: App[] = []
+
+afterEach(() => {
+  apps.splice(0).forEach((a) => a.unmount())
+  document.body.innerHTML = ''
+})
 
 function mountPick(quickAdd?: { text?: string, act: (q: string) => Promise<void> }): {
   el: HTMLElement
@@ -12,19 +19,27 @@ function mountPick(quickAdd?: { text?: string, act: (q: string) => Promise<void>
   const picked = shallowRef<string[]>([])
   const el = document.createElement('div')
   document.body.appendChild(el)
-  createApp({
+  const app = createApp({
     render: () => h(MultiSelect, {
       options: [{ v: 'a', t: '甲' }, { v: 'b', t: '乙', disabled: true }],
       modelValue: picked.value,
       quickAdd,
       'onUpdate:modelValue': (v: string[]) => { picked.value = v },
     }),
-  }).mount(el)
+  })
+  app.mount(el)
+  apps.push(app)
   return { el, picked: () => picked.value }
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 function opt(el: HTMLElement, text: string): HTMLElement {
-  const found = [...el.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
+  const pop = popOf(el.querySelector('.ppk')) ?? el
+  const found = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
   if (!found) throw new Error(`候选项「${text}」不在场`)
   return found
 }
@@ -48,11 +63,12 @@ describe('MultiSelect · option disabled / quickAdd (刀5)', () => {
     const inp = el.querySelector<HTMLInputElement>('.ppk-inp')!
     inp.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    expect(el.querySelector('.oa-add')).toBeNull()
+    const ppk = el.querySelector('.ppk')
+    expect((popOf(ppk) ?? el).querySelector('.oa-add')).toBeNull()
     inp.value = ' 新项 '
     inp.dispatchEvent(new Event('input'))
     await nextTick()
-    el.querySelector<HTMLElement>('.oa-add')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    ;(popOf(ppk) ?? el).querySelector<HTMLElement>('.oa-add')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     expect(act).toHaveBeenCalledWith('新项')

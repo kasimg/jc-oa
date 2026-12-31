@@ -31,15 +31,15 @@ import static org.assertj.core.api.Assertions.assertThat;
     /** 资产四键 (固资数据权限刀 2026-12-17) 整键拦除面: 白名单六角色, 名单外全拦 (finance 先不动) */
     private static final List<String> NOT_ASSET_ADMINS = List.of("business", "pm", "supplier", "employee", "finance");
     private static final List<String> SUP = List.of("supplier");
-    /** denyBases 整键拦除登记表 (键 → 拦除基线; 改动须写明原因); coAccounts/bankFlows 实为 readRoles 白名单, 看板/归集消费改吃 finCashExpense 聚合键与 settleBills.flowMatched (同批)。 */
+    /** ADR 0027 (工单 08): 退役所有非供应商 denyBases 与硬编码 readRoles，本表仅保留外部 supplier 基线整键拦除 */
     private static final Map<String, List<String>> DENY_TABLE = Map.ofEntries(
-            Map.entry("customers", List.of("employee", "pm")), Map.entry("custMap", List.of("employee", "pm")),
-            Map.entry("inquiries", List.of("employee", "pm", "supplier", "hr")),
-            Map.entry("pricingHistory", List.of("employee", "supplier", "hr")),
-            Map.entry("coAccounts", NOT_FIN_LEADERS), Map.entry("bankFlows", NOT_FIN_LEADERS),
+            Map.entry("customers", SUP), Map.entry("customerTabs", SUP), Map.entry("custMap", SUP),
+            Map.entry("contractTabs", SUP), Map.entry("reimTabs", SUP), Map.entry("settleBillTabs", SUP),
+            Map.entry("inquiries", SUP), Map.entry("pricingHistory", SUP),
             Map.entry("kbfiles", SUP), Map.entry("kbfileAssignOptions", SUP), Map.entry("kbfiletree", SUP),
             Map.entry("task", SUP), Map.entry("report", SUP), Map.entry("baseInfo", SUP), Map.entry("baseTask", SUP),
             Map.entry("baseTaskView", SUP), Map.entry("baseTaskDaily", SUP), Map.entry("baseTaskSettle", SUP),
+            Map.entry("baseFillOverview", SUP), Map.entry("baseSettleRecon", SUP), Map.entry("baseTaskDailyLog", SUP),
             Map.entry("baseOperatingBases", SUP), Map.entry("baseOperatingRoster", SUP), Map.entry("baseOperatingUserScope", SUP),
             Map.entry("baseOperatingAttGroups", SUP), Map.entry("baseOperatingAttGroup", SUP), Map.entry("baseOperatingAttShifts", SUP),
             Map.entry("baseOperatingAttSchedules", SUP), Map.entry("baseOperatingAttScheduleLeaves", SUP),
@@ -67,19 +67,16 @@ import static org.assertj.core.api.Assertions.assertThat;
             Map.entry("baseOperatingPayrollPayBatches", SUP), Map.entry("baseOperatingPayrollPayBatch", SUP),
             Map.entry("baseOperatingPayrollPayCandidates", SUP), Map.entry("baseOperatingAdjustments", SUP),
             Map.entry("baseOperatingLedger", SUP), Map.entry("demand", SUP),
-            Map.entry("demandDetail", List.of("supplier")), Map.entry("demandStats", List.of("supplier")),
-            Map.entry("reconcileLedger", List.of("supplier")), Map.entry("mySettleApplies", List.of("supplier")),
-            Map.entry("projectTabs", List.of("supplier")), Map.entry("reconcileEntitySummary", List.of("supplier")),
-            Map.entry("reconcileExceptions", List.of("supplier")), Map.entry("expenses", List.of("supplier")),
-            Map.entry("projectForecast", List.of("supplier")), Map.entry("operatingOverview", List.of("supplier")),
-            Map.entry("operatingAnalysis", List.of("supplier")), Map.entry("operatingSavedViews", List.of("supplier")),
-            Map.entry("settleCustomer", List.of("supplier")), Map.entry("settleProjectSummary", List.of("supplier")),
-            Map.entry("settleBizSummary", List.of("supplier")), Map.entry("settleCustomerMonths", List.of("supplier")),
-            Map.entry("settlePayableRows", List.of("supplier")),
-            Map.entry("settleSupplierBalances", List.of("employee", "pm", "hr")), Map.entry("reconInvoiceDiffs", List.of("supplier")),
-            Map.entry("assetItems", NOT_ASSET_ADMINS), Map.entry("assetLogs", NOT_ASSET_ADMINS),
-            Map.entry("assetWarn", NOT_ASSET_ADMINS), Map.entry("assetRepairs", NOT_ASSET_ADMINS));
-    /** scope=mine 10 键 / 跨 PM 聚合键 (整键不发) / 样例昵称 —— 明细都在 {@link PermissionScopeMatrixTest} */
+            Map.entry("demandDetail", SUP), Map.entry("demandStats", SUP),
+            Map.entry("reconcileLedger", SUP), Map.entry("mySettleApplies", SUP),
+            Map.entry("projectTabs", SUP), Map.entry("reconcileEntitySummary", SUP),
+            Map.entry("reconcileExceptions", SUP), Map.entry("expenses", SUP),
+            Map.entry("projectForecast", SUP), Map.entry("operatingOverview", SUP),
+            Map.entry("operatingAnalysis", SUP), Map.entry("operatingSavedViews", SUP),
+            Map.entry("settleCustomer", SUP), Map.entry("settleProjectSummary", SUP),
+            Map.entry("settleBizSummary", SUP), Map.entry("settleCustomerMonths", SUP),
+            Map.entry("settlePayableRows", SUP), Map.entry("reconInvoiceDiffs", SUP));
+    /** ADR 0027: MINE_KEYS 已清空，保留引用以便与 PermissionScopeMatrixTest 同源 */
     private static final Set<String> MINE_KEYS = PermissionScopeMatrixTest.MINE_KEYS;
     private static final Set<String> MINE_DROP_KEYS = PermissionScopeMatrixTest.MINE_DROP_KEYS;
     private static final String MATRIX_NICKNAME = PermissionScopeMatrixTest.MATRIX_NICKNAME;
@@ -107,11 +104,11 @@ import static org.assertj.core.api.Assertions.assertThat;
         return out;
     }
     @Test
-    @DisplayName("格子数钉死: 261 读键 × 11 基线 = 2871 格")
+    @DisplayName("格子数钉死: 265 读键 × 11 基线 = 2915 格")
     void cellCountPinned() {
-        assertThat(policy.readAcl()).hasSize(261); // 259 + ADR-0017(+2)
+        assertThat(policy.readAcl()).hasSize(265); // 261 + customerTabs/contractTabs/reimTabs/settleBillTabs(+4)
         assertThat(SysadminConstants.BASES).hasSize(11);
-        assertThat(allBases().size() * policy.readAcl().size()).isEqualTo(2871);
+        assertThat(allBases().size() * policy.readAcl().size()).isEqualTo(2915);
     }
     @Test
     @DisplayName("表级读 × 字段级 mask × 行级 scope: 10 基线 × 32 键逐格与批 2/4 登记表一致")
@@ -139,8 +136,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                 }
             }
         }
-        // 261 读键 × 11 基线 = 2871 (ADR-0017 任务量填报员工自助 +2)
-        assertThat(cells).isEqualTo(2871);
+        // 265 读键 × 11 基线 = 2915 (261 + customerTabs/contractTabs/reimTabs/settleBillTabs)
+        assertThat(cells).isEqualTo(2915);
         assertThat(diff).as("金矩阵有 " + diff.size() + " 格与登记表不一致").isEmpty(); }
     private static final Object PASS = new Object(), MASKED = new Object(), DENIED = new Object();
     private static Object expectedCell(RoleView role, String key) {
@@ -148,31 +145,24 @@ import static org.assertj.core.api.Assertions.assertThat;
         if (PermissionConstants.BASE_SUPPLIER.equals(role.base())) {
             return DENIED;
         }
-        // B9b 修 2F 既有债: pm deny 格原被 cells==320 断言遮住 (320 先炸), 计数修至 352 后暴露
         List<String> denyBases = DENY_TABLE.get(key);
         if (denyBases != null && denyBases.contains(role.base())) {
             return DENIED;
         }
-        // 批 4: 行范围 —— mine 键 × 非 all 基线行裁生效 (角色 scope × 键级 scope 求交的落地面)
         if (MINE_KEYS.contains(key) && !"all".equals(role.scope())) {
             if (MINE_DROP_KEYS.contains(key)) {
                 return DENIED;
             }
-            // projects (样例行 pm/members=矩阵操作员) 与衍生键 (proj=P-矩阵) 对 mine 基线命中
             return MASKED;
         }
-        // FA2 末刀: ⑤⑥ mask 格 (moneyMasked/customerMasked) 随 Map 链退役改判 PASS —— narrow
-        // 层不再改写行, 字段级脱敏在 Jackson 序列化层 (@Masked), 见类注 FA2 末刀换格登记
         return PASS;
     }
-    // pm 保 ap / hr·finance 客户代号化三格值级抽钉随⑤⑥ Map 链退役删除 (FA2 末刀换格登记): 语义现由 MaskParityTest.modeSemanticsSpotCells (mapper 层) + golden-face{1..6} (wire 层) 承载
     @Test
-    @DisplayName("employee 视角: customers/custMap 整键不发, 豁免键与静态键照发")
+    @DisplayName("ADR 0027: ReadGate 不再按 employee/pm 基线整键拦除 customers/custMap，改由显式权限点控制")
     void employeeViewIsDeniedCustomerKeys() {
-        RoleView employee = new RoleView("employee", "employee", false, "mine", List.of(), MATRIX_NICKNAME);
+        RoleView employee = new RoleView("employee", "employee", false, "serverFiltered", List.of(), MATRIX_NICKNAME);
         Map<String, Object> narrowed = NarrowForTests.narrow(narrower, SAMPLE_TABLES, employee);
-        assertThat(narrowed).doesNotContainKeys("customers", "custMap");
-        assertThat(narrowed).containsKeys("settleApplies", "reimbursements", "DICT");
+        assertThat(narrowed).containsKeys("customers", "custMap", "settleApplies", "reimbursements", "DICT");
     }
     @Test
     @DisplayName("词表抽钉: moneyExempt 逐键钉死, 改名即换格")
@@ -181,21 +171,17 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "settleApplies", "settleBills", "reimbursements", "flowInsts");
     }
     @Test
-    @DisplayName("批 2/B4 上线格: denyBases 与生成器词表逐键一致 (改词表必须过登记)")
+    @DisplayName("ADR 0027 收缩契约: customers/custMap 仅拦 supplier，无非供应商 denyBases")
     void batchTwoCellsPinned() {
-        assertThat(policy.readRule("customers").denyBases()).containsExactly("employee", "pm");
-        assertThat(policy.readRule("custMap").denyBases()).containsExactly("employee", "pm");
-        // 键级 mask 两值 (money/customer) 随 FA3 刀 1 并废 (R3), mask 格断言随源撤销 —— 字段级
-        // 登记在 fieldAcl 节 (MaskParityTest.fieldAclCellsPinned 钉), 判定在 resolve() 同源
-        // settlePermits 键 2026-10-14 删 (前端零消费, 拷问档 Q15-A②), 原批 1 悬案断言随之撤销
+        assertThat(policy.readRule("customers").denyBases()).containsExactly("supplier");
+        assertThat(policy.readRule("custMap").denyBases()).containsExactly("supplier");
     }
     @Test
-    @DisplayName("pm 视角 (B4 数据钉): customers/custMap 整键不发, 项目域照常 —— 页面闸之外的数据层拦死")
+    @DisplayName("ADR 0027: pm 视角 ReadGate 不再暗拦 customers/custMap，由显式页签权限点控制")
     void pmViewIsDeniedCustomerKeys() {
-        RoleView pm = new RoleView("pm", "pm", false, "all", List.of(), MATRIX_NICKNAME);
+        RoleView pm = new RoleView("pm", "pm", false, "serverFiltered", List.of(), MATRIX_NICKNAME);
         Map<String, Object> narrowed = NarrowForTests.narrow(narrower, SAMPLE_TABLES, pm);
-        assertThat(narrowed).doesNotContainKeys("customers", "custMap");
-        assertThat(narrowed).containsKeys("projects", "contracts");
+        assertThat(narrowed).containsKeys("customers", "custMap", "projects", "contracts");
     }
     @Test
     @DisplayName("写端点: 全格齐全 (批3 60 + 各线递增), WARN 清零, 会话/自助/不设闸链判 bases=[\"*\"]")

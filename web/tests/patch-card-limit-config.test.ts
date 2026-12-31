@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
-import { PATCH_CARD_LIMIT, SYSTEM_API_ON, savePatchCardCurrentMonth, savePatchCardDays } from '@/data/system'
+import { SYSTEM_API_ON } from '@/data/system'
+import { PATCH_CARD_LIMIT, savePatchCardCurrentMonth, savePatchCardDays } from '@/data/systemCheckin'
 
 describe('补卡时限配置 mock 轨', () => {
   it('保存只改内存台账, 0 是有效值 (仅当天)', async () => {
@@ -57,11 +58,11 @@ describe('补卡时限配置 API 轨', () => {
     })
   }
 
-  async function importTrack(daysRaw: unknown, monthRaw: unknown, calls: Call[]): Promise<typeof import('@/data/system')> {
+  async function importTrack(daysRaw: unknown, monthRaw: unknown, calls: Call[]): Promise<typeof import('@/data/systemCheckin')> {
     vi.resetModules()
     vi.stubEnv('VITE_API_DOMAINS', 'system')
     vi.stubGlobal('fetch', fakeFetch(daysRaw, monthRaw, calls))
-    return await import('@/data/system')
+    return await import('@/data/systemCheckin')
   }
 
   it('loadCheckinParams 回灌两键; 缺键/脏值保守回落 7/true', async () => {

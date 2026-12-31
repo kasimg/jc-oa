@@ -2,13 +2,12 @@
 // 支出核销 / 未归类池 尾区 (2026-10-14 自 views/bank/index.vue 抽出, A4 巨页拆分):
 // 明细与核销两页签共享这一段; 核销弹窗留在父层(流水明细行也要开它), 点候选 emit 上抛。
 import { computed } from 'vue'
-import KpiStrip from '@/components/KpiStrip.vue'
-import type { KpiStripItem } from '@/components/KpiStrip.vue'
+import BankWriteoffKpi from '@/components/BankWriteoffKpi.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import {
-  BANK_FLOWS, FLOW_DIRS, danglingAlerts, flowStats, writeOffCandidates, type BankFlow,
+  BANK_FLOWS, FLOW_DIRS, danglingAlerts, writeOffCandidates, type BankFlow,
 } from '@/data/banks'
 import { usePager } from '@/composables/usePager'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
@@ -26,22 +25,11 @@ const emit = defineEmits<{ 'write-off': [f: BankFlow] }>()
 const auth = useAuthStore()
 
 // 统计卡与悬空告警按数组现算: 写动作回灌后必须跟着重算, 故用 computed 而非 setup 一次性求值
-const st = computed(() => flowStats())
 const alerts = computed(() => danglingAlerts())
 
-const doneCount = computed(() => BANK_FLOWS.filter((f) => f.state === RECON_STATES.written).length)
-const pendingWithCandidates = computed(() => pendingCandidates.value.length)
-const pendingWithCandidatesAmount = computed(() => pendingCandidates.value.reduce((s, f) => s + f.amount, 0))
 /** 待核销且有候选的流水 (原站口径: 待付款结算单才进候选池) */
 const pendingCandidates = computed(() => BANK_FLOWS.filter((f) => f.state === RECON_STATES.toWrite && writeOffCandidates(f).length > 0))
 const unsortedRows = computed(() => BANK_FLOWS.filter((f) => f.state === RECON_STATES.toWrite && !f.detailNode && !f.source))
-
-const statItems = computed<KpiStripItem[]>(() => [
-  { label: '待核销（有候选）', value: pendingWithCandidates.value, subs: [money(pendingWithCandidatesAmount.value)] },
-  { label: '未归类池', value: st.value.unsortedCount },
-  { label: '核销悬空告警', value: alerts.value.length, tone: 'down' },
-  { label: '已核销', value: doneCount.value },
-])
 
 function exportWriteoff(): void {
   // 行拼装本页自理, 跟随「待核销·有候选 / 未归类池」激活的表头筛选与排序
@@ -124,10 +112,10 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
         导出核销台账
       </button>
     </div>
-    <KpiStrip :items="statItems" />
+    <BankWriteoffKpi />
 
-    <div class="card card-pad flex min-h-0 flex-col">
-      <div class="flex-none text-[15px] font-bold text-ink">
+    <div class="card flex min-h-0 flex-col">
+      <div class="flex-none px-[18px] pt-[18px] pb-3 text-[15px] font-bold text-ink">
         核销悬空告警（{{ alerts.length }}）
       </div>
       <OaTable
@@ -136,7 +124,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
         v-model:col-filters="alertFilter.colFilters.value"
         v-model:sort="alertFilter.sort.value"
         header-filter
-        class="mt-3"
         :cols="alertCols"
         :rows="alertFilter.filteredRows.value"
         :facet-loader="alertFilter.facetLoader"
@@ -147,8 +134,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       />
     </div>
 
-    <div class="card card-pad flex min-h-0 flex-col">
-      <div class="flex-none text-[15px] font-bold text-ink">
+    <div class="card flex min-h-0 flex-col">
+      <div class="flex-none px-[18px] pt-[18px] pb-3 text-[15px] font-bold text-ink">
         待核销 · 有候选
       </div>
       <OaTable
@@ -157,7 +144,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
         v-model:col-filters="candFilter.colFilters.value"
         v-model:sort="candFilter.sort.value"
         header-filter
-        class="mt-3"
         :cols="candCols"
         :rows="candFilter.filteredRows.value"
         :facet-loader="candFilter.facetLoader"
@@ -178,8 +164,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       </OaTable>
     </div>
 
-    <div class="card card-pad flex min-h-0 flex-col">
-      <div class="flex-none text-[15px] font-bold text-ink">
+    <div class="card flex min-h-0 flex-col">
+      <div class="flex-none px-[18px] pt-[18px] pb-3 text-[15px] font-bold text-ink">
         未归类池
       </div>
       <OaTable
@@ -188,7 +174,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
         v-model:col-filters="poolFilter.colFilters.value"
         v-model:sort="poolFilter.sort.value"
         header-filter
-        class="mt-3"
         :cols="poolCols"
         :rows="poolFilter.filteredRows.value"
         :facet-loader="poolFilter.facetLoader"

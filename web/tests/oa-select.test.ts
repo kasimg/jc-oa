@@ -37,7 +37,8 @@ function mountSelect(options: string[], initial: string, extra: Record<string, u
     })
     const app = createApp(Shell)
     app.mount(host)
-    const q = (sel: string): HTMLElement | null => host.querySelector(sel)
+    // 弹层 Teleport 到 document.body，其余元素仍在 host 内
+    const q = (sel: string): HTMLElement | null => host.querySelector(sel) ?? document.body.querySelector(sel)
     const setQ = async (v: string): Promise<void> => {
         const inp = host.querySelector<HTMLInputElement>('.oas-inp')!
         inp.value = v
@@ -84,9 +85,9 @@ describe('OaSelect 筛选与取值', () => {
     it('输入筛选项 (filterOptions 同口径: 包含匹配), 点选才落 v-model', async () => {
         const m = mountSelect(BANKS, '')
         await m.setQ('中国')
-        const opts = [...m.host.querySelectorAll('.oa-opt')].map((o) => o.textContent)
+        const opts = [...document.body.querySelectorAll('.oa-opt')].map((o) => o.textContent)
         expect(opts).toEqual(['中国银行']) // 工商/招商/浦发不含「中国」字面
-        m.host.querySelector<HTMLElement>('.oa-opt')!.dispatchEvent(new MouseEvent('mousedown'))
+        document.body.querySelector<HTMLElement>('.oa-opt')!.dispatchEvent(new MouseEvent('mousedown'))
         await nextTick()
         expect(m.picked.value).toBe('中国银行')
         expect(m.events).toEqual(['中国银行'])
@@ -98,7 +99,7 @@ describe('OaSelect 筛选与取值', () => {
     it('手打的字不落 v-model: 输入「不存在银行」只出空态, 值不动', async () => {
         const m = mountSelect(BANKS, '')
         await m.setQ('不存在的银行')
-        expect(m.host.querySelector('.oa-empty')!.textContent).toBe('无匹配项')
+        expect(document.body.querySelector('.oa-empty')!.textContent).toBe('无匹配项')
         expect(m.picked.value).toBe('')
         expect(m.events).toEqual([])
         m.unmount()

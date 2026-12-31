@@ -28,8 +28,8 @@ public final class ProjectConstants {
     public static final String TAB_ALL = "all";
     /** 项目页签全集 (值域闸 PRJ-0066) */
     public static final List<String> TABS = List.of(TAB_PM, TAB_BIZ, TAB_MEMBER, TAB_ASSISTANT, TAB_ALL);
-    /** 项目页签权限点模板 (can 形, 库内/db 点位 act:project.tab.<签>; 服务内判点, 无点 PRJ-0067) */
-    public static final String FMT_TAB_POINT = "project.tab.%s";
+    /** 项目页签权限点模板 (库内/db 点位 act:project.tab.<签>; 服务内判点, 无点 PRJ-0067) */
+    public static final String FMT_TAB_POINT = "act:project.tab.%s";
 
     /** 权限点: 项目状态机五点 (status.*) + 逆流转点 (已收款→执行中, 2026-12-18) */
     public static final String STATUS_EXEC = "status.exec";

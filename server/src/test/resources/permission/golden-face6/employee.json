@@ -1,6 +1,6 @@
 {
   "customers" : {
-    "present" : false,
+    "present" : true,
     "rows" : [ ]
   },
   "columnAcl" : { }

@@ -14,7 +14,6 @@ import com.jc.oa.system.SystemConstants;
 import com.jc.oa.system.entity.SysUserEntity;
 import com.jc.oa.system.mapper.SysUserMapper;
 import com.jc.oa.system.sysadmin.dto.SysadminReadView.Resolved;
-import com.jc.oa.system.sysadmin.SysadminConstants;
 import com.jc.oa.system.sysadmin.service.SysadminRoleQuery;
 import com.jc.oa.system.sysadmin.service.SysadminStore;
 import java.util.List;
@@ -46,8 +45,6 @@ public class RoleViewService implements RoleViewSource {
      *  business/bdirector/admin/finance/pm/gm); 若将来 employee 落基线行, 有会话路径走的是
      *  fieldAclBase 现查, 本静态只服务「序列化回调里查不出主体」的兜底格 */
     private static final RoleView NO_ROLE = new RoleView(EMPTY, SystemConstants.BASE_EMPLOYEE, false, PermissionConstants.SCOPE_SELF, List.of(), EMPTY);
-
-    private static final int DATA_SCOPE_ALL = 1;
 
     private final SysadminRoleQuery roleQuery;
     private final SysUserMapper userMapper;
@@ -101,18 +98,18 @@ public class RoleViewService implements RoleViewSource {
         Map<String, Masked.Mode> overrideStates =
                 RoleView.fieldStatesOf(store.fieldAclOverride(resolved.code()));
         return new RoleView(resolved.code(), resolved.base(), resolved.money(),
-                scopeOf(role, resolved.base()), resolved.can(), nicknameOf(userId),
+                scopeOf(resolved.base()), resolved.can(), nicknameOf(userId),
                 supplierScopes.sidCodeOf(userId), baselineStates, overrideStates,
                 roleQuery.effectiveReportDeptIds(role));
     }
 
-    /** data_scope 列 1=全公司; 其余 (5=本人) 按基线目录细分 mine/self; admin 恒 all */
-    private static String scopeOf(SysRoleEntity role, String base) {
-        if (SysadminConstants.ADMIN_ROLE.equals(role.getRoleKey())) {
-            return PermissionConstants.SCOPE_ALL;
-        }
-        return Integer.valueOf(DATA_SCOPE_ALL).equals(role.getDataScope())
-                ? PermissionConstants.SCOPE_ALL : SysadminConstants.baseOf(base).scope();
+    /**
+     * ADR 0027 (工单 08): 不再消费 sys_role.data_scope 或 BASES[*].scope 决定业务数据行范围;
+     * 外部供应商保留 self 白名单, 内部角色统一为 serverFiltered (由显式页签权限点与服务端筛选裁行).
+     */
+    private static String scopeOf(String base) {
+        return PermissionConstants.BASE_SUPPLIER.equals(base)
+                ? PermissionConstants.SCOPE_SELF : PermissionConstants.SCOPE_SERVER_FILTERED;
     }
 
     /** 显示名优先取会话主体 (免二次查库); 会话外 (系统线程) 兜底查 sys_user; 都没有 = 恒不命中 */

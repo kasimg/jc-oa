@@ -222,7 +222,8 @@ class ProjectCustomerCorrectionRejectTest extends ProjectCustomerLockSupport {
                 + "values ('缺目录维护角色', ?, 994, 5, 0, false)", roleKey);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', r.id, "
                 + "?::jsonb from sys_role r where r.role_key = ?",
-                "{\"base\":\"employee\",\"points\":[\"page:project\",\"act:project.stages\"]}", roleKey);
+                "{\"base\":\"employee\",\"points\":[\"page:project\",\"act:project.stages\",\"act:project.tab.pm\"]}",
+                roleKey);
         Long uid = ensureUser(username, "缺目录维护员", password);
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "
                 + "where role_key = ? on conflict (user_id, role_id) do nothing", uid, roleKey);
@@ -241,7 +242,8 @@ class ProjectCustomerCorrectionRejectTest extends ProjectCustomerLockSupport {
                 + "values ('换客户维护权限', ?, 996, 1, 0, false)", roleKey);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', r.id, "
                 + "?::jsonb from sys_role r where r.role_key = ?",
-                "{\"base\":\"business\",\"points\":[\"page:project\",\"act:project.stages\"]}", roleKey);
+                "{\"base\":\"business\",\"points\":[\"page:project\",\"act:project.stages\","
+                        + "\"act:project.tab.all\",\"act:customer.tab.all\"]}", roleKey);
         Long uid = ensureUser("pcc_perm_user", "换客户维护员", "PccPerm123");
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "
                 + "where role_key = ? on conflict (user_id, role_id) do nothing", uid, roleKey);

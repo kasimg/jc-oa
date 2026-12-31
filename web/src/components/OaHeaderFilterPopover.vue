@@ -2,8 +2,9 @@
 // 表头合并排序筛选浮层 (ADR 0018): Teleport 至 body 防父容器裁切，顶部双胶囊排序即点即生效，
 // 中部按列型切换多选/日期双分签/数值区间，底部「重置本列 / 取消 / 确定」草稿提交。
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { ArrowDown, ArrowUp, RotateCcw, Search } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, RotateCcw, Search, X } from 'lucide-vue-next'
 import {
+  BLANK_FILTER_LABEL,
   BLANK_FILTER_VALUE,
   cleanColumnFilter,
   colFilterTypeOf,
@@ -59,6 +60,7 @@ const draftDateMode = shallowRef<'range' | 'month'>('range')
 
 const searchKw = shallowRef('')
 const facets = ref<FacetOption[]>([])
+const facetLabelMap = ref<Map<string, string>>(new Map())
 const totalDistinct = shallowRef(0)
 const truncated = shallowRef(false)
 const loading = shallowRef(false)
@@ -88,12 +90,16 @@ async function fetchFacets(col: OaCol<unknown>, kw: string): Promise<void> {
   try {
     const res = await props.facetLoader(col.key, kw, props.activeFilters)
     if (!facetSeq.isLatest(seq)) return
-    facets.value = mergeSelectedConflictOptions(
+    const merged = mergeSelectedConflictOptions(
       res.items,
       draftValues.value,
       (v) => (col.filterLabel ? col.filterLabel(v) : v),
       kw,
     )
+    facets.value = merged
+    const nextLabels = new Map(facetLabelMap.value)
+    for (const o of merged) nextLabels.set(o.value, o.label)
+    facetLabelMap.value = nextLabels
     totalDistinct.value = res.totalDistinct
     truncated.value = res.truncated
   } catch (e) {
@@ -136,6 +142,7 @@ function initDraft(): void {
   const fType = colFilterTypeOf(col)
   draftDateMode.value = f?.dateMode ?? (fType === 'month' ? 'month' : 'range')
   searchKw.value = ''
+  facetLabelMap.value = new Map()
   loadError.value = ''
   loadedMonthFacets.value = false
 
@@ -181,6 +188,13 @@ function onSortClick(dir: 'asc' | 'desc'): void {
 }
 
 const draftValueSet = computed(() => new Set(draftValues.value))
+
+const selectedChips = computed(() => draftValues.value.map((value) => {
+  const label = value === BLANK_FILTER_VALUE
+    ? BLANK_FILTER_LABEL
+    : (facetLabelMap.value.get(value) ?? (props.col?.filterLabel ? props.col.filterLabel(value) : value))
+  return { value, label }
+}))
 
 function toggleOption(value: string, checked: boolean): void {
   const next = new Set(draftValues.value)
@@ -242,6 +256,7 @@ function confirmDraft(): void {
 
 function resetColumn(): void {
   if (!props.col) return
+  draftValues.value = []
   emit('resetCol', props.col.key)
   emit('close')
 }
@@ -412,6 +427,30 @@ onBeforeUnmount(() => {
                 @click="clearDraftValues"
               >
                 清空勾选
+              </button>
+            </span>
+          </div>
+
+          <div
+            v-if="selectedChips.length > 0"
+            data-testid="hf-selected-chips"
+            class="flex max-h-[52px] flex-wrap content-start gap-1 overflow-y-auto pr-0.5"
+          >
+            <span
+              v-for="chip in selectedChips"
+              :key="chip.value"
+              data-testid="hf-selected-chip"
+              class="inline-flex max-w-full items-center gap-0.5 rounded-[6px] border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-[11.5px] font-medium leading-tight text-accent"
+            >
+              <span class="truncate">{{ chip.label }}</span>
+              <button
+                type="button"
+                data-testid="hf-selected-chip-remove"
+                class="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] hover:bg-bg/70"
+                :aria-label="`移除已选${chip.label}`"
+                @click="toggleOption(chip.value, false)"
+              >
+                <X class="h-2.5 w-2.5" />
               </button>
             </span>
           </div>

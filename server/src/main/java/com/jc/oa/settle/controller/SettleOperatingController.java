@@ -1,6 +1,7 @@
 package com.jc.oa.settle.controller;
 
 import com.jc.oa.common.file.DownloadSupport;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.permission.annotation.RequiresPoint;
@@ -33,9 +34,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 经营总览与多维经营分析读端点 (ticket 08; 全部经 ReadGate 出壳 {rows, hiddenColumns}):
- * GET /api/operatingOverview (项目行, 读键 operatingOverview, scope=mine 项目并集裁行);
- * GET /api/operatingSummary (四段汇总+供应商三口径+待归属/公共费用, 同读键, 服务内按角色裁项目);
- * GET /api/operatingAnalysis (多维视图/趋势/排名/成本构成/异常/同比环比, 读键 operatingAnalysis, 服务内按角色裁项目).
+ * GET /api/operatingOverview (项目行, 读键 operatingOverview, scope=serverFiltered 按项目页签权限点裁行);
+ * GET /api/operatingSummary (四段汇总+供应商三口径+待归属/公共费用, 同读键, 服务内按项目页签裁项目);
+ * GET /api/operatingAnalysis (多维视图/趋势/排名/成本构成/异常/同比环比, 读键 operatingAnalysis, 服务内按项目页签裁项目).
  * 供应商门户整键不发; 客户侧金额/收入预估/预计结余/客户全称由字段级 @Masked 按角色隐藏.
  */
 @Tag(name = "经营总览与分析", description = "经营总览四段并列、多维经营分析、异常分类与财务对账口径对齐 (读)")
@@ -46,6 +47,7 @@ public class SettleOperatingController {
 
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final SettleOperatingQueryService queryService;
     private final SettleOperatingAnalysisQueryService analysisService;
     private final OperatingSavedViewWriteService savedViewService;
@@ -69,10 +71,10 @@ public class SettleOperatingController {
             @RequestParam(required = false) String payer,
             @RequestParam(required = false) String asOf,
             @RequestParam(required = false) String accountingState) {
-        return ApiResult.ok(gate.page(SettleOperatingConstants.KEY_OVERVIEW,
+        return ApiResult.ok(gate.pageByProjectTabs(SettleOperatingConstants.KEY_OVERVIEW,
                 queryService.overview(new OperatingBoardQuery(periodType, month, from, to, project,
                         customer, industry, owner, supplier, payer, asOf, accountingState)),
-                roles.current(), OperatingOverviewReadResult::new));
+                roles.current(), pointGate, OperatingOverviewReadResult::new));
     }
 
     @GetMapping("/operatingSummary")

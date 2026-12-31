@@ -114,11 +114,42 @@ function mountModal(): { state: { open: boolean } } {
   return { state }
 }
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
+async function pickDate(combo: HTMLElement | null | undefined, ymd: string): Promise<void> {
+  expect(combo, '未找到日期选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '日期弹层未打开').toBeTruthy()
+  for (let i = 0; i < 48; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const navBtn = pop!.querySelector<HTMLButtonElement>(
+      ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    if (!navBtn) break
+    navBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
 /** 类型下拉选「物品领用」(D7 无来源前缀) */
 async function pickAssetIssue(): Promise<void> {
-  host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const box = host.querySelector('.oas')
+  box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').trim() === '物品领用')
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await nextTick()
@@ -131,11 +162,8 @@ async function fillReason(): Promise<void> {
     reason.value = '新员工入职领用'
     reason.dispatchEvent(new Event('input'))
   }
-  const start = host.querySelector('input[type="date"]') as HTMLInputElement | null
-  if (start) {
-    start.value = '2026-11-15'
-    start.dispatchEvent(new Event('input'))
-  }
+  const startCombo = host.querySelector<HTMLElement>('[role="combobox"]')
+  if (startCombo) await pickDate(startCombo, '2026-11-15')
   await nextTick()
 }
 
@@ -200,9 +228,10 @@ describe('领用明细行 (ApprovalLinesField)', () => {
     mountLines()
     await nextTick()
     // 行内资产格 = 第二个 .oas (第一个无; LinesField 单挂无类型下拉, 首个 .oas 即资产格)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const pageText = document.body.textContent ?? ''
+    const pageText = popOf(box)?.textContent ?? ''
     expect(pageText).toContain('AST-IDLE-1')
     expect(pageText).toContain('AST-IDLE-2')
     expect(pageText).not.toContain('AST-USED-1')
@@ -267,7 +296,7 @@ describe('发起弹窗·领用型 (模板 lines 控件渲染)', () => {
     const cell = [...host.querySelectorAll('.oas')].at(-1)
     cell?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opt = [...document.querySelectorAll('.oa-opt')]
+    const opt = [...(popOf(cell)?.querySelectorAll('.oa-opt') ?? [])]
       .find((o) => (o.textContent ?? '').includes('AST-IDLE-1'))
     opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
@@ -339,8 +368,8 @@ describe('请假起止 range 一行 (ApprovalLeaveFields)', () => {
     expect(host.textContent).toContain('开始时间')
     expect(host.textContent).toContain('结束时间')
     expect(host.textContent).toContain('请假时长')
-    // 起与止各一个日期输入框 (时段并入时间行, 不再另起「起止日期」块)
-    expect(host.querySelectorAll('input[type=date]').length).toBe(2)
+    // 起与止各一个自绘日期触发框 (时段并入时间行, 不再另起「起止日期」块)
+    expect(host.querySelectorAll('[role="combobox"]').length).toBe(2)
   })
 
   it('半天档承接 range 值: 改起止驱动试算请求带新日期', async () => {
@@ -357,10 +386,7 @@ describe('请假起止 range 一行 (ApprovalLeaveFields)', () => {
   it('range 双绑回写: 起日格输入新值父态跟随', async () => {
     const { state } = mountLeave()
     await nextTick()
-    const first = host.querySelector('input[type=date]') as HTMLInputElement
-    first.value = '2026-08-09'
-    first.dispatchEvent(new Event('input'))
-    await nextTick()
+    await pickDate(host.querySelector<HTMLElement>('[role="combobox"]'), '2026-08-09')
     expect(state.startDate).toBe('2026-08-09')
   })
 })

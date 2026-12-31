@@ -32,8 +32,9 @@ import org.junit.jupiter.api.Tag;
     void exportReusesPointScopeAndFieldMasking() throws Exception {
         seedProjects();
         String fin = baseSession("exp_fin", "导出财务", "finance",
-                "[\"act:reconcile.export\"]", 1);
-        String pm = baseSession("exp_pm", PM_NICK, "pm", "[\"act:reconcile.export\"]", 5);
+                "[\"act:reconcile.export\",\"act:project.tab.all\",\"act:settle.balance.view\"]", 1);
+        String pm = baseSession("exp_pm", PM_NICK, "pm",
+                "[\"act:reconcile.export\",\"act:project.tab.pm\"]", 5);
         assertFinanceExport(fin);
         assertPmExport(pm);
         String noPoint = baseSession("exp_nopoint", "无点财务", "finance", "[]", 1);

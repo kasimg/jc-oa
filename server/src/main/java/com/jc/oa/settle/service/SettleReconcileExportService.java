@@ -2,6 +2,7 @@ package com.jc.oa.settle.service;
 
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.permission.BootstrapKeys;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SettleReconcileExportService {
 
     private final ReadGate gate;
+    private final PointGate pointGate;
     private final RoleViewSource roles;
     private final SettleReconcileValidator validator;
     private final SettleReconcileLedgerQueryService ledgerService;
@@ -67,12 +69,15 @@ public class SettleReconcileExportService {
     private LedgerExport ledgerExport(RoleView role, ReconcileExportRequest r) {
         List<ReconcileLedgerRowView> rows = ledgerService.ledger(r.from(), r.to(), r.month(), r.project(),
                 r.customer(), r.industry(), r.tag(), r.owner(), r.invoicingEntity(), r.payerEntity());
-        return gate.page(SettleReconcileConstants.KEY_LEDGER, rows, role, (narrowed, hidden) ->
-                narrowed == null ? null : new LedgerExport(castLedger(narrowed),
+        return gate.pageByProjectTabs(SettleReconcileConstants.KEY_LEDGER, rows, role, pointGate,
+                (narrowed, hidden) -> narrowed == null ? null : new LedgerExport(castLedger(narrowed),
                         hidden.getOrDefault(SettleReconcileConstants.KEY_LEDGER, List.of())));
     }
 
     private SupplierExport supplierExport(RoleView role, ReconcileExportRequest r) {
+        if (role != null && !role.supplierSession() && !pointGate.holds("act:settle.balance.view")) {
+            return new SupplierExport(null, List.of());
+        }
         List<SettleSupplierBalanceView> rows = supplierService.supplierBalances(
                 new SettleSupplierBalanceQuery(r.from(), r.to(),
                         r.month(), null, r.payerEntity(), r.project(), r.customer()));

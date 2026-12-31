@@ -5,8 +5,9 @@ import static com.jc.oa.common.base.OaConstants.EMPTY;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.project.ProjectConstants;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.project.ProjectErrorCode;
 import com.jc.oa.project.dto.ProjectDailyAddRequest;
 import com.jc.oa.project.dto.ProjectDailyDelRequest;
@@ -49,6 +50,7 @@ public class ProjectDailyService {
     private final ProjectQueryService queryService;
     private final ProjectFactory factory;
     private final RoleViewSource roleViews;
+    private final PointGate pointGate;
     private final ProjectCustomerLockWriteService customerLock;
 
     /** 填写日报 (汇总单轨): daily_report + daily_report_log + change_log「填写日报」三条落库;
@@ -56,7 +58,8 @@ public class ProjectDailyService {
     @Transactional
     public ProjectRowView dailyAdd(ProjectDailyAddRequest req) {
         PrjProjectEntity current = require(req.id());
-        if (!ScopeRules.touchable(ProjectPersonnel.scopeOf(current), roleViews.current())) {
+        if (!ProjectTabScopeRules.matchesProject(ProjectPersonnel.tabPeopleOf(current),
+                roleViews.current().nickname(), pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS))) {
             throw ProjectErrorCode.NOT_FOUND.of();
         }
         // 日报单位闸 (PRJ-0038, 2026-11-01): app 侧已按计价收窄选项, server 对齐拦直调 (单位空放行)
@@ -72,13 +75,11 @@ public class ProjectDailyService {
             throw ProjectErrorCode.DAILY_QUALITY_RANGE.of();
         }
         customerLock.lockProjectRow(current.getId());
-        // 汇总单轨: supId 恒 null (回退按供应商填报 = 恢复 DTO sup + parseSup, V60 三列形状未动);
-        // 可空列查询必须条件式成对 (.isNull) —— eq(column, null) 生成 = NULL 恒假, requireNameFree 同款
+        // 汇总单轨: supId 恒 null; 可空列查询必须条件式成对 (.isNull)
         DailyReportEntity old = dailyMapper.selectOne(Wrappers.<DailyReportEntity>lambdaQuery()
                 .eq(DailyReportEntity::getProjectId, current.getId())
                 .isNull(DailyReportEntity::getSupplierId)
                 .eq(DailyReportEntity::getReportDate, date));
-        // 留痕 detail 名位区分填写/修改 (照 mock 轨 act 区分先例, 枚举 DAILY 不动)
         String detail = String.format(ProjectConstants.FMT_DAILY_DETAIL,
                 old == null ? ProjectConstants.DAILY_SUMMARY_NAME : ProjectConstants.DAILY_MODIFY_NAME,
                 date, dailyTotal(req));
@@ -100,7 +101,8 @@ public class ProjectDailyService {
     @Transactional
     public ProjectRowView dailyDel(ProjectDailyDelRequest req) {
         PrjProjectEntity current = require(req.id());
-        ProjectDailyDelValidator.checkTouchable(current, roleViews.current());
+        ProjectDailyDelValidator.checkTouchable(current, roleViews.current(),
+                pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS));
         List<LocalDate> dates = ProjectDailyDelValidator.checkDates(req.dates());
         for (LocalDate date : dates) {
             List<DailyReportEntity> rows = dailyMapper.selectList(Wrappers.<DailyReportEntity>lambdaQuery()

@@ -47,10 +47,10 @@ import org.junit.jupiter.api.Tag;
                 "镇江嘉创", 3, "60");
         String invIdA = String.valueOf(((Map<String, Object>) invA.get("inv")).get("id"));
         String biz = baseSession("ex_biz_perm", "商务甲", "business",
-                "[\"act:reconcile.explain\"]", 1);
+                "[\"act:reconcile.explain\",\"act:project.tab.biz\"]", 1);
         String fin = baseSession("ex_fin_perm", "财务丙", "finance",
-                "[\"act:reconcile.explain\",\"act:reconcile.confirm\"]", 1);
-        String pm = baseSession("ex_pm_perm", PM_NICK, "pm", "[]", 5);
+                "[\"act:reconcile.explain\",\"act:reconcile.confirm\",\"act:project.tab.all\"]", 1);
+        String pm = baseSession("ex_pm_perm", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         assertBusinessScoped(biz, invIdA);
         assertFinanceConfirmAndPmAndOthers(fin, pm, invIdA);
     }
@@ -145,9 +145,9 @@ import org.junit.jupiter.api.Tag;
         ledgerProjectAs(9152, CODE_B, "回款权限项目乙", "别家PM", "商务乙", "1", null, null);
         String invIdA = paidAndCorrectedInvoice(CODE_A, "EX-RD-A", "88.88", "88.87");
         paidAndCorrectedInvoice(CODE_B, "EX-RD-B", "66.66", "66.65");
-        String biz = baseSession("ex_biz_rd", "商务甲", "business", "[]", 1);
-        String fin = baseSession("ex_fin_rd", "财务丁", "finance", "[]", 1);
-        String pm = baseSession("ex_pm_rd", PM_NICK, "pm", "[]", 5);
+        String biz = baseSession("ex_biz_rd", "商务甲", "business", "[\"act:project.tab.biz\"]", 1);
+        String fin = baseSession("ex_fin_rd", "财务丁", "finance", "[\"act:project.tab.all\"]", 1);
+        String pm = baseSession("ex_pm_rd", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
 
         Map<String, Object> finRow = exceptionRow(fin,
                 "project=" + CODE_A + "&category=RECEIPT_DIFF", "RECEIPT_DIFF", "EX-RD-A");
@@ -207,8 +207,8 @@ import org.junit.jupiter.api.Tag;
         seedExecutionTrail(CODE_A, "SA-2611-SCOPEA", 9141);
         seedExecutionTrail(CODE_B, "SA-2611-SCOPEB", 9142);
 
-        String bizA = baseSession("ex_biz_scope", "商务甲", "business", "[]", 1);
-        String pmA = baseSession("ex_pm_scope", PM_NICK, "pm", "[]", 5);
+        String bizA = baseSession("ex_biz_scope", "商务甲", "business", "[\"act:project.tab.biz\"]", 1);
+        String pmA = baseSession("ex_pm_scope", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         assertScopedExceptionDetail(bizA, "CS-" + periodA, "CS-" + periodB);
         assertScopedExceptionDetail(pmA, "SA-2611-SCOPEA", "SA-2611-SCOPEB");
         assertThat(String.valueOf(detailOfKey(bizA,

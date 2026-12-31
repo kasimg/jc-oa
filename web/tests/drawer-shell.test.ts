@@ -75,7 +75,7 @@ describe('Drawer.vue 高密居中弹窗壳参数 (ADR 0023)', () => {
       { default: () => h('div', '内容') },
     )
     await nextTick()
-    expect(def.el.innerHTML).toContain('fixed inset-0 z-50')
+    expect(def.el.innerHTML).toContain('fixed inset-0 z-[var(--z-modal)]')
     teardown(def.app, def.el)
   })
 

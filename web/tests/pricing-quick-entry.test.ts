@@ -179,8 +179,13 @@ async function typePickMulti(ppk: HTMLElement, text: string): Promise<void> {
   await settle()
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 function multiAdd(ppk: HTMLElement): HTMLElement | null {
-  return ppk.querySelector<HTMLElement>('.oa-add')
+  return (popOf(ppk) ?? ppk).querySelector<HTMLElement>('.oa-add')
 }
 
 /** 走一遍「客户环节 ＋ 新增」抽屉: 填名称、多选一个执行环节、保存 */
@@ -198,7 +203,8 @@ async function createStageViaDrawer(root: HTMLElement, name: string, stage: stri
   const ppk = drawer.querySelector<HTMLElement>('.ppk')
   if (!ppk) throw new Error('执行环节多选不在场')
   await typePickMulti(ppk, stage)
-  const opt = [...ppk.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === stage)
+  const pop = popOf(ppk) ?? ppk
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === stage)
   if (opt) opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   else {
     const add = multiAdd(ppk)
@@ -217,7 +223,8 @@ async function pickStage(root: ParentNode, text: string): Promise<void> {
   const ppk = fieldBlock(root, '客户环节').querySelector<HTMLElement>('.ppk')
   if (!ppk) throw new Error('客户环节 MultiSelect 不在场')
   await typePickMulti(ppk, text)
-  const opt = [...ppk.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(text))
+  const pop = popOf(ppk) ?? ppk
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(text))
   if (!opt) throw new Error(`客户环节候选「${text}」不在场`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await settle()
@@ -390,7 +397,8 @@ describe('SysPricingComboDrawer 因子多选就地新增 (预填因子抽屉并�
     const dictBox = factorDrawer!.querySelector<HTMLElement>('.oas')!
     dictBox.click()
     await settle()
-    const opt = [...dictBox.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes('dataType'))
+    const dictPop = popOf(dictBox) ?? dictBox
+    const opt = [...dictPop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes('dataType'))
     opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await settle()
     buttonByText(factorDrawer!, '保存')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))

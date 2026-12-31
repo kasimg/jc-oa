@@ -26,7 +26,7 @@ describe('K7 · SettleBillActModal 贴边自绘壳 → 通用 Drawer', () => {
     const block = drawerBlock(src, ':title="title"')
     expect(block).toContain(':open="!!bill && !!act && isDrawer"')
     expect(block).toContain('size="md"')
-    expect(block).toContain('z-index="z-[60]"')
+    expect(block).toContain('z-index="z-[var(--z-modal-popover)]"')
     // mark/repay: sm 档 + z-[60], 且不再嵌在旧 v-if=isDrawer 外壳里
     expect(src).toContain(':open="!!bill && !!act && !isDrawer"')
     expect(src).toContain('size="sm"')

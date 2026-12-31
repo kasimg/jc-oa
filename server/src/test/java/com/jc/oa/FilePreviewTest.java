@@ -17,9 +17,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
-import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -34,6 +37,7 @@ import org.springframework.util.MultiValueMap;
 /** /api/file/preview 统一预览 (§3 B1–B7): 原生 pdf/图片 inline 原字节; Office 懒转 PDF 缓存 preview-cache/<sha256>.pdf;
  * 缺 soffice / 失败 / 超时 / 不支持格式一律 200 attachment 原字节 (不 500)。假 soffice = fake-soffice.sh。 */
 @Tag("data-safety")
+@EnabledOnOs(OS.LINUX)
 public class FilePreviewTest extends OaIntegrationTest {
 
     private static final String PASSWORD = "PreviewPwd123";
@@ -46,17 +50,14 @@ public class FilePreviewTest extends OaIntegrationTest {
     private static final Path FAKE_BIN = FAKE_DIR.resolve("soffice");
     private static final Path JOURNAL = FAKE_DIR.resolve("journal.log");
     private static final Path CACHE_DIR = Paths.get("target/test-uploads/preview-cache");
-
-    static {
-        try {
-            Files.createDirectories(FAKE_DIR);
-            try (InputStream in = FilePreviewTest.class.getResourceAsStream("/fake-soffice.sh")) {
-                Files.copy(in, FAKE_BIN, StandardCopyOption.REPLACE_EXISTING);
-            }
-            Files.setPosixFilePermissions(FAKE_BIN, PosixFilePermissions.fromString("rwxr-xr-x"));
-        } catch (IOException e) {
-            throw new IllegalStateException("假 soffice 装配失败", e);
+    /** 假 soffice 依赖 POSIX 可执行位与 bash 脚本，Windows 本机不跑 (Linux CI/远端闸覆盖) */
+    @BeforeAll
+    static void prepareFakeSoffice() throws IOException {
+        Files.createDirectories(FAKE_DIR);
+        try (InputStream in = FilePreviewTest.class.getResourceAsStream("/fake-soffice.sh")) {
+            Files.copy(in, FAKE_BIN, StandardCopyOption.REPLACE_EXISTING);
         }
+        Files.setPosixFilePermissions(FAKE_BIN, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
 
     private String adminCookie;

@@ -6,7 +6,9 @@
 // 试用到期页签可直接办理转正 (PersonnelFormalizeModal), 写后重拉本页名单。
 import { computed, ref, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import CareStatStrip from './CareStatStrip.vue'
@@ -146,6 +148,13 @@ const contractCareCols: OaCol<ContractCareRow>[] = [
   { key: 'daysLeft', title: '剩余', filterType: 'num' },
   { key: 'status', title: '状态', type: 'badge', text: (r) => r.statusText, tone: () => 'warn', filterType: 'enum' },
 ]
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map((t) => ({
+  name: `personnelcare:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -159,7 +168,9 @@ const contractCareCols: OaCol<ContractCareRow>[] = [
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue; 每签的计数卡随签归位) -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabItems"
       :active="tab"
       bounded
@@ -246,7 +257,7 @@ const contractCareCols: OaCol<ContractCareRow>[] = [
           >{{ daysText(contractDays(row)) }}</span>
         </template>
       </ListPane>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <PersonnelFormalizeModal
       v-model:open="formalOpen"

@@ -8,11 +8,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.base.handler.OaJsonb;
-import com.jc.oa.common.permission.PermissionConstants;
-import com.jc.oa.common.permission.ProjectRowsSource;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.project.service.ProjectNoQuery;
 import com.jc.oa.settle.SettleBillExportConstants;
 import com.jc.oa.settle.SettleConstants;
@@ -66,7 +63,7 @@ public class SettleBillExportService {
     private final SettleLookupService lookup;
     private final SettleBillExportValidator exportValidator;
     private final RoleViewSource roles;
-    private final ProjectRowsSource projectRows;
+    private final SettleTabScopeSupport tabScope;
     private final ProjectNoQuery projectNoQuery;
 
     /** 导出产物: xlsx 字节 + 建议文件名 (下载头同源) */
@@ -87,9 +84,9 @@ public class SettleBillExportService {
     @Transactional(readOnly = true)
     public ExportFile export(SettleBillExportRequest req) {
         RoleView role = exportValidator.checkRole(roles.current());
-        boolean fullScope = PermissionConstants.SCOPE_ALL.equals(role.scope());
-        Set<String> visible = fullScope ? Set.of() : ScopeRules.visibleProjectIds(
-                projectRows.projectRows(), role.nickname(), role.base());
+        boolean fullScope = tabScope.canAccessBillAll();
+        Set<String> visible = fullScope ? Set.of()
+                : (tabScope.canAccessBillBiz() ? tabScope.bizProjectCodes(role.nickname()) : Set.of());
         List<SettleBillEntity> bills = filterBills(req);
         if (!fullScope) {
             bills = scopeRows(bills, visible);

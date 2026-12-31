@@ -202,9 +202,12 @@ describe('发起弹窗 · 控件区随模板 controlsFirst 前/后两处渲染',
     await nextTick()
     await vi.advanceTimersByTimeAsync(120)
     // 选「出差」(D7 下拉只显示流程名, 无来源前缀)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opt = [...host.querySelectorAll('.oa-opt')].find((o) => (o.textContent ?? '').trim() === '出差')
+    const popId = box?.getAttribute('aria-controls')
+    const pop = popId ? document.getElementById(popId) : null
+    const opt = [...(pop?.querySelectorAll('.oa-opt') ?? [])].find((o) => (o.textContent ?? '').trim() === '出差')
     opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
     return state

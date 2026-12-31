@@ -30,7 +30,7 @@ const getMock = vi.mocked(get)
 const SESSION_KEY = 'oa-copy.session'
 const ALL_TABS = [
   'settle.tab.record', 'settle.tab.bill', 'settle.tab.urge',
-  'settle.record.all',
+  'settle.record.all', 'settle.bill.all',
 ]
 const BILL_BACKUP = SETTLE_BILLS.map((b) => ({ ...b }))
 
@@ -184,10 +184,14 @@ describe('结算管理一级签互切筛选保留与子签重置', () => {
   })
 
   it('结算单填搜索 + 表头筛选 + 排序 → 切「结算记录」→ 切回「结算单」: 全部保留', async () => {
-    SETTLE_BILLS.splice(0, SETTLE_BILLS.length,
+    const bills = [
       mkBill('SB-T1', '镇江嘉创'),
       mkBill('SB-T2', '南京嘉创'),
-    )
+    ]
+    SETTLE_BILLS.splice(0, SETTLE_BILLS.length, ...bills)
+    getMock.mockImplementation(async (url: unknown) => (String(url).includes('/settleBillTabs?tab=all')
+      ? { code: 'OK', message: 'ok', data: { rows: bills } }
+      : { code: 'OK', message: 'ok', data: { rows: [] } }) as never)
     const host = await mountSettle()
     tabButton(host.el, '结算单').click()
     await tick()

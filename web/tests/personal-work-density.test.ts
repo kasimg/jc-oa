@@ -145,7 +145,7 @@ beforeEach(() => {
 })
 
 describe('工单 20 个人业务与协作 - 密度底座接入', () => {
-  it('workreport: 接入 useSubTabs / useTopbarActions / useFilterRail 并隐藏重复 ListPane 顶栏', async () => {
+  it('workreport: 子页签移入 filterRail scopes（不再注册 subTabs），接入 useTopbarActions / useFilterRail 并隐藏重复 ListPane 顶栏', async () => {
     getMock.mockImplementation((url: string) => {
       if (url.includes('tab=today')) {
         return Promise.resolve(ok({
@@ -163,7 +163,9 @@ describe('工单 20 个人业务与协作 - 密度底座接入', () => {
       { menus: ['workreport'] },
     )
     try {
-      expect(m.subTabs.items.value.map((t) => t.name)).toEqual(['mine', 'received', 'dept'])
+      expect(m.subTabs.items.value).toEqual([])
+      expect(m.filterRail.config.value?.scopes?.map((s) => s.key)).toEqual(['mine', 'received', 'dept'])
+      expect(m.filterRail.config.value?.activeScope).toBe('mine')
       expect(m.topbar.actions.value.some((a) => a.label === '填报')).toBe(true)
       expect(m.topbar.actions.value.some((a) => a.label === '白名单管理')).toBe(false)
       expect(m.filterRail.config.value).not.toBeNull()
@@ -215,7 +217,7 @@ describe('工单 20 个人业务与协作 - 密度底座接入', () => {
     }
   })
 
-  it('task: 接入 useSubTabs / useTopbarActions / useFilterRail，无 task.manage 隐藏全部任务并保留 taskfocus', async () => {
+  it('task: 子页签移入 filterRail scopes（不再注册 subTabs），无 task.manage 隐藏全部任务并保留 taskfocus', async () => {
     getMock.mockResolvedValue(ok({
       rows: [{
         id: 't1', title: '核对报表', description: '', priority: 1, priorityText: '普通',
@@ -234,7 +236,9 @@ describe('工单 20 个人业务与协作 - 密度底座接入', () => {
       { menus: ['task'], can: [] },
     )
     try {
-      expect(m.subTabs.items.value.map((t) => t.name)).not.toContain('all')
+      expect(m.subTabs.items.value).toEqual([])
+      expect(m.filterRail.config.value?.scopes?.map((s) => s.key)).toEqual(['recv', 'init'])
+      expect(m.filterRail.config.value?.activeScope).toBe('recv')
       expect(m.topbar.actions.value.some((a) => a.label === '刷新')).toBe(true)
       expect(m.topbar.actions.value.some((a) => a.label === '发起任务')).toBe(true)
       expect(m.filterRail.config.value).not.toBeNull()
@@ -244,7 +248,7 @@ describe('工单 20 个人业务与协作 - 密度底座接入', () => {
     }
   })
 
-  it('demand 列表: 受限账号隐藏全部视角与代录，切同表视角保留有效筛选条件，stats 隐藏筛选栏', async () => {
+  it('demand 列表: 前 3 列表签进 filterRail scopes，subTabs 仅保留需求列表与需求统计，切同表视角保留筛选，stats 切换为统计看板筛选', async () => {
     getMock.mockResolvedValue(ok({
       rows: [{
         id: 'd1', code: 'REQ-1', title: '导出需求', category: '报表', priority: 2, priorityText: '高',
@@ -261,32 +265,35 @@ describe('工单 20 个人业务与协作 - 密度底座接入', () => {
       { menus: ['demand'], can: [PT['demand.use']] },
     )
     try {
-      expect(m.subTabs.items.value.map((t) => t.name)).not.toContain('all')
+      expect(m.subTabs.items.value.map((t) => t.name)).toEqual(['list', 'stats'])
+      expect(m.subTabs.items.value.map((t) => t.title)).toEqual(['需求列表', '需求统计'])
+      expect(m.filterRail.config.value?.scopes?.map((s) => s.key)).toEqual(['mine', 'assigned'])
       expect(m.topbar.actions.value.some((a) => a.label === '提交需求')).toBe(true)
       expect(m.topbar.actions.value.some((a) => a.label === '代录')).toBe(false)
       expect(m.filterRail.config.value).not.toBeNull()
 
-      // 注入关键词与列筛选后切换到同表视角 assigned，应保留有效条件
+      // 注入关键词与列筛选后通过 filterRail.onSelectScope 切换到同表视角 assigned，应保留有效条件
       m.filterRail.config.value?.onUpdateSearch?.('导出')
       m.filterRail.config.value?.onUpdateColFilters?.({ status: { values: ['待受理'] } })
       await flushPromises()
       await nextTick()
 
-      const assignedTab = m.subTabs.items.value.find((t) => t.name === 'assigned')
-      expect(assignedTab).toBeDefined()
-      assignedTab?.onSelect?.()
+      m.filterRail.config.value?.onSelectScope?.('assigned')
       await flushPromises()
       await nextTick()
+      expect(m.filterRail.config.value?.activeScope).toBe('assigned')
       expect(m.filterRail.config.value?.search).toBe('导出')
       expect(m.filterRail.config.value?.colFilters?.status).toEqual({ values: ['待受理'] })
 
-      // 切到统计视角，筛选栏应撤除 (null)
+      // 切到统计视角，由 DemandStatsPanel 注册月份共享筛选（不再展示列表视角与列筛选）
       const statsTab = m.subTabs.items.value.find((t) => t.name === 'stats')
       expect(statsTab).toBeDefined()
       statsTab?.onSelect?.()
       await flushPromises()
       await nextTick()
-      expect(m.filterRail.config.value).toBeNull()
+      expect(m.filterRail.config.value?.scopes).toBeUndefined()
+      expect(m.filterRail.config.value?.sharedLabel).toBe('筛选条件')
+      expect(m.filterRail.config.value?.sharedFilters?.map((f) => f.key)).toEqual(['month'])
     } finally {
       m.teardown()
     }

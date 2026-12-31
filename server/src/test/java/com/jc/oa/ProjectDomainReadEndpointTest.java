@@ -124,8 +124,21 @@ public class ProjectDomainReadEndpointTest extends ProjectTestSupport {
                 insert into prj_project (code, name, status, customer_id, pm, pms, biz_owners, biz_owner, start_on)
                 values (?, ?, 1, ?, ?, '["管理员"]'::jsonb, '["管理员"]'::jsonb, '管理员', current_date)
                 """, "EP-PRJ-APR", "审批员档项目", custId, aprName);
-        List<Map<String, Object>> rows = JsonPath.parse(get("/api/projects", aprCookie)).read("$.data.rows");
-        assertThat(rows).extracting(r -> r.get("id")).containsExactly("EP-PRJ-APR");
+        // ADR 0027: 无 project.tab.* 页签点时不放行; 授 act:project.tab.pm 后只见自己负责项目
+        assertThat(JsonPath.<List<Object>>read(get("/api/projects", aprCookie), "$.data.rows")).isEmpty();
+        jdbc.update("""
+                insert into sys_field_data (biz_object, biz_id, data)
+                select 'sysadmin.role', r.id, '{"base":"employee","points":["act:project.tab.pm"]}'::jsonb
+                from sys_role r where r.role_key = 'approval_staff'
+                on conflict (biz_object, biz_id) do update set data = excluded.data, deleted = false
+                """);
+        try {
+            List<Map<String, Object>> rows = JsonPath.parse(get("/api/projects", aprCookie)).read("$.data.rows");
+            assertThat(rows).extracting(r -> r.get("id")).containsExactly("EP-PRJ-APR");
+        } finally {
+            jdbc.update("delete from sys_field_data where biz_object = 'sysadmin.role' "
+                    + "and biz_id in (select id from sys_role where role_key = 'approval_staff')");
+        }
     }
 
     @Test

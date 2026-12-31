@@ -1,15 +1,14 @@
 package com.jc.oa.reconcile.service;
 
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.common.permission.PermissionConstants;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.common.trail.dto.TimelineQuery;
 import com.jc.oa.common.trail.dto.TimelineRowView;
 import com.jc.oa.common.trail.mapping.TrailMapping;
 import com.jc.oa.common.trail.service.BizTrailQueryService;
-import com.jc.oa.reconcile.ReconcileConstants;
 import com.jc.oa.reconcile.ReconcileExceptionConstants;
 import com.jc.oa.reconcile.dto.ReconInvoiceDiffView;
 import com.jc.oa.reconcile.dto.ReconcileExceptionView;
@@ -43,6 +42,7 @@ public class ReconcileExceptionQueryService {
     private final ReconcileRefMapper refMapper;
     private final BizTrailQueryService trailQuery;
     private final ProjectRowsSource projectRows;
+    private final PointGate pointGate;
 
     /** 异常/待办列表: month 仅校验格式不裁历史事项; asOf 缺省当天; 无约定回款日不推算逾期 */
     public List<ReconcileExceptionView> rows(String kindRaw, String categoryRaw, String projectRaw,
@@ -87,16 +87,13 @@ public class ReconcileExceptionQueryService {
         return all;
     }
 
-    /** 当前角色项目范围: 商务始终按商务负责人项目集; 非全量内部角色按项目 mine 规则; 全量返回 null */
+    /** 当前角色项目范围: 持 act:project.tab.all 返回 null; 否则按项目页签权限点裁行 (ADR 0027) */
     private Set<String> visibleProjects(RoleView role) {
-        if (ReconcileConstants.BASE_BUSINESS.equals(role.base())) {
-            return Set.copyOf(refMapper.projectCodesByBizOwner(OaTexts.text(role.nickname())));
-        }
-        if (PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        if (pointGate.holds(ProjectTabScopeRules.TAB_ALL)) {
             return null;
         }
-        return Set.copyOf(ScopeRules.visibleProjectIds(projectRows.projectRows(),
-                OaTexts.text(role.nickname()), role.base()));
+        return Set.copyOf(ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                OaTexts.text(role.nickname()), pointGate.heldPoints()));
     }
 
     /** 行项目集裁到角色可见项目; 多项目单据只保留可见项目编号, 全不可见返回 null */

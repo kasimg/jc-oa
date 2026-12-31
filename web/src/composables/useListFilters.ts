@@ -24,6 +24,8 @@ interface UseListFiltersOpts<K extends string> {
   keywordKeys?: readonly K[]
   /** 下拉等值筛选项 */
   selects?: readonly FilterSelectDef<K>[]
+  /** 关键词匹配是否忽略大小写 (默认 false 保持大小写敏感) */
+  ignoreCase?: boolean
 }
 
 export function useListFilters<T extends object, K extends Extract<keyof T, string>>(
@@ -43,11 +45,18 @@ export function useListFilters<T extends object, K extends Extract<keyof T, stri
   const selects = reactive(Object.fromEntries((opts.selects ?? []).map((s) => [s.key, '']))) as Record<K, string>
 
   const filtered = computed(() => {
-    const kw = keyword.value.trim()
+    const rawKw = keyword.value.trim()
+    const kw = opts.ignoreCase ? rawKw.toLowerCase() : rawKw
     const selDefs = opts.selects ?? []
     const activeSel = selDefs.filter((s) => selects[s.key] !== '')
     return rows().filter((r) => {
-      if (kw && !(opts.keywordKeys ?? []).some((k) => String(r[k] ?? '').includes(kw))) return false
+      if (kw) {
+        const hit = (opts.keywordKeys ?? []).some((k) => {
+          const text = String(r[k] ?? '')
+          return (opts.ignoreCase ? text.toLowerCase() : text).includes(kw)
+        })
+        if (!hit) return false
+      }
       return activeSel.every((s) => String(r[s.key]) === selects[s.key])
     })
   })

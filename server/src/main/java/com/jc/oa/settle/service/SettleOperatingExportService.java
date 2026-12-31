@@ -2,6 +2,7 @@ package com.jc.oa.settle.service;
 
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SettleOperatingExportService {
 
     private final ReadGate gate;
+    private final PointGate pointGate;
     private final RoleViewSource roles;
     private final SettleOperatingQueryService queryService;
     private final SettleOperatingAnalysisQueryService analysisService;
@@ -55,8 +57,9 @@ public class SettleOperatingExportService {
     private ExportFile overviewExport(RoleView role, OperatingExportRequest r) {
         OperatingBoardQuery query = boardQuery(r);
         List<OperatingProjectRowView> rows = queryService.overview(query);
-        OperatingOverviewReadResult shell = validator.requireReadable(gate.page(
-                SettleOperatingConstants.KEY_OVERVIEW, rows, role, OperatingOverviewReadResult::new));
+        OperatingOverviewReadResult shell = validator.requireReadable(gate.pageByProjectTabs(
+                SettleOperatingConstants.KEY_OVERVIEW, rows, role, pointGate,
+                OperatingOverviewReadResult::new));
         OperatingSummaryView summary = queryService.summary(query);
         OperatingOverviewReadResult sumShell = gate.page(SettleOperatingConstants.KEY_OVERVIEW,
                 summary, role, OperatingOverviewReadResult::new);

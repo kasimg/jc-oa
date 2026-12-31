@@ -13,7 +13,7 @@ const KIND_BG: Record<ToastKind, string> = {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed right-6 top-[64px] z-[100] flex w-[min(92vw,380px)] flex-col gap-2">
+  <div class="pointer-events-none fixed right-6 top-[64px] z-[var(--z-toast)] flex w-[min(92vw,380px)] flex-col gap-2">
     <div
       v-for="t in toasts"
       :key="t.id"

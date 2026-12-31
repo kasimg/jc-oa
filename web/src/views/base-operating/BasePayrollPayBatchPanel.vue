@@ -10,6 +10,7 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import OaDateField from '@/components/OaDateField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
@@ -648,11 +649,10 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
           label="实际发放日期"
           required
         >
-          <input
+          <OaDateField
             v-model="confirmPayForm.payDate"
-            type="date"
-            class="inp w-full"
-          >
+            class="w-full"
+          />
         </OaFormField>
       </OaModalCard>
       <template #footer>

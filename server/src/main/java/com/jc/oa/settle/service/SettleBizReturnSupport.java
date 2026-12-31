@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.settle.SettleErrorCode;
 import com.jc.oa.settle.entity.SettleApplyEntity;
 import com.jc.oa.settle.mapper.SettleApplyMapper;
@@ -30,6 +29,7 @@ public class SettleBizReturnSupport {
     private final SettleProjectRefMapper projectMapper;
     private final RoleViewSource roleViews;
     private final SettleBizApproveGate bizGate;
+    private final SettleTabScopeSupport tabScope;
 
     /** 一个待处理执行单元 (BT 整批或单张) */
     public record Group(String batchKey, String batchCode, String singleCode,
@@ -106,7 +106,7 @@ public class SettleBizReturnSupport {
         if (bizGate.canBizReturn(projectId, role)) {
             return true;
         }
-        if (!ScopeRules.touchable(project.people(), role)) {
+        if (!tabScope.canTouchProject(project.projectPeople())) {
             return false;
         }
         throw SettleErrorCode.BIZ_RETURN_FORBIDDEN.of();

@@ -18,7 +18,6 @@ vi.mock('@/api/http', () => ({
 import { createApp, nextTick } from 'vue'
 import type { App } from 'vue'
 import { createPinia } from 'pinia'
-import SettleSummaryPanel from '@/components/SettleSummaryPanel.vue'
 import SettleDetailBizBar from '@/components/SettleDetailBizBar.vue'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
 import { get } from '@/api/http'
@@ -38,15 +37,6 @@ function login(s: Record<string, unknown>): void {
 async function tick(): Promise<void> {
   await flushPromises()
   await nextTick()
-}
-
-function mountPanel(props: { project: string, month: string, biz: boolean }): HTMLDivElement {
-  const el = document.createElement('div')
-  document.body.appendChild(el)
-  const app = createApp(SettleSummaryPanel, props)
-  app.mount(el)
-  apps.push({ app, el })
-  return el
 }
 
 function textOf(el: HTMLElement): string {
@@ -200,37 +190,6 @@ const PM_SUMMARY = {
   ],
 }
 
-const NOT_ENTERED = {
-  project: 'PRJ-X',
-  projectName: 'X项目',
-  month: '2026-12',
-  supplierTotal: 1200,
-  customerEntered: false,
-  customerTotal: null,
-  diff: null,
-  groups: [
-    {
-      customerStageId: '1',
-      customerStageName: '数据采集+标注',
-      supplierAmount: 1200,
-      customerAmount: null,
-      diff: null,
-      stages: [
-        {
-          stage: '标注',
-          supplierAmount: 1200,
-          customerAmount: null,
-          diff: null,
-          supplierLines: [
-            { sup: 'S-001', supplierName: '成都云标', applyCode: 'SA-1', type: '内容审核', unit: '条', qty: 1000, price: 1.2, amount: 1200 },
-          ],
-          customerLines: [],
-        },
-      ],
-    },
-  ],
-}
-
 function applyFixture(): SettleApply {
   return {
     id: 'SA-T-1', at: '2026-12-01 10:00', pm: '沈枭雄', sup: 'S001', supplierName: '成都云标',
@@ -262,95 +221,6 @@ afterEach(() => {
   localStorage.removeItem(SESSION_KEY)
   clearToasts()
   PROJECTS.splice(0, PROJECTS.length)
-})
-
-describe('SettleSummaryPanel 商务视角', () => {
-  it('调 /settleBizSummary, 含客户/供应商/差额列; 组头+执行环节行; 展开见客户明细与供应商明细; 未归类组可见', async () => {
-    getMock.mockImplementation(async (url: unknown) => summaryResponse(String(url), BIZ_SUMMARY))
-    const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: true })
-    await tick()
-    expect(getMock.mock.calls.map((c) => String(c[0]))).toEqual(['/settleBizSummary?project=PRJ-X&month=2026-12'])
-    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '客户结算（应收）', '已结算（应付）', '待结算（审批中）', '含待结算合计', '双侧差额（应收−已结算）', '明细'])
-    const footText = el.querySelector('table.tbl > tfoot')?.textContent ?? ''
-    expect(footText).toContain('全月合计')
-    expect(footText).toContain('2,000.00')
-    expect(footText).toContain('1,500.00')
-    expect(footText).toContain('600.00')
-    expect(footText).toContain('2,100.00')
-    expect(footText).toContain('+500.00')
-    expect(textOf(el)).toContain('已结算（应付） 1,500.00')
-    expect(textOf(el)).toContain('待结算（审批中） 600.00')
-    expect(textOf(el)).toContain('含待结算合计 2,100.00')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('2,000.00')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,200.00')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('450.00')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,650.00')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('+800.00')
-    expect(textOf(rowWith(el, '未归类'))).toContain('未归类')
-    expect(textOf(rowWith(el, '未归类'))).toContain('-300.00')
-    await clickExpand(el, '标注')
-    const expanded = el.querySelector('.oa-expand-row')
-    expect(expanded?.textContent ?? '').toContain('客户明细')
-    expect(expanded?.textContent ?? '').toContain('已结算供应商明细')
-    expect(expanded?.textContent ?? '').toContain('成都云标')
-    expect(expanded?.textContent ?? '').toContain('西安数联')
-    expect(expanded?.textContent ?? '').toContain('SA-1')
-    expect(expanded?.textContent ?? '').toContain('客户核对')
-    expect(expanded?.textContent ?? '').toContain('2,000.00')
-  })
-
-  it('未录客户结算: 客户列显「未录入」, 差额「—」, 展开提示未录入但供应商明细照常', async () => {
-    getMock.mockImplementation(async (url: unknown) => summaryResponse(String(url), NOT_ENTERED))
-    const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: true })
-    await tick()
-    const groupRow = rowWith(el, '数据采集+标注')
-    expect(textOf(groupRow)).toContain('未录入')
-    expect(textOf(groupRow)).toContain('—')
-    expect(textOf(stageRow(el, '标注'))).toContain('未录入')
-    await clickExpand(el, '标注')
-    const expanded = el.querySelector('.oa-expand-row')
-    expect(expanded?.textContent ?? '').toContain('本月客户结算未录入')
-    expect(expanded?.textContent ?? '').toContain('成都云标')
-  })
-
-  it('读口失败显原句错误, 点重试后恢复渲染', async () => {
-    let fail = true
-    getMock.mockImplementation(async (url: unknown) => {
-      if (String(url).includes('Summary')) {
-        if (fail) return { code: 'STL-9999', message: '聚合服务暂时不可用', data: null }
-        return summaryResponse(String(url), BIZ_SUMMARY)
-      }
-      return { code: 'OK', message: 'ok', data: { rows: [] } }
-    })
-    const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: true })
-    await tick()
-    expect(textOf(el)).toContain('聚合服务暂时不可用')
-    fail = false
-    const btn = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === '重试')
-    expect(btn).toBeTruthy()
-    btn?.click()
-    await tick()
-    expect(textOf(el)).toContain('数据采集+标注')
-    expect(textOf(el)).not.toContain('聚合服务暂时不可用')
-  })
-})
-
-describe('SettleSummaryPanel PM 视角', () => {
-  it('调 /settleProjectSummary, 无客户列; 展开只有供应商明细', async () => {
-    getMock.mockImplementation(async (url: unknown) => summaryResponse(String(url), PM_SUMMARY))
-    const el = mountPanel({ project: 'PRJ-X', month: '2026-12', biz: false })
-    await tick()
-    expect(getMock.mock.calls.map((c) => String(c[0]))).toEqual(['/settleProjectSummary?project=PRJ-X&month=2026-12'])
-    expect(headersOf(el)).toEqual(['客户环节 / 执行环节', '已结算（应付）', '待结算（审批中）', '含待结算合计', '明细'])
-    expect(headersOf(el)).not.toContain('客户结算（应收）')
-    expect(headersOf(el)).not.toContain('双侧差额（应收−已结算）')
-    expect(textOf(rowWith(el, '数据采集+标注'))).toContain('1,500.00')
-    await clickExpand(el, '标注')
-    const expanded = el.querySelector('.oa-expand-row')
-    expect(expanded?.textContent ?? '').toContain('已结算供应商明细')
-    expect(expanded?.textContent ?? '').not.toContain('客户明细')
-    expect(expanded?.textContent ?? '').toContain('成都云标')
-  })
 })
 
 describe('SettleDetailBizBar 拆分已结算/待结算/含待结算合计', () => {

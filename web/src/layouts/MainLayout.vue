@@ -218,7 +218,7 @@ onUnmounted(() => {
 
     <div class="flex min-w-0 flex-1 flex-col">
       <header
-        class="sticky top-0 z-30 flex h-topbar flex-nowrap items-center gap-[12px] whitespace-nowrap border-b border-line bg-page/88 px-[20px] backdrop-blur-md"
+        class="sticky top-0 z-[var(--z-chrome)] flex h-topbar flex-nowrap items-center gap-[12px] whitespace-nowrap border-b border-line bg-page/88 px-[20px] backdrop-blur-md"
       >
         <RailCollapseBtn
           :rail-hidden="railCollapsed"

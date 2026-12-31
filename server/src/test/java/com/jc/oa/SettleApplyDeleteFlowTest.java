@@ -126,9 +126,9 @@ public class SettleApplyDeleteFlowTest extends SettleTestSupport {
     @Test
     @DisplayName("权限与范围: settle.apply 不能删非草稿; settle.delete 能删非草稿但不能删草稿; 越范围拒")
     void permissionsAndScope() {
-        String pm = loginWithPoints("del_pm", "del_pm_role", "act:settle.apply");
-        String op = loginWithPoints("del_op", "del_op_role", "act:settle.delete");
-        String outsider = loginWithPoints("del_out", "del_out_role", "act:settle.delete");
+        String pm = loginWithPoints("del_pm", "del_pm_role", "act:settle.apply", "act:project.tab.pm");
+        String op = loginWithPoints("del_op", "del_op_role", "act:settle.delete", "act:project.tab.pm");
+        String outsider = loginWithPoints("del_out", "del_out_role", "act:settle.delete", "act:project.tab.pm");
         long pmProject = insertProject(9102, "PRJ-DEL-PM", "删除权限项目", "del_pm", "del_pm");
         jdbc.update("update prj_project set pm = 'del_op', pms = '[\"del_op\"]'::jsonb where id = ?", projectId);
         String pmDraft = "SA-DEL-P1";

@@ -3,10 +3,10 @@ package com.jc.oa.settle.service;
 import com.jc.oa.accounting.dto.ProjectForecastRowView;
 import com.jc.oa.accounting.service.ProjectForecastQueryService;
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.common.permission.PermissionConstants;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.settle.dto.ReconcileLedgerRowView;
 import com.jc.oa.settle.mapper.SettleReconcileRefMapper.LedgerProjectRef;
 import com.jc.oa.settle.mapping.SettleCustomerPeriodMapping;
@@ -42,6 +42,7 @@ class SettleOperatingSource {
     private final SettleOperatingSupplierQuery supplierQuery;
     private final ProjectForecastQueryService forecastQuery;
     private final ProjectRowsSource projectRows;
+    private final PointGate pointGate;
 
     static final class Base {
         private final SettleReconcileSource.Snapshot snap;
@@ -136,16 +137,16 @@ class SettleOperatingSource {
         }
     }
 
-    /** 当前会话角色可见项目集: null = 全量 (scope=all); 空集 = 无项目; 供应商会话/空身份恒空 */
+    /** 当前会话角色可见项目集: null = 全量 (act:project.tab.all); 空集 = 无项目; 供应商会话/空身份恒空 */
     Set<String> visibleProjects(RoleView role) {
         if (role == null || role.supplierSession()) {
             return Set.of();
         }
-        if (PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        if (pointGate.holds(ProjectTabScopeRules.TAB_ALL)) {
             return null;
         }
-        return Set.copyOf(ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(),
-                role.base()));
+        return Set.copyOf(ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                role.nickname(), pointGate.heldPoints()));
     }
 
     Base loadBase(String periodType, String month, String from, String to, Filters filters,

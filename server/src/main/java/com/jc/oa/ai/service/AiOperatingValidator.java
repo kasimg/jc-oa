@@ -7,11 +7,11 @@ import com.jc.oa.ai.enums.AiStatusEnum;
 import com.jc.oa.ai.mapping.AiOperatingMapping;
 import com.jc.oa.ai.security.AiKeyPrincipal;
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.common.permission.PermissionConstants;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.common.web.BizException;
 import java.util.List;
 import java.util.Set;
@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * AI 经营查询权限校验 (ticket 10): 实时读取当前角色与可见项目集;
+ * AI 经营查询权限校验 (ticket 10): 实时读取当前账号项目页签权限点与可见项目集;
  * 供应商、无关联员工或显式查询不可见项目 → 记越权审计并抛 AI-0008。
  */
 @Component
@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 public class AiOperatingValidator {
 
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final ProjectRowsSource projectRows;
     private final AiAuditService audit;
 
@@ -67,11 +68,12 @@ public class AiOperatingValidator {
         if (role == null || role.supplierSession()) {
             return true;
         }
-        if (PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        Set<String> held = pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS);
+        if (ProjectTabScopeRules.hasAll(held)) {
             return false;
         }
-        Set<String> visible = ScopeRules.visibleProjectIds(projectRows.projectRows(),
-                role.nickname(), role.base());
+        Set<String> visible = ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                role.nickname(), held);
         if (visible.isEmpty()) {
             return true;
         }

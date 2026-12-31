@@ -364,6 +364,9 @@ describe('报销管理 & 会计科目 · 合计联动与多值辅助核算拆分
       { id: 'BX-2', ver: 1, person: '李四', account: '', dept: '技术部', proj: '', projName: '', feeType: '项目专项费用', amount: 80, state: '待付款', reason: '设备', month: '2026-11', occurredOn: '2026-11-02', attributionMonth: '2026-11', payNote: '', payAt: '', node: '', rdCat: '', rdProj: '', logs: [], invFiles: [] },
     )
     const { el } = await mountView(ReimPage, '/reim')
+    const allBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '全部')
+    allBtn?.click()
+    await tick()
     expect(el.querySelector('tfoot')?.textContent).toContain('200.50')
 
     await checkOptionAndConfirm(triggerOf(el, 'person'), '张三')

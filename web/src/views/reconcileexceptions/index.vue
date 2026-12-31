@@ -270,8 +270,6 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       v-model:page-size="pageSize"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索项目 / 单号 / 往来方 / 分类…"
       :has-extra-active="Boolean(filters.month.trim() || filters.onlyOpen === 'true')"
       :cols="columns"
       :rows="filteredRows"

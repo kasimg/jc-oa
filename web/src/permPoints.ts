@@ -35,10 +35,15 @@ export const PT = {
   'channel': 'channel',
   'coacct.edit': 'coacct.edit',
   'contract.edit': 'contract.edit',
+  'contract.tab.all': 'contract.tab.all',
+  'contract.tab.owner': 'contract.tab.owner',
   // 成本/费用维护 (ticket 05 费用登记复用既有「维护成本」点, server 恒有 act:cost.edit)
   'cost.edit': 'cost.edit',
   'customer.delete': 'customer.delete',
   'customer.edit': 'customer.edit',
+  'customer.map.view': 'customer.map.view',
+  'customer.tab.all': 'customer.tab.all',
+  'customer.tab.biz': 'customer.tab.biz',
   // 需求管理（切片4）: 仅写点三枚 —— 读键 demand/demandDetail/demandStats 是菜单/ReadGate 键,
   // 前端无 hasPoint 调用位, 不入点位词表 (词表对账闸只认 server act: 点面)
   'demand.handle': 'demand.handle',
@@ -134,6 +139,8 @@ export const PT = {
   'reim.finance': 'reim.finance',
   'reim.gm': 'reim.gm',
   'reim.pay': 'reim.pay',
+  'reim.tab.all': 'reim.tab.all',
+  'reim.tab.mine': 'reim.tab.mine',
   // 日报结算（V288）: 四枚 act 点挂 page:attend, 默认授 hr/admin; 页签显隐与按钮闸
   'report.settle.adjust': 'report.settle.adjust',
   'report.settle.confirm': 'report.settle.confirm',
@@ -147,6 +154,8 @@ export const PT = {
   'settle.finApprove': 'settle.finApprove',
   'settle.pay': 'settle.pay',
   'settle.reject': 'settle.reject',
+  'settle.bill.all': 'settle.bill.all',
+  'settle.bill.biz': 'settle.bill.biz',
   'settle.record.all': 'settle.record.all',
   'settle.tab.bill': 'settle.tab.bill',
   'settle.tab.record': 'settle.tab.record',

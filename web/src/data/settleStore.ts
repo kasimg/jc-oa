@@ -62,6 +62,9 @@ export const SETTLE_BILLS = reactive<SettleBill[]>(seedRows('settle', settleBill
   paidAmount: b.paidAmount ?? (b.state === BILL_KEYS.paid ? b.amount : 0),
 })))
 
+type BillTabKey = 'biz' | 'all'
+export const BILL_TAB_ROWS = reactive<Record<BillTabKey, SettleBill[]>>({ biz: [], all: [] })
+
 /**
  * 催促记录: 每次「催促」的渠道与说明 (SRC urgeLogs 同式)。
  * F85 起 channel/text 两键换成 channels 数组 + note; 2026-11-07 起渠道恒为站内消息 (企业微信/邮件拍板不做),
@@ -188,11 +191,16 @@ export function applyApplyRow(row: SettleApply): SettleApply {
   return row
 }
 
-/** 结算行重注: 键=id(code), 命中 splice 未命中 push (视图按 payMonth/id 降序现排) */
+/** 结算行重注: 键=id(code), 命中 splice 未命中 push (视图按 payMonth/id 降序现排); 同步更新分签缓存 */
 export function applyBillRow(row: SettleBill): SettleBill {
   const i = SETTLE_BILLS.findIndex((b) => b.id === row.id)
   if (i >= 0) SETTLE_BILLS.splice(i, 1, row)
   else SETTLE_BILLS.push(row)
+  for (const k of ['biz', 'all'] as const) {
+    const arr = BILL_TAB_ROWS[k]
+    const j = arr.findIndex((b) => b.id === row.id)
+    if (j >= 0) arr.splice(j, 1, row)
+  }
   return row
 }
 
@@ -339,6 +347,53 @@ export async function syncAppliesAfterWrite(row: SettleApply): Promise<void> {
 /** 批量写后闭环 (返回 {updated} 无行回读): 重拉 settleApplies / 已加载各签, 失败不推翻本次写入 */
 export async function syncAppliesAfterBatchWrite(): Promise<void> {
   await Promise.all([refreshSettles().catch(() => {}), refreshLoadedMySettles().catch(() => {})])
+}
+
+/** 结算单分签换水 (?tab=biz|all, 不设 mine 签) */
+const BILL_TAB_TAG = 'settleBillTabs'
+const billTabLoaded = new Set<BillTabKey>()
+const billTabInflight: Partial<Record<BillTabKey, Promise<void>>> = {}
+const billTabSeq: Record<BillTabKey, number> = { biz: 0, all: 0 }
+
+function fetchBillTab(tab: BillTabKey): Promise<void> {
+  if (!SETTLE_API_ON) {
+    delete BOOT_ERRORS[BILL_TAB_TAG]
+    return Promise.resolve()
+  }
+  const rows = BILL_TAB_ROWS[tab]
+  const n = ++billTabSeq[tab]
+  const p = get<Envelope<{ rows?: SettleBill[] | null }>>(`/settleBillTabs?tab=${encodeURIComponent(tab)}`)
+    .then((env) => {
+      const res = unwrap(env, '读取结算单')
+      if (billTabSeq[tab] !== n) return
+      billTabLoaded.add(tab)
+      if (Array.isArray(res.rows)) rows.splice(0, rows.length, ...res.rows.map(normalizeBill))
+      delete BOOT_ERRORS[BILL_TAB_TAG]
+    })
+    .catch((e: unknown) => {
+      const msg = bootErrorText(e)
+      if (billTabSeq[tab] === n) {
+        rows.splice(0)
+        BOOT_ERRORS[BILL_TAB_TAG] = msg
+        logHydrate(BILL_TAB_TAG, e)
+      }
+      throw new Error(msg)
+    })
+    .finally(() => {
+      if (billTabInflight[tab] === p) delete billTabInflight[tab]
+    })
+  billTabInflight[tab] = p
+  return p
+}
+
+export function ensureBillTabBoot(tab: BillTabKey): Promise<void> {
+  return billTabInflight[tab] ?? fetchBillTab(tab)
+}
+
+export async function refreshLoadedBillTabs(): Promise<void> {
+  const tabs = [...billTabLoaded]
+  if (!tabs.length) return
+  await Promise.allSettled(tabs.map((t) => fetchBillTab(t)))
 }
 
 void ensureSettlesBoot()

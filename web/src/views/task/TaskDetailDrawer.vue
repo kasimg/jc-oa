@@ -413,7 +413,7 @@ async function doRetract(batch: boolean): Promise<void> {
     @ok="doRetract(true)"
   >
     <p class="mt-2 text-[12.5px] leading-[1.7] text-ink-2">
-      这一批共 {{ row.batchTotal }} 条，其中进行中的会全部标成「已撤回」，目标人会收到撤回通知；已完成的行原地保留、不受影响。
+      这一批包含 {{ row.batchTotal }} 条任务，其中进行中的会全部标成「已撤回」，目标人会收到撤回通知；已完成的行原地保留、不受影响。
     </p>
   </ConfirmBox>
 </template>

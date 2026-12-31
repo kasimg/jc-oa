@@ -157,9 +157,10 @@ class SettleNegativeAuditTest extends SettleNegativeAuditSupport {
         jdbc.update("insert into settle_bill_apply (bill_id, apply_id) values (?, ?)", billId, a);
         jdbc.update("insert into settle_bill_log (bill_id, action, detail, operator_name) values (?, 'GEN', '孤儿测', '测试')", billId);
 
-        // 给一个仅持有 settle.view 的非 admin 项目经理账号 (scope=mine, 挂为 projectId 的 pm)
-        String viewer = loginWithPointsAndBase("neg_biz", "neg_biz_role", "pm", "page:settle", "act:settle.view");
-        jdbc.update("update prj_project set pm = 'neg_biz', pms = '[\"neg_biz\"]'::jsonb where id = ?", projectId);
+        // 给一个仅持有 settle.bill.biz 的非 admin 账号 (挂为 projectId 的商务负责人)
+        String viewer = loginWithPointsAndBase("neg_biz", "neg_biz_role", "business",
+                "page:settle", "act:settle.view", "act:settle.bill.biz");
+        jdbc.update("update prj_project set biz_owner = 'neg_biz', biz_owners = '[\"neg_biz\"]'::jsonb where id = ?", projectId);
 
         List<Map<String, Object>> beforeRows = rowsList(getAs(viewer, "/api/settleBills"));
         boolean visibleBefore = beforeRows.stream().anyMatch(r -> "SB-NEG-ORPH".equals(r.get("id")));

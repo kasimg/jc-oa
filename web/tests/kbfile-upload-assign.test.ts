@@ -72,9 +72,12 @@ const saveBtn = (el: HTMLElement): HTMLButtonElement | null =>
 
 /** 打开下拉框面板 (MultiSelect 根壳点击) 并返回选项词面 */
 async function openMultiSelectOptions(el: HTMLElement, index: number): Promise<string[]> {
-  el.querySelectorAll('.ppk')[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const ppk = el.querySelectorAll('.ppk')[index]
+  ppk?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  return [...el.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+  const popId = ppk?.getAttribute('aria-controls')
+  const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? el
+  return [...pop.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
 }
 
 interface MountedForm { el: HTMLElement; app: App; open: Ref<boolean> }

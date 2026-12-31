@@ -130,7 +130,9 @@ async function pickOption(host: HTMLElement, selectIndex: number, label: string)
   const sel = selectAt(host, selectIndex)
   sel.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await flush()
-  const opt = [...sel.querySelectorAll<HTMLElement>('.oa-opt')]
+  const popId = sel.getAttribute('aria-controls')
+  const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? sel
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => o.textContent?.trim() === label)
   if (!opt) throw new Error(`选项「${label}」不存在`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
@@ -203,15 +205,24 @@ describe('PayrollArchivePanel 人员筛选', () => {
     await flush()
     expect(firstCheckbox(m.host).checked).toBe(true)
 
-    const monthInp = m.host.querySelector<HTMLInputElement>('input[type="month"]')
-    if (!monthInp) throw new Error('月份框不存在')
+    const monthTrigger = m.host.querySelector<HTMLElement>('[role="combobox"]')
+    if (!monthTrigger) throw new Error('月份框不存在')
     // 换月必须换到「非当月」：默认月 = 当月，写死月份会随日期失效；固定取 1 号避免 31 日回退上月溢出（如 12/31 → 11/31 → 12/1）
     const now = new Date()
     const other = new Date(now.getFullYear(), now.getMonth() - 1, 1)
     const otherMonth = `${other.getFullYear()}-${String(other.getMonth() + 1).padStart(2, '0')}`
     const otherMonthNum = String(other.getMonth() + 1)
-    monthInp.value = otherMonth
-    monthInp.dispatchEvent(new Event('input', { bubbles: true }))
+    monthTrigger.click()
+    await flush()
+    const monthPop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+    if (!monthPop) throw new Error('月份弹层不存在')
+    for (let y = now.getFullYear(); y > other.getFullYear(); y -= 1) {
+      monthPop.querySelector<HTMLButtonElement>('button[aria-label="上一年"]')?.click()
+      await flush()
+    }
+    const monthBtn = monthPop.querySelector<HTMLButtonElement>(`[data-month="${otherMonth}"]`)
+    if (!monthBtn) throw new Error(`月份按钮 ${otherMonth} 不存在`)
+    monthBtn.click()
     await flush()
     expect(queryOfLastGet().get('month')).toBe(otherMonthNum)
     expect(queryOfLastGet().get('keyword')).toBe('张')

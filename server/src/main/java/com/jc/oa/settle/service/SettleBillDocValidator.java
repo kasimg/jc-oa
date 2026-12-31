@@ -1,11 +1,8 @@
 package com.jc.oa.settle.service;
 
-import com.jc.oa.common.permission.PermissionConstants;
 import com.jc.oa.common.permission.PointGate;
-import com.jc.oa.common.permission.ProjectRowsSource;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.common.web.CommonErrorCode;
 import com.jc.oa.settle.SettleConstants;
 import com.jc.oa.settle.SettleErrorCode;
@@ -18,7 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 结算单 Word 下载权限/范围闸: 先校验会话角色与结算读点再查单 (AUTH-403),
- * 供应商仅本档 (不存在与跨家同形 AUTH-403); 非全量范围仅限可见项目关联单;
+ * 供应商仅本档 (不存在与跨家同形 AUTH-403); 内部用户持 settle.bill.all 全量,
+ * 仅持 settle.bill.biz 限本人负责商务项目关联单, 两签均无拒;
  * 已退回单据拒绝生成 (STL-0002)。
  */
 @Component
@@ -27,7 +25,7 @@ public class SettleBillDocValidator {
 
     private final PointGate pointGate;
     private final RoleViewSource roleViews;
-    private final ProjectRowsSource projectRows;
+    private final SettleTabScopeSupport tabScope;
     private final SettleLookupService lookup;
 
     /** 查库前角色/读点闸: 无身份或内部无结算读点一律 AUTH-403, 不泄露单号存在性 */
@@ -71,11 +69,13 @@ public class SettleBillDocValidator {
             throw SettleErrorCode.NOT_FOUND.of();
         }
         requireReadPoint();
-        if (PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        if (tabScope.canAccessBillAll()) {
             return;
         }
-        Set<String> visible = ScopeRules.visibleProjectIds(projectRows.projectRows(),
-                role.nickname(), role.base());
+        if (!tabScope.canAccessBillBiz()) {
+            throw CommonErrorCode.FORBIDDEN.of();
+        }
+        Set<String> visible = tabScope.bizProjectCodes(role.nickname());
         List<String> codes = lookup.billProjectCodes().getOrDefault(bill.getId(), List.of());
         if (codes.stream().noneMatch(visible::contains)) {
             throw CommonErrorCode.FORBIDDEN.of();

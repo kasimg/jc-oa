@@ -48,7 +48,7 @@ class AiOperatingPermissionTest extends OperatingAiTestSupport {
     @Test
     @DisplayName("PM 经个人密钥查经营数据: 仅负责项目、与 OA 同样脱敏且不暴露收入/利润/客户结算价")
     void pmScopedAndMaskedParityWithOa() {
-        String pm = baseSession("op_ai_pm", PM_NICK, "pm", "[]", 5);
+        String pm = baseSession("op_ai_pm", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         KeyMaterial key = keyFor("op_ai_pm", "PM经营查询");
         assertParity(pm, OVERVIEW + "?month=2026-11", key.raw(), AI_OVERVIEW + "?month=2026-11");
         assertParity(pm, OVERVIEW + "?month=2026-11&accountingState=running", key.raw(),

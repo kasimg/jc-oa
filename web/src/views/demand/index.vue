@@ -6,7 +6,7 @@
 // 行操作 = biz/demand 的 demandActionsOf 纯函数 (状态×当事人×点位) 映射; 真闸仍在服务端。
 // 写动作全部走弹窗 + submitWithToast; 列表写后由 data 层按最近查询态自拉 (D4①), 页面不手动补拉。
 import { computed, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ClipboardList, Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
@@ -22,6 +22,7 @@ import DemandActionModal from './DemandActionModal.vue'
 import DemandRateModal from './DemandRateModal.vue'
 import DemandStatsPanel from './DemandStatsPanel.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useSelfQueryWatch } from '@/composables/useSelfQueryWatch'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import { useDemandActHost } from './useDemandActHost'
 import {
@@ -37,14 +38,24 @@ import { readWithToast, submitWithToast, toast } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
 const canManageAll = computed(() => auth.hasPoint(PT['demand.manage']))
 const canCreate = computed(() => auth.hasPoint(PT['demand.use']))
 const tabs = computed(() => DEMAND_TABS.filter((t) => t.key !== DEMAND_VIEWS.all || canManageAll.value))
+const listTabs = computed(() => tabs.value.filter((t) => t.key !== DEMAND_VIEWS.stats))
 
-const tab = shallowRef<DemandView>(DEMAND_VIEWS.mine)
+function parseDemandTab(raw: unknown): DemandView | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const text = typeof value === 'string' ? value : ''
+  return tabs.value.some((t) => t.key === text) ? text as DemandView : null
+}
+
+const initialTab = parseDemandTab(route.query.tab ?? route.query.sub) ?? DEMAND_VIEWS.mine
+const tab = shallowRef<DemandView>(initialTab)
+const lastListTab = shallowRef<DemandView>(initialTab === DEMAND_VIEWS.stats ? DEMAND_VIEWS.mine : initialTab)
 /** 统计签重挂键: 切签/露面刷新翻一位 → 面板重挂按当前月拉最新 (考勤月报同款) */
 const statsEpoch = shallowRef(0)
 const keyword = shallowRef('')
@@ -146,7 +157,13 @@ function switchTab(next: string): void {
   page.value = 1
   tab.value = next as DemandView
   if (next === DEMAND_VIEWS.stats) statsEpoch.value += 1
+  else lastListTab.value = next as DemandView
 }
+
+useSelfQueryWatch('demand', () => route.query, (q) => {
+  const next = parseDemandTab(q.tab ?? q.sub)
+  if (next && next !== tab.value) switchTab(next)
+})
 
 function onResetAll(): void {
   keyword.value = ''
@@ -200,19 +217,40 @@ function shortLabelOf(key: string, fallback: string): string {
   return fallback
 }
 
-const hasSubTabs = useSubTabs(computed(() =>
-  tabs.value.map((t) => ({
-    name: t.key,
-    title: t.label,
-    shortLabel: shortLabelOf(t.key, t.label),
-    active: tab.value === t.key,
-    onSelect: () => switchTab(t.key),
-  })),
-))
+const hasSubTabs = useSubTabs(computed(() => [
+  {
+    name: 'list',
+    title: '需求列表',
+    shortLabel: '列表',
+    active: tab.value !== DEMAND_VIEWS.stats,
+    onSelect: () => {
+      if (tab.value === DEMAND_VIEWS.stats) {
+        const target = listTabs.value.some((t) => t.key === lastListTab.value)
+          ? lastListTab.value
+          : DEMAND_VIEWS.mine
+        switchTab(target)
+      }
+    },
+  },
+  {
+    name: DEMAND_VIEWS.stats,
+    title: '需求统计',
+    shortLabel: '统计',
+    active: tab.value === DEMAND_VIEWS.stats,
+    onSelect: () => switchTab(DEMAND_VIEWS.stats),
+  },
+]))
 
 const hasFilterRail = useFilterRail(computed(() => {
   if (tab.value === DEMAND_VIEWS.stats) return null
   return {
+    scopes: listTabs.value.map((t) => ({
+      key: t.key,
+      label: t.label,
+      shortLabel: shortLabelOf(t.key, t.label),
+    })),
+    activeScope: tab.value,
+    onSelectScope: switchTab,
     searchEnabled: true,
     search: keyword.value,
     searchPlaceholder: '搜单号 / 标题 / 描述…',

@@ -155,11 +155,14 @@ describe('F120 系统管理账号页签', () => {
         return { app, el }
       }
       const created = await mk(null)
-      // 角色下拉挂 OaSelect (2026-11-05 统一刀): 候选在打开面板的词面里, 以角色名钉 (排除/包含 supplier 角色)
+      // 角色下拉挂 OaSelect (ADR 0028 Teleport 至 body 并经 aria-controls 关联): 候选在打开面板的词面里
       const roleNames = async (el: HTMLDivElement): Promise<string[]> => {
-        ;(el.querySelector('.oas') as HTMLElement).click()
+        const shell = el.querySelector<HTMLElement>('.oas')!
+        shell.click()
         await nextTick()
-        return [...el.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+        const popId = shell.getAttribute('aria-controls')
+        const pop = popId ? document.getElementById(popId) : document.body.querySelector('.oa-pop')
+        return [...(pop?.querySelectorAll('.oa-opt') ?? [])].map((o) => o.textContent?.trim() ?? '')
       }
       let opts = await roleNames(created.el)
       expect(opts).not.toContain('供应商门户')

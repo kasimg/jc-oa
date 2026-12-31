@@ -12,46 +12,39 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 资产四键 readRoles 白名单换格登记 (固资数据权限刀切片 2, 2026-12-17 用户拍板)。
- *
- * <p>readRoles 收敛白名单 = admin/gm/bdirector/odirector/hr/assetadmin (名单 = seed 载体持
- * menu:assets 的角色); 名单外基线整键不发, 普通员工自见走 assetSelf (键维持 *)。金矩阵主表
- * DENY_TABLE 已按拦截格口径登记 (PermissionGoldenMatrixTest), 本类补「白名单逐键钉死」+
- * 「代表基线拦/放两格」的专项断言 —— 改名单/词面必须过本类。</p>
+ * 资产四键策略登记 (ADR 0027): 退役硬编码 readRoles 白名单，四键与 assetSelf 统一 readRoles=["*"]，
+ * 运行时由 AssetReadController 显式校验 act:asset.view 权限点控制访问。
  */
 class AssetReadRolesMatrixTest {
-
-    /** 白名单六角色 (与生成器 READ_ROLES asset 四键同词表) */
-    private static final List<String> ASSET_READERS =
-            List.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin");
 
     private final PermissionPolicy policy = new PermissionPolicy();
     private final BootstrapNarrower narrower = new BootstrapNarrower(policy);
 
     @Test
-    @DisplayName("白名单逐键钉死: 资产四键 readRoles = 七角色 (V330 补 pdirector), assetSelf 维持 *")
+    @DisplayName("ADR 0027: 资产四键退役硬编码 readRoles，统一 readRoles=[*] + 无非供应商 denyBases")
     void assetReadRolesWhitelistPinned() {
         for (String key : List.of("assetItems", "assetLogs", "assetWarn", "assetRepairs")) {
             assertThat(policy.readRule(key).readRoles()).as("读键 " + key + " 的 readRoles")
-                    .containsExactlyElementsOf(ASSET_READERS);
+                    .containsExactly("*");
+            assertThat(policy.readRule(key).denyBases()).as("读键 " + key + " 的 denyBases")
+                    .isEmpty();
         }
-        assertThat(policy.readRule("assetSelf").readRoles()).containsExactly("*"); // 自助键维持全员
+        assertThat(policy.readRule("assetSelf").readRoles()).containsExactly("*");
     }
 
     @Test
-    @DisplayName("代表基线两格: employee 整键拒 / admin 原样透传 (与金矩阵 DENY_TABLE 同口径)")
+    @DisplayName("代表基线两格: ReadGate 不再按基线硬拦 assetItems（由控制器显式 act:asset.view 控制）")
     void representativeBaseCells() {
         Map<String, Object> tables = new LinkedHashMap<>();
         tables.put("assetItems", List.of(Map.of("id", "A-1")));
         tables.put("assetSelf", List.of(Map.of("id", "A-1")));
 
         Map<String, Object> employee = NarrowForTests.narrow(narrower, tables,
-                new RoleView("employee", "employee", false, "mine", List.of(), "矩阵操作员"));
-        assertThat(employee).doesNotContainKey("assetItems"); // 名单外整键不发
-        assertThat(employee).containsKey("assetSelf"); // 自助键照发 (行裁在 service 身份闸)
+                new RoleView("employee", "employee", false, "serverFiltered", List.of(), "矩阵操作员"));
+        assertThat(employee).containsKey("assetItems").containsKey("assetSelf");
 
         Map<String, Object> admin = NarrowForTests.narrow(narrower, tables,
-                new RoleView("admin", "admin", true, "all", List.of(), "管理员"));
-        assertThat(admin).containsKey("assetItems"); // 白名单内原样透传
+                new RoleView("admin", "admin", true, "serverFiltered", List.of(), "管理员"));
+        assertThat(admin).containsKey("assetItems");
     }
 }

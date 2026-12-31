@@ -4,7 +4,7 @@
 // 失焦晚一拍关闭、disabled 态显「未指定」。行为参照 SRC/web/src/components/MultiSelect.vue。
 // 2026-11-06: 点框体开合切换 + 失焦计时可撤 (连点闪退)、框内清空钮、单行档 (singleLine) 收「…」。
 // 不用 fake timers：sinon 会连 queueMicrotask 一起伪造，打断 Vue 的 nextTick。
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import type { App } from 'vue'
 import MultiSelect from '@/components/MultiSelect.vue'
@@ -19,6 +19,12 @@ type PickerProps = {
   class?: string
 }
 
+const mountedApps: App[] = []
+afterEach(() => {
+  while (mountedApps.length) mountedApps.pop()!.unmount()
+  document.body.innerHTML = ''
+})
+
 function mountPicker(props: PickerProps = {}): { el: HTMLElement, picked: { value: string[] }, app: App } {
   const picked = ref<string[]>([])
   const app = createApp({
@@ -32,6 +38,7 @@ function mountPicker(props: PickerProps = {}): { el: HTMLElement, picked: { valu
   const el = document.createElement('div')
   document.body.appendChild(el)
   app.mount(el)
+  mountedApps.push(app)
   return { el, picked, app }
 }
 
@@ -39,10 +46,14 @@ const names = ['周敏', '林川', '陈锐']
 const chips = (el: HTMLElement): string[] =>
   [...el.querySelectorAll('.ppk-chip')].map((c) => c.textContent?.replace(/\s/g, '') ?? '')
 const more = (el: HTMLElement): string => el.querySelector('.ppk-more')?.textContent?.trim() ?? ''
-const optTexts = (el: HTMLElement): string[] =>
-  [...el.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
-const emptyText = (el: HTMLElement): string =>
-  el.querySelector('.oa-empty')?.textContent?.trim() ?? ''
+const optTexts = (_el: HTMLElement): string[] => {
+  void _el
+  return [...document.body.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+}
+const emptyText = (_el: HTMLElement): string => {
+  void _el
+  return document.body.querySelector('.oa-empty')?.textContent?.trim() ?? ''
+}
 
 /** 点框体：等价于原站 focusBox() —— 面板开着时才谈得上筛与选 */
 async function openPanel(el: HTMLElement): Promise<void> {
@@ -60,15 +71,18 @@ async function key(el: HTMLElement, k: string): Promise<void> {
   inp.dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true }))
   await nextTick()
 }
-async function clickOpt(el: HTMLElement, i: number): Promise<void> {
-  el.querySelectorAll('.oa-opt')[i]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+async function clickOpt(_el: HTMLElement, i: number): Promise<void> {
+  document.body.querySelectorAll('.oa-opt')[i]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
   await nextTick()
   await nextTick() // add() 里 nextTick 后再 focus
 }
 /** 面板顶部工具栏 (批量全选与清空), 索引 0 = 全选/取消全选, 1 = 清空 */
-const barCount = (el: HTMLElement): string => el.querySelector('.oa-pop-bar .oa-bar-count')?.textContent?.trim() ?? ''
-const barBtn = (el: HTMLElement, i: number): HTMLButtonElement | null =>
-  el.querySelectorAll<HTMLButtonElement>('.oa-pop-bar button')[i] ?? null
+const barCount = (_el: HTMLElement): string => {
+  void _el
+  return document.body.querySelector('.oa-pop-bar .oa-bar-count')?.textContent?.trim() ?? ''
+}
+const barBtn = (_el: HTMLElement, i: number): HTMLButtonElement | null =>
+  document.body.querySelectorAll<HTMLButtonElement>('.oa-pop-bar button')[i] ?? null
 async function clickBar(el: HTMLElement, i: number): Promise<void> {
   const b = barBtn(el, i)
   b?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
@@ -123,7 +137,7 @@ function fakeLayout(initialWidth: number): { setWidth: (w: number) => Promise<vo
 describe('MultiSelect', () => {
   it('面板默认关着，点框体才开', async () => {
     const { el } = mountPicker({ options: names })
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     await openPanel(el)
     expect(optTexts(el)).toEqual(names)
     el.remove()
@@ -134,10 +148,10 @@ describe('MultiSelect', () => {
     await openPanel(el)
     await clickOpt(el, 0)
     expect(picked.value).toEqual(['周敏'])
-    expect(el.querySelector('.oa-pop')).toBeTruthy() // 面板还开着
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy() // 面板还开着
     expect(optTexts(el)).toEqual(names) // 已选不移走
-    expect(el.querySelectorAll('.oa-opt')[0]?.getAttribute('aria-selected')).toBe('true')
-    expect(el.querySelectorAll('.oa-opt')[0]?.querySelector('.oa-box')).toBeTruthy()
+    expect(document.body.querySelectorAll('.oa-opt')[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.body.querySelectorAll('.oa-opt')[0]?.querySelector('.oa-box')).toBeTruthy()
     await clickOpt(el, 1)
     expect(picked.value).toEqual(['周敏', '林川'])
     el.remove()
@@ -149,7 +163,7 @@ describe('MultiSelect', () => {
     await clickOpt(el, 0)
     await clickOpt(el, 0)
     expect(picked.value).toEqual([])
-    expect(el.querySelectorAll('.oa-opt')[0]?.getAttribute('aria-selected')).toBe('false')
+    expect(document.body.querySelectorAll('.oa-opt')[0]?.getAttribute('aria-selected')).toBe('false')
     el.remove()
   })
 
@@ -163,7 +177,7 @@ describe('MultiSelect', () => {
     await clickOpt(el, 0)
     expect(picked.value).toEqual(['周敏', '林川'])
     expect((el.querySelector('.ppk-inp') as HTMLInputElement).value).toBe('林')
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     el.remove()
   })
 
@@ -230,13 +244,13 @@ describe('MultiSelect', () => {
     const { el, picked } = mountPicker({ options: names })
     await openPanel(el)
     await key(el, 'ArrowDown')
-    expect(el.querySelectorAll('.oa-opt')[1]?.classList.contains('cur')).toBe(true)
+    expect(document.body.querySelectorAll('.oa-opt')[1]?.classList.contains('cur')).toBe(true)
     await key(el, 'Enter')
     expect(picked.value).toEqual(['林川'])
     await key(el, 'Enter') // 同一高亮再回车 = 取消
     expect(picked.value).toEqual([])
     await key(el, 'Escape')
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     el.remove()
   })
 
@@ -244,6 +258,7 @@ describe('MultiSelect', () => {
     const a = mountPicker({ options: [], emptyText: '没有持有「商务审批」功能点的启用账号' })
     await openPanel(a.el)
     expect(emptyText(a.el)).toBe('没有持有「商务审批」功能点的启用账号')
+    a.app.unmount()
     a.el.remove()
 
     const b = mountPicker({ options: ['周敏'] })
@@ -251,7 +266,8 @@ describe('MultiSelect', () => {
     await nextTick()
     await openPanel(b.el)
     expect(optTexts(b.el)).toEqual(['周敏'])
-    expect(b.el.querySelector('.oa-empty')).toBeFalsy()
+    expect(document.body.querySelector('.oa-empty')).toBeFalsy()
+    b.app.unmount()
     b.el.remove()
   })
 
@@ -260,14 +276,14 @@ describe('MultiSelect', () => {
     const inp = el.querySelector('.ppk-inp') as HTMLInputElement
     inp.dispatchEvent(new FocusEvent('focus'))
     await nextTick()
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     inp.dispatchEvent(new FocusEvent('blur'))
     await nextTick()
-    expect(el.querySelector('.oa-pop')).toBeTruthy() // 120ms 内不关
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy() // 120ms 内不关
     // 组件 onBlur 里是真 120ms 定时器 (关早了点候选的 mousedown 那一下点不中), flushPromises
     // 的宏任务排空等不到它, 这里保留最小真实等待
     await new Promise((r) => setTimeout(r, 160))
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     el.remove()
   })
 
@@ -275,7 +291,7 @@ describe('MultiSelect', () => {
     const { el, picked } = mountPicker({ options: names, disabled: true })
     expect(el.querySelector('.ppk-inp')).toBeFalsy()
     await openPanel(el)
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     expect(el.querySelector('.ppk-none')?.textContent?.trim()).toBe('未指定')
     picked.value = ['周敏']
     await nextTick()
@@ -287,16 +303,16 @@ describe('MultiSelect', () => {
   it('点框体开合切换；失焦关闭计时 120ms 内焦点回来作废（连点闪退根因）', async () => {
     const { el } = mountPicker({ options: names })
     await openPanel(el)
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     await openPanel(el)
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     await openPanel(el)
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     const inp = el.querySelector('.ppk-inp') as HTMLInputElement
     inp.dispatchEvent(new FocusEvent('blur'))
     inp.dispatchEvent(new FocusEvent('focus'))
     await new Promise((r) => setTimeout(r, 160))
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     el.remove()
   })
 
@@ -325,7 +341,7 @@ describe('MultiSelect', () => {
     await nextTick()
     expect(picked.value).toEqual([])
     expect(el.querySelector('.ppk-clr')).toBeFalsy()
-    expect(el.querySelector('.oa-pop')).toBeFalsy()
+    expect(document.body.querySelector('.oa-pop')).toBeFalsy()
     el.remove()
 
     const d = mountPicker({ options: names, disabled: true })
@@ -375,33 +391,34 @@ describe('MultiSelect 多选显示方式 (2026-12-31 统一刀)', () => {
       await openPanel(a.el)
       await type(a.el, '林')
       expect(optTexts(a.el)).toEqual(['林川'])
-      const modes = (el: HTMLElement): HTMLButtonElement[] =>
-        [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
-      expect(modes(a.el).map((x) => x.textContent?.trim())).toEqual(['单行显示', '多行显示'])
-      expect(modes(a.el)[0]?.getAttribute('aria-checked')).toBe('true')
+      const modes = (): HTMLButtonElement[] =>
+        [...document.body.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      expect(modes().map((x) => x.textContent?.trim())).toEqual(['单行显示', '多行显示'])
+      expect(modes()[0]?.getAttribute('aria-checked')).toBe('true')
       // 切到多行: 面板不关, 搜索词/已选/顺序/筛选命中不动
-      modes(a.el)[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      modes()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await nextTick()
-      expect(a.el.querySelector('.oa-pop')).toBeTruthy()
+      expect(document.body.querySelector('.oa-pop')).toBeTruthy()
       expect((a.el.querySelector('.ppk-inp') as HTMLInputElement).value).toBe('林')
       expect(optTexts(a.el)).toEqual(['林川'])
       expect(a.picked.value).toEqual(['周敏', '林川'])
-      expect(modes(a.el)[1]?.getAttribute('aria-checked')).toBe('true')
+      expect(modes()[1]?.getAttribute('aria-checked')).toBe('true')
       expect(chips(a.el)).toEqual(['周敏×', '林川×'])
-      // 另一个框仍保持自己的默认单行
+      // 收起 a 再打开 b：另一个框仍保持自己的默认单行
+      await openPanel(a.el)
       await openPanel(b.el)
-      expect(modes(b.el)[0]?.getAttribute('aria-checked')).toBe('true')
-      // 收起再展开沿用本次选择 (a 仍多行)
+      expect(modes()[0]?.getAttribute('aria-checked')).toBe('true')
+      // 收起 b 再重新展开 a：沿用本次选择 (a 仍多行)
+      await openPanel(b.el)
       await openPanel(a.el)
-      await openPanel(a.el)
-      expect(modes(a.el)[1]?.getAttribute('aria-checked')).toBe('true')
+      expect(modes()[1]?.getAttribute('aria-checked')).toBe('true')
       a.app.unmount()
       a.el.remove()
       // 组件销毁重建恢复字段默认 (单行)
       const again = mountPicker({ options: names })
       try {
         await openPanel(again.el)
-        expect(modes(again.el)[0]?.getAttribute('aria-checked')).toBe('true')
+        expect(modes()[0]?.getAttribute('aria-checked')).toBe('true')
       } finally {
         again.app.unmount()
         again.el.remove()
@@ -492,7 +509,7 @@ describe('MultiSelect 多选显示方式 (2026-12-31 统一刀)', () => {
       await nextTick()
       expect(chips(el)).toEqual(['周敏×', '林川×'])
       expect(more(el)).toBe('+1')
-      const modeBtns = [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      const modeBtns = [...document.body.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
       modeBtns[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await nextTick()
       await nextTick()
@@ -514,7 +531,7 @@ describe('MultiSelect 多选显示方式 (2026-12-31 统一刀)', () => {
     const { el, picked } = mountPicker({ options: ['周敏', '林川', { v: 'dis', t: '陈锐', disabled: true }] })
     await openPanel(el)
     const modeBtns = (): HTMLButtonElement[] =>
-      [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      [...document.body.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
     modeBtns()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     // 搜索筛选 + 连续勾选/取消不关面板
@@ -522,7 +539,7 @@ describe('MultiSelect 多选显示方式 (2026-12-31 统一刀)', () => {
     expect(optTexts(el)).toEqual(['林川'])
     await clickOpt(el, 0)
     expect(picked.value).toEqual(['林川'])
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     await clickOpt(el, 0)
     expect(picked.value).toEqual([])
     // 筛选后批量全选/取消全选（disabled 不入）
@@ -608,14 +625,14 @@ describe('MultiSelect 批量全选（按当前筛选）', () => {
     expect(barBtn(el, 1)?.disabled).toBe(false)
     await clickBar(el, 1)
     expect(picked.value).toEqual([])
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(document.body.querySelector('.oa-pop')).toBeTruthy()
     el.remove()
   })
 
   it('工具栏在 listbox 之外, 候选行仍唯一归属于内层 listbox', async () => {
     const { el } = mountPicker({ options: names })
     await openPanel(el)
-    const pop = el.querySelector('.oa-pop')
+    const pop = document.body.querySelector('.oa-pop')
     expect(pop?.getAttribute('role')).toBeNull()
     const lb = pop?.querySelector('[role="listbox"]')
     expect(lb?.querySelectorAll('[role="option"]').length).toBe(names.length)
@@ -630,13 +647,13 @@ describe('MultiSelect 输入法合成态', () => {
     await openPanel(el)
     await clickOpt(el, 0)
     const inp = await compose(el, 'lin')
-    expect(el.querySelectorAll('.oa-opt')[0]?.classList.contains('cur')).toBe(true)
+    expect(document.body.querySelectorAll('.oa-opt')[0]?.classList.contains('cur')).toBe(true)
     await key(el, 'Backspace')
     expect(picked.value).toEqual(['周敏'])
     await key(el, 'Enter')
     expect(picked.value).toEqual(['周敏'])
     await key(el, 'ArrowDown')
-    expect(el.querySelectorAll('.oa-opt')[0]?.classList.contains('cur')).toBe(true)
+    expect(document.body.querySelectorAll('.oa-opt')[0]?.classList.contains('cur')).toBe(true)
     // 落字: 浏览器把候选写进输入框, compositionend 后 q 取落字文本
     inp.value = '林'
     inp.dispatchEvent(new CompositionEvent('compositionend', { data: '林' }))

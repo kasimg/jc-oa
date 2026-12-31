@@ -12,28 +12,31 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface AccountingProjectRefMapper {
 
-    /** 项目核算投影 (状态 ≥2 视为工作已结束; 四组名供写侧范围闸) */
+    /** 项目核算投影 (状态 ≥2 视为工作已结束; 四类业务关系名供写侧范围闸) */
     record ProjectRef(Long pid, String pcode, String pname, Integer status, String ppm,
-            String ppms, String pmembers, String passistants) {
+            String ppms, String pbizOwner, String pbizOwners, String pmembers, String passistants) {
     }
 
     @Select("""
         select id as pid, code as pcode, name as pname, status, pm as ppm,
-        pms::text as ppms, members::text as pmembers, assistants::text as passistants
+        pms::text as ppms, biz_owner as pbizOwner, biz_owners::text as pbizOwners,
+        members::text as pmembers, assistants::text as passistants
         from prj_project where code = #{code} and deleted = false limit 1
         """)
     ProjectRef byCode(@Param("code") String code);
 
     @Select("""
         select id as pid, code as pcode, name as pname, status, pm as ppm,
-        pms::text as ppms, members::text as pmembers, assistants::text as passistants
+        pms::text as ppms, biz_owner as pbizOwner, biz_owners::text as pbizOwners,
+        members::text as pmembers, assistants::text as passistants
         from prj_project where id = #{id} and deleted = false limit 1
         """)
     ProjectRef byId(@Param("id") Long id);
 
     @Select("""
         select id as pid, code as pcode, name as pname, status, pm as ppm,
-        pms::text as ppms, members::text as pmembers, assistants::text as passistants
+        pms::text as ppms, biz_owner as pbizOwner, biz_owners::text as pbizOwners,
+        members::text as pmembers, assistants::text as passistants
         from prj_project where deleted = false order by code, id
         """)
     List<ProjectRef> allActive();

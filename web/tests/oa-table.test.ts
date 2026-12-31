@@ -950,16 +950,16 @@ describe('OaTable 悬浮栏与筛选/排序联动 (headerFilter)', () => {
   })
 })
 
-describe('OaTable 形状钉 (2026-11-18: hover 与 rowClick 解耦 / 分页条沉卡底)', () => {
+describe('OaTable 形状钉 (2026-11-18 hover 与 rowClick 解耦; 工单 04 分页条紧贴末行)', () => {
   const src = readFileSync(resolve(import.meta.dirname, '../src/components/OaTable.vue'), 'utf8')
 
-  it('hover 选择器限定 tbody 且不再绑 cursor-pointer; 根撑满 + 分页条 mt-auto 沉卡底', () => {
+  it('hover 选择器限定 tbody 且不再绑 cursor-pointer; 分页条取消 mt-auto 保留 flex-none', () => {
     // 所有数据行默认 hover: 白行 / 斑马 B 行两档选择器都不带 cursor-pointer 限定
     expect(src).toContain('tbody tr:hover > td')
     expect(src).toContain('tbody tr.oa-stripe-b:hover > td')
     expect(src).not.toContain('.cursor-pointer:hover')
-    // 分页沉底两件: 根 flex-1 吃满外壳富余高度, 分页条 mt-auto 贴卡底 (flex-none 保留)
-    expect(src).toContain('class="flex min-h-0 flex-1 flex-col"')
-    expect(src).toContain('class="mt-auto flex-none"')
+    // 工单 04: 取消 mt-auto 避免少行时表底留大片空白, 保留 flex-none
+    expect(src).toContain('class="flex-none"')
+    expect(src).not.toContain('mt-auto flex-none')
   })
 })

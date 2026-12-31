@@ -1,5 +1,6 @@
 package com.jc.oa.reconcile.controller;
 
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -16,10 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 逐票结算开票差异读端点 (ticket 07; 经 ReadGate 出壳 {rows, hiddenColumns}):
- * GET /api/reconInvoiceDiffs —— 读键 reconInvoiceDiffs (scope=mine 项目并集裁行, 供应商整键不发);
- * 支持 invoice(发票 id/票号)、project(项目编号)、checkStatus(核对状态)、progressStatus(异常进度) 筛选;
- * 行含当前差额/核对状态/处理进度/说明/当前确认/历次确认快照/处理历史, 供异常中心与发票详情复用。
+ * 逐票结算开票差异读端点 (ticket 07; 经 ReadGate pageByProjectTabs 出壳 {rows, hiddenColumns}):
+ * GET /api/reconInvoiceDiffs —— 读键 reconInvoiceDiffs (scope=serverFiltered 按项目页签权限点裁行, 供应商整键不发).
  */
 @Tag(name = "项目对账", description = "逐票结算开票差异核对状态与确认快照 (读)")
 @RestController
@@ -29,6 +28,7 @@ public class ReconcileReadController {
 
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final ReconcileDiffQueryService queryService;
 
     @GetMapping("/reconInvoiceDiffs")
@@ -41,8 +41,8 @@ public class ReconcileReadController {
             @RequestParam(required = false) String checkStatus,
             @RequestParam(required = false) String progressStatus) {
         RoleView role = roles.current();
-        return ApiResult.ok(gate.page(ReconcileConstants.KEY_DIFFS,
+        return ApiResult.ok(gate.pageByProjectTabs(ReconcileConstants.KEY_DIFFS,
                 queryService.rows(invoice, project, checkStatus, progressStatus, role), role,
-                ReconInvoiceDiffsReadResult::new));
+                pointGate, ReconInvoiceDiffsReadResult::new));
     }
 }

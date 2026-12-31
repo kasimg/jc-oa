@@ -5,7 +5,7 @@
 // 树接口未回传的扩展列显「—」, 不编造。
 // 写链全走各弹窗 + submitWithToast 钦定收口; 删除四连校验 (子部门/在职员工/负责人/岗位) 的拒因原句上屏。
 // 按钮不做前端权限显隐 (红线 G 划界): 闸口在后端写闸, 越权照样拿到人话 403。
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Archive, ChevronDown, ChevronRight, Network } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OaSearch from '@/components/OaSearch.vue'
@@ -26,6 +26,7 @@ import OrgDeptEmployeeDrawer from '@/components/OrgDeptEmployeeDrawer.vue'
 import OrgPositionModal from '@/components/OrgPositionModal.vue'
 import OrgExcelImportModal from '@/components/OrgExcelImportModal.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTreeCollapse } from '@/composables/useTreeCollapse'
 import {
   ORG_DEPT_TREE, deptPathText, ensureOrgBoot, exportOrgDepartments, findDept, refreshOrg, removeDepartment, searchDepartments,
   type ClosedDeptRow, type DeptSelectRow, type OrgDeptNode,
@@ -39,7 +40,7 @@ useKeepAliveRefresh(() => void refreshOrg())
 // ──── 树展开/选中 ────
 
 /** 折叠登记: 键存在 = 该节点收起 (缺省全展开, 深树点一下即收) */
-const collapsed = reactive<Record<string, true>>({})
+const { collapsed, toggle: toggleDeptId, expand: expandDeptId } = useTreeCollapse()
 const selectedId = ref('')
 
 interface TreeRow { node: OrgDeptNode; depth: number }
@@ -65,10 +66,9 @@ watch(ORG_DEPT_TREE, () => {
   selectedId.value = ORG_DEPT_TREE[0]?.id ?? ''
 })
 
-function toggle(node: OrgDeptNode): void {
+const toggle = (node: OrgDeptNode): void => {
   if (!node.children.length) return
-  if (collapsed[node.id]) delete collapsed[node.id]
-  else collapsed[node.id] = true
+  toggleDeptId(node.id)
 }
 
 // ──── 平铺搜索 (GET /department/select-search; 点结果展开祖先并定位) ────
@@ -109,7 +109,7 @@ function locate(row: DeptSelectRow): void {
   let pid = row.parentId
   let guard = 0
   while (pid && guard++ < 64) {
-    delete collapsed[pid]
+    expandDeptId(pid)
     pid = findDept(pid)?.parentId ?? ''
   }
   selectedId.value = row.id
@@ -138,7 +138,7 @@ function openEdit(id: string): void {
 /** 新增子部门成功后把父支展开, 让新行立刻可见 (新节点 id 前端不知道, 选中态留在父节点) */
 function onSaved(): void {
   const pid = editId.value ? '' : newParentId.value
-  if (pid) delete collapsed[pid]
+  if (pid) expandDeptId(pid)
   historyTick.value++
 }
 

@@ -39,6 +39,17 @@ describe('② 规则 bite 自检 (planted 必命中 + compliant 必不命中)', 
   it('规则 id 唯一 (注册表无重复登记)', () => {
     expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length)
   })
+
+  it('ctrl.z-index 放行 z-[var(--z-...)] 语义令牌并拦截裸层级数值', () => {
+    const rule = RULES.find((r) => r.id === 'ctrl.z-index')!
+    expect(rule).toBeDefined()
+    expect(rule.detect('<div class="fixed z-[var(--z-modal)]">弹窗</div>')).toBe(0)
+    expect(rule.detect('<div class="fixed z-[var(--z-modal-popover)]">浮层</div>')).toBe(0)
+    expect(rule.detect('<Drawer z-index="z-[var(--z-toast)]" />')).toBe(0)
+    expect(rule.detect('<div class="fixed z-50">裸写</div>')).toBe(1)
+    expect(rule.detect('<div class="fixed z-[60]">裸写</div>')).toBe(1)
+    expect(rule.detect('<div class="fixed z-[100]">裸写</div>')).toBe(1)
+  })
 })
 
 describe('③ 基线只减不增 (全量扫描各文件各规则计数 ≤ baseline)', () => {

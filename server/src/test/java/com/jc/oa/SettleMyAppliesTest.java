@@ -246,7 +246,7 @@ public class SettleMyAppliesTest extends SettleTestSupport {
                 + "values ('结算隔离测PM', ?, 997, 5, 0, false)", PM_ROLE);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', r.id, "
                 + "'{\"base\":\"pm\",\"points\":[\"menu:settle\",\"page:settle\",\"act:settle.apply\","
-                + "\"act:settle.bizApprove\",\"act:settle.reject\"]}'::jsonb "
+                + "\"act:settle.bizApprove\",\"act:settle.reject\",\"act:project.tab.pm\",\"act:project.tab.biz\"]}'::jsonb "
                 + "from sys_role r where r.role_key = ?", PM_ROLE);
         jdbc.update("delete from sys_user_role where user_id in (?, ?, ?)", pmId, otherId, dupId);
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "

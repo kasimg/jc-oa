@@ -75,14 +75,22 @@ const deptRowCheckbox = (el: HTMLElement, name: string): HTMLInputElement | null
 const saveBtn = (el: HTMLElement): HTMLButtonElement | null =>
   [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('保存')) ?? null
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 async function openMultiSelectOptions(el: HTMLElement, index: number): Promise<string[]> {
-  el.querySelectorAll('.ppk')[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const ppk = el.querySelectorAll('.ppk')[index]
+  ppk?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  return [...el.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+  const pop = popOf(ppk) ?? el
+  return [...pop.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
 }
 
 function pickMultiSelectOption(el: HTMLElement, label: string): void {
-  const opt = [...el.querySelectorAll<HTMLElement>('.oa-opt')]
+  const pop = document.body.querySelector('.oa-pop') ?? el
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => o.textContent?.includes(label))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
 }
@@ -272,15 +280,16 @@ describe('假期方案弹窗 · 年假适用范围', () => {
     const chipTexts = (): string[] => [...el.querySelectorAll<HTMLElement>('.ppk-chip')]
       .map((c) => (c.textContent ?? '').replace(/\s+/g, ''))
     expect(chipTexts()).toEqual(['张三×', '李四×'])
-    el.querySelector('.ppk')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const ppk = el.querySelector('.ppk')
+    ppk?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     const modeBtns = (): HTMLButtonElement[] =>
-      [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      [...(popOf(ppk) ?? el).querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
     expect(modeBtns()[1]?.getAttribute('aria-checked')).toBe('true')
     modeBtns()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     expect(modeBtns()[0]?.getAttribute('aria-checked')).toBe('true')
-    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(popOf(ppk)).toBeTruthy()
     expect(chipTexts()).toEqual(['张三×', '李四×'])
     saveBtn(el)?.click()
     await settle()

@@ -59,7 +59,7 @@ const points = computed(() => props.profit.map((r, i) => ({ x: ptX(i), y: lineY(
           class="relative h-full min-w-0 flex-1"
         >
           <span
-            class="absolute z-10 w-full text-center"
+            class="absolute z-[var(--z-sticky)] w-full text-center"
             :style="{ top: labelTop(profit[i]!.value) }"
           ><span class="num rounded bg-bg/90 px-[3px] text-[10.5px] leading-[13px] text-ink-2">{{ money(profit[i]!.value) }}</span></span>
           <!-- 收入柱(左) + 支出柱(右) 并排 -->

@@ -55,10 +55,9 @@ public class SettleDomainReadEndpointTest extends SettleTestSupport {
         String empCookie = login(asUserWithRole("settle_read_emp", "结算读端点·员工", "employee"), "SettleRead123");
         // settleApplies mine 行裁: 员工不挂行裁组 → 键在行空 (0 行合法, 与 AR 同判)
         assertThat(JsonPath.<List<Object>>read(get("/api/settleApplies", empCookie), "$.data.rows")).isEmpty();
-        // settleBills 2026-12-17 起移出 MINE_DROP_KEYS = 按项目并集裁行 (无可见单 → 空数组, 键仍在);
-        // urgeLogs 留 DROP = 整键不发 rows null
+        // settleBills / urgeLogs 均已迁至 serverFiltered + 显式权限点裁行 (ADR 0027): 无点员工返回空集 []
         assertThat(JsonPath.<List<Object>>read(get("/api/settleBills", empCookie), "$.data.rows")).isEmpty();
-        assertThat(JsonPath.<Object>read(get("/api/urgeLogs", empCookie), "$.data.rows")).isNull();
+        assertThat(JsonPath.<List<Object>>read(get("/api/urgeLogs", empCookie), "$.data.rows")).isEmpty();
     }
 
     @Test

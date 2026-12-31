@@ -9,12 +9,13 @@ import BarList from '@/components/BarList.vue'
 import ChartCard from '@/components/ChartCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import type { OaCol } from '@/components/oaTableTypes'
+import type { ColumnFilterMap, FacetLoader } from '@/biz/tableFilter'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import BoardFilterPanel from '@/components/BoardFilterPanel.vue'
 import BidirBarList from '@/components/BidirBarList.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
-import OaDateField from '@/components/OaDateField.vue'
 import PaneRow from '@/components/PaneRow.vue'
 import FinComboChart from '@/components/FinComboChart.vue'
 import ProfitSummaryTable from './ProfitSummaryTable.vue'
@@ -87,10 +88,6 @@ const draftTo = ref(savedSpan?.to || DEF.to)
 const draft = ref<BoardSel>({ proj: pickArr('proj'), cust: pickArr('cust'), pm: pickArr('pm') })
 const applied = ref({ from: draftFrom.value, to: draftTo.value, proj: [...draft.value.proj], cust: [...draft.value.cust], pm: [...draft.value.pm] })
 
-// 业务维度：draft 是控件绑定值，applied 是点「刷新」后真正参与现算的条件（SRC BR-KB-3）
-const dirty = computed(() => JSON.stringify({ from: draftFrom.value, to: draftTo.value, ...draft.value })
-  !== JSON.stringify(applied.value))
-
 function refresh(): void {
   if (!spanValid({ from: draftFrom.value, to: draftTo.value })) {
     toast('时间区间不合法', 'err')
@@ -107,6 +104,63 @@ function reset(): void {
   draftTo.value = DEF.to
   draft.value = emptySel()
   refresh()
+}
+
+// 筛选迁入左侧 FilterRail（工单 07）：变更即实时生效重算 KPI 与图表
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const RAIL_COLS = computed<OaCol<any>[]>(() => groups.value.map((g) => ({
+  key: g.key,
+  title: g.label,
+  filterable: true,
+  filterType: 'enum',
+})))
+
+const railColFilters = computed<ColumnFilterMap>(() => {
+  const out: ColumnFilterMap = {}
+  for (const g of groups.value) {
+    const vals = draft.value[g.key]
+    if (vals.length) out[g.key] = { values: [...vals] }
+  }
+  return out
+})
+
+const railFacetLoader: FacetLoader = async (colKey, kw) => {
+  const g = groups.value.find((x) => x.key === colKey)
+  if (!g) return { items: [], truncated: false, totalDistinct: 0 }
+  const q = kw.trim().toLowerCase()
+  const matched = q ? g.options.filter((o) => o.toLowerCase().includes(q)) : g.options
+  return {
+    items: matched.map((o) => ({
+      value: o,
+      label: g.note ? `${o} · ${g.note(o)}` : o,
+      count: 1,
+    })),
+    truncated: false,
+    totalDistinct: g.options.length,
+  }
+}
+
+function onRailColFilters(next: ColumnFilterMap): void {
+  draft.value = {
+    proj: next.proj?.values ? [...next.proj.values] : [],
+    cust: next.cust?.values ? [...next.cust.values] : [],
+    pm: next.pm?.values ? [...next.pm.values] : [],
+  }
+  refresh()
+}
+
+function onRailSpanStart(v: string): void {
+  draftFrom.value = v
+  if (draftFrom.value && draftTo.value && spanValid({ from: draftFrom.value, to: draftTo.value })) {
+    refresh()
+  }
+}
+
+function onRailSpanEnd(v: string): void {
+  draftTo.value = v
+  if (draftFrom.value && draftTo.value && spanValid({ from: draftFrom.value, to: draftTo.value })) {
+    refresh()
+  }
 }
 
 // 双口径边界旁注 (ADR 0003): 权责发生制区不含项目报销 / 实付/成本明细区含项目报销
@@ -198,6 +252,47 @@ const invStrip = computed<KpiStripItem[]>(() => [
 // F134 各类成本构成 = 全量历史三拆（不随业务筛选与时间窗），与上面按区间的 fin 是两张卡两个口径
 const costRows = computed(() => finCostRows())
 
+useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '筛选条件',
+  sharedFilters: [
+    {
+      key: 'span',
+      label: '统计区间',
+      kind: 'range',
+      value: draftFrom.value,
+      valueEnd: draftTo.value,
+      placeholderStart: '开始日期',
+      placeholderEnd: '结束日期',
+      onUpdate: onRailSpanStart,
+      onUpdateEnd: onRailSpanEnd,
+    },
+    {
+      key: 'basis',
+      label: '口径',
+      kind: 'select',
+      value: basis.value,
+      options: [
+        { value: FIN_BASES.accrual, label: FIN_BASES.accrual },
+        { value: FIN_BASES.cash, label: FIN_BASES.cash },
+      ],
+      onUpdate: (v) => setBasis(v as Basis),
+    },
+    {
+      key: 'seg',
+      label: '分段',
+      kind: 'select',
+      value: segKey.value,
+      options: SEGS.map((s) => ({ value: s.key, label: s.label })),
+      onUpdate: setSeg,
+    },
+  ],
+  cols: RAIL_COLS.value,
+  colFilters: railColFilters.value,
+  facetLoader: railFacetLoader,
+  onUpdateColFilters: onRailColFilters,
+  onClearAll: reset,
+})))
+
 const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
   { id: 'boardfin-refresh', label: '刷新', icon: RotateCw, primary: true, onClick: refresh },
 ]))
@@ -227,37 +322,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     :retry="reloadCash"
   />
 
-  <!-- 维度控件行: 裸排不进卡片 (样式规范 区块10「不进卡片的内容」) -->
-  <div class="space-y-3">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div class="w-[283px]">
-        <div class="mb-1 text-[12px] text-ink-3">
-          区间
-        </div>
-        <OaDateField v-model="draftFrom" />
-        <div class="py-1 text-[12px] text-ink-3">
-          ~
-        </div>
-        <OaDateField v-model="draftTo" />
-      </div>
-      <div class="flex items-center gap-3">
-        <span
-          v-if="dirty"
-          class="text-[12.5px] text-ink-3"
-        >条件已改，结果未刷新</span>
-        <button
-          class="text-[13px] text-accent hover:underline"
-          @click="reset"
-        >
-          清空筛选
-        </button>
-      </div>
-    </div>
-    <BoardFilterPanel
-      v-model="draft"
-      :groups="groups"
-    />
-  </div>
+  <!-- 筛选已迁入左侧 FilterRail（工单 07） -->
   <KpiStrip :items="finStrip" />
   <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
     <Info class="h-3.5 w-3.5 shrink-0" />
@@ -317,31 +382,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     </ChartCard>
   </PaneRow>
 
-  <!-- 时间维度: 口径 + 分段控件裸排 (维度控件不进卡) -->
-  <div class="flex flex-wrap items-center gap-2">
-    <div class="flex items-center gap-1 rounded-[8px] bg-panel-2 p-[3px]">
-      <button
-        v-for="b in ([FIN_BASES.accrual, FIN_BASES.cash] as const)"
-        :key="b"
-        class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
-        :class="basis === b ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
-        @click="setBasis(b)"
-      >
-        {{ b }}
-      </button>
-    </div>
-    <div class="flex items-center gap-1 rounded-[8px] bg-panel-2 p-[3px]">
-      <button
-        v-for="s in SEGS"
-        :key="s.key"
-        class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
-        :class="segKey === s.key ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
-        @click="setSeg(s.key)"
-      >
-        {{ s.label }}
-      </button>
-    </div>
-  </div>
   <KpiStrip :items="timeStrip" />
   <PaneRow template="full">
     <ChartCard

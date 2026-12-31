@@ -12,6 +12,8 @@ import OaChoiceField from '@/components/OaChoiceField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   AI_KEYS, AI_KEY_STATE, AI_KEY_STATE_BADGE, AI_KEY_STATE_TEXT, AI_KEY_TTL_DEFAULT, AI_KEY_TTL_OPTIONS,
   aiKeyStateOf, createAiKey, loadAiKeys, revokeAiKey, type AiKey, type AiKeyCreated,
@@ -63,6 +65,36 @@ const cols: OaCol<AiKey>[] = [
     },
   },
 ]
+
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => baseKeys.value, () => cols, {
+  topFilterKey: () => kw.value,
+})
+
+function resetFilters(): void {
+  kw.value = ''
+  clearColFilters()
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜密钥名称…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
 
 // ──── 撤销确认 (ConfirmBox: 先确认后调接口, 取消不调) ────
 const confirmTarget = shallowRef<AiKey | null>(null)
@@ -157,16 +189,22 @@ defineExpose<MyAiKeyHandle>({ openCreate })
   <div class="flex min-h-0 flex-1 flex-col">
     <ListPane
       v-model:search="kw"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="size"
+      :hide-top-bar="hasFilterRail"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
       search-placeholder="搜密钥名称…"
       :cols="cols"
-      :rows="baseKeys"
+      :rows="filteredRows"
+      :conflict-cols="conflictCols"
+      :facet-loader="facetLoader"
+      :filter-epoch="filterEpoch"
       :row-key="rowKeyOf"
       empty-text="暂无接入密钥"
-      @reset="kw = ''"
+      @reset="resetFilters"
       @act="onAct"
     />
 

@@ -27,8 +27,9 @@ abstract class ReconDiffTestSupport extends SettleCustomerPeriodTestSupport {
 
     protected static final String BIZ_NICK_ROLE = "对账商务甲";
     protected static final String FIN_NICK_ROLE = "对账财务乙";
-    protected static final String BUSINESS_ROLE_POINTS = "[\"act:reconcile.explain\"]";
-    protected static final String FINANCE_ROLE_POINTS = "[\"act:reconcile.explain\",\"act:reconcile.confirm\"]";
+    protected static final String BUSINESS_ROLE_POINTS = "[\"act:reconcile.explain\",\"act:project.tab.biz\"]";
+    protected static final String FINANCE_ROLE_POINTS =
+            "[\"act:reconcile.explain\",\"act:reconcile.confirm\",\"act:project.tab.all\"]";
 
     @BeforeEach
     void cleanReconFixtures() {

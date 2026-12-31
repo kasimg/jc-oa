@@ -10,7 +10,9 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { ChevronDown, ChevronRight, Download, Plus, Upload } from 'lucide-vue-next'
 import ActionMenu from '@/components/ActionMenu.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -27,6 +29,7 @@ import OrgJobGroupModal from '@/components/OrgJobGroupModal.vue'
 import OrgJobLevelBulkModal from '@/components/OrgJobLevelBulkModal.vue'
 import OrgExcelImportModal from '@/components/OrgExcelImportModal.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTreeCollapse } from '@/composables/useTreeCollapse'
 import {
   ORG_JOB_CHANNELS, ORG_JOB_GROUPS, ORG_JOB_LEVELS, ORG_JOB_LEVEL_TREE,
   applyJobLevelTemplate, categoryVisibleRows, ensureOrgBoot, exportOrgPositions,
@@ -68,7 +71,7 @@ useKeepAliveRefresh(() => void refreshOrg())
 // ──── 页签 1: 职位类别 (树扁平表, 缺省全展开) ────
 
 /** 折叠登记: 键存在 = 该节点收起 (照 /org 部门树口径) */
-const collapsed = reactive<Record<string, true>>({})
+const { collapsed, toggle: toggleCategoryId } = useTreeCollapse()
 const categoryRows = computed(() => categoryVisibleRows(collapsed))
 
 // 列表走 OaTable 统一壳 (列表控件统一刀2): 名称列走 cell-catName 槽保树缩进与折叠钮, 前端切片区内滚
@@ -103,10 +106,9 @@ function onCategoryAct(r: CategoryFlatRow, key: string): void {
   else if (key === 'del') delCategory.value = r.node
 }
 
-function toggleCategory(node: OrgJobCategoryNode): void {
+const toggleCategory = (node: OrgJobCategoryNode): void => {
   if (!node.children.length) return
-  if (collapsed[node.id]) delete collapsed[node.id]
-  else collapsed[node.id] = true
+  toggleCategoryId(node.id)
 }
 
 const categoryModalOpen = ref(false)
@@ -313,6 +315,13 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     { id: 'orgpos-bulk-lvl', label: '批量建级', disabled: !ORG_JOB_CHANNELS.length, secondary: true, onClick: () => { bulkOpen.value = true } },
   ]
 }))
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `orgpositions:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -403,7 +412,9 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); bounded 让视口帽收缩链穿透到各列表 -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -557,7 +568,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
           </p>
         </section>
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 弹窗 / 确认 -->
     <OrgJobCategoryModal

@@ -7,6 +7,7 @@ import Drawer from '@/components/Drawer.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
+import { useDialogForm } from '@/composables/useDialogForm'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { toast } from '@/stores/toast'
 import { renderTpl, saveMsgTplRow, type MsgTplRow } from '@/data/system'
@@ -17,20 +18,31 @@ const emit = defineEmits<{ close: []; saved: [msg: string] }>()
 const title = ref('')
 const body = ref('')
 const same = ref('')
-const err = ref('')
-const busy = ref(false)
 const bodyEl = ref<HTMLTextAreaElement | null>(null)
 const { isDirty } = useFormDirty(
   () => ({ title: title.value, body: body.value }),
   () => !!props.tpl,
 )
 
+const { err, saving: busy, reset: resetErr, run: submitTpl } = useDialogForm({
+  act: async () => {
+    const t = props.tpl!
+    await saveMsgTplRow(t.k, title.value, body.value)
+    return t.name
+  },
+  after: (name) => {
+    toast('模板文案已保存')
+    emit('saved', `${name}：文案已保存，下一条触发的消息即使用新文案`)
+  },
+  onError: (msg) => toast(msg, 'err'),
+})
+
 watch(() => props.tpl, (t) => {
   if (!t) return
   title.value = t.title
   body.value = t.content
   same.value = ''
-  err.value = ''
+  resetErr()
 }, { immediate: true })
 
 const sample = computed<Record<string, string>>(() => Object.fromEntries(
@@ -53,23 +65,11 @@ async function save(): Promise<void> {
   const t = props.tpl
   if (!t || busy.value) return
   same.value = ''
-  err.value = ''
   if (title.value.trim() === t.title.trim() && body.value.trim() === t.content.trim()) {
     same.value = '文案没有变化'
     return
   }
-  busy.value = true
-  try {
-    await saveMsgTplRow(t.k, title.value, body.value)
-    toast('模板文案已保存')
-    emit('saved', `${t.name}：文案已保存，下一条触发的消息即使用新文案`)
-  } catch (e) {
-    const text = e instanceof Error ? e.message : String(e)
-    err.value = text
-    toast(text, 'err')
-  } finally {
-    busy.value = false
-  }
+  await submitTpl()
 }
 </script>
 

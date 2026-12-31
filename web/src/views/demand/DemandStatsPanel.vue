@@ -9,8 +9,7 @@ import { Download, RefreshCw } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
-import OaDateField from '@/components/OaDateField.vue'
-import OaSelect from '@/components/OaSelect.vue'
+import { useFilterRail, type FilterRailConfig, type FilterRailSharedFilter } from '@/components/filterRailBridge'
 import { DEMAND_STATS, exportDemands, loadDemandStats } from '@/data/demand'
 import { PERSON_ACCOUNTS, loadPersonCandidates } from '@/data/personSource'
 import { submitWithToast } from '@/stores/toast'
@@ -75,6 +74,35 @@ function catWidth(count: number): string {
 async function onExport(): Promise<void> {
   await submitWithToast(() => exportDemands(month.value), '需求明细已导出')
 }
+
+useFilterRail(computed<FilterRailConfig>(() => {
+  const sharedFilters: FilterRailSharedFilter[] = [
+    {
+      key: 'month',
+      label: '统计月份',
+      kind: 'month',
+      value: month.value,
+      placeholder: '选择月份',
+      onUpdate: (v) => { if (v) month.value = v },
+    },
+  ]
+  if (canManage.value) {
+    sharedFilters.push({
+      key: 'handler',
+      label: '受理人',
+      kind: 'select',
+      value: handlerId.value,
+      clearable: true,
+      placeholder: '全部',
+      options: handlerOpts.value.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: (v) => { handlerId.value = v },
+    })
+  }
+  return {
+    sharedLabel: '筛选条件',
+    sharedFilters,
+  }
+}))
 </script>
 
 <template>
@@ -84,23 +112,8 @@ async function onExport(): Promise<void> {
       :retry="reload"
     />
 
-    <div class="card flex flex-wrap items-center gap-2.5 px-4 py-3">
-      <span class="text-[13px] text-ink-3">统计月份</span>
-      <OaDateField
-        v-model="month"
-        kind="month"
-        class="w-[150px]"
-      />
-      <template v-if="canManage">
-        <span class="ml-2 text-[13px] text-ink-3">受理人</span>
-        <OaSelect
-          v-model="handlerId"
-          size="md"
-          placeholder="受理人：全部"
-          :options="handlerOpts"
-          class="w-[180px]"
-        />
-      </template>
+    <!-- 筛选已迁入左侧 FilterRail（工单 07），内容区仅保留只读范围说明与动作按钮 -->
+    <div class="flex flex-wrap items-center gap-2">
       <span class="text-[12.5px] text-ink-3">{{ canManage ? '全员 / 按受理人统计' : '我的统计' }}</span>
       <button
         class="btn ghost ml-auto"

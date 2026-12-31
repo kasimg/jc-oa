@@ -96,7 +96,7 @@ class OperatingBoardTest extends OperatingTestSupport {
     @Test
     void exportMatchesFiltersAndHidesCustomerSideForRestrictedRole() throws Exception {
         String fin = baseSession("op_export_fin", "导出财务", "finance",
-                "[\"act:operating.export\"]", 1);
+                "[\"act:operating.export\",\"act:project.tab.all\"]", 1);
         ResponseEntity<byte[]> resp = operatingExport(fin, Map.of("view", "overview",
                 "periodType", "month", "month", "2026-11", "accountingState", "completed"));
         assertThat(resp.getStatusCode().value()).isEqualTo(200);
@@ -106,7 +106,7 @@ class OperatingBoardTest extends OperatingTestSupport {
         assertThat(text).contains("已完工项目", "2,000").doesNotContain("经营中项目");
 
         String pm = baseSession("op_export_pm", PM_NICK, "pm",
-                "[\"act:operating.export\"]", 5);
+                "[\"act:operating.export\",\"act:project.tab.pm\"]", 5);
         ResponseEntity<byte[]> pmResp = operatingExport(pm, Map.of("view", "projectPnl",
                 "dimension", "project", "periodType", "month", "month", "2026-11"));
         assertThat(pmResp.getStatusCode().value()).isEqualTo(200);

@@ -9,6 +9,7 @@ import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
@@ -366,11 +367,10 @@ async function onChildChanged(): Promise<void> {
                 size="md"
                 :options="memberCandidateOpts"
               />
-              <input
+              <OaDateField
                 v-model="joinDate"
-                type="date"
-                class="inp h-9 w-[150px] text-[12.5px]"
-              >
+                class="h-9 w-[150px] text-[12.5px]"
+              />
               <button
                 class="btn primary"
                 :disabled="!pickedEmpId || memberBusy"

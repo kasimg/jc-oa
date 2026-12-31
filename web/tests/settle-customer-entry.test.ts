@@ -101,7 +101,7 @@ function roots(el: HTMLElement): HTMLElement[] {
 }
 
 function monthRoot(el: HTMLElement): HTMLElement {
-  const hit = roots(el).find((x) => x.classList.contains('z-50') && (x.textContent ?? '').includes('累计客户结算'))
+  const hit = roots(el).find((x) => x.classList.contains('z-[var(--z-modal)]') && (x.textContent ?? '').includes('累计客户结算'))
   if (!hit) throw new Error(`月份列表抽屉未打开; 现有浮层: ${roots(el).map((x) => x.className).join(' | ')}`)
   return hit
 }
@@ -310,7 +310,7 @@ describe('项目列表行级「客户结算」入口', () => {
     qty.value = '10'
     qty.dispatchEvent(new Event('input'))
     await tick()
-    expect(detail2.querySelector('input[aria-label="开始日期"]')).toBeNull()
+    expect(detail2.querySelector('[role="combobox"][aria-label="开始日期"]')).toBeNull()
     await clickButton(detailRoot(host.el), '保存')
     expect(postMock).toHaveBeenCalledTimes(1)
     const [url, body] = postMock.mock.calls[0] as [string, Record<string, unknown>]

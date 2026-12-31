@@ -1,3 +1,7 @@
+<script lang="ts">
+let nextOaSelectPopId = 0
+</script>
+
 <script setup lang="ts">
 // 通用单选下拉 (2026-11-05 统一刀): DictSearchSelect 升级更名 —— 静态固定值与远程数据源合一,
 // 值/标签分离 (options 收 string | {v,t}); 空值槽 (options 给 {v:'',t} 即「请选择」语义, 选中后原样回空串)。
@@ -13,7 +17,7 @@
 import { computed, nextTick, ref, shallowRef, useAttrs } from 'vue'
 import { ChevronDown, GitBranch, Search, User, X } from 'lucide-vue-next'
 import { filterOptions } from '@/biz/selectSearch'
-import { useFlipUp } from '@/composables/useFlipUp'
+import { useViewportPopover } from '@/composables/useViewportPopover'
 
 const TAIL_ICONS = {
   chevron: ChevronDown,
@@ -21,6 +25,8 @@ const TAIL_ICONS = {
   tree: GitBranch,
   user: User,
 } as const
+
+const popId = `oas-pop-${++nextOaSelectPopId}`
 
 const props = withDefaults(defineProps<{
   options?: (string | { v: string, t: string })[]
@@ -57,9 +63,13 @@ const idx = ref(0)
 const composing = shallowRef(false)
 const inp = ref<HTMLInputElement | null>(null)
 const shell = ref<HTMLElement | null>(null)
-/* 弹层向上翻 (2026-11-13): 展开时量壳下方视口空间, 装不下 240px 弹层就翻到框上方;
-   默认向下不变 (纯增益)。判定单源 composables/useFlipUp (MultiSelect 同吃) */
-const up = useFlipUp(() => shell.value, open)
+const popRef = ref<HTMLElement | null>(null)
+/* 弹层脱离裁剪容器 Teleport 到 body + fixed 视口定位，底部空间不足自动上翻 (ADR 0028) */
+const { up, style: popStyle, containsTarget: inPopover } = useViewportPopover(
+  () => shell.value,
+  open,
+  { popoverEl: () => popRef.value, estimatedHeight: () => 248, matchWidth: true, maxHeight: 240 },
+)
 
 const shown = computed(() => filterOptions(opts.value.map((o) => ({ label: o.t, value: o.v })), q.value))
 
@@ -154,7 +164,7 @@ function onShellDown(e: MouseEvent): void {
 function onShellClick(e: Event): void {
   if (props.disabled) return
   const t = e.target as Element | null
-  if (t?.closest('.oa-pop')) return
+  if (t?.closest('.oa-pop') || inPopover(t)) return
   if (open.value && t !== inp.value) {
     open.value = false
     q.value = ''
@@ -186,6 +196,7 @@ async function doQuickAdd(): Promise<void> {
     ref="shell"
     class="oas"
     :class="[size === 'md' ? 'oas-md' : 'oas-sm', { on: open, dis: disabled, up, 'oas-w': !hasWidthClass }]"
+    :aria-controls="popId"
     @mousedown="onShellDown"
     @click="onShellClick"
   >
@@ -232,39 +243,46 @@ async function doQuickAdd(): Promise<void> {
     >
       <X class="h-3 w-3" />
     </button>
-    <div
-      v-if="open && !disabled"
-      class="oa-pop"
-      role="listbox"
-    >
+    <Teleport to="body">
       <div
-        v-for="(o, i) in shown"
-        :key="o.value"
-        class="oa-opt"
-        :class="{ cur: i === idx, sel: o.value === picked }"
-        role="option"
-        @mousedown.prevent="pick(o.value)"
-        @mouseenter="idx = i"
+        v-if="open && !disabled"
+        :id="popId"
+        ref="popRef"
+        class="oa-pop oa-pop-fixed"
+        :class="{ up }"
+        :style="popStyle"
+        role="listbox"
+        @mousedown.prevent
       >
-        {{ o.label }}
+        <div
+          v-for="(o, i) in shown"
+          :key="o.value"
+          class="oa-opt"
+          :class="{ cur: i === idx, sel: o.value === picked }"
+          role="option"
+          @mousedown.prevent="pick(o.value)"
+          @mouseenter="idx = i"
+        >
+          {{ o.label }}
+        </div>
+        <div
+          v-if="!shown.length"
+          class="oa-empty"
+        >
+          {{ opts.length ? '无匹配项' : '暂无可选项' }}
+        </div>
+        <!-- quickAdd: 只有打了字才有新增入口; mousedown.prevent 保住输入框焦点 -->
+        <div
+          v-if="canQuickAdd"
+          class="oa-opt oa-add"
+          :class="{ dis: adding }"
+          role="button"
+          @mousedown.prevent="void doQuickAdd()"
+        >
+          {{ adding ? '新增中…' : `${props.quickAdd?.text ?? '+ 新增'}「${q.trim()}」` }}
+        </div>
       </div>
-      <div
-        v-if="!shown.length"
-        class="oa-empty"
-      >
-        {{ opts.length ? '无匹配项' : '暂无可选项' }}
-      </div>
-      <!-- quickAdd: 只有打了字才有新增入口; mousedown.prevent 保住输入框焦点 -->
-      <div
-        v-if="canQuickAdd"
-        class="oa-opt oa-add"
-        :class="{ dis: adding }"
-        role="button"
-        @mousedown.prevent="void doQuickAdd()"
-      >
-        {{ adding ? '新增中…' : `${props.quickAdd?.text ?? '+ 新增'}「${q.trim()}」` }}
-      </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 

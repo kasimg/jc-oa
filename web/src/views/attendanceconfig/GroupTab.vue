@@ -156,8 +156,6 @@ onMounted(() => {
       v-model:col-filters="groupFilter.colFilters.value"
       v-model:sort="groupFilter.sort.value"
       header-filter
-      search-enabled
-      search-placeholder="搜索考勤组名称…"
       :cols="groupFilter.visibleCols.value"
       :rows="ATT_GROUPS.rows"
       :total="ATT_GROUPS.total"

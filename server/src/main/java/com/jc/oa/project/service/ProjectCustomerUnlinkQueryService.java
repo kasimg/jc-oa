@@ -4,6 +4,7 @@ import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.common.permission.BootstrapKeys;
 import com.jc.oa.common.permission.PermissionPolicy;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.inquiry.InquiryConstants;
 import com.jc.oa.project.ProjectConstants;
@@ -33,6 +34,7 @@ public class ProjectCustomerUnlinkQueryService {
 
     private final PrjCustomerUnlinkRefMapper unlinkRef;
     private final PermissionPolicy permissionPolicy;
+    private final PointGate pointGate;
 
     Map<Long, ProjectCustomerUnlinkResult> unlinkHints(List<PrjProjectEntity> projects, RoleView role) {
         Map<Long, ProjectCustomerUnlinkResult> out = new LinkedHashMap<>();
@@ -48,7 +50,8 @@ public class ProjectCustomerUnlinkQueryService {
         Map<Long, List<ContractRef>> contractMap = contractsByProject(projects, contracts);
         Map<Long, List<InquiryRef>> inquiryMap = inquiriesByProject(projects, inquiries);
         boolean canContract = mayRead(BootstrapKeys.CONTRACTS, role);
-        boolean canInquiry = mayRead(InquiryConstants.READ_KEY, role);
+        boolean canInquiry = mayRead(InquiryConstants.READ_KEY, role)
+                && pointGate.holds("act:inquiry.view");
         for (PrjProjectEntity p : projects) {
             out.put(p.getId(), hintOf(contractMap.getOrDefault(p.getId(), List.of()),
                     inquiryMap.getOrDefault(p.getId(), List.of()), canContract, canInquiry));

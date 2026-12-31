@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Tag;
     @Test
     void pmScopedAndMaskedAcrossLedgerDetailTimelineAndEntitySummary() {
         seedTwoProjects();
-        String pm = baseSession("ledger_pm", PM_NICK, "pm", "[]", 5);
-        String fin = baseSession("ledger_fin", "台账财务", "finance", "[]", 1);
-        String biz = baseSession("ledger_biz", "台账商务", "business", "[]", 1);
+        String pm = baseSession("ledger_pm", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
+        String fin = baseSession("ledger_fin", "台账财务", "finance", "[\"act:project.tab.all\"]", 1);
+        String biz = baseSession("ledger_biz", "台账商务", "business", "[\"act:project.tab.all\"]", 1);
         String sup = baseSession("ledger_sup", "台账门户供应商", "supplier", "[]", 1);
         assertPmScoped(pm);
         assertFullAndDenied(fin, biz, sup);
@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Tag;
     @Test
     void invoicingEntityAndPayerEntityIndependentFiltersAndSummary() {
         seedTwoProjects();
-        String fin = baseSession("ledger_fin2", "台账财务二", "finance", "[]", 1);
+        String fin = baseSession("ledger_fin2", "台账财务二", "finance", "[\"act:project.tab.all\"]", 1);
         assertEntitySummary(fin);
         assertLedgerEntityFilters(fin);
     }

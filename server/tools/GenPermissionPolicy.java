@@ -90,30 +90,21 @@ public final class GenPermissionPolicy {
      * (生产运营总监 role_key = pdirector, dev 项目总监同键 —— 两边都放开, 用户拍板)。
      * assetWarn 是配置面但键级属资产域四键, 名单随同批收紧 (行裁不裁是域内闸口径, 与键级名单正交)。</p>
      */
-    private static final Map<String, List<String>> READ_ROLES = Map.of(
-            "coAccounts", List.of("finance", "admin", "bdirector", "gm", "odirector"),
-            "bankFlows", List.of("finance", "admin", "bdirector", "gm", "odirector"),
-            "assetItems", List.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin"),
-            "assetLogs", List.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin"),
-            "assetRepairs", List.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin"),
-            "assetWarn", List.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin"));
+    private static final Map<String, List<String>> READ_ROLES = Map.of();
     /**
-     * 批 2 落地: 整键拦除 —— employee 基线 × customers/custMap (员工自助面不需要知道客户是谁;
-     * SRC EMPLOYEE_DENY 戒律: 菜单藏了数据也不能发)。§11-2 实况: seed 直接挂 employee 的 5 账号
-     * + pa 基线 3 账号 (baseOf 归 employee) + 无角色回落 (RoleViewService.NO_ROLE 同 employee)。
-     *
-     * <p>B4 落地 (bootstrap退役计划 §一, 用户裁决「PM 不允许看客户主档/客户列表, 绝对不允许」):
-     * pm 基线同入拦除名单 —— 前端页面闸 (pm 点集无 menu:customers/page:customer) 只管页面,
-     * 数据层此前 customers 键对 PM 照发全量; B3 项目域断奶 customers 后 (顺序红线), 读链整键
-     * 拦死。域级 deny 无运行时配置面 (分工=逻辑代码化), 改词表 + --check + 重建即生效。</p>
+     * ADR 0027 (工单 08): 退役所有非供应商基线整键拦除 (customers/custMap/inquiries/
+     * pricingHistory/settleSupplierBalances 等全部改为显式权限点控制); 本表仅保留
+     * 外部供应商门户 {@code ["supplier"]} 的整键拦除边界。
      */
     private static final Map<String, List<String>> DENY_BASES = Map.ofEntries(
-            Map.entry("customers", List.of("employee", "pm")),
-            Map.entry("custMap", List.of("employee", "pm")),
-            // ticket 03 (2026-12-25): 询报价记录属客户侧报价与未成交记录, 执行侧 PM/员工/人事/供应商整键不发
-            Map.entry("inquiries", List.of("employee", "pm", "supplier", "hr")),
-            // ticket 06 (2026-12-25): 历史计价台账对员工/供应商/人事整键不发; PM 可读但服务内仅裁执行侧记录
-            Map.entry("pricingHistory", List.of("employee", "supplier", "hr")),
+            Map.entry("customers", List.of("supplier")),
+            Map.entry("customerTabs", List.of("supplier")),
+            Map.entry("custMap", List.of("supplier")),
+            Map.entry("contractTabs", List.of("supplier")),
+            Map.entry("reimTabs", List.of("supplier")),
+            Map.entry("settleBillTabs", List.of("supplier")),
+            Map.entry("inquiries", List.of("supplier")),
+            Map.entry("pricingHistory", List.of("supplier")),
             // KB3 (2026-10-19): 公司资料内部资料供应商不给 (oa-src 先例; V66 收回授勾同批,
             // 数据层 denyBases 与载体/sys_role_menu 双轨同判; 门户 sid 会话 selfNarrowed 恒不发)
             Map.entry("kbfiles", List.of("supplier")),
@@ -217,8 +208,6 @@ public final class GenPermissionPolicy {
             Map.entry("settleCustomerMonths", List.of("supplier")),
             // ticket 06: 项目×月应付/实付只给内部角色 (供应商门户不走项目汇总, 整键不发)
             Map.entry("settlePayableRows", List.of("supplier")),
-            // ticket 06: 供应商实际未付余额为内部财务维度; 员工/项目经理/人事不给, 供应商本人走 self 白名单
-            Map.entry("settleSupplierBalances", List.of("employee", "pm", "hr")),
             // ticket 07: 逐票结算开票差异/确认快照为客户侧对账数据, 供应商门户整键不发
             Map.entry("reconInvoiceDiffs", List.of("supplier")),
             // ticket 08: 项目月度对账台账/下钻与主体汇总只给内部角色 (供应商门户整键不发)
@@ -299,43 +288,19 @@ public final class GenPermissionPolicy {
             "baseOperatingPayrollSlipCandidates", "baseOperatingPayrollSlipFeedbacks",
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates",
-            "baseOperatingAdjustments", "baseOperatingLedger");
+            "baseOperatingAdjustments", "baseOperatingLedger",
+            // ADR 0027 (工单 03-08): 全面退役 scope=mine, 全部切为 serverFiltered 显式权限点裁行
+            "projects", "customers", "customerTabs", "custMap",
+            "contracts", "contractTabs", "reimbursements", "reimTabs",
+            "settleApplies", "settleBills", "settleBillTabs", "urgeLogs",
+            "receivables", "invoices", "receipts", "costs", "finCashExpense",
+            "bizTimeline", "settlePayableRows", "reconInvoiceDiffs",
+            "reconcileLedger", "reconcileExceptions", "pricingHistory",
+            "expenses", "projectForecast", "operatingOverview");
     /**
-     * 批 4 落地: scope=mine 逐键 —— 行范围谓词生效的读键 (§7), 三类:
-     * ① 项目主键行裁 (memberHas 判显示名): projects;
-     * ② projectScopeKeys 连带 (proj ∈ 可见项目集): 6 键 —— 与 PROJECT_SCOPE_KEYS 同词表,
-     *    衍生行无 proj 列即无连带判据, 两名单必须一致 (生成器底部校验);
-     * ③ 跨 PM 聚合整键不发: settleBills/urgeLogs (SRC :424 注释: 不属于 PM 的
-     *    数据范围, 发了反而误导) —— 谓词种类登记在 ScopeRules.MINE_DROP_KEYS, 不进 policy。
-     * 构造期闸 (BootstrapNarrower) 保证 scope=mine 键必被 ScopeRules 认识; scope=self 键级
-     * 白名单仍待「供应商主站可见性」裁决, 出现即启动失败。
+     * ADR 0027 (工单 08): 角色级 scope=mine 已全部退役并迁至 serverFiltered + 显式页签权限点。
      */
-    private static final List<String> MINE_KEYS = List.of(
-            "projects",
-            "contracts", "settleApplies", "reimbursements", "receivables", "invoices", "costs",
-            // 客户回款到账记录 (reconcile ticket 05): 行带 proj 走项目并集裁行
-            "receipts",
-            "settleBills", "urgeLogs",
-            // 看板后台化 (2026-11-07): 实付支出聚合键, 行带 proj 走连带裁 (mine 档非项目行不发)
-            "finCashExpense",
-            // 统一业务时间线 (ticket 02): 行带 projectCode/projectCodes 走连带裁; 供应商走 self 白名单
-            "bizTimeline",
-            // ticket 06: 项目×月供应商应付/实付/未付清 (行带 proj 走 RowProjView 项目并集裁)
-            "settlePayableRows",
-            // ticket 07: 逐票结算开票差异 (行带 proj 走 RowProjView 项目并集裁; 服务内再裁非金额身份)
-            "reconInvoiceDiffs",
-            // ticket 08: 项目月度对账台账/下钻行 (行带 proj 走 RowProjView 项目并集裁)
-            "reconcileLedger",
-            // ticket 10: 跨月对账异常与待办中心行 (行带 proj/projectCodes 走项目并集裁)
-            "reconcileExceptions",
-            // ticket 06: 历史计价台账行 (行带 RowProjView 项目编号走项目并集裁; 服务内按角色裁客户侧)
-            "pricingHistory",
-            // ticket 05: 费用行集 (行带 project 走 RowProjView 项目并集裁; 待归属/公共仅 scope=all 可见)
-            "expenses",
-            // ticket 07: 项目全期预估与经营核算行 (行带 proj 走 RowProjView 项目并集裁)
-            "projectForecast",
-            // ticket 08: 经营总览项目行 (行带 proj 走 RowProjView 项目并集裁行; 汇总端点同键服务内裁项目)
-            "operatingOverview");
+    private static final List<String> MINE_KEYS = List.of();
 
     /**
      * bases 写 "*" (任何登录身份可写) 且**不进 WARN 清单**的端点, 两类:
@@ -517,12 +482,8 @@ public final class GenPermissionPolicy {
         return Pattern.compile("//.*").matcher(noBlock).replaceAll(" ");
     }
 
-    /** mine 角色收窄时按可见项目集连带裁剪的键 (本仓有 proj 列的表/行; settleBills 2026-12-17 并集裁行进本表) */
-    private static final List<String> PROJECT_SCOPE_KEYS = List.of(
-            "contracts", "settleApplies", "reimbursements", "receivables", "invoices", "costs",
-            "settleBills", "finCashExpense", "bizTimeline", "settlePayableRows", "receipts",
-            "reconInvoiceDiffs", "reconcileLedger", "reconcileExceptions", "pricingHistory", "expenses",
-            "projectForecast", "operatingOverview");
+    /** ADR 0027 (工单 08): projectScopeKeys 已全部退役，改由 serverFiltered + ProjectTabScopeRules 显式页签权限点裁行 */
+    private static final List<String> PROJECT_SCOPE_KEYS = List.of();
 
     /** 类级前缀: @RequestMapping("/api/x") 或 value=/path= 形 (缺省 = 无前缀, 方法级写全路径) */
     private static final Pattern CLASS_MAPPING =

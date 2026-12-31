@@ -130,6 +130,30 @@ async function setInput(scope: HTMLElement, label: string, value: string): Promi
   await tick()
 }
 
+async function pickMonthField(scope: HTMLElement, label: string, ym: string): Promise<void> {
+  const combo = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!combo) throw new Error(`找不到月份选择框「${label}」`)
+  combo.click()
+  await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error(`月份弹层未打开: ${label}`)
+  const targetYear = Number(ym.slice(0, 4))
+  for (let i = 0; i < 120; i += 1) {
+    const btn = pop.querySelector<HTMLButtonElement>(`[data-month="${ym}"]`)
+    if (btn) {
+      btn.click()
+      await tick()
+      return
+    }
+    const curYear = Number((pop.querySelector('[data-month]')?.getAttribute('data-month') ?? '').slice(0, 4))
+    const navBtn = pop.querySelector<HTMLButtonElement>(targetYear > curYear ? 'button[aria-label="下一年"]' : 'button[aria-label="上一年"]')
+    if (!navBtn) break
+    navBtn.click()
+    await tick()
+  }
+  throw new Error(`未在月份弹层中找到 ${ym}`)
+}
+
 async function click(scope: HTMLElement, text: string): Promise<void> {
   buttonIn(scope, text).click()
   await tick()
@@ -190,7 +214,7 @@ describe('历史结算更正与归属月调整交互 (ticket 07)', () => {
   it('调整归属月成功: 只发迁月接口并刷新列表关闭明细, 不改写原期间', async () => {
     const { host, detail } = await openDetail()
     await click(detail, '调整归属月')
-    await setInput(detail, '目标归属月', PREV)
+    await pickMonthField(detail, '目标归属月', PREV)
     await setInput(detail, '迁月原因', '误录月份')
     await click(detail, '确认迁月')
     expect(postMock).toHaveBeenCalledTimes(1)
@@ -205,7 +229,7 @@ describe('历史结算更正与归属月调整交互 (ticket 07)', () => {
   it('迁月缺原因不提交; 目标月已录 (STL-0063) 与过期版本 (STL-0071) 显示原句且保留原记录', async () => {
     const { detail } = await openDetail()
     await click(detail, '调整归属月')
-    await setInput(detail, '目标归属月', PREV)
+    await pickMonthField(detail, '目标归属月', PREV)
     await click(detail, '确认迁月')
     expect(postMock).not.toHaveBeenCalled()
     expect(detail.textContent).toContain('更正金额、日期或归属月必须填写原因')

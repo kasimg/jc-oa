@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 职位 · 职务页签 — 扁平职务字典: 列表 / 新增 / 合并 / 批量删除 / 显式排序 (表头合并排序筛选)
-import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
+import { onMounted, reactive, ref, shallowRef } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -10,18 +10,16 @@ import OrgJobPositionMergeModal from '@/components/OrgJobPositionMergeModal.vue'
 import {
   ORG_JOB_POSITIONS, ensureOrgBoot, removeJobPositions, sortJobPositions, type OrgJobPositionRow,
 } from '@/data/org'
+import { useListFilters } from '@/composables/useListFilters'
 import { submitWithToast } from '@/stores/toast'
 
 withDefaults(defineProps<{ hideCreate?: boolean }>(), { hideCreate: false })
 
 onMounted(() => void ensureOrgBoot())
 
-const keyword = shallowRef('')
-const searchedRows = computed(() => {
-  const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return ORG_JOB_POSITIONS
-  return ORG_JOB_POSITIONS.filter((r) =>
-    [r.name, r.serialNo, r.description, r.competence].some((v) => v.toLowerCase().includes(kw)))
+const { keyword, filtered: searchedRows } = useListFilters(() => ORG_JOB_POSITIONS, {
+  keywordKeys: ['name', 'serialNo', 'description', 'competence'],
+  ignoreCase: true,
 })
 
 const addOpen = ref(false)

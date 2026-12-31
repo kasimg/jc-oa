@@ -95,4 +95,11 @@ describe('useListFilters', () => {
     f.keyword.value = '按日'
     expect(f.filtered.value.map((r) => r.name)).toEqual(['事假扣除'])
   })
+
+  it('ignoreCase 为 true 时忽略大小写匹配关键词', () => {
+    const rows = [{ name: 'Alpha' }, { name: 'beta' }]
+    const f = useListFilters(() => rows, { keywordKeys: ['name'], ignoreCase: true })
+    f.keyword.value = 'ALPHA'
+    expect(f.filtered.value.map((r) => r.name)).toEqual(['Alpha'])
+  })
 })

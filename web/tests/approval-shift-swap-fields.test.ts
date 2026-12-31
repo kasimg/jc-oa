@@ -10,7 +10,7 @@ vi.mock('@/api/http', () => ({
   post: vi.fn(),
 }))
 
-import { createApp, h, reactive } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 import type { App } from 'vue'
 import ApprovalShiftSwapFields from '@/components/ApprovalShiftSwapFields.vue'
 import { APPROVAL_COMPONENT_FIELDS } from '@/data/approvalComponents'
@@ -54,21 +54,45 @@ function mountFields(init: Partial<SwapForm> = {}): { state: SwapForm } {
 
 const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(301)
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
+async function pickDate(combo: HTMLElement | null | undefined, ymd: string): Promise<void> {
+  expect(combo, '未找到日期选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '日期弹层未打开').toBeTruthy()
+  for (let i = 0; i < 48; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const navBtn = pop!.querySelector<HTMLButtonElement>(
+      ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    if (!navBtn) break
+    navBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
 /** 点开第 idx 个 OaSelect 并点中含词面的选项 (照 patch-card-submit 点击形态) */
 async function pickOption(idx: number, word: string): Promise<void> {
   const box = host.querySelectorAll('.oas')[idx]
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').includes(word))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-}
-
-/** 原生 input 赋值 + input 事件 (v-model 收) */
-function setInput(el: HTMLInputElement, value: string): void {
-  el.value = value
-  el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 beforeEach(() => {
@@ -93,7 +117,7 @@ describe('调班字段组件 · 两字段与班次候选', () => {
     const labels = [...host.querySelectorAll('label')].map((l) => l.textContent ?? '')
     expect(labels).toContain('调班日期*')
     expect(labels).toContain('目标班次*')
-    expect(host.querySelector('input[type="date"]')).not.toBeNull()
+    expect(host.querySelector('[role="combobox"] svg.lucide-calendar')).not.toBeNull()
     expect(host.querySelectorAll('.oas')).toHaveLength(1)
   })
 
@@ -115,7 +139,7 @@ describe('调班字段组件 · 两字段与班次候选', () => {
   it('日期直改父表单 workDate (嵌套键同一 reactive 本体)', async () => {
     const { state } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-12-04')
+    await pickDate(host.querySelector<HTMLElement>('[role="combobox"]'), '2026-12-04')
     expect(state.workDate).toBe('2026-12-04')
   })
 })

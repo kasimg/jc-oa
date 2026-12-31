@@ -17,8 +17,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReadGate {
 
-    /** 新读键 → fieldAcl 键 (数据域页签权限刀: projectTabs 壳的 hiddenColumns 沿用 projects 口径) */
-    private static final Map<String, String> FIELD_ACL_KEYS = Map.of(BootstrapKeys.PROJECT_TABS, BootstrapKeys.PROJECTS);
+    /** 新读键 → fieldAcl 键 (数据域页签权限刀: projectTabs/customerTabs/contractTabs/reimTabs 壳的 hiddenColumns 沿用原读键口径) */
+    private static final Map<String, String> FIELD_ACL_KEYS = Map.of(
+            BootstrapKeys.PROJECT_TABS, BootstrapKeys.PROJECTS,
+            BootstrapKeys.CUSTOMER_TABS, BootstrapKeys.CUSTOMERS,
+            BootstrapKeys.CONTRACT_TABS, BootstrapKeys.CONTRACTS,
+            BootstrapKeys.REIM_TABS, "reimbursements");
 
     private final BootstrapNarrower narrower;
     private final ProjectRowsSource projectRows;
@@ -41,10 +45,32 @@ public class ReadGate {
      */
     public <T> T page(String readKey, Object rows, RoleView role,
             BiFunction<Object, Map<String, List<String>>, T> shell) {
-        // ④ 连带判据懒算: 仅在目标读键确实需要项目可见集裁行时才装载全量 projects 行集
-        Object narrowed = narrower.narrowOne(readKey, rows, role,
-                () -> ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), role.base()));
+        Object narrowed = narrower.narrowOne(readKey, rows, role, Set.of());
         return shell.apply(narrowed, narrower.hiddenColumns(Set.of(fieldAclKeyOf(readKey)), role));
+    }
+
+    /**
+     * 按项目页签权限点裁剪的读闸出口（15 个纯项目衍生读键共用）:
+     * <ul>
+     *   <li>supplier 会话或空身份照旧走 {@link #page}（{@code denyBases: ["supplier"]} 或 {@code self} 白名单不变）;</li>
+     *   <li>持有 {@code act:project.tab.all} 或 {@code extraAllPoints} 中任一点 → 返回全量;</li>
+     *   <li>否则仅返回 {@link ProjectTabScopeRules#visibleProjectIds} 关联的行（无任何项目页签点返回空集）。</li>
+     * </ul>
+     */
+    public <T> T pageByProjectTabs(String readKey, Object rows, RoleView role, PointGate pointGate,
+            BiFunction<Object, Map<String, List<String>>, T> shell, String... extraAllPoints) {
+        if (role == null || role.supplierSession()) {
+            return page(readKey, rows, role, shell);
+        }
+        boolean all = pointGate.holds(ProjectTabScopeRules.TAB_ALL)
+                || (extraAllPoints.length > 0 && pointGate.holds(extraAllPoints));
+        if (all) {
+            return page(readKey, rows, role, shell);
+        }
+        Set<String> visible = ProjectTabScopeRules.visibleProjectIds(
+                projectRows.projectRows(), role.nickname(), pointGate.heldPoints());
+        Object scoped = ScopeRules.filterRowsAny(rows, row -> ScopeRules.deriveInScopeAny(row, visible));
+        return page(readKey, scoped, role, shell);
     }
 
     /** 当前身份在 readKey 下的整列隐藏字段名集 (与 page 壳 hiddenColumns 同源). */

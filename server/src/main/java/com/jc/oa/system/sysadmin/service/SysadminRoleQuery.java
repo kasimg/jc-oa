@@ -31,15 +31,6 @@ import com.jc.oa.common.base.OaTexts;
 
 /**
  * 角色读映射 (契约 §1-C) —— sys_role + 载体点集 → 抓包 roles 行 / resolved 有效权限。
- *
- * <p>行序 = {@code order_num ASC, id ASC}; 本域 seed 把 order_num 灌成抓包行序秩
- * (business, pm, supplier, finance, admin, pdirector, bdirector, gm, hr, employee, pa),
- * 前端 hydrate 后角色表显示序与 {@code ref-sysadmin.png} 一致。</p>
- *
- * <p>resolved 语义与前端 {@code rolePoints} 同集: 有效点集 = 父点 ++ 自选点 (去重保序),
- * can = act: 去前缀 ++ 无前缀 can 形原样, menus = menu: 去前缀 ++ 仅以 page: 出现的键, 再过两代键投影
- * ({@link SysadminConstants#LEGACY_MENU_KEYS}); 管理员 menus 出 {@code [SystemConstants.WILDCARD]}
- * 且 can 需补 7 个目录外键 ({@link SysadminConstants#ADMIN_EXTRA_CAN}, §5-B 抓包事实 6 键 + D6 裁决补 asset.board)。</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -147,9 +138,11 @@ public class SysadminRoleQuery {
         return Boolean.TRUE.equals(role.getIsPreset()) || baselineKey ? role.getRoleKey() : SystemConstants.BASE_EMPLOYEE;
     }
 
-    /** 建号默认数据域档: 角色基线 scope=all → 档 1 全部; 其余 → 档 5 仅个人。 */
+    /** 角色读映射: sys_role + 载体点集 → roles 行 / resolved 有效权限。 */
+    private static final Set<String> DEFAULT_ALL_USER_SCOPE_BASES = Set.of(
+            "business", "pdirector", "bdirector", "gm", "odirector", "hr", "finance", "admin");
     public int defaultDataScopeOf(SysRoleEntity role) {
-        return PermissionConstants.SCOPE_ALL.equals(SysadminConstants.baseOf(baseOf(role)).scope())
+        return DEFAULT_ALL_USER_SCOPE_BASES.contains(baseOf(role))
                 ? OrgScopeConstants.SCOPE_ALL : OrgScopeConstants.SCOPE_OWN;
     }
 
@@ -197,7 +190,9 @@ public class SysadminRoleQuery {
         List<String> pageOnly = pageKeys.stream().filter(p -> !menuKeys.contains(p)).toList();
         List<String> menus = admin ? List.of(SystemConstants.WILDCARD) : projectMenus(concat(menuKeys, pageOnly));
         BaseRow base = SysadminConstants.baseOf(baseOf(role));
-        return new Resolved(role.getRoleKey(), base.code(), role.getName(), base.money(), base.scope(),
+        String scope = PermissionConstants.BASE_SUPPLIER.equals(base.code())
+                ? PermissionConstants.SCOPE_SELF : PermissionConstants.SCOPE_SERVER_FILTERED;
+        return new Resolved(role.getRoleKey(), base.code(), role.getName(), base.money(), scope,
                 dedup(can), menus, parentKey, isEnabled(role), Boolean.TRUE.equals(role.getIsPreset()));
     }
 

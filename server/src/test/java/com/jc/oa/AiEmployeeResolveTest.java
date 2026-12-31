@@ -51,10 +51,12 @@ class AiEmployeeResolveTest extends AiTestSupport {
                 .containsEntry("message", "成功");
         List<Map<String, Object>> candidates = JsonPath.read(body, "$.data.items[0].candidates");
         assertThat(candidates).hasSize(1);
+        String expectedRoleName = jdbc.queryForObject(
+                "select name from sys_role where role_key = 'business'", String.class);
         assertThat(candidates.get(0)).containsOnlyKeys("username", "displayName", "roleKey",
                         "roleName", "onDuty").containsEntry("username", "aie_e1_zs")
                 .containsEntry("displayName", "张三").containsEntry("roleKey", "business")
-                .containsEntry("roleName", "商务").containsEntry("onDuty", true);
+                .containsEntry("roleName", expectedRoleName).containsEntry("onDuty", true);
     }
 
     @Test

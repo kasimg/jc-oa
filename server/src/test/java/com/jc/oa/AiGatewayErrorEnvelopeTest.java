@@ -28,7 +28,7 @@ class AiGatewayErrorEnvelopeTest extends AiTestSupport {
     @BeforeEach
     void setUp() {
         aiProjectClean();
-        Long userId = aiProjectUser("aip_env", "AIP信封账号", "business");
+        Long userId = aiProjectUser("aip_env", "商务甲", "business");
         key = aiProjectKey(userId, "信封测试");
         String customerId = aiProjectCustomer("AIP-ENV-C1", "信封客户", "商务甲");
         aiProjectInsertProject(PROJECT_CODE, "AIP-信封项目", Long.valueOf(customerId),

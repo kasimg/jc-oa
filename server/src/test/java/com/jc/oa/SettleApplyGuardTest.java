@@ -42,8 +42,8 @@ class SettleApplyGuardTest extends SettleChainSupport {
     void rejectChecksProjectScopeAndBizNode() {
         insertApply(9301, "SA-2612-G01", 9101, "防线供应商甲", 9101, "2026-12", 1, 1,
                 "镇江嘉创", 3, "100");
-        String noBiz = mineRole("gd_biz_rej", "pm", "[\"act:settle.reject\"]");
-        String outsider = mineRole("gd_out", "pm", "[\"act:settle.reject\",\"act:settle.bizApprove\"]");
+        String noBiz = mineRole("gd_biz_rej", "pm", "[\"act:settle.reject\",\"act:project.tab.pm\",\"act:project.tab.biz\"]");
+        String outsider = mineRole("gd_out", "pm", "[\"act:settle.reject\",\"act:settle.bizApprove\",\"act:project.tab.pm\"]");
         jdbc.update("update prj_project set pm = '别人', pms = '[\"别人\"]'::jsonb, "
                 + "members = '[\"别人\"]'::jsonb where id = 9101");
         assertThat(reject(outsider, "SA-2612-G01", "越项目")).isEqualTo("STL-0001");
@@ -61,7 +61,7 @@ class SettleApplyGuardTest extends SettleChainSupport {
     void rejectSupplierNodeDeniedForInternalAndBizOwnerWithMineScopeAllowed() {
         insertApply(9305, "SA-2612-G05", 9101, "防线供应商甲", 9101, "2026-12", 2, 1,
                 "镇江嘉创", 3, "100");
-        String internal = mineRole("gd_rej_sup", "pm", "[\"act:settle.reject\",\"act:settle.confirm\"]");
+        String internal = mineRole("gd_rej_sup", "pm", "[\"act:settle.reject\",\"act:settle.confirm\",\"act:project.tab.pm\"]");
         makeTouchable(9101, "链测·gd_rej_sup");
         assertThat(reject(internal, "SA-2612-G05", "内部代供应商驳回")).isEqualTo("STL-0019");
         assertThat(jdbc.queryForObject("select count(*) from settle_apply_step where apply_id = 9305",
@@ -70,7 +70,7 @@ class SettleApplyGuardTest extends SettleChainSupport {
 
         insertApply(9306, "SA-2612-G06", 9101, "防线供应商甲", 9101, "2026-12", 1, 1,
                 "镇江嘉创", 3, "100");
-        String owner = mineRole("gd_biz_owner", "pm", "[\"act:settle.reject\"]");
+        String owner = mineRole("gd_biz_owner", "pm", "[\"act:settle.reject\",\"act:project.tab.biz\"]");
         String nick = "链测·gd_biz_owner";
         jdbc.update("update prj_project set pm = '别人', pms = '[\"别人\"]'::jsonb, "
                 + "members = '[\"别人\"]'::jsonb, biz_owners = jsonb_build_array(?), biz_owner = ? "
@@ -81,9 +81,9 @@ class SettleApplyGuardTest extends SettleChainSupport {
     @Test
     @DisplayName("驳回节点角色: 待总经办/待财务/已结算后驳回须对应审批点")
     void rejectChecksNodeRole() {
-        String outsider = mineRole("gd_out", "pm", "[\"act:settle.reject\",\"act:settle.bizApprove\"]");
-        String fin = mineRole("gd_fin_rej", "pm", "[\"act:settle.reject\",\"act:settle.finApprove\"]");
-        String gm = mineRole("gd_gm_rej", "pm", "[\"act:settle.reject\",\"act:settle.approve\"]");
+        String outsider = mineRole("gd_out", "pm", "[\"act:settle.reject\",\"act:settle.bizApprove\",\"act:project.tab.pm\"]");
+        String fin = mineRole("gd_fin_rej", "pm", "[\"act:settle.reject\",\"act:settle.finApprove\",\"act:project.tab.pm\"]");
+        String gm = mineRole("gd_gm_rej", "pm", "[\"act:settle.reject\",\"act:settle.approve\",\"act:project.tab.pm\"]");
         insertApply(9302, "SA-2612-G02", 9101, "防线供应商甲", 9101, "2026-12", 3, 1,
                 "镇江嘉创", 3, "100");
         makeTouchable(9101, "链测·gd_fin_rej");

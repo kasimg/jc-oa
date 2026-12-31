@@ -1,3 +1,7 @@
+<script lang="ts">
+let nextMultiSelectPopId = 0
+</script>
+
 <script setup lang="ts">
 // 通用多选壳 (2026-11-16 三轮正名: 原 PeoplePicker — 组件本就是 options 任意注入, 人员只是消费方;
 // 文件/标签一次改完, 不留别名)。一个输入框: 打字模糊筛选, 选中项以 chip 排在框里, chip 的 × 移除。
@@ -13,7 +17,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useAttrs, watch } from 'vue'
 import { Check, ChevronDown, X } from 'lucide-vue-next'
 import { filterOptions } from '@/biz/selectSearch'
-import { useFlipUp } from '@/composables/useFlipUp'
+import { useViewportPopover } from '@/composables/useViewportPopover'
+
+const popId = `ms-pop-${++nextMultiSelectPopId}`
 
 const props = withDefaults(defineProps<{
   /** 选项: t = 下拉候选显示文本 (保留区分同名人员的信息); name = 已选标签名 (人员只放姓名);
@@ -75,8 +81,13 @@ const idx = ref(0)
 const composing = shallowRef(false)
 const inp = ref<HTMLInputElement | null>(null)
 const shell = ref<HTMLElement | null>(null)
-/* 弹层向上翻 (样式统一 刀1 补翻转, 与 OaSelect 完全对偶): 判定单源 composables/useFlipUp */
-const up = useFlipUp(() => shell.value, open)
+const popRef = ref<HTMLElement | null>(null)
+/* 弹层脱离裁剪容器 Teleport 到 body + fixed 视口定位，底部空间不足自动上翻 (ADR 0028) */
+const { up, style: popStyle, containsTarget: inPopover } = useViewportPopover(
+  () => shell.value,
+  open,
+  { popoverEl: () => popRef.value, estimatedHeight: () => 248, matchWidth: true, maxHeight: 240 },
+)
 
 /* 壳宽缺省 160px (2026-11-18 刀2): 消费方显式给了宽度类 (iw-* / w-*) 就让位, 不落缺省类,
    免 scoped 选择器压过它的 utility */
@@ -352,7 +363,7 @@ function onShellDown(e: MouseEvent): void {
 function onShellClick(e: Event): void {
   if (props.disabled) return
   const t = e.target as Element | null
-  if (t?.closest('.oa-pop') || t?.closest('.ppk-more-pop')) return
+  if (t?.closest('.oa-pop') || t?.closest('.ppk-more-pop') || inPopover(t)) return
   if (open.value && t !== inp.value) {
     open.value = false
     q.value = ''
@@ -387,6 +398,7 @@ async function doQuickAdd(): Promise<void> {
     ref="shell"
     class="ppk"
     :class="{ 'ppk-one': isSingle, 'ppk-search': hasInputText, 'ppk-w': !hasWidthClass, on: open, dis: disabled, 'has-clr': canClear, up }"
+    :aria-controls="popId"
     @mousedown="onShellDown"
     @click="onShellClick"
   >
@@ -510,104 +522,111 @@ async function doQuickAdd(): Promise<void> {
         aria-hidden="true"
       />
     </span>
-    <div
-      v-if="open && !disabled"
-      class="oa-pop"
-    >
-      <!-- 显示方式 (多选显示统一刀): 逐框独立切换, 与全选/清空分开, 不碰已选/搜索/勾选态 -->
+    <Teleport to="body">
       <div
-        class="oa-pop-mode"
-        role="radiogroup"
-        aria-label="显示方式"
+        v-if="open && !disabled"
+        :id="popId"
+        ref="popRef"
+        class="oa-pop oa-pop-fixed"
+        :class="{ up }"
+        :style="popStyle"
+        @mousedown.prevent
       >
-        <span class="oa-mode-label">显示方式</span>
-        <span class="oa-mode-seg">
-          <button
-            type="button"
-            role="radio"
-            class="oa-mode-btn"
-            :class="{ on: isSingle }"
-            :aria-checked="isSingle ? 'true' : 'false'"
-            @click="setMode('single')"
-          >
-            单行显示
-          </button>
-          <button
-            type="button"
-            role="radio"
-            class="oa-mode-btn"
-            :class="{ on: !isSingle }"
-            :aria-checked="!isSingle ? 'true' : 'false'"
-            @click="setMode('multi')"
-          >
-            多行显示
-          </button>
-        </span>
-      </div>
-      <!-- 工具栏 (批量选择刀): 已选计数不随筛选变; 全选/取消全选只作用于当前筛选命中的非 disabled 项。
-           在 listbox 之外 (工具栏不是选项), quickAdd 仍在 listbox 之后 -->
-      <div class="oa-pop-bar">
-        <span class="oa-bar-count">已选 {{ picked.length }}/{{ selectableCount }}</span>
-        <span class="oa-bar-acts">
-          <button
-            type="button"
-            class="oa-bar-btn"
-            :disabled="!matchedSelectable.length"
-            @click="bulkToggle"
-          >
-            {{ bulkLabel }}
-          </button>
-          <button
-            type="button"
-            class="oa-bar-btn"
-            :disabled="!canClear"
-            @click="clearAll"
-          >
-            清空
-          </button>
-        </span>
-      </div>
-      <div
-        role="listbox"
-        aria-multiselectable="true"
-      >
+        <!-- 显示方式 (多选显示统一刀): 逐框独立切换, 与全选/清空分开, 不碰已选/搜索/勾选态 -->
         <div
-          v-for="(o, i) in shown"
-          :key="o.value"
-          class="oa-opt"
-          :class="{ cur: i === idx && !o.disabled, sel: picked.includes(o.value), 'cursor-not-allowed text-ink-3 opacity-50': o.disabled }"
-          role="option"
-          :aria-selected="picked.includes(o.value) ? 'true' : 'false'"
-          :aria-disabled="o.disabled ? 'true' : undefined"
-          @mousedown.prevent="toggle(o.value)"
-          @mouseenter="idx = i"
+          class="oa-pop-mode"
+          role="radiogroup"
+          aria-label="显示方式"
         >
-          <span
-            class="oa-box"
-            aria-hidden="true"
-          ><Check
-            v-if="picked.includes(o.value)"
-            class="oa-box-ic"
-          /></span>{{ o.label }}
+          <span class="oa-mode-label">显示方式</span>
+          <span class="oa-mode-seg">
+            <button
+              type="button"
+              role="radio"
+              class="oa-mode-btn"
+              :class="{ on: isSingle }"
+              :aria-checked="isSingle ? 'true' : 'false'"
+              @click="setMode('single')"
+            >
+              单行显示
+            </button>
+            <button
+              type="button"
+              role="radio"
+              class="oa-mode-btn"
+              :class="{ on: !isSingle }"
+              :aria-checked="!isSingle ? 'true' : 'false'"
+              @click="setMode('multi')"
+            >
+              多行显示
+            </button>
+          </span>
+        </div>
+        <!-- 工具栏 (批量选择刀): 已选计数不随筛选变; 全选/取消全选只作用于当前筛选命中的非 disabled 项。
+             在 listbox 之外 (工具栏不是选项), quickAdd 仍在 listbox 之后 -->
+        <div class="oa-pop-bar">
+          <span class="oa-bar-count">已选 {{ picked.length }}/{{ selectableCount }}</span>
+          <span class="oa-bar-acts">
+            <button
+              type="button"
+              class="oa-bar-btn"
+              :disabled="!matchedSelectable.length"
+              @click="bulkToggle"
+            >
+              {{ bulkLabel }}
+            </button>
+            <button
+              type="button"
+              class="oa-bar-btn"
+              :disabled="!canClear"
+              @click="clearAll"
+            >
+              清空
+            </button>
+          </span>
         </div>
         <div
-          v-if="!shown.length"
-          class="oa-empty"
+          role="listbox"
+          aria-multiselectable="true"
         >
-          {{ opts.length ? '无匹配项' : emptyText }}
+          <div
+            v-for="(o, i) in shown"
+            :key="o.value"
+            class="oa-opt"
+            :class="{ cur: i === idx && !o.disabled, sel: picked.includes(o.value), 'cursor-not-allowed text-ink-3 opacity-50': o.disabled }"
+            role="option"
+            :aria-selected="picked.includes(o.value) ? 'true' : 'false'"
+            :aria-disabled="o.disabled ? 'true' : undefined"
+            @mousedown.prevent="toggle(o.value)"
+            @mouseenter="idx = i"
+          >
+            <span
+              class="oa-box"
+              aria-hidden="true"
+            ><Check
+              v-if="picked.includes(o.value)"
+              class="oa-box-ic"
+            /></span>{{ o.label }}
+          </div>
+          <div
+            v-if="!shown.length"
+            class="oa-empty"
+          >
+            {{ opts.length ? '无匹配项' : emptyText }}
+          </div>
+        </div>
+        <!-- quickAdd: 只有打了字才有新增入口; mousedown.prevent 保住输入框焦点 -->
+        <div
+          v-if="canQuickAdd"
+          class="oa-opt oa-add"
+          :class="{ dis: adding }"
+          role="button"
+          @mousedown.prevent="void doQuickAdd()"
+        >
+          {{ adding ? '新增中…' : `${props.quickAdd?.text ?? '+ 新增'}「${q.trim()}」` }}
         </div>
       </div>
-      <!-- quickAdd: 只有打了字才有新增入口; mousedown.prevent 保住输入框焦点 -->
-      <div
-        v-if="canQuickAdd"
-        class="oa-opt oa-add"
-        :class="{ dis: adding }"
-        role="button"
-        @mousedown.prevent="void doQuickAdd()"
-      >
-        {{ adding ? '新增中…' : `${props.quickAdd?.text ?? '+ 新增'}「${q.trim()}」` }}
-      </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 

@@ -9,6 +9,7 @@ import type { Component } from 'vue'
 import OaActiveFilterBar from '@/components/OaActiveFilterBar.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import OaTable from '@/components/OaTable.vue'
+import { useTableModuleTheme, type TableModuleColorProp } from '@/components/tableModuleTheme'
 import type { OaCol } from '@/components/oaTableTypes'
 import { detectClientConflicts, isColumnFilterActive, type ColumnFilterMap, type FacetLoader, type TableSortState } from '@/biz/tableFilter'
 
@@ -21,6 +22,7 @@ const props = withDefaults(defineProps<{
   filterEpoch?: number
   hasExtraActive?: boolean
   hideTopBar?: boolean
+  moduleColor?: TableModuleColorProp
 }>(), {
   headerFilter: true,
   searchEnabled: false,
@@ -30,7 +32,10 @@ const props = withDefaults(defineProps<{
   filterEpoch: 0,
   hasExtraActive: false,
   hideTopBar: false,
+  moduleColor: undefined,
 })
+
+const { moduleKey, themeAttrs } = useTableModuleTheme(() => props.moduleColor)
 
 const Table = OaTable as Component
 defineOptions({ inheritAttrs: false })
@@ -89,7 +94,8 @@ function clearAll(): void {
 <template>
   <div
     data-test="list-pane"
-    class="card flex min-h-0 flex-1 flex-col overflow-clip"
+    class="list-pane-themed card flex min-h-0 flex-1 flex-col overflow-clip"
+    v-bind="themeAttrs"
   >
     <!-- 单行融合极简顶栏 -->
     <div
@@ -130,6 +136,7 @@ function clearAll(): void {
       :filter-epoch="filterEpoch + internalEpoch"
       :has-active-filter="hasAnyActive"
       :show-inline-filter-bar="false"
+      :module-color="moduleKey ?? 'none'"
       @clear-all="clearAll"
     >
       <template
@@ -144,3 +151,13 @@ function clearAll(): void {
     </Table>
   </div>
 </template>
+
+<style scoped>
+/* 单层列表卡片模块色微晕阴影 (工单 04): 混入 18% 当前模块色柔影 */
+.list-pane-themed[data-module-color] {
+  border-color: color-mix(in srgb, var(--tbl-mod) 18%, var(--color-line));
+  box-shadow:
+    0 1px 2px rgba(15, 35, 34, 0.04),
+    0 6px 20px -4px color-mix(in srgb, var(--tbl-mod) 18%, transparent);
+}
+</style>

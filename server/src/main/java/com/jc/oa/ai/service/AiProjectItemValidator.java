@@ -12,7 +12,6 @@ import com.jc.oa.ai.mapping.AiProjectMapping;
 import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
-import com.jc.oa.common.permission.BootstrapKeys;
 import com.jc.oa.project.dto.ProjectSaveRequest;
 import com.jc.oa.project.mapping.ProjectMapping;
 import java.util.ArrayList;
@@ -79,8 +78,7 @@ public class AiProjectItemValidator {
     }
 
     private Set<Long> visibleCustomerIds() {
-        List<AiCustomerRefMapper.CustomerRow> rows = access.visibleList(
-                BootstrapKeys.CUSTOMERS, customerRefs.customers());
+        List<AiCustomerRefMapper.CustomerRow> rows = access.visibleCustomers(customerRefs.customers());
         Set<Long> ids = new LinkedHashSet<>();
         for (AiCustomerRefMapper.CustomerRow row : rows) {
             if (row.id() != null) {

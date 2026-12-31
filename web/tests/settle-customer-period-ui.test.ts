@@ -128,11 +128,19 @@ async function pickCycle(scope: HTMLElement, word: string): Promise<void> {
   if (!box) throw new Error('找不到结算周期下拉')
   box.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await tick()
-  const opt = [...scope.querySelectorAll<HTMLElement>('.oa-opt')]
+  const pop = document.getElementById(box.getAttribute('aria-controls') ?? '') ?? document.body
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => (o.textContent ?? '').trim() === word)
   if (!opt) throw new Error(`找不到周期选项「${word}」`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await tick()
+}
+
+function dateFieldValue(scope: HTMLElement, label: string): string | null {
+  const el = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!el) return null
+  const valSpan = el.querySelector('.text-ink')
+  return valSpan ? (valSpan.textContent?.trim() ?? '') : ''
 }
 
 function nextMonthOf(ym: string): string {
@@ -334,7 +342,7 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
     hosts.push({ el, app, state })
     state.open = true
     await tick()
-    const root = [...el.querySelectorAll<HTMLElement>('.fixed.inset-0')].find((x) => x.classList.contains('z-50'))!
+    const root = [...el.querySelectorAll<HTMLElement>('.fixed.inset-0')].find((x) => x.classList.contains('z-[var(--z-modal)]'))!
     await click(root, '修改周期')
     await pickCycle(root, '跨月')
     expect(root.querySelector<HTMLInputElement>('input[aria-label="周期起始日"]')?.value).toBe('21')
@@ -379,8 +387,8 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
     const { detail } = await openDetail()
     const period = cyclePeriodOf('custom', 21, 20, CUR)!
     expect(detail.textContent).toContain(`${period.startOn} ~ ${period.endOn}`)
-    expect(detail.querySelector<HTMLInputElement>('input[aria-label="开始日期"]')).toBeNull()
-    expect(detail.querySelector<HTMLInputElement>('input[aria-label="结束日期"]')).toBeNull()
+    expect(detail.querySelector('[role="combobox"][aria-label="开始日期"]')).toBeNull()
+    expect(detail.querySelector('[role="combobox"][aria-label="结束日期"]')).toBeNull()
 
     const manualView: SettleCustomerView = {
       ...emptyView,
@@ -393,7 +401,7 @@ describe('客户结算期抽屉交互 (每月一张)', () => {
       return { code: 'OK', message: 'ok', data: { rows: [] } }
     })
     const second = await openDetail()
-    expect(second.detail.querySelector<HTMLInputElement>('input[aria-label="开始日期"]')?.value).toBe('')
-    expect(second.detail.querySelector<HTMLInputElement>('input[aria-label="结束日期"]')?.value).toBe('')
+    expect(dateFieldValue(second.detail, '开始日期')).toBe('')
+    expect(dateFieldValue(second.detail, '结束日期')).toBe('')
   })
 })

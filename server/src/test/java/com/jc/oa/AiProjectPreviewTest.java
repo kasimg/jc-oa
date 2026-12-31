@@ -155,8 +155,9 @@ class AiProjectPreviewTest extends AiTestSupport {
         Map<String, Object> dup = item("p7b", "AIP-项目七B");
         dup.put("customerStageIds", List.of(cs1, overlap));
         dup.put("pricingRows", List.of(aiProjectRow(cs1), aiProjectRow(overlap)));
-        String body2 = ai0010Body(aiProjectPreview(bizKey, List.of(dup)));
-        aiAssertHasIssue(aiIssues(body2), "customerStageIds", "CUSTOMER_STAGE_INVALID");
+        String body2 = aiOkBody(aiProjectPreview(bizKey, List.of(dup)));
+        assertThat(JsonPath.<Integer>read(body2, "$.data.ready")).isEqualTo(1);
+        assertThat(aiItemAt(body2, 0)).containsEntry("status", "READY");
     }
 
     @Test

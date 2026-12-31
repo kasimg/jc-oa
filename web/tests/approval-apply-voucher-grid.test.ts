@@ -63,10 +63,16 @@ function getCardByTitle(title: string): HTMLElement | undefined {
     .find((c) => c.querySelector('[role="button"]')?.textContent?.includes(title))
 }
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
 async function pickTypeByName(name: string): Promise<void> {
-  host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const box = host.querySelector('.oas')
+  box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').trim() === name)
   expect(opt, `未找到类型选项: ${name}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))

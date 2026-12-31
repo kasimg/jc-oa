@@ -208,7 +208,7 @@ function roots(el: HTMLElement): HTMLElement[] {
 }
 
 function parentRoot(el: HTMLElement): HTMLElement {
-  const hit = roots(el).find((x) => x.classList.contains('z-50') && (x.textContent ?? '').includes('累计客户结算'))
+  const hit = roots(el).find((x) => x.classList.contains('z-[var(--z-modal)]') && (x.textContent ?? '').includes('累计客户结算'))
   if (!hit) throw new Error(`找不到月份列表抽屉; 现有浮层: ${roots(el).map((x) => x.className).join(' | ')}`)
   return hit
 }
@@ -274,12 +274,33 @@ async function setInput(input: HTMLInputElement, value: string): Promise<void> {
   await tick()
 }
 
+async function pickDate(scope: HTMLElement, label: string, ymd: string): Promise<void> {
+  const combo = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!combo) throw new Error(`找不到日期选择框「${label}」`)
+  combo.click()
+  await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error(`日期弹层未打开: ${label}`)
+  for (let i = 0; i < 24; i += 1) {
+    const dayBtn = pop.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await tick()
+      return
+    }
+    const cells = pop.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const nextBtn = pop.querySelector<HTMLButtonElement>(ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]')
+    if (!nextBtn) break
+    nextBtn.click()
+    await tick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
 async function setPeriodDates(scope: HTMLElement, startOn: string, endOn: string): Promise<void> {
-  const start = scope.querySelector<HTMLInputElement>('input[aria-label="开始日期"]')
-  const end = scope.querySelector<HTMLInputElement>('input[aria-label="结束日期"]')
-  if (!start || !end) throw new Error('找不到开始/结束日期输入')
-  await setInput(start, startOn)
-  await setInput(end, endOn)
+  await pickDate(scope, '开始日期', startOn)
+  await pickDate(scope, '结束日期', endOn)
 }
 
 async function openParent(host: Host): Promise<void> {
@@ -878,15 +899,15 @@ describe('W9 同一计价项多行结算', () => {
 })
 
 describe('ConfirmBox zIndex', () => {
-  it('缺省 z-50, 传 zIndex 覆盖根节点 (确认框不被上层抽屉盖住)', async () => {
+  it('缺省 z-[var(--z-toast)], 传 zIndex 覆盖根节点 (确认框不被上层抽屉盖住)', async () => {
     const def = mountConfirm()
     await tick()
-    expect(def.el.firstElementChild?.className).toContain('z-50')
+    expect(def.el.firstElementChild?.className).toContain('z-[var(--z-toast)]')
     expect(def.el.firstElementChild?.className).not.toContain('z-[80]')
 
     const custom = mountConfirm({ zIndex: 'z-[80]' })
     await tick()
     expect(custom.el.firstElementChild?.className).toContain('z-[80]')
-    expect(custom.el.firstElementChild?.className).not.toContain('z-50')
+    expect(custom.el.firstElementChild?.className).not.toContain('z-[var(--z-toast)]')
   })
 })

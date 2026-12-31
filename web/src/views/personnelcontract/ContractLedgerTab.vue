@@ -220,8 +220,6 @@ function onLedgerAct(row: ContractRow, key: string): void {
       v-model:page-size="pageSize"
       v-model:selected="selected"
       header-filter
-      search-enabled
-      search-placeholder="搜索姓名 / 工号 / 手机 / 合同编号"
       :cols="visibleCols"
       :rows="list.rows"
       :total="list.total"

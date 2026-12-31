@@ -1,8 +1,12 @@
 <script setup lang="ts">
-// 日期/月份列表头筛选面板: 「日期区间 | 按月勾选」双分签互斥切换
+// 日期/月份列表头筛选面板 (ADR 0028 工单 02):
+// 「日期区间 | 按月勾选」双分签互斥切换; 区间态移除原生 <input type="date">,
+// 升级为自绘单框整合 OaRangeField（双月连选/窄栏紧凑单月 + 快捷预设 + 防倒挂）。
 import { computed, shallowRef } from 'vue'
 import { Search } from 'lucide-vue-next'
 import type { FacetOption } from '@/biz/tableFilter'
+import OaRangeField from '@/components/OaRangeField.vue'
+import { RANGE_PRESETS, type RangePresetKey, rangePresetOf } from '@/utils/dateCalendar'
 
 const props = defineProps<{
   mode: 'range' | 'month'
@@ -23,32 +27,15 @@ const emit = defineEmits<{
 
 const monthKw = shallowRef('')
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
+function applyPreset(kind: RangePresetKey): void {
+  const { start, end } = rangePresetOf(kind)
+  emit('update:min', start)
+  emit('update:max', end)
 }
 
-function fmtDate(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
-}
-
-function applyPreset(kind: 'thisMonth' | 'lastMonth' | 'last30' | 'thisYear'): void {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = now.getMonth()
-  if (kind === 'thisMonth') {
-    emit('update:min', fmtDate(new Date(y, m, 1)))
-    emit('update:max', fmtDate(new Date(y, m + 1, 0)))
-  } else if (kind === 'lastMonth') {
-    emit('update:min', fmtDate(new Date(y, m - 1, 1)))
-    emit('update:max', fmtDate(new Date(y, m, 0)))
-  } else if (kind === 'last30') {
-    const start = new Date(now.getTime() - 29 * 86400_000)
-    emit('update:min', fmtDate(start))
-    emit('update:max', fmtDate(now))
-  } else {
-    emit('update:min', `${y}-01-01`)
-    emit('update:max', `${y}-12-31`)
-  }
+function clearRange(): void {
+  emit('update:min', '')
+  emit('update:max', '')
 }
 
 const filteredMonths = computed(() => {
@@ -94,55 +81,32 @@ function toggleMonth(val: string, checked: boolean): void {
     >
       <div class="flex flex-wrap gap-1.5">
         <button
+          v-for="p in RANGE_PRESETS"
+          :key="p.key"
           type="button"
           class="rounded-[6px] border border-line bg-panel-2 px-2 py-0.5 text-[11.5px] text-ink-2 hover:border-accent/40 hover:text-accent"
-          @click="applyPreset('thisMonth')"
+          @click="applyPreset(p.key)"
         >
-          本月
+          {{ p.label }}
         </button>
         <button
           type="button"
-          class="rounded-[6px] border border-line bg-panel-2 px-2 py-0.5 text-[11.5px] text-ink-2 hover:border-accent/40 hover:text-accent"
-          @click="applyPreset('lastMonth')"
+          class="rounded-[6px] border border-line px-2 py-0.5 text-[11.5px] text-ink-3 hover:border-line-2 hover:text-ink"
+          @click="clearRange"
         >
-          上月
-        </button>
-        <button
-          type="button"
-          class="rounded-[6px] border border-line bg-panel-2 px-2 py-0.5 text-[11.5px] text-ink-2 hover:border-accent/40 hover:text-accent"
-          @click="applyPreset('last30')"
-        >
-          近30天
-        </button>
-        <button
-          type="button"
-          class="rounded-[6px] border border-line bg-panel-2 px-2 py-0.5 text-[11.5px] text-ink-2 hover:border-accent/40 hover:text-accent"
-          @click="applyPreset('thisYear')"
-        >
-          本年
+          清空
         </button>
       </div>
-      <div class="space-y-1.5 text-[12px]">
-        <label class="block">
-          <span class="mb-1 block text-ink-3">开始日期</span>
-          <input
-            type="date"
-            class="inp h-8 text-[12.5px]"
-            :value="min"
-            @input="emit('update:min', ($event.target as HTMLInputElement).value)"
-            @keydown.enter.prevent="emit('submit')"
-          >
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-ink-3">结束日期</span>
-          <input
-            type="date"
-            class="inp h-8 text-[12.5px]"
-            :value="max"
-            @input="emit('update:max', ($event.target as HTMLInputElement).value)"
-            @keydown.enter.prevent="emit('submit')"
-          >
-        </label>
+      <div class="text-[12px]">
+        <OaRangeField
+          :start="min"
+          :end="max"
+          kind="date"
+          size="sm"
+          @update:start="emit('update:min', $event)"
+          @update:end="emit('update:max', $event)"
+          @keydown.enter.prevent="emit('submit')"
+        />
       </div>
     </div>
 

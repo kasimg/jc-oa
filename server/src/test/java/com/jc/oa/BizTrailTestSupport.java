@@ -117,6 +117,11 @@ public abstract class BizTrailTestSupport extends OaIntegrationTest {
     /** 建或复用测试账号并绑定独立角色 (dataScope 决定 RoleView.scope: 1=all, 5=mine)。 */
     protected String roleCookie(String username, String nickname, String roleKey, String base,
             int dataScope) {
+        return roleCookie(username, nickname, roleKey, base, "[]", dataScope);
+    }
+
+    protected String roleCookie(String username, String nickname, String roleKey, String base,
+            String pointsJson, int dataScope) {
         Long uid = ensureUser(username, nickname, PW);
         jdbc.update("delete from sys_user_role where user_id = ?", uid);
         jdbc.update("delete from sys_field_data where biz_object = 'sysadmin.role' "
@@ -129,7 +134,7 @@ public abstract class BizTrailTestSupport extends OaIntegrationTest {
         jdbc.update("""
                 insert into sys_field_data (biz_object, biz_id, data)
                 select 'sysadmin.role', r.id, ?::jsonb from sys_role r where r.role_key = ?
-                """, String.format("{\"base\":\"%s\",\"points\":[]}", base), roleKey);
+                """, String.format("{\"base\":\"%s\",\"points\":%s}", base, pointsJson), roleKey);
         jdbc.update("""
                 insert into sys_user_role (user_id, role_id)
                 select ?, id from sys_role where role_key = ?
@@ -144,19 +149,22 @@ public abstract class BizTrailTestSupport extends OaIntegrationTest {
     }
 
     protected String bizCookie() {
-        return roleCookie(BIZ_USER, BIZ_NICK, "trail_biz_rl", "business", 1);
+        return roleCookie(BIZ_USER, BIZ_NICK, "trail_biz_rl", "business",
+                "[\"act:project.tab.all\"]", 1);
     }
 
     protected String financeCookie() {
-        return roleCookie(FIN_USER, FIN_NICK, "trail_fin_rl", "finance", 1);
+        return roleCookie(FIN_USER, FIN_NICK, "trail_fin_rl", "finance",
+                "[\"act:project.tab.all\"]", 1);
     }
 
     protected String pmCookie() {
-        return roleCookie(PM_USER, PM_NICK, "trail_pm_rl", "pm", 5);
+        return roleCookie(PM_USER, PM_NICK, "trail_pm_rl", "pm",
+                "[\"act:project.tab.pm\"]", 5);
     }
 
     protected String employeeCookie() {
-        return roleCookie(EMP_USER, EMP_NICK, "trail_emp_rl", "employee", 5);
+        return roleCookie(EMP_USER, EMP_NICK, "trail_emp_rl", "employee", "[]", 5);
     }
 
     /** 供应商会话: 无角色, 主联系人挂载到账号 → RoleView.supplierSession 由 sid 认定。 */

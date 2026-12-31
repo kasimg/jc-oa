@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
-import { CHECKIN_SUSPICIOUS_NOTIFY, SYSTEM_API_ON, saveCheckinSuspiciousNotify } from '@/data/system'
+import { SYSTEM_API_ON } from '@/data/system'
+import { CHECKIN_SUSPICIOUS_NOTIFY, saveCheckinSuspiciousNotify } from '@/data/systemCheckin'
 import { PERSON_ACCOUNTS, type PersonCandidateRow } from '@/data/personSource'
 import { receiverOptions } from '@/biz/people'
 
@@ -94,11 +95,11 @@ describe('可疑打卡通知接收人 API 轨', () => {
     })
   }
 
-  async function importTrack(configRaw: unknown, calls: Call[]): Promise<typeof import('@/data/system')> {
+  async function importTrack(configRaw: unknown, calls: Call[]): Promise<typeof import('@/data/systemCheckin')> {
     vi.resetModules()
     vi.stubEnv('VITE_API_DOMAINS', 'system')
     vi.stubGlobal('fetch', fakeFetch(configRaw, calls))
-    return await import('@/data/system')
+    return await import('@/data/systemCheckin')
   }
 
   it('loadCheckinParams 回灌 JSON 字符串数组; 非字符串元素剔除, 缺键/脏值回落空表', async () => {

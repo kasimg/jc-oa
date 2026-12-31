@@ -38,10 +38,10 @@ abstract class ExpenseTestSupport extends ReimAttributionTestSupport {
         resetSequence("fin_expense_voucher");
     }
 
-    /** 真实财务角色会话 (财务基线 + 成本维护/流水核销/报销打款点) */
+    /** 真实财务角色会话 (财务基线 + 成本维护/流水核销/报销打款/全量项目点) */
     protected String financeSession(String username) {
         return baseSession(username, "费用财务", "finance",
-                "[\"act:cost.edit\",\"act:flow.match\",\"act:reim.pay\"]", 1);
+                "[\"act:cost.edit\",\"act:flow.match\",\"act:reim.pay\",\"act:project.tab.all\"]", 1);
     }
 
     protected List<Map<String, Object>> expenseRows(String session, String query) {

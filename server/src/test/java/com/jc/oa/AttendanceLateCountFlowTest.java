@@ -85,6 +85,26 @@ class AttendanceLateCountFlowTest extends AttendanceTestSupport {
     }
 
     @Test
+    @DisplayName("保密区迟到累计: 周一 3·周二准时·周三 3·周四准时·周五 3 → 1 次 (非连续累计; 普通区同输入 0 次)")
+    void confidentialLateAccumulatesNonConsecutively() {
+        Long confDeptId = jdbc.queryForObject("select id from hros_department where name = '镇江保密区' "
+                + "and deleted = false order by id limit 1", Long.class);
+        long confEmp = employee(fixedGroup());
+        moveTo(confEmp, confDeptId);
+        for (String d : List.of("2026-07-06", "2026-07-08", "2026-07-10")) {
+            day(confEmp, d, "09:03", "18:00");
+        }
+        for (String d : List.of("2026-07-07", "2026-07-09")) {
+            day(confEmp, d, "09:00", "18:00");
+        }
+        assertThat(lateCount(confEmp, "2026-07-06", "2026-07-10", 7)).isEqualTo(1);
+
+        long normalEmp = lateDays(new String[] {"2026-07-06", "2026-07-07", "2026-07-08",
+                "2026-07-09", "2026-07-10"}, new String[] {"3", "0", "3", "0", "3"});
+        assertThat(lateCount(normalEmp, "2026-07-06", "2026-07-10", 7)).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("LS07 周一 3 分·周二请假·周三四 3 分 → 0 次 (请假算断)")
     void leaveBreaksStreak() {
         long emp = employee(fixedGroup());

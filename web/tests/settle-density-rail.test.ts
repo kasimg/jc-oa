@@ -106,7 +106,7 @@ const mountedList: Array<{ app: VueApp; host: HTMLElement }> = []
 
 async function mountSettleApp(
   initial = '/settle',
-  can: string[] = ['settle.tab.record', 'settle.tab.bill', 'settle.tab.urge', 'settle.record.all', 'bill.note', 'settle.apply'],
+  can: string[] = ['settle.tab.record', 'settle.tab.bill', 'settle.tab.urge', 'settle.record.all', 'settle.bill.all', 'bill.note', 'settle.apply'],
 ): Promise<{ host: HTMLElement; router: Router }> {
   const account = {
     user: 'bai',
@@ -160,6 +160,12 @@ beforeEach(() => {
     '/projects': { rows: [{ id: 'P7', name: '项目七', pm: '白慧娟', biz: '林商务', parties: [] }] },
     '/settleApplies': { rows: [applyRow('A1'), applyRow('A2', { payMonth: '2026-12', state: '待商务审批' })] },
     '/settleBills': {
+      rows: [
+        billRow('B1', { payMonth: '2026-11', state: '待付款', amount: 1000 }),
+        billRow('B2', { payMonth: '2026-12', state: '已付款', amount: 2500 }),
+      ],
+    },
+    '/settleBillTabs?tab=all': {
       rows: [
         billRow('B1', { payMonth: '2026-11', state: '待付款', amount: 1000 }),
         billRow('B2', { payMonth: '2026-12', state: '已付款', amount: 2500 }),

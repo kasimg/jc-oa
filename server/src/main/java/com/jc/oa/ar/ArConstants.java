@@ -13,6 +13,8 @@ public final class ArConstants {
     public static final String RECEIPT_POINT = "ar.receipt";
     /** 权限点: 催收记录 */
     public static final String DUNNING_POINT = "dunning";
+    /** 权限点: 客户名称映射查看 (ADR 0027 工单 03) */
+    public static final String CUSTOMER_MAP_VIEW_POINT = "act:customer.map.view";
 
     /** log 表动作码 (fin_ar_log/fin_cust_map_log/fin_invoice_log 共用值域; ArLogWriter.CREATE 为 ar_log 自用别名) */
     public static final String CREATE = "CREATE";

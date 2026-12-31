@@ -4,7 +4,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useRoute } from 'vue-router'
-import { Download, Eye, Info, KeyRound, Lock, Package, TriangleAlert, Unlock } from 'lucide-vue-next'
+import { Info, KeyRound, Lock, Package, TriangleAlert, Unlock } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useDetailHeader, useDetailRail } from '@/components/detailRailBridge'
@@ -29,6 +29,7 @@ import type { KpiStripItem } from '@/components/KpiStrip.vue'
 import { usePaneJump } from '@/composables/usePaneJump'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import SupplierOverviewTab from '@/views/supplier/SupplierOverviewTab.vue'
+import SupplierFilesTab from '@/views/supplier/SupplierFilesTab.vue'
 import SupplierChangeDrawer from '@/components/SupplierChangeDrawer.vue'
 import SupplierChangeTab from '@/components/SupplierChangeTab.vue'
 import SupplierSettleTab from '@/components/SupplierSettleTab.vue'
@@ -289,19 +290,6 @@ const supAccounts = computed(() => supplierPersons(id))
 function contactAccount(name: string): string {
   return supAccounts.value.find((a) => a.name === name)?.acct ?? ''
 }
-
-// —— 附件 ——
-// 档案附件口径: 后端读写两侧统一 KB, 大小展示走 utils/format 的 fileSizeOfKb 单源
-
-const FILE_GROUPS = [
-  { key: 'licenseFiles', label: '营业执照' },
-  { key: 'legalIdFrontFiles', label: '法人身份证·人像面' },
-  { key: 'legalIdBackFiles', label: '法人身份证·国徽面' },
-  { key: 'creditFiles', label: '信用报告' },
-  { key: 'bases', label: '基地展示' },
-  { key: 'otherFiles', label: '其他证件' },
-] as const
-const legacyFiles = computed(() => rec.value?.legacyFiles ?? [])
 
 // 完税凭证 (刀3: 手写附件行换 OaTable; 页面模板统一刀3 下载列收编 actions 行钮 —— 原 #cell-dl
 // 手写 <a> 直链在 cell 槽内触发 rowclick-policy 误咬, 历史元数据行 (path 空) 无钮同原判据)
@@ -621,70 +609,10 @@ if (!isSupplier) {
           </template>
         </ListPane>
 
-        <!-- 5 资质附件 (内容签: 附件清单, 不接筛选不接 OaTable) -->
-        <div
+        <SupplierFilesTab
           v-else-if="active === 'files'"
-          class="mt-4 flex flex-col gap-4"
-        >
-          <div
-            v-for="g in FILE_GROUPS"
-            :key="g.key"
-            class="card card-pad"
-          >
-            <div class="text-[15px] font-bold">
-              {{ g.label }}（{{ rec[g.key].length }}）
-            </div>
-            <div
-              v-if="!rec[g.key].length"
-              class="mt-2 text-[12.5px] text-ink-3"
-            >
-              还没有上传
-            </div>
-            <div
-              v-for="(file, i) in rec[g.key]"
-              :key="i"
-              class="mt-2 flex items-center gap-3 rounded-[9px] bg-panel-2 px-3 py-2.5 text-[12.5px]"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
-              <span class="shrink-0 text-ink-3">{{ fileSizeOfKb(file.size) }}</span>
-              <!-- 双钮 (2026-12-22 预览单源): 可预览「预览」+「下载」(预览排前), 不可预览仅「下载」; 无实体件不出钮 -->
-              <template v-if="downloadLink(file)">
-                <a
-                  v-if="previewLink(file)"
-                  class="btn sm shrink-0"
-                  :href="previewLink(file)"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Eye class="h-[13px] w-[13px]" /> 预览
-                </a>
-                <a
-                  class="btn sm shrink-0"
-                  :href="downloadLink(file)"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Download class="h-[13px] w-[13px]" /> 下载
-                </a>
-              </template>
-            </div>
-          </div>
-          <div
-            v-if="legacyFiles.length"
-            class="card card-pad"
-          >
-            <div class="text-[15px] font-bold">
-              历史登记附件
-            </div>
-            <div
-              v-for="(file, i) in legacyFiles"
-              :key="i"
-              class="mt-2 text-[12.5px] text-ink-2"
-            >
-              {{ file.name }}
-            </div>
-          </div>
-        </div>
+          :rec="rec"
+        />
 
         <SupplierSettleTab
           v-else-if="active === 'settle'"

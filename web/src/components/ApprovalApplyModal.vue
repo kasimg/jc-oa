@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { validateApprovalApply } from './approvalApplyExt'
 // 发起审批弹窗 (11 型) — 照 coding-write-modal 钦定模板; 字段面照 ApprovalApplyRequest 实有键: formType / approverUserIds(string id 有序链 1~10 级, V145 起可空:
 // 命中流程配置时链由配置物化 (解耦刀收窄: 无定义/停用/含申请人自选节点才出手选), 缺链拒因 APR-1072 后端原句) /
 // reason / startDate / endDate (止日必填吃服务端 endRequired 下发字段: 请假/出差/加班/销假真) /
@@ -418,58 +419,40 @@ function buildExtPayload(): string {
 async function submit(): Promise<void> {
   if (busy.value) return
   clearErrors()
-  if (form.formType === null) {
-    errors.formType = '必选'
-  }
-  if (showStdDates.value && !form.startDate) errors.startDate = '必填'
-  if (showStdDates.value && endRequired.value && !form.endDate) errors.endDate = '必填'
-  if (!customNoPreset.value && !form.reason.trim()) errors.reason = '必填'
-  for (const k of customControls.value) {
-    const m = customMeta.value[k]
-    if (!m?.required) continue
-    if (ctrlTypeId(k) === CUSTOM_CONTROL_ATTACH) {
-      if (!attachList.value.length) errors.attach = '必传'
-      continue
-    }
-    if (!String(ctrlValuesForArea.value[k] ?? '').trim()) {
-      ctrlErrors[k] = '必填'
-    }
-  }
-  if (errors.formType || errors.startDate || errors.endDate || errors.reason || errors.attach
-    || Object.keys(ctrlErrors).length > 0) {
-    secBaseOpen.value = true
-    syncFirstError()
-    await nextTick()
-    return
-  }
   const backfillOn = canBackfill.value && !!backfill.applicantUserId
-  if (backfillOn && !backfill.applyTime) {
-    firstErrorMsg.value = '补录须填写原发起时间'
-    secBaseOpen.value = true
-    return
-  }
-  if ((!flowPreview.value || flowPreview.value.needsChoice || flowPreview.value.maybeChoice)
-    && !chain.value.length) {
-    errors.chain = '必选'
-    secFlowOpen.value = true
-    syncFirstError()
-    return
-  }
-  if (flowPreview.value?.needsCcChoice && !ccList.value.length) {
-    errors.cc = '必选'
-    secFlowOpen.value = true
-    syncFirstError()
-    return
-  }
-  if (attachCtrlMeta.value?.required && !attachList.value.length) {
-    errors.attach = '必传'
-    secBaseOpen.value = true
-    firstErrorMsg.value = `请上传「${attachCtrlMeta.value.name || '附件'}」`
-    return
-  }
-  if (singleNodes.value.some((_, i) => !singlePicks[i])) {
-    secFlowOpen.value = true
-    firstErrorMsg.value = '该审批流程有「单人」审批节点，请先为每个单人节点选定一名审批人'
+  const v = validateApprovalApply({
+    formType: form.formType,
+    showStdDates: showStdDates.value,
+    endRequired: endRequired.value,
+    customNoPreset: customNoPreset.value,
+    startDate: form.startDate,
+    endDate: form.endDate,
+    reason: form.reason,
+    customControls: customControls.value,
+    customMeta: customMeta.value,
+    ctrlValuesForArea: ctrlValuesForArea.value,
+    attachCount: attachList.value.length,
+    attachCtrlRequired: !!attachCtrlMeta.value?.required,
+    attachCtrlName: attachCtrlMeta.value?.name,
+    backfillOn,
+    backfillApplyTime: backfill.applyTime,
+    needsChain: !flowPreview.value || flowPreview.value.needsChoice || flowPreview.value.maybeChoice,
+    chainCount: chain.value.length,
+    needsCcChoice: !!flowPreview.value?.needsCcChoice,
+    ccCount: ccList.value.length,
+    singleNodesCount: singleNodes.value.length,
+    singlePicks,
+    ctrlTypeId,
+    customControlAttachId: CUSTOM_CONTROL_ATTACH,
+  })
+  if (!v.ok) {
+    Object.assign(errors, v.errors)
+    Object.assign(ctrlErrors, v.ctrlErrors)
+    if (v.openBase) secBaseOpen.value = true
+    if (v.openFlow) secFlowOpen.value = true
+    if (v.firstErrorMsg) firstErrorMsg.value = v.firstErrorMsg
+    else syncFirstError()
+    await nextTick()
     return
   }
   busy.value = true

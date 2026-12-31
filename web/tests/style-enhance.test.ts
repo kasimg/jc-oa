@@ -85,42 +85,46 @@ describe('useChartInteract: 悬浮文案 + 点击下钻', () => {
   })
 })
 
-describe('OaDateField: kind 四形态', () => {
-  it('kind 决定原生 type: date/datetime(time-local)/time/month', () => {
-    for (const [kind, type] of [['date', 'date'], ['datetime', 'datetime-local'], ['time', 'time'], ['month', 'month']] as const) {
+describe('OaDateField: 自绘五形态', () => {
+  it('无原生 date/datetime-local/time/month input，空值显示中文 placeholder', () => {
+    for (const [kind, ph] of [['date', '选择日期'], ['datetime', '选择日期时间'], ['time', '选择时间'], ['month', '选择月份'], ['year', '选择年份']] as const) {
       const { el, unmount } = mount(OaDateField, { kind })
-      expect(el.querySelector('input')?.getAttribute('type')).toBe(type)
+      expect(el.querySelector('input[type="date"],input[type="datetime-local"],input[type="time"],input[type="month"]')).toBeNull()
+      expect(el.querySelector('[role="combobox"]')?.textContent?.trim()).toBe(ph)
       unmount()
     }
   })
 
   it('缺省 kind = date (存量消费方零改动)', () => {
     const { el, unmount } = mount(OaDateField)
-    expect(el.querySelector('input')?.getAttribute('type')).toBe('date')
+    expect(el.querySelector('[role="combobox"]')?.textContent?.trim()).toBe('选择日期')
     unmount()
   })
 
-  it('kind=year → 原生 number + min/max/step 边界 (值仍为字符串)', () => {
-    const { el, unmount } = mount(OaDateField, { kind: 'year', modelValue: '2026' })
-    const inp = el.querySelector('input')
-    expect(inp?.getAttribute('type')).toBe('number')
-    expect(inp?.getAttribute('min')).toBe('1970')
-    expect(inp?.getAttribute('max')).toBe('2100')
-    expect(inp?.getAttribute('step')).toBe('1')
-    expect(inp?.value).toBe('2026')
-    unmount()
+  it('kind=year → 回显字符串年份并支持弹层选值', async () => {
+    const model = shallowRef('2026')
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp({
+      render: () => h(OaDateField, {
+        kind: 'year',
+        modelValue: model.value,
+        'onUpdate:modelValue': (v: string) => { model.value = v },
+      }),
+    })
+    app.mount(el)
+    const trig = el.querySelector<HTMLElement>('[role="combobox"]')
+    expect(trig?.textContent?.trim()).toBe('2026')
+    trig?.click()
+    await nextTick()
+    document.body.querySelector<HTMLButtonElement>('[data-year="2028"]')?.click()
+    await nextTick()
+    expect(model.value).toBe('2028')
+    app.unmount()
+    el.remove()
   })
 
-  it('非 year 档不透传数值边界 (存量形态零新增属性)', () => {
-    const { el, unmount } = mount(OaDateField, { kind: 'date' })
-    const inp = el.querySelector('input')
-    expect(inp?.getAttribute('min')).toBeNull()
-    expect(inp?.getAttribute('max')).toBeNull()
-    expect(inp?.getAttribute('step')).toBeNull()
-    unmount()
-  })
-
-  it('datetime 值与原生 T 形互转 (调用方只见 yyyy-MM-dd HH:mm:ss)', async () => {
+  it('datetime 值展示无 T，调用方只见 yyyy-MM-dd HH:mm:ss', async () => {
     const model = shallowRef('2026-11-15 14:30:00')
     const el = document.createElement('div')
     document.body.appendChild(el)
@@ -132,23 +136,16 @@ describe('OaDateField: kind 四形态', () => {
       }),
     })
     app.mount(el)
-    const inp = el.querySelector('input')
-    expect(inp?.value).toBe('2026-11-15T14:30') // dateTimeLocalOf 省秒 (:00 不收)
-
-    // 用户改控件 → 回写后端形
-    if (inp) {
-      inp.value = '2026-12-01T09:00'
-      inp.dispatchEvent(new Event('input'))
-    }
-    await nextTick()
-    expect(model.value).toBe('2026-12-01 09:00:00')
+    const trig = el.querySelector<HTMLElement>('[role="combobox"]')
+    expect(trig?.textContent).toContain('2026-11-15 14:30')
+    expect(trig?.textContent).not.toContain('T')
     app.unmount()
     el.remove()
   })
 
-  it('disabled 透传到 input (禁用置灰)', () => {
+  it('disabled 透传到触发框 (aria-disabled 禁用置灰)', () => {
     const { el, unmount } = mount(OaDateField, { disabled: true })
-    expect(el.querySelector('input')?.disabled).toBe(true)
+    expect(el.querySelector('[role="combobox"]')?.getAttribute('aria-disabled')).toBe('true')
     unmount()
   })
 })
@@ -173,7 +170,7 @@ describe('OaSelect: quickAdd 形态②', () => {
       inp.dispatchEvent(new Event('focus'))
     }
     await nextTick()
-    const add = el.querySelector('.oa-add')
+    const add = document.body.querySelector('.oa-add')
     expect(add?.textContent?.trim()).toBe('+ 新增「微信」')
 
     add?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))

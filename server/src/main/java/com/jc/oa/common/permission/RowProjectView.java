@@ -11,6 +11,11 @@ public interface RowProjectView extends RowIdView {
     /** 行上「谁算这个项目的人」四组名 (与 Map 行 pm/pms/members/assistants 键同值同形) */
     ScopeRules.People rowPeople();
 
+    /** 行上 4 类业务关系的完整人员快照 (含 bizOwner/bizOwners, 供 ProjectTabScopeRules 同源判定) */
+    default ProjectTabScopeRules.ProjectPeople rowProjectPeople() {
+        return ProjectTabScopeRules.ProjectPeople.ofPeople(rowPeople());
+    }
+
     /** 行 parties 段 (与 Map 行 parties 键同值同形; 分组元素经 {@link RowIdView} 自报 sup) */
     Object rowParties();
 }

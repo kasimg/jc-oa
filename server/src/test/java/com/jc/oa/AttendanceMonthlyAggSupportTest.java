@@ -34,6 +34,11 @@ class AttendanceMonthlyAggSupportTest {
         return AttendanceMonthlyAggSupport.aggregate(days, PROPS);
     }
 
+    /** 保密区迟到累计规则 (早退仍连续) */
+    private static MonthlyAgg aggregateConfidential(List<AttendanceDailyEntity> days) {
+        return AttendanceMonthlyAggSupport.aggregate(days, PROPS, true);
+    }
+
     /** 第 offset 日起的日结行 (迟到/早退分钟按入参; 0 = 准时) */
     private static AttendanceDailyEntity punchDay(int offset, int late, int early) {
         AttendanceDailyEntity d = new AttendanceDailyEntity();
@@ -195,6 +200,55 @@ class AttendanceMonthlyAggSupportTest {
         assertThat(aggregate(List.of(punchDay(0, 3, 0))).lateCount()).isZero();
         assertThat(aggregate(List.of(punchDay(0, 3, 0), punchDay(1, 3, 0),
                 punchDay(2, 3, 0))).lateCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("保密区迟到累计: 非连续 3 次 1–4 分 → 1 次 (中间准时日不断累计)")
+    void confidentialAccumulatesAcrossNonConsecutiveDays() {
+        MonthlyAgg agg = aggregateConfidential(List.of(punchDay(0, 3, 0), punchDay(1, 0, 0),
+                punchDay(2, 3, 0), punchDay(3, 0, 0), punchDay(4, 3, 0)));
+        assertThat(agg.lateCount()).isEqualTo(1);
+        assertThat(agg.lateMinutes()).isEqualTo(9);
+    }
+
+    @Test
+    @DisplayName("保密区迟到累计: 请假日/缺卡日不断累计")
+    void confidentialAccumulatesAcrossLeaveAndMissCard() {
+        MonthlyAgg agg = aggregateConfidential(List.of(punchDay(0, 3, 0),
+                leaveDay(1, AttendanceLeaveTypeEnum.PERSONAL, SHIFT_MINUTES),
+                punchDay(2, 3, 0), missCardDay(3), punchDay(4, 3, 0)));
+        assertThat(agg.lateCount()).isEqualTo(1);
+        assertThat(agg.lateMinutes()).isEqualTo(9);
+    }
+
+    @Test
+    @DisplayName("保密区迟到累计: 仅 2 次为 0; 6 次 → 2 次 (满 3 清零重数)")
+    void confidentialAccumulatesInGroupsOfThree() {
+        assertThat(aggregateConfidential(List.of(punchDay(0, 3, 0), punchDay(1, 3, 0))).lateCount())
+                .isZero();
+        MonthlyAgg agg = aggregateConfidential(List.of(punchDay(0, 3, 0), punchDay(1, 0, 0),
+                punchDay(2, 3, 0), punchDay(3, 0, 0), punchDay(4, 3, 0), punchDay(5, 0, 0),
+                punchDay(6, 3, 0), punchDay(7, 0, 0), punchDay(8, 3, 0), punchDay(9, 0, 0),
+                punchDay(10, 3, 0)));
+        assertThat(agg.lateCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("保密区迟到累计: ≥5 分当日记 1 次且不清累计 (3·6·3·3 → 2 次)")
+    void confidentialThresholdDayDoesNotResetAccumulation() {
+        MonthlyAgg agg = aggregateConfidential(List.of(punchDay(0, 3, 0), punchDay(1, 6, 0),
+                punchDay(2, 3, 0), punchDay(3, 3, 0)));
+        assertThat(agg.lateCount()).isEqualTo(2);
+        assertThat(agg.lateMinutes()).isEqualTo(15);
+    }
+
+    @Test
+    @DisplayName("保密区早退仍按连续 3 个工作日规则 (非连续 3 次 → 0 次)")
+    void confidentialEarlyLeavesKeepConsecutiveRule() {
+        MonthlyAgg agg = aggregateConfidential(List.of(punchDay(0, 0, 3), punchDay(1, 0, 0),
+                punchDay(2, 0, 3), punchDay(3, 0, 0), punchDay(4, 0, 3)));
+        assertThat(agg.earlyCount()).isZero();
+        assertThat(agg.earlyMinutes()).isEqualTo(9);
     }
 
     /** 小时假行 (V300: portion=3, 窗外按卡判 → 状态非 LEAVE; 1h=60min, 折天 60/450=0.133) */

@@ -73,8 +73,8 @@ public class ArDomainReadEndpointTest extends ArTestSupport {
         // receivables/invoices mine scope: 员工不挂行裁组 → 键在行空 (0 行合法, 与 projects 同判)
         assertThat(JsonPath.<List<Object>>read(get("/api/receivables", empCookie), "$.data.rows")).isEmpty();
         assertThat(JsonPath.<List<Object>>read(get("/api/invoices", empCookie), "$.data.rows")).isEmpty();
-        // custMap denyBases += employee (B4 词表钉): 整键不发 = rows null
-        assertThat(JsonPath.<Object>read(get("/api/custMap", empCookie), "$.data.rows")).isNull();
+        // ADR 0027 工单 03: custMap 移除 employee denyBases 改 serverFiltered + act:customer.map.view 显式点控制 → []
+        assertThat(JsonPath.<List<Object>>read(get("/api/custMap", empCookie), "$.data.rows")).isEmpty();
     }
 
     @Test
@@ -84,8 +84,8 @@ public class ArDomainReadEndpointTest extends ArTestSupport {
         insertCust(9101, "端点pm客户");
         insertCustMap(9503, "小马智行（北京）科技有限公司", 9101, "小马智行");
         String pmCookie = login(asUserWithRole("ar_read_pm", "AR域读端点·项目经理", "pm"));
-        // B4 数据钉 (denyBases[custMap]+=pm): 整键不发 = rows null (聚合对拍半边随 B9b 退役)
-        assertThat(JsonPath.<Object>read(get("/api/custMap", pmCookie), "$.data.rows")).isNull();
+        // ADR 0027 工单 03: custMap 移除 pm denyBases 改 serverFiltered + act:customer.map.view 显式点控制 → []
+        assertThat(JsonPath.<List<Object>>read(get("/api/custMap", pmCookie), "$.data.rows")).isEmpty();
     }
 
     // ---------- 夹具 ----------

@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
       <div
         v-if="moreOpen"
         role="menu"
-        class="absolute right-0 top-[36px] z-60 min-w-[140px] overflow-hidden rounded-lg border border-line bg-panel p-1 shadow-overlay"
+        class="absolute right-0 top-[36px] z-[var(--z-popover)] min-w-[140px] overflow-hidden rounded-lg border border-line bg-panel p-1 shadow-overlay"
         data-test="topbar-more-menu"
         @click.stop
       >

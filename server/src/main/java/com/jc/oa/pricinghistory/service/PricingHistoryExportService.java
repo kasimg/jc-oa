@@ -1,6 +1,7 @@
 package com.jc.oa.pricinghistory.service;
 
 import com.jc.oa.common.base.OaTime;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -27,6 +28,7 @@ public class PricingHistoryExportService {
     private static final String FILE_FMT = "历史计价台账_%s.xlsx";
 
     private final ReadGate gate;
+    private final PointGate pointGate;
     private final RoleViewSource roles;
     private final PricingHistoryValidator validator;
     private final PricingHistoryQueryService queryService;
@@ -46,9 +48,11 @@ public class PricingHistoryExportService {
                         null, null, null)
                 : req;
         List<PricingHistoryView> rows = queryService.list(queryOf(r), role);
-        ExportData data = validator.requireReadable(gate.page(PricingHistoryConstants.READ_KEY, rows, role,
+        ExportData data = validator.requireReadable(gate.pageByProjectTabs(
+                PricingHistoryConstants.READ_KEY, rows, role, pointGate,
                 (narrowed, hidden) -> narrowed == null ? null : new ExportData(cast(narrowed),
-                        hidden.getOrDefault(PricingHistoryConstants.READ_KEY, List.of()))));
+                        hidden.getOrDefault(PricingHistoryConstants.READ_KEY, List.of())),
+                "act:pricingHistory.all"));
         List<PricingHistoryView> filtered = PricingHistoryExportFilterSupport.filterAndSort(
                 data.rows(), Set.copyOf(data.hidden()), r);
         byte[] bytes = PricingHistoryExportSheetSupport.build(filtered, data.hidden());

@@ -78,6 +78,14 @@
   --shadow-md: 0 6px 18px -8px rgba(19, 61, 74, 0.22);
   --shadow-lg: 0 40px 90px -50px rgba(19, 61, 74, 0.34);
   --shadow-overlay: 0 18px 50px rgba(0, 0, 0, 0.22);
+
+  /* 层级令牌（ADR 0029）：6 档语义 z-index，取代散落硬编码 */
+  --z-sticky: 20;
+  --z-chrome: 30;
+  --z-popover: 40;
+  --z-modal: 50;
+  --z-modal-popover: 60;
+  --z-toast: 70;
 }
 
 body {
@@ -266,7 +274,7 @@ body {
      定位 fixed + 坐标由指令按触发元素算; 实底 toast-info + 白字 (E4 浮层禁 *-soft);
      pointer-events-none 防浮层挡 hover 连锁。 */
   .oa-tip {
-    @apply pointer-events-none fixed z-[60] max-w-[min(78vw,420px)] rounded-sm bg-toast-info px-[10px] py-[5px] text-center text-[12px] font-medium leading-[1.6] text-on-accent shadow-md;
+    @apply pointer-events-none fixed z-[var(--z-modal-popover)] max-w-[min(78vw,420px)] rounded-sm bg-toast-info px-[10px] py-[5px] text-center text-[12px] font-medium leading-[1.6] text-on-accent shadow-md;
   }
   .card {
     @apply rounded-[10px] border border-line bg-bg;
@@ -285,11 +293,10 @@ body {
     @apply flex flex-col gap-3;
     max-height: calc(100dvh - var(--spacing-page-chrome));
   }
-  /* OaTable 内滚高度帽 (列表优化刀 2026-11-12): 无帽上下文 (详情页签/面板内表) 限高 ~10 行,
-     数据少自然高、切每页条数高度基本不动; 挂 .page-bounded / .page-split-bounded 的页面豁免;
-     抽屉/弹窗内表经 :cap="false" (落 .oa-nocap) 点名豁免, 维持「滚动归抽屉壳」面板级滚动旧约。 */
+  /* OaTable 滚动区 (工单 04): 取消全站业务列表 max-height: 460px 固定高度帽, 表格按当页条数自然撑高;
+     宽表保留表内横滚; 云盘等双栏页由 .page-split-bounded 定高, 抽屉/弹窗内表经 :cap="false" (.oa-nocap) 点名豁免。 */
   .oa-scroll {
-    max-height: 460px;
+    max-height: none;
   }
   .page-bounded .oa-scroll,
   .page-split-bounded .oa-scroll,
@@ -417,7 +424,7 @@ body {
     left: -1px;
     right: -1px;
     top: calc(100% + 4px);
-    z-index: 30;
+    z-index: var(--z-popover);
     max-height: 240px;
     overflow: auto;
     background: var(--color-bg);
@@ -431,6 +438,15 @@ body {
   .oas.up .oa-pop {
     top: auto;
     bottom: calc(100% + 4px);
+  }
+  /* Teleport 到 body 后的视口锚定态 (ADR 0028): 位置/宽高/层级由 useViewportPopover 内联样式接管 */
+  .oa-pop.oa-pop-fixed {
+    position: fixed;
+    left: 0;
+    right: auto;
+    top: 0;
+    bottom: auto;
+    margin: 0;
   }
   .oa-opt {
     padding: 7px 10px;

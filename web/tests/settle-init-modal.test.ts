@@ -86,24 +86,31 @@ function mountModal(p: { project?: Project | null, supId?: string, exist?: Settl
     if (inp) return inp.getAttribute('placeholder') ?? ''
     return box.querySelector('.oas-none')?.textContent?.trim() ?? ''
   }
+  function popOf(box: HTMLElement): Element | null {
+    const id = box.getAttribute('aria-controls')
+    return (id ? document.getElementById(id) : null) ?? box.querySelector('.oa-pop')
+  }
   /** 候选词面 = 点壳开面板后的 .oa-opt 文本；当前值词面 = .oas-cur；未选/空值 = 壳内 input
    *  的 placeholder（空值槽词面）；禁用 = .dis 档（点壳不展开面板）。nth = 同名字段的第 n 个条目 (V236 批次化) */
   async function openOptsOf(box: HTMLElement): Promise<string[]> {
-    if (!box.querySelector('.oa-pop')) box.click() // 点壳是开合切换 (2026-11-06): 已开着不再点
+    if (!popOf(box)) box.click() // 点壳是开合切换 (2026-11-06): 已开着不再点
     await tick()
-    return [...box.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+    const pop = popOf(box)
+    return pop ? [...pop.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '') : []
   }
   /** 选值 = 点壳开面板（已开着不再点）→ mousedown 点候选行（词面精确匹配优先，兼容「短名 · 工商全称」按短名子串点选） */
   async function pickByLabel(label: string, val: string, nth = 0): Promise<void> {
     const box = oasOf(label, nth)
-    if (!box.querySelector('.oa-pop')) box.click()
+    if (!popOf(box)) box.click()
     await tick()
-    const opt = [...box.querySelectorAll('.oa-opt')].find((o) => {
+    const pop = popOf(box)
+    const opts = pop ? [...pop.querySelectorAll('.oa-opt')] : []
+    const opt = opts.find((o) => {
       const t = o.textContent?.trim() ?? ''
       return t === val || t.includes(val)
     })
-    if (!opt) throw new Error(`「${label}」下拉里没有候选「${val}」; 实有: ${[...box.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '').join(' / ')}`)
-    opt.dispatchEvent(new Event('mousedown'))
+    if (!opt) throw new Error(`「${label}」下拉里没有候选「${val}」; 实有: ${opts.map((o) => o.textContent?.trim() ?? '').join(' / ')}`)
+    opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     return tick()
   }
   // 五处表单下拉的字段标签（沿用原 select 索引映射的点名版；项目格另有 proj* 助手）
@@ -147,12 +154,13 @@ function mountModal(p: { project?: Project | null, supId?: string, exist?: Settl
     projOpenNames: () => openOptsOf(oasOf('项目')),
     async projPick(name: string) {
       const box = oasOf('项目')
-      box.click()
+      if (!popOf(box)) box.click()
       await tick()
+      const pop = popOf(box)
       // 2026-11-07 数据源单源刀: 候选词面走 projOptionText「名（id)」, 按名字前缀匹配
-      const opt = [...box.querySelectorAll('.oa-opt')].find((o) => o.textContent?.trim().startsWith(`${name}（`))
+      const opt = [...(pop?.querySelectorAll('.oa-opt') ?? [])].find((o) => o.textContent?.trim().startsWith(`${name}（`))
       if (!opt) throw new Error(`项目下拉里没有候选「${name}」`)
-      opt.dispatchEvent(new Event('mousedown'))
+      opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       return tick()
     },
     projCurText: () => oasTextOf(oasOf('项目')),

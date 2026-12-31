@@ -32,10 +32,10 @@ abstract class ProjectForecastTestSupport extends ExpenseTestSupport {
         resetSequence("prj_forecast_original");
     }
 
-    /** 有权维护预估的经办人会话 (财务基线 + projectForecast.edit 点, 全公司数据范围) */
+    /** 有权维护预估的经办人会话 (财务基线 + projectForecast.edit + project.tab.all) */
     protected String forecastEditor(String username, String nickname) {
         return baseSession(username, nickname, "finance",
-                "[\"act:projectForecast.edit\"]", 1);
+                "[\"act:projectForecast.edit\",\"act:project.tab.all\"]", 1);
     }
 
     protected String forecastRaw(String session, String project) {

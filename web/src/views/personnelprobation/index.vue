@@ -285,8 +285,6 @@ useFilterRail(computed(() => ({
       v-model:page-size="pageSize"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索姓名 / 工号 / 手机号"
       :cols="visibleCols"
       :rows="PROBATION_LIST.rows"
       :total="PROBATION_LIST.total"

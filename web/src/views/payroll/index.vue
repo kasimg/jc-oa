@@ -360,7 +360,8 @@ useKeepAliveRefresh(() => {
 <template>
   <div class="page-bounded">
     <PageHeader
-      title="薪酬配置"
+      v-if="!subTabsInRail"
+      :title="props.zone === 'confidential' ? '保密区薪酬管理' : '薪酬配置'"
     >
       <!-- 签级动作 (刀4: 薪资配置两列表签的「新建」从面板签行迁页头): 词面按二级签映射 (档案签无新建),
            点击经面板 defineExpose 把手分流开各 Modal (开窗逻辑留面板);

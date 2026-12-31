@@ -6,7 +6,9 @@
 // 离职日未到被服务端拒 PER-1026 原句上屏; 本页不预拦日期, 口径单源后端。
 import { computed, onMounted, ref, watch } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -261,6 +263,13 @@ function openDetail(row: PersonnelRow): void {
 const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
   { id: 'departure-apply', label: '发起离职', primary: true, onClick: () => { applyOpen.value = true } },
 ]))
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map((t) => ({
+  name: `personneldeparture:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -284,7 +293,9 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue; 计数卡按所属签归位) -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabItems"
       :active="tab"
       bounded
@@ -302,8 +313,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           v-model:page="pendingTable.page.value"
           v-model:page-size="pendingTable.pageSize.value"
           header-filter
-          search-enabled
-          search-placeholder="搜索姓名 / 工号"
           :cols="pendingTable.visibleCols.value"
           :rows="ON_LEAVE_LIST.rows"
           :total="ON_LEAVE_LIST.total"
@@ -358,8 +367,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           v-model:page="leftTable.page.value"
           v-model:page-size="leftTable.pageSize.value"
           header-filter
-          search-enabled
-          search-placeholder="搜索姓名 / 工号"
           :cols="leftTable.visibleCols.value"
           :rows="LEFT_LIST.rows"
           :total="LEFT_LIST.total"
@@ -372,7 +379,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           @act="onLeftAct"
         />
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <PersonnelEmployeeDrawer
       v-model:open="detailOpen"

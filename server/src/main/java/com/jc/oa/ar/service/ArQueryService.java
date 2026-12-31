@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.ar.mapping.ArInvoiceViewMapping;
 import com.jc.oa.ar.mapping.ArMapping;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.project.service.ProjectNoQuery;
 
 /**
@@ -62,6 +63,7 @@ public class ArQueryService {
     private final ArRefMapper refMapper;
     private final ProjectNoQuery projectNoQuery;
     private final ArInvoiceDetailSupport invoiceDetailSupport;
+    private final PointGate pointGate;
 
     // ---------- 键 1: receivables ----------
 
@@ -144,6 +146,14 @@ public class ArQueryService {
         return custMapMapper.selectList(Wrappers.<FinCustMapEntity>lambdaQuery()
                         .orderByAsc(FinCustMapEntity::getId))
                 .stream().map(m -> mapRowOf(m, refs)).collect(Collectors.toList());
+    }
+
+    /** 读端点用: 客户名称映射显式权限点控制 (ADR 0027 工单 03); 无点返回空集 */
+    public List<ArCustMapView> custMapForCurrent() {
+        if (!pointGate.holds(ArConstants.CUSTOMER_MAP_VIEW_POINT)) {
+            return List.of();
+        }
+        return custMap();
     }
 
     /** 单条映射组装 (custmap-add/update 返回体用); 行不在同 rowOf(long) 改 fail-fast */

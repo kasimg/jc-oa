@@ -460,8 +460,6 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
             v-model:page-size="jobSize"
             header-filter
             hide-top-bar
-            search-enabled
-            search-placeholder="搜索对外职位名称"
             :cols="jobVisibleCols"
             :rows="REC_JOBS.rows"
             :total="REC_JOBS.total"
@@ -486,8 +484,6 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
           v-model:page-size="interviewSize"
           header-filter
           hide-top-bar
-          search-enabled
-          search-placeholder="搜索候选人 / 地点"
           :cols="interviewVisibleCols"
           :rows="REC_INTERVIEWS.rows"
           :total="REC_INTERVIEWS.total"

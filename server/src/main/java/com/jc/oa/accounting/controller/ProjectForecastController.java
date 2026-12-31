@@ -8,6 +8,7 @@ import com.jc.oa.accounting.dto.ProjectForecastReadResult;
 import com.jc.oa.accounting.dto.ProjectForecastRowView;
 import com.jc.oa.accounting.service.ProjectAccountingWriteService;
 import com.jc.oa.accounting.service.ProjectForecastQueryService;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.permission.annotation.RequiresPoint;
@@ -24,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 项目全期预估与经营核算端点:
- * GET /api/projectForecast (读键 projectForecast, ReadGate 过闸出壳 {rows, hiddenColumns});
+ * GET /api/projectForecast (读键 projectForecast, ReadGate pageByProjectTabs 过闸出壳 {rows, hiddenColumns});
  * POST /api/projectForecast/{original,remaining,confirm} 均挂 projectForecast.edit 写点.
  * 收入侧预估/利润字段由 Jackson @Masked 按角色隐藏; 支出侧沿用执行侧可见口径.
  */
@@ -36,17 +37,19 @@ public class ProjectForecastController {
 
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final ProjectForecastQueryService queryService;
     private final ProjectAccountingWriteService writeService;
 
     @GetMapping("/projectForecast")
     @Operation(summary = "项目全期预估与经营核算行集",
-            description = "可选 project 按项目编号; 不传返回全部非删项目 (scope=mine 按 proj 裁行); "
+            description = "可选 project 按项目编号; 不传返回全部非删项目 (scope=serverFiltered 按项目页签权限点裁行); "
                     + "含原始/已确认/剩余/最新预估、偏差、预计结余、结算缺失与经营核算状态")
     public ApiResult<ProjectForecastReadResult> projectForecast(
             @RequestParam(required = false) String project) {
-        return ApiResult.ok(gate.page(ProjectAccountingConstants.KEY_FORECAST,
-                queryService.rows(project), roles.current(), ProjectForecastReadResult::new));
+        return ApiResult.ok(gate.pageByProjectTabs(ProjectAccountingConstants.KEY_FORECAST,
+                queryService.rows(project), roles.current(), pointGate,
+                ProjectForecastReadResult::new));
     }
 
     @RequiresPoint(ProjectAccountingConstants.EDIT_POINT)

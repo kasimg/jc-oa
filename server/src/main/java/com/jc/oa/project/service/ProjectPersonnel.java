@@ -123,4 +123,13 @@ public final class ProjectPersonnel {
         return row == null ? new ScopeRules.People(null, null, null, null)
                 : new ScopeRules.People(row.getPm(), row.getPms(), row.getMembers(), row.getAssistants());
     }
+
+    /** ProjectTabScopeRules 判据载体: 含 pm/pms/bizOwner/bizOwners/members/assistants */
+    public static com.jc.oa.common.permission.ProjectTabScopeRules.ProjectPeople tabPeopleOf(PrjProjectEntity row) {
+        return row == null ? new com.jc.oa.common.permission.ProjectTabScopeRules.ProjectPeople(
+                null, null, null, null, null, null)
+                : new com.jc.oa.common.permission.ProjectTabScopeRules.ProjectPeople(
+                        row.getPm(), row.getPms(), row.getBizOwner(), row.getBizOwners(),
+                        row.getMembers(), row.getAssistants());
+    }
 }

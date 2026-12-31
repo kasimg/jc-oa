@@ -58,9 +58,12 @@ describe('基地业务组件 · 发起渲染', () => {
   it('单选下拉行: 标签取控件名, 候选来自基地台账, 选中拼 {id,name} JSON', async () => {
     const { changes } = await mountBase()
     expect(host.textContent).toContain('作业基地')
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opt = [...host.querySelectorAll('.oa-opt')]
+    const popId = box?.getAttribute('aria-controls')
+    const pop = popId ? document.getElementById(popId) : null
+    const opt = [...(pop?.querySelectorAll('.oa-opt') ?? [])]
       .find((o) => (o.textContent ?? '').includes('云谷作业基地'))
     expect(opt, '基地候选出现在下拉里').toBeTruthy()
     opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))

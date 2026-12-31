@@ -8,7 +8,9 @@
 // 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel 口径): 写点仅 admin 基线且写闸在后端。
 import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -364,6 +366,13 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
   }
   return items
 }))
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map((t) => ({
+  name: `personnelintent:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -399,7 +408,9 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); bounded 让视口帽收缩链穿透到列表 -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabItems"
       :active="tab"
       bounded
@@ -414,8 +425,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
         v-model:page="hiredTable.page.value"
         v-model:page-size="hiredTable.pageSize.value"
         header-filter
-        search-enabled
-        search-placeholder="搜索姓名 / 工号 / 手机号"
         :cols="hiredTable.visibleCols.value"
         :rows="HIRED_LIST.rows"
         :total="HIRED_LIST.total"
@@ -442,8 +451,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
         v-model:page-size="poolTable.pageSize.value"
         v-model:selected="poolTable.selected.value"
         header-filter
-        search-enabled
-        search-placeholder="搜索姓名 / 工号 / 手机号"
         :cols="poolTable.visibleCols.value"
         :rows="INTENT_LIST.rows"
         :total="INTENT_LIST.total"
@@ -491,8 +498,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
         v-model:page-size="giveUpTable.pageSize.value"
         v-model:selected="giveUpTable.selected.value"
         header-filter
-        search-enabled
-        search-placeholder="搜索姓名 / 工号 / 手机号"
         :cols="giveUpTable.visibleCols.value"
         :rows="GIVE_UP_LIST.rows"
         :total="GIVE_UP_LIST.total"
@@ -518,7 +523,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
           <span class="ml-1 font-normal text-ink-3">{{ row.sexText || '—' }}</span>
         </template>
       </ListPane>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <PersonnelIntentModal
       v-model:open="intentModalOpen"

@@ -2,7 +2,8 @@
 // - 复用 railLayout.ts 的 6 大侧栏模块语义色令牌，避免重复维护 hex；
 // - 固定环状有序低饱和色盘: [主业务湖蓝, 行政青绿, 个人紫蓝, 财务琥珀, 人事紫, 系统灰蓝]；
 // - 父弹窗按所属模块色起步，子分组按注册序号自动轮取 (也可显式传 paletteIndex / color)；
-// - 校验失败时调用 focusFirstError() 自动展开首个含错已收起分组、滚动并聚焦首错控件。
+// - 校验失败时调用 focusFirstError() 自动展开首个含错已收起分组、滚动并聚焦首错控件；
+// - 与 useDialogForm.ts 正交互补：本文件只管色盘与分组首错定位，提交防重/校验/报错生命周期归 useDialogForm。
 import { inject, nextTick, provide, shallowRef, toValue, type InjectionKey, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 import { groupOf } from '@/menus'
 import { MODULE_COLOR_VARS, resolveGroupColorKey, type ModuleColorKey } from '@/layouts/railLayout'

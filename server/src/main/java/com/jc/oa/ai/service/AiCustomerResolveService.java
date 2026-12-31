@@ -6,7 +6,6 @@ import com.jc.oa.ai.dto.AiCustomerResolveView;
 import com.jc.oa.ai.mapper.AiCustomerRefMapper;
 import com.jc.oa.ai.mapper.AiCustomerRefMapper.CustomerRow;
 import com.jc.oa.ai.mapping.AiCustomerMapping;
-import com.jc.oa.common.permission.BootstrapKeys;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -27,8 +26,7 @@ public class AiCustomerResolveService {
 
     /** 批量解析: 不可读整键不发时 access 抛 AI-0008 (HTTP 403 FORBIDDEN) */
     public AiCustomerResolveView resolve(AiCustomerResolveRequest req) {
-        List<CustomerRow> rows = access.readable(BootstrapKeys.CUSTOMERS,
-                customerRefs.customers());
+        List<CustomerRow> rows = access.readableCustomers(customerRefs.customers());
         Map<String, List<CustomerRow>> index = AiCustomerMapping.indexOf(rows);
         List<AiCustomerResolveItemView> items = req.items().stream()
                 .map(item -> AiCustomerMapping.itemOf(item.sourceRef(),

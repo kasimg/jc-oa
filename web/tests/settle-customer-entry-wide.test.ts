@@ -211,7 +211,7 @@ async function mountAndOpenDetail(opts: {
 
   state.open = true
   await tick()
-  const parent = overlayAt(el, 'z-50')!
+  const parent = overlayAt(el, 'z-[var(--z-modal)]')!
   parent.querySelector<HTMLTableRowElement>('tbody tr')!.click()
   await tick()
   const detail = overlayAt(el, 'z-[60]')!
@@ -306,7 +306,7 @@ describe('工单 03 · 宽弹窗壳、顶底栏布局与源码规范', () => {
     backBtns[0]!.click()
     await tick()
     expect(overlayAt(host.el, 'z-[60]')).toBeNull()
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
   })
 })
 

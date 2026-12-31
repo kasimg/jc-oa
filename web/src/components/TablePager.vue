@@ -8,12 +8,21 @@
 import { computed, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import ActionMenu from '@/components/ActionMenu.vue'
+import { useTableModuleTheme, type TableModuleColorProp } from '@/components/tableModuleTheme'
 import { pageSlots } from '@/composables/usePager'
 
 const props = withDefaults(defineProps<{
   total: number
   sizes?: number[]
-}>(), { sizes: () => [10, 20, 50, 100, 200] })
+  moduleColor?: TableModuleColorProp
+  showResetColWidths?: boolean
+}>(), { sizes: () => [10, 20, 50, 100, 200], moduleColor: undefined, showResetColWidths: false })
+
+const emit = defineEmits<{
+  resetColWidths: []
+}>()
+
+const { themeAttrs } = useTableModuleTheme(() => props.moduleColor)
 
 const page = defineModel<number>('page', { default: 1 })
 const pageSize = defineModel<number>('pageSize', { default: 10 })
@@ -36,7 +45,11 @@ watch(pageSize, () => { page.value = 1 }) // 换每页条数回第一页
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-2 whitespace-nowrap px-list-pad py-2 text-[12.5px] text-ink-3">
+  <div
+    data-test="table-pager"
+    class="table-pager flex items-center justify-between gap-2 whitespace-nowrap px-list-pad py-2 text-[12.5px] text-ink-3"
+    v-bind="themeAttrs"
+  >
     <div class="flex items-center">
       共 {{ total }} 条<template v-if="total">
         ，第 {{ from }}–{{ to }} 条
@@ -64,6 +77,15 @@ watch(pageSize, () => { page.value = 1 }) // 换每页条数回第一页
       </ActionMenu>
     </div>
     <div class="flex items-center gap-1">
+      <button
+        v-if="showResetColWidths"
+        type="button"
+        data-test="reset-col-widths"
+        class="pager-nav mr-1"
+        @click="emit('resetColWidths')"
+      >
+        重置列宽
+      </button>
       <button
         class="pager-nav"
         :disabled="page <= 1"
@@ -155,6 +177,32 @@ watch(pageSize, () => { page.value = 1 }) // 换每页条数回第一页
   color: var(--color-ink);
   font-weight: 600;
   transition: color 0.15s, background 0.15s;
+}
+.table-pager[data-module-color] {
+  background: color-mix(in srgb, var(--tbl-mod) 5%, var(--color-bg));
+  border-top: 1px solid color-mix(in srgb, var(--tbl-mod) 22%, var(--color-line));
+}
+.table-pager[data-module-color] .pager-nav,
+.table-pager[data-module-color] .pager-num {
+  border: 1px solid color-mix(in srgb, var(--tbl-mod) 22%, var(--color-line));
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-ink-2);
+}
+.table-pager[data-module-color] .pager-nav:hover:not(:disabled),
+.table-pager[data-module-color] .pager-num:hover:not(.cur) {
+  border-color: color-mix(in srgb, var(--tbl-mod) 45%, var(--color-line-2));
+  background: color-mix(in srgb, var(--tbl-mod) 8%, var(--color-bg));
+  color: var(--color-ink);
+}
+.table-pager[data-module-color] .pager-num.cur {
+  background: var(--tbl-mod);
+  border-color: var(--tbl-mod);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.table-pager[data-module-color] .pager-size:hover {
+  background: color-mix(in srgb, var(--tbl-mod) 10%, var(--color-bg));
 }
 .pager-size:hover {
   background: var(--color-panel-2);

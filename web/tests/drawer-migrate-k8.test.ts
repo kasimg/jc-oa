@@ -153,7 +153,7 @@ describe('K8 · 展示弹窗 4 场景 5 处走 Drawer', () => {
   it('BoardDrillModal 二级: z-[60] 叠层抽屉 + 整文件自绘居中壳清零', () => {
     const src = read('src/components/BoardDrillModal.vue')
     const block = drawerBlock(src, ':title="`供应商明细：${supProj.name}`"')
-    expect(block).toContain('z-index="z-[60]"')
+    expect(block).toContain('z-index="z-[var(--z-modal-popover)]"')
     expect(block).toContain('size="lg"')
     expect(block).toContain('@click="closeSup"')
     expect(src).toContain(':rows="supRows"')

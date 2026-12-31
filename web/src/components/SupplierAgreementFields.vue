@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
+import OaDateField from '@/components/OaDateField.vue'
 import { isAgreementComplete } from '@/data/supFields'
 import type { SupplierAgreement } from '@/data/suppliers'
 
@@ -98,12 +99,11 @@ function addAgreement(): void {
           >
         </label>
         <label>签署日期 *
-          <input
+          <OaDateField
             v-model="row.signedOn"
-            type="date"
-            class="inp mt-1 h-8 w-full disabled:bg-panel-2"
+            class="mt-1 h-8 w-full"
             :disabled="!!locked(row)?.signedOn"
-          >
+          />
         </label>
         <label class="sm:col-span-2">备注／用途
           <input

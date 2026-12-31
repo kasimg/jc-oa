@@ -54,6 +54,13 @@ public record ProjectRowView(String id, String name, String pm, String state, St
         return new ScopeRules.People(pm, pms, members, assistants);
     }
 
+    /** ProjectTabScopeRules 完整 4 类业务关系快照 (含 bizOwner/bizOwners) */
+    @Override
+    public com.jc.oa.common.permission.ProjectTabScopeRules.ProjectPeople rowProjectPeople() {
+        return new com.jc.oa.common.permission.ProjectTabScopeRules.ProjectPeople(
+                pm, pms, bizOwner, bizOwners, members, assistants);
+    }
+
     /** supplier self 白名单 parties 归属段自报 (与 Map 行 parties 键同值同形) */
     @Override
     public Object rowParties() {

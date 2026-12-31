@@ -228,7 +228,7 @@ const viewGroups = computed(() => [
     size="md"
     :title="title"
     :dirty="actDirty"
-    z-index="z-[60]"
+    z-index="z-[var(--z-modal-popover)]"
     @close="emit('close')"
   >
     <template #subtitle>
@@ -519,7 +519,7 @@ const viewGroups = computed(() => [
     size="sm"
     :title="title"
     :dirty="payDirty"
-    z-index="z-[60]"
+    z-index="z-[var(--z-modal-popover)]"
     @close="emit('close')"
   >
     <template #subtitle>

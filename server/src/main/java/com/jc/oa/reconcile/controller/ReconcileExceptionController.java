@@ -1,5 +1,6 @@
 package com.jc.oa.reconcile.controller;
 
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -16,11 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 跨月对账异常与待办中心读端点 (ticket 10; 经 ReadGate 出壳 {rows, hiddenColumns}):
- * GET /api/reconcileExceptions 列表 (读键 reconcileExceptions, scope=mine 项目并集裁行,
+ * 跨月对账异常与待办中心读端点 (ticket 10; 经 ReadGate pageByProjectTabs 出壳 {rows, hiddenColumns}):
+ * GET /api/reconcileExceptions 列表 (读键 reconcileExceptions, scope=serverFiltered 按项目页签权限点裁行,
  * 供应商整键不发); GET /api/reconcileExceptionDetail 详情 (同读键, 附项目时间线).
- * month 仅作查询月份上下文 (不因月份筛选丢掉历史未处理事项与处理记录); asOf 缺省当天,
- * 约定回款日仅取应收单登记的 due_on, 无登记不推算逾期。
  */
 @Tag(name = "项目对账", description = "跨月对账异常与待办中心 (读)")
 @RestController
@@ -30,6 +29,7 @@ public class ReconcileExceptionController {
 
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final ReconcileExceptionQueryService queryService;
 
     @GetMapping("/reconcileExceptions")
@@ -47,10 +47,10 @@ public class ReconcileExceptionController {
             @RequestParam(required = false) String month,
             @RequestParam(required = false) String asOf) {
         RoleView role = roles.current();
-        return ApiResult.ok(gate.page(ReconcileConstants.KEY_EXCEPTIONS,
+        return ApiResult.ok(gate.pageByProjectTabs(ReconcileConstants.KEY_EXCEPTIONS,
                 queryService.rows(kind, category, project, checkStatus, progressStatus, onlyOpen,
                         month, asOf, role),
-                role, ReconcileExceptionsReadResult::new));
+                role, pointGate, ReconcileExceptionsReadResult::new));
     }
 
     @GetMapping("/reconcileExceptionDetail")
@@ -62,8 +62,8 @@ public class ReconcileExceptionController {
             @RequestParam(required = false) String month,
             @RequestParam(required = false) String asOf) {
         RoleView role = roles.current();
-        return ApiResult.ok(gate.page(ReconcileConstants.KEY_EXCEPTIONS,
-                queryService.detail(key, month, asOf, role), role,
+        return ApiResult.ok(gate.pageByProjectTabs(ReconcileConstants.KEY_EXCEPTIONS,
+                queryService.detail(key, month, asOf, role), role, pointGate,
                 ReconcileExceptionsReadResult::new));
     }
 }

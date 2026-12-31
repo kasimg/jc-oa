@@ -46,7 +46,7 @@ async function renderAtClicks(path: string, clickTexts: string[]): Promise<strin
 
 describe('Z3 · views 七处内联抽屉壳走通用 Drawer', () => {
   it('contracts: 通用壳(遮罩) + 宽 880 + 副标题(客户)在场 + 滚动归壳无双层内滚', async () => {
-    const html = await renderAtClicks('/contracts', ['明细'])
+    const html = await renderAtClicks('/contracts', ['全部', '明细'])
     expect(html).toContain('bg-ink/35')
     expect(html).toContain('width: 880px')
     expect(html).toContain('truncate text-[12px] text-ink-3') // 副标题 = contractCustomerLabel(detail)
@@ -108,8 +108,8 @@ describe('Z3 · views 七处内联抽屉壳走通用 Drawer', () => {
   it('assets: 通用壳 + 宽 560 + 层级走壳件缺省档 + 无副标题(操作按钮行走默认插槽)', async () => {
     const html = await renderAtClicks('/assets', ['详情'])
     expect(html).toContain('bg-ink/35')
-    // 样式漏网清剿刀A: 消费方不再裸写 z-* (壳件档位单源, Drawer 缺省 z-50); 同档浮层按 DOM 序后挂者盖前
-    expect(html).toContain('fixed inset-0 z-50')
+    // 样式漏网清剿刀A: 消费方不再裸写 z-* (壳件档位单源, Drawer 缺省 z-[var(--z-modal)]); 同档浮层按 DOM 序后挂者盖前
+    expect(html).toContain('fixed inset-0 z-[var(--z-modal)]')
     expect(html).toContain('width: 560px')
     expect(html).toContain('编辑资料') // 标题下操作按钮行, 默认插槽原位
     expect(html).toContain('流转记录')

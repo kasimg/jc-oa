@@ -19,7 +19,13 @@ public enum ReimErrorCode implements ErrorCode {
     CODE_RETRY_EXHAUSTED("REIM-0007", "单号生成冲突重试耗尽"),
 
     /** REIM-0008 报销单当前状态不允许打款 (并发打款或重复提交打款拦截) */
-    STATE_INVALID("REIM-0008", "报销单当前状态不允许打款");
+    STATE_INVALID("REIM-0008", "报销单当前状态不允许打款"),
+
+    /** REIM-0009 报销页签参数不合法 (GET /api/reimTabs?tab=mine|all) */
+    TAB_INVALID("REIM-0009", "报销页签参数不合法"),
+
+    /** REIM-0010 无权查看该报销页签 (缺少对应 act:reim.tab.* 权限点) */
+    TAB_FORBIDDEN("REIM-0010", "无权查看该报销页签");
 
     private final String code;
     private final String message;

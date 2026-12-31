@@ -3,6 +3,7 @@ package com.jc.oa.project.service;
 import static com.jc.oa.common.base.OaConstants.EMPTY;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.project.ProjectConstants;
@@ -29,14 +30,15 @@ import com.jc.oa.project.mapper.PrjPricingMapper;
 import com.jc.oa.project.mapper.PrjProjectMapper;
 import com.jc.oa.project.mapper.ProjectDeleteRefMapper;
 import com.jc.oa.project.service.support.PricingComboSupport;
-import com.jc.oa.common.base.MasterDeleteSupport;
-import java.util.HashSet;
-import java.util.Set;
 import com.jc.oa.project.service.support.ProjectPricingSupport;
+import com.jc.oa.common.base.MasterDeleteSupport;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +69,20 @@ public class ProjectQueryService {
     private final ProjectCustomerLockQueryService customerLockQuery;
     private final ProjectCustomerUnlinkQueryService customerUnlinkQuery;
 
+    /** 按 ProjectTabScopeRules 过滤后的项目行集 (供应商会话保持全量交由 ReadGate self 白名单裁剪) */
     public List<ProjectRowView> rows() {
+        List<ProjectRowView> all = allRows();
+        RoleView role = roleViews.current();
+        if (all.isEmpty() || role.supplierSession()) {
+            return all;
+        }
+        Set<String> held = pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS);
+        return ProjectTabScopeRules.hasAll(held) ? all
+                : all.stream().filter(r -> ProjectTabScopeRules.matchesRow(r, role.nickname(), held)).toList();
+    }
+
+    /** 未按项目页签权限点过滤的全量项目行集 (供 tabRows 分签裁行与尚未迁移域的 ProjectRowsSource 使用) */
+    public List<ProjectRowView> allRows() {
         List<PrjProjectEntity> projects = projectMapper.selectList(Wrappers.<PrjProjectEntity>lambdaQuery()
                 .orderByDesc(PrjProjectEntity::getCreatedAt).orderByDesc(PrjProjectEntity::getId));
         if (projects.isEmpty()) {
@@ -80,40 +95,29 @@ public class ProjectQueryService {
                 Wrappers.<PrjPricingEntity>lambdaQuery().orderByAsc(PrjPricingEntity::getId));
         List<DailyReportEntity> daily = dailyMapper.selectList(Wrappers.<DailyReportEntity>lambdaQuery()
                 .orderByDesc(DailyReportEntity::getReportDate).orderByDesc(DailyReportEntity::getId));
-        Map<Long, List<PrjPricingEntity>> pricingByProject = groupPricing(pricing);
-        Map<Long, List<DailyReportEntity>> dailyByProject = groupDaily(daily);
+        Map<Long, List<PrjPricingEntity>> pricingByProject = groupByProject(pricing, PrjPricingEntity::getProjectId);
+        Map<Long, List<DailyReportEntity>> dailyByProject = groupByProject(daily, DailyReportEntity::getProjectId);
         Map<Long, String> stageNames = stageNames();
         Set<Long> pending = pendingProjectIds();
         List<Long> ids = projects.stream().map(PrjProjectEntity::getId).toList();
-        RoleView role = roleViews.current();
-        List<ProjectCustomerLockResult> locks = customerLockQuery.forProjects(ids, role);
+        List<ProjectCustomerLockResult> locks = customerLockQuery.forProjects(ids, roleViews.current());
         List<ProjectRowView> out = new ArrayList<>(projects.size());
         for (int i = 0; i < projects.size(); i++) {
             PrjProjectEntity p = projects.get(i);
-            List<DailyReportEntity> projectDaily = dailyByProject.getOrDefault(p.getId(), List.of());
-            List<PrjPricingEntity> projectPricing = pricingByProject.getOrDefault(p.getId(), List.of());
-            out.add(assemble(p, projectPricing, projectDaily,
+            out.add(assemble(p, pricingByProject.getOrDefault(p.getId(), List.of()),
+                    dailyByProject.getOrDefault(p.getId(), List.of()),
                     List.of(), List.of(), nicks, custs, contactNames, stageNames,
                     pending.contains(p.getId()), locks.get(i), ProjectCustomerUnlinkResult.none()));
         }
         return out;
     }
 
-    private static Map<Long, List<PrjPricingEntity>> groupPricing(List<PrjPricingEntity> pricing) {
-        Map<Long, List<PrjPricingEntity>> map = new LinkedHashMap<>();
-        for (PrjPricingEntity row : pricing) {
-            if (row.getProjectId() != null) {
-                map.computeIfAbsent(row.getProjectId(), k -> new ArrayList<>()).add(row);
-            }
-        }
-        return map;
-    }
-
-    private static Map<Long, List<DailyReportEntity>> groupDaily(List<DailyReportEntity> daily) {
-        Map<Long, List<DailyReportEntity>> map = new LinkedHashMap<>();
-        for (DailyReportEntity row : daily) {
-            if (row.getProjectId() != null) {
-                map.computeIfAbsent(row.getProjectId(), k -> new ArrayList<>()).add(row);
+    private static <T> Map<Long, List<T>> groupByProject(List<T> rows, Function<T, Long> keyFn) {
+        Map<Long, List<T>> map = new LinkedHashMap<>();
+        for (T row : rows) {
+            Long pid = keyFn.apply(row);
+            if (pid != null) {
+                map.computeIfAbsent(pid, k -> new ArrayList<>()).add(row);
             }
         }
         return map;
@@ -133,7 +137,7 @@ public class ProjectQueryService {
                 .eq(PrjChangeLogEntity::getProjectId, id).orderByAsc(PrjChangeLogEntity::getId));
         List<DailyReportLogEntity> dailyLogs = daily.isEmpty() ? List.of()
                 : dailyLogMapper.selectList(Wrappers.<DailyReportLogEntity>lambdaQuery()
-                        .in(DailyReportLogEntity::getReportId, reportIds(daily))
+                        .in(DailyReportLogEntity::getReportId, daily.stream().map(DailyReportEntity::getId).toList())
                         .orderByAsc(DailyReportLogEntity::getId));
         boolean pending = deleteRefMapper.existsPending(MasterDeleteSupport.FORM_TYPE,
                 MasterDeleteSupport.probe(MasterDeleteSupport.TARGET_PROJECT, String.valueOf(id)));
@@ -146,28 +150,28 @@ public class ProjectQueryService {
     }
 
     public ProjectRowView rowOfCode(String code) {
-        return rowOf(ProjectPricingSupport.require(projectMapper, code).getId());
+        ProjectRowView row = rowOf(ProjectPricingSupport.require(projectMapper, code).getId());
+        RoleView role = roleViews.current();
+        if (!role.supplierSession()
+                && !ProjectTabScopeRules.matchesRow(row, role.nickname(), pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS))) {
+            throw ProjectErrorCode.NOT_FOUND.of();
+        }
+        return row;
     }
 
-    /**
-     * 项目页签行集 (GET /api/projectTabs?tab=): 值域闸 PRJ-0066 + 点闸 PRJ-0067 (服务内判点,
-     * act:project.tab.<签>) + 按签裁行 (行 = ProjectRowView 同 /api/projects, 顺序同源)。
-     */
     public List<ProjectRowView> tabRows(String tab) {
         String key = tabKey(tab);
-        if (!pointGate.holds(String.format(ProjectConstants.FMT_TAB_POINT, key))) throw ProjectErrorCode.TAB_FORBIDDEN.of();
-        List<ProjectRowView> all = rows();
+        if (!pointGate.holds(String.format(ProjectConstants.FMT_TAB_POINT, key))) {
+            throw ProjectErrorCode.TAB_FORBIDDEN.of();
+        }
+        List<ProjectRowView> all = allRows();
         if (ProjectConstants.TAB_ALL.equals(key)) {
             return all;
         }
         String nick = roleViews.current().nickname();
-        if (!OaTexts.hasText(nick)) {
-            return List.of();
-        }
-        return all.stream().filter(r -> tabMatch(r, key, nick)).toList();
+        return !OaTexts.hasText(nick) ? List.of() : all.stream().filter(r -> tabMatch(r, key, nick)).toList();
     }
 
-    /** 单签行谓词: pm=负责人组(pm/pms) / biz=bizOwners/bizOwner / member=members / assistant=assistants */
     private static boolean tabMatch(ProjectRowView r, String tab, String nick) {
         return switch (tab) {
             case ProjectConstants.TAB_PM -> nick.equals(r.pm()) || r.pms().contains(nick);
@@ -178,43 +182,32 @@ public class ProjectQueryService {
         };
     }
 
-    /** tab 值域归一: 缺/空/词表外一律 PRJ-0066 (不回落其它签) */
     private static String tabKey(String tab) {
         String value = OaTexts.blankToNull(OaTexts.trim(tab));
-        if (value == null || !ProjectConstants.TABS.contains(value)) throw ProjectErrorCode.TAB_INVALID.of();
+        if (value == null || !ProjectConstants.TABS.contains(value)) {
+            throw ProjectErrorCode.TAB_INVALID.of();
+        }
         return value;
-    }
-
-    private static List<Long> reportIds(List<DailyReportEntity> daily) {
-        return daily.stream().map(DailyReportEntity::getId).toList();
     }
 
     private Map<Long, String> stageNames() {
         Map<Long, String> out = new LinkedHashMap<>();
-        for (PrjCustomerStageEntity row : customerStageMapper.selectList(
-                Wrappers.<PrjCustomerStageEntity>lambdaQuery())) {
-            out.put(row.getId(), OaTexts.text(row.getName()));
-        }
+        customerStageMapper.selectList(Wrappers.<PrjCustomerStageEntity>lambdaQuery())
+                .forEach(row -> out.put(row.getId(), OaTexts.text(row.getName())));
         return out;
     }
 
     private Map<Long, String> nicknames() {
         Map<Long, String> nicks = new LinkedHashMap<>();
-        for (PrjPersonnelRefMapper.NickRef row : personnelRefMapper.nicknames()) {
-            if (row.uid() != null && row.nick() != null) {
-                nicks.put(row.uid(), row.nick());
-            }
-        }
+        personnelRefMapper.nicknames().stream().filter(r -> r.uid() != null && r.nick() != null)
+                .forEach(r -> nicks.put(r.uid(), r.nick()));
         return nicks;
     }
 
     private Map<Long, PrjCustomerRefMapper.CustomerNameRef> customerNames() {
         Map<Long, PrjCustomerRefMapper.CustomerNameRef> out = new LinkedHashMap<>();
-        for (PrjCustomerRefMapper.CustomerNameRef row : customerRefMapper.customerNames()) {
-            if (row.id() != null) {
-                out.put(row.id(), row);
-            }
-        }
+        customerRefMapper.customerNames().stream().filter(r -> r.id() != null)
+                .forEach(r -> out.put(r.id(), r));
         return out;
     }
 

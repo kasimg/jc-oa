@@ -71,7 +71,7 @@ const props = withDefaults(defineProps<{
   beforeClose?: (() => void) | null
 }>(), {
   size: 'md',
-  zIndex: 'z-50',
+  zIndex: 'z-[var(--z-modal)]',
   panelClass: '',
   hideHeader: false,
   closeOnBackdrop: false,
@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
       class="sd-print-wrap pointer-events-none absolute inset-0 flex items-center justify-center p-2 sm:p-4 print:static print:block print:p-0"
     >
       <div
-        class="sd-print-surface pointer-events-auto flex max-h-[92vh] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-bg shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)] print:max-h-none print:w-full print:overflow-visible print:rounded-none print:shadow-none"
+        class="sd-print-surface pointer-events-auto flex max-h-[92vh] min-h-[min(360px,92vh)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-bg shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)] print:max-h-none print:min-h-0 print:w-full print:overflow-visible print:rounded-none print:shadow-none"
         :class="panelClass"
         :style="{ width }"
         :data-module-color="activeModuleKey"

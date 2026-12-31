@@ -18,12 +18,15 @@ import { useFormDirty } from '@/composables/useFormDirty'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import OaSelect from '@/components/OaSelect.vue'
 import {
-  ATT_SCHEDULE_LEAVES, ATT_SCHEDULE_PLANS, ATT_SCHEDULES, ATTENDANCE_GROUP_TYPES,
-  deleteAttendancePlan, findShift, isWeekend, loadAttendanceScheduleLeaves,
-  loadAttendanceSchedulePlans, loadAttendanceSchedules, loadShiftOptions,
-  monthDaysOf, planSeqText, runAttendancePlan, shiftChipBadge, shiftMonth, weekdayCharOf,
-  type AttendancePlanRow, type AttendanceSchedLeaveRow, type AttendanceSchedRow,
+  ATTENDANCE_GROUP_TYPES, findShift, isWeekend, loadShiftOptions,
+  monthDaysOf, planSeqText, shiftMonth, weekdayCharOf,
 } from '@/data/attendanceconfig'
+import {
+  ATT_SCHEDULE_LEAVES, ATT_SCHEDULE_PLANS, ATT_SCHEDULES,
+  deleteAttendancePlan, loadAttendanceScheduleLeaves, loadAttendanceSchedulePlans,
+  loadAttendanceSchedules, runAttendancePlan, shiftChipBadge,
+  type AttendancePlanRow, type AttendanceSchedLeaveRow, type AttendanceSchedRow,
+} from '@/data/attendanceSchedule'
 import { ATT_GROUP_OPTIONS, fetchAttendanceGroupDetail, loadAttendanceGroupOptions, type AttendanceMemberRow } from '@/data/attendance'
 import { ATT_LEAVE_TYPES, loadLeaveTypes, toggleBadge } from '@/data/leave'
 import { attendanceRunWeeksOpts as runWeeksOpts } from '@/data/filters/attendance'
@@ -405,8 +408,6 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
       v-model:col-filters="planFilter.colFilters.value"
       v-model:sort="planFilter.sort.value"
       header-filter
-      search-enabled
-      search-placeholder="搜索计划名…"
       :cols="planCols"
       :rows="planFilter.filteredRows.value"
       :row-key="planIdOf"

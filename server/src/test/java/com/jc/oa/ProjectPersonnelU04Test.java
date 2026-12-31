@@ -176,10 +176,9 @@ public class ProjectPersonnelU04Test extends ProjectPersonnelFixture {
         assertThat(read(postJson("/api/project/update", body(outside, "U04 无关项目",
                 null, null, null, null)), "$.code", String.class))
                 .as("不可见 = 不存在 (白名单方向, 不给枚举探子回话)").isEqualTo("PRJ-0001");
-        // employee/pa 基线保持四组: assistants 也在范围 (读链与写闸同判)
-        jdbc.update("update sys_field_data set data = data || '{\"base\":\"employee\"}'::jsonb"
-                + " where biz_object = 'sysadmin.role' and biz_id = (select id from sys_role where role_key = ?)",
-                MINE_ROLE);
+        jdbc.update("update sys_field_data set data = '{\"base\":\"employee\",\"points\":[\"page:project\","
+                + "\"act:project.stages\",\"act:project.tab.pm\",\"act:project.tab.assistant\"]}'::jsonb"
+                + " where biz_object = 'sysadmin.role' and biz_id = (select id from sys_role where role_key = ?)", MINE_ROLE);
         bindSmokeRole(MINE_ROLE);
         assertThat(projectCodes()).contains(byAssistant, bySecondPm).doesNotContain(outside);
         assertThat(read(postJson("/api/project/update",
@@ -285,7 +284,7 @@ public class ProjectPersonnelU04Test extends ProjectPersonnelFixture {
         jdbc.update("delete from sys_role where role_key = ?", MINE_ROLE);
         jdbc.update("insert into sys_role (name, role_key, order_num, data_scope, status, is_preset)"
                 + " values ('U04 范围对照', ?, 998, 5, 0, false)", MINE_ROLE);
-        String data = "{\"base\":\"" + base + "\",\"points\":[\"page:project\",\"act:project.stages\"]}";
+        String data = "{\"base\":\"" + base + "\",\"points\":[\"page:project\",\"act:project.stages\",\"act:project.tab.pm\"]}";
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', r.id,"
                 + " ?::jsonb from sys_role r where r.role_key = ?", data, MINE_ROLE);
     }

@@ -46,7 +46,7 @@ export const rules = [
   },
   {
     id: 'table-card-padding',
-    tier: 'base',
+    tier: 'hard',
     // 表格卡不留内距: OaTable/ListPane 最近外层 card 带 p-4 / p-3 / p-[18px] / card-pad 即命中
     // (一卡两段: 筛选条与表格段的内衬由 ListPane 模板承载; 筛选卡 flex-wrap 类串不计)
     pick: mainFiles,
@@ -61,16 +61,37 @@ export const rules = [
   },
   {
     id: 'handwritten-search',
-    tier: 'base',
+    tier: 'hard',
     // 手拼「筛选 + 表格」两段式: 本文件有筛选控件 (OaSearch / 搜索 input / OaSelect) + <OaTable>
     // 而无 <ListPane (列表签必须 ListPane 一卡两段; 签组件内表格不在本页文本, 射程即本页)
     pick: mainFiles,
-    detect: (text) =>
-      !text.includes('<ListPane') &&
-      text.includes('<OaTable') &&
-      /<OaSearch|<input[^>]*placeholder="[^"]*搜|<OaSelect/.test(text)
-        ? 1
-        : 0,
+    lines: (text) => {
+      if (text.includes('<ListPane') || !text.includes('<OaTable')) return []
+      // 裸手写搜索 input + OaTable 任何场景都拦截（弹窗/抽屉内也必须换用 OaSearch）
+      const rawSearch = text.match(/<input[^>]*placeholder="[^"]*搜/)
+      if (rawSearch) return [lineOf(text, rawSearch.index ?? 0)]
+      // 根元素为 Drawer 的抽屉允许使用标准 OaSearch / 表单 OaSelect（不接管主页面 FilterRail）
+      if (/<template>\s*<Drawer\b/.test(text)) return []
+      // 剥离嵌套 Drawer、表单字段 OaFormField 与表格单元格 #cell-* 槽后再判定是否手拼筛选条
+      const stripped = text
+        .replace(/<Drawer\b[\s\S]*?<\/Drawer>/g, '')
+        .replace(/<OaFormField\b[\s\S]*?<\/OaFormField>/g, '')
+        .replace(/<template\s+#cell-[\w-]+[\s\S]*?<\/template>/g, '')
+      const m = stripped.match(/<OaSearch|<OaSelect/)
+      if (!m) return []
+      const orig = text.match(m[0] === '<OaSearch' ? /<OaSearch/ : /<OaSelect/)
+      return [lineOf(text, orig?.index ?? 0)]
+    },
+    detect: (text) => {
+      if (text.includes('<ListPane') || !text.includes('<OaTable')) return 0
+      if (/<input[^>]*placeholder="[^"]*搜/.test(text)) return 1
+      if (/<template>\s*<Drawer\b/.test(text)) return 0
+      const stripped = text
+        .replace(/<Drawer\b[\s\S]*?<\/Drawer>/g, '')
+        .replace(/<OaFormField\b[\s\S]*?<\/OaFormField>/g, '')
+        .replace(/<template\s+#cell-[\w-]+[\s\S]*?<\/template>/g, '')
+      return /<OaSearch|<OaSelect/.test(stripped) ? 1 : 0
+    },
     bite: {
       // 反例: 手拼筛选行 + 裸 OaTable
       planted: '<div class="flex flex-wrap items-center gap-2">\n  <input class="inp h-9 pl-9" placeholder="搜索…">\n  <OaSelect v-model="q" :options="opts" />\n</div>\n<OaTable :cols="cols" :rows="rows" />\n',
@@ -90,6 +111,47 @@ export const rules = [
       planted: '<template #cell-name><RouterLink :to="/c/1">{{ row.name }}</RouterLink></template>\n',
       // 正例: 整行 rowClick
       compliant: '<OaTable :cols="c" :rows="r" :row-click="go" />\n',
+    },
+  },
+  {
+    id: 'page.no-max-height-460',
+    tier: 'hard',
+    // 业务列表禁硬编码 max-height: 460px / max-h-[460px] (ADR 0028 §8: 列表高度全站自适应; 注释与命令面板 min(60vh,460px) 不咬)
+    pick: mainFiles,
+    detect: (text) => {
+      const code = text
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:\w"'\\])\/\/[^\n]*/g, '$1')
+      return (code.match(/max-height\s*:\s*460px|max-h-\[460px\]/g) || []).length
+    },
+    bite: {
+      planted: '<div class="oa-scroll" style="max-height: 460px"><OaTable :cols="c" :rows="r" /></div>\n',
+      compliant: '<div class="oa-scroll"><OaTable :cols="c" :rows="r" /></div>\n',
+    },
+  },
+  {
+    id: 'page.no-pager-mt-auto',
+    tier: 'hard',
+    // 页脚 TablePager 禁 mt-auto (ADR 0028 §8: 页脚紧跟最后一行，消除悬空留白)
+    pick: mainFiles,
+    detect: (text) =>
+      (text.match(/<TablePager\b[^>]*\bmt-auto\b/g) || []).length +
+      (/table-pager[\s\S]{0,120}\bmt-auto\b/.test(text) ? 1 : 0),
+    bite: {
+      planted: '<TablePager class="mt-auto" :total="total" />\n',
+      compliant: '<TablePager :total="total" />\n',
+    },
+  },
+  {
+    id: 'page.no-board-filter-panel',
+    tier: 'hard',
+    // 全站看板禁使用内容区顶部独立筛选条 BoardFilterPanel (ADR 0028 §2: 统一迁入左侧 FilterRail)
+    pick: mainFiles,
+    detect: (text) => (text.match(/<BoardFilterPanel[\s>/]/g) || []).length,
+    bite: {
+      planted: '<template>\n  <BoardFilterPanel :filters="filters" />\n</template>\n',
+      compliant: '<template>\n  <KpiStrip :items="kpis" />\n</template>\n',
     },
   },
 ]

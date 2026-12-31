@@ -3,14 +3,12 @@
 // tick 换水联动源头留父), 派生统计/筛选/排序在子内现算; 零 emits (票面钮指路自含 toast)。
 // 刀3批4 迁 OaTable: 三列排序受控键仍走 useSort 单源; 原无分页迁后带统一分页 (原全量直出无分页)。
 // 刀6 ListPane 化: 手写搜索 + 「共 N 条」进筛选卡 (值袋桥接, 过滤逻辑零改动), 计数归分页条单源。
-import { computed, markRaw, ref, shallowRef } from 'vue'
-import { AlertTriangle, Clock, Download, Eye } from 'lucide-vue-next'
-import KpiStrip from '@/components/KpiStrip.vue'
-import type { KpiStripItem } from '@/components/KpiStrip.vue'
+import { computed, ref, shallowRef } from 'vue'
+import { Download, Eye } from 'lucide-vue-next'
+import ApInvoiceKpi from '@/components/ApInvoiceKpi.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
-import { centsSum } from '@/biz/money'
 import {
   invoiceFileWhere,
 } from '@/data/invoices';
@@ -59,16 +57,6 @@ const {
   topFilterKey: () => [invKw.value, props.rows.length],
 })
 
-const invSum = computed(() => centsSum(invFiltered.value.map((r) => r.amount)))
-const invRed = computed(() => invFiltered.value.filter((r) => r.amount < 0 || r.pay === PAY_STATES.reversed).length)
-const invPending = computed(() => invFiltered.value.filter((r) => r.deduct === INV_DEDUCTS.pending).length)
-
-const invStrip = computed<KpiStripItem[]>(() => [
-  { label: '进项发票', value: invFiltered.value.length, unit: '张', subs: [`${money(invSum.value)} 元`], icon: markRaw(Download) },
-  { label: '红冲', value: invRed.value, unit: '张', icon: markRaw(AlertTriangle), iconSoft: 'bg-warn-soft', iconText: 'text-warn' },
-  { label: '待认证', value: invPending.value, unit: '张', icon: markRaw(Clock), iconSoft: 'bg-accent-soft-2', iconText: 'text-accent-2' },
-])
-
 function clearInvFilters(): void {
   invKw.value = ''
   clearColFilters()
@@ -76,10 +64,7 @@ function clearInvFilters(): void {
 </script>
 
 <template>
-  <KpiStrip
-    class="flex-none"
-    :items="invStrip"
-  />
+  <ApInvoiceKpi :rows="invFiltered" />
   <ListPane
     v-model:search="invKw"
     v-model:col-filters="colFilters"

@@ -9,7 +9,9 @@ import { computed, ref, shallowRef } from 'vue'
 import { Download } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -106,6 +108,14 @@ useTopbarActions(computed<TopbarActionItem[]>(() => [
   { id: 'acct-export', label: '导出科目表', icon: Download, onClick: exportSubjects },
 ]))
 
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `acctsubject:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
 useFilterRail(computed<FilterRailConfig>(() => {
   if (tab.value === 'subjects') {
     return {
@@ -146,7 +156,9 @@ useFilterRail(computed<FilterRailConfig>(() => {
       :retry="() => void ensureAcct()"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -162,8 +174,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-model:page-size="subjectPageSize"
         header-filter
         hide-top-bar
-        search-enabled
-        search-placeholder="搜索编码 / 名称 / 备注…"
         :cols="subjectCols"
         :rows="subjectHF.filteredRows.value"
         :facet-loader="subjectHF.facetLoader"
@@ -198,8 +208,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-model:page-size="mapPageSize"
         header-filter
         hide-top-bar
-        search-enabled
-        search-placeholder="搜索细目 / 科目编码 / 说明…"
         :cols="mapCols"
         :rows="mapHF.filteredRows.value"
         :facet-loader="mapHF.facetLoader"
@@ -234,6 +242,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
           {{ row.warn || row.note || '' }}
         </template>
       </ListPane>
-    </PageTabs>
+    </OptionalPageTabs>
   </div>
 </template>

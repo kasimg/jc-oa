@@ -10,6 +10,7 @@ import Drawer from '@/components/Drawer.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
+import { useDialogForm } from '@/composables/useDialogForm'
 import { accountOf, resendInvite, type Supplier } from '@/data/suppliers'
 import { inviteMessage } from '@/biz/supplier'
 import { COPY_FAIL_MSG, copyText } from '@/utils/clipboard'
@@ -20,8 +21,6 @@ const props = defineProps<{ sup: Supplier }>()
 const emit = defineEmits<{ close: [] }>()
 
 const step = ref<1 | 2>(1)
-const busy = ref(false)
-const err = ref('')
 const url = ref('')
 const account = ref('')
 const copied = ref(false)
@@ -42,22 +41,15 @@ const acctOpts = computed(() => [
  *  (F7: 原口令在新链接完成重设前仍可登录, 不承诺「立即失效」) */
 const alreadyActive = computed(() => props.sup.status !== SUPPLIER_STATES.pending)
 
-async function genNew(): Promise<void> {
-  if (busy.value) return
-  busy.value = true
-  err.value = ''
-  try {
-    const res = await resendInvite(props.sup.id)
+const { err, saving: busy, run: genNew } = useDialogForm({
+  act: () => resendInvite(props.sup.id),
+  after: (res) => {
     url.value = res.url
     account.value = res.account
     copied.value = false
     step.value = 2
-  } catch (e) {
-    err.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    busy.value = false
-  }
-}
+  },
+})
 
 const linkBox = ref<HTMLInputElement | null>(null)
 

@@ -17,6 +17,7 @@ import { useFilterRail } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useListFilters } from '@/composables/useListFilters'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { mergeLabelPicks } from '@/biz/orgLabelBind'
 import { personArchiveName, personRowDetail } from '@/biz/people'
@@ -25,18 +26,16 @@ import {
   ensureOrgBoot, findDept, loadEmployeeLabelEmployees, loadEmployeeLabels, mergeEmployeeLabels,
   removeEmployeeLabel, type OrgDeptNode, type OrgEmployeeLabelRow,
 } from '@/data/org'
-import { ORG_JOB_POSITIONS, fetchJobPositions } from '@/data/orgPosition'
+import { ORG_JOB_POSITIONS, fetchJobPositions } from '@/data/orgJobCategory'
 import { PERSON_ARCHIVE, ensurePersonBoot } from '@/data/personSource'
 import { submitWithToast, toast } from '@/stores/toast'
 import { timeText } from '@/utils/format'
 
 const loading = ref(false)
 const loadError = ref('')
-const keyword = shallowRef('')
-const searchedLabels = computed(() => {
-  const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return ORG_EMPLOYEE_LABELS
-  return ORG_EMPLOYEE_LABELS.filter((r) => r.labelName.toLowerCase().includes(kw))
+const { keyword, filtered: searchedLabels } = useListFilters(() => ORG_EMPLOYEE_LABELS, {
+  keywordKeys: ['labelName'],
+  ignoreCase: true,
 })
 
 async function load(): Promise<void> {
@@ -312,8 +311,6 @@ useFilterRail(computed(() => ({
       v-model:sort="labelSort"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索标签名称…"
       :cols="labelCols"
       :rows="labelFilteredRows"
       :facet-loader="labelFacetLoader"

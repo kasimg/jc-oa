@@ -31,23 +31,32 @@ async function settle(): Promise<void> {
   }
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 async function pickOa(container: HTMLElement, text: string): Promise<void> {
+  const shell = container.classList.contains('oas') ? container : container.querySelector<HTMLElement>('.oas')
   const inp = container.querySelector<HTMLInputElement>('.oas-inp')!
   inp.dispatchEvent(new FocusEvent('focus'))
   await settle()
-  const opt = [...container.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
+  const pop = popOf(shell) ?? container
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
   expect(opt, `未找到选项: ${text}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown'))
   await settle()
 }
 
 async function pickMulti(container: HTMLElement, text: string): Promise<void> {
+  const shell = container.classList.contains('ppk') ? container : container.querySelector<HTMLElement>('.ppk')
   const inp = container.querySelector<HTMLInputElement>('.ppk-inp')!
   inp.value = ''
   inp.dispatchEvent(new Event('input'))
   inp.dispatchEvent(new FocusEvent('focus'))
   await settle()
-  const opt = [...container.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
+  const pop = popOf(shell) ?? container
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes(text))
   expect(opt, `未找到多选: ${text}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown'))
   await settle()
@@ -186,10 +195,12 @@ describe('项目宽屏计价可选拆分行为', () => {
     nameInp.value = 'OPT-仅报价一期'
     nameInp.dispatchEvent(new Event('input'))
     await pickOa(field('客户'), CUSTOMERS[0]!.short)
-    const pmInp = field('项目负责人').querySelector<HTMLInputElement>('.ppk-inp')!
+    const pmField = field('项目负责人')
+    const pmShell = pmField.querySelector<HTMLElement>('.ppk')
+    const pmInp = pmField.querySelector<HTMLInputElement>('.ppk-inp')!
     pmInp.dispatchEvent(new FocusEvent('focus'))
     await settle()
-    field('项目负责人').querySelector<HTMLElement>('.oa-opt')!.dispatchEvent(new MouseEvent('mousedown'))
+    ;(popOf(pmShell) ?? pmField).querySelector<HTMLElement>('.oa-opt')!.dispatchEvent(new MouseEvent('mousedown'))
     await settle()
     await pickMulti(el.querySelector('[data-testid="proj-pricing-section"]')!, '数据采集+标注')
     const upperSelects = [...el.querySelectorAll<HTMLElement>('[data-testid="proj-pricing-table"] .oas')]
@@ -197,7 +208,7 @@ describe('项目宽屏计价可选拆分行为', () => {
       const inp = s.querySelector<HTMLInputElement>('.oas-inp')!
       inp.dispatchEvent(new FocusEvent('focus'))
       await settle()
-      const opt = [...s.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())!
+      const opt = [...(popOf(s) ?? s).querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())!
       opt.dispatchEvent(new MouseEvent('mousedown'))
       await settle()
     }

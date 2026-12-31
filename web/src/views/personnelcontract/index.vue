@@ -8,7 +8,9 @@
 // 按钮不做前端权限显隐 (红线 G 划界, 照 org/personnel 口径): 写点仅 admin 基线且写闸在后端。
 import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -214,6 +216,13 @@ function onNeedAct(row: NeedRow, key: string): void {
 const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
   { id: 'contract-sign', label: '签订合同', icon: Plus, primary: true, onClick: () => openSign() },
 ]))
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `personnelcontract:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -237,7 +246,9 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue); 四级签保持子页首元素 (两行签贴成一叠) -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -267,8 +278,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           v-model:page="notSignedPage"
           v-model:page-size="notSignedSize"
           header-filter
-          search-enabled
-          search-placeholder="搜索姓名 / 工号 / 手机号"
           :cols="notSignedVisibleCols"
           :rows="CONTRACT_NOT_SIGNED.rows"
           :total="CONTRACT_NOT_SIGNED.total"
@@ -291,8 +300,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           v-model:page="needPage"
           v-model:page-size="needSize"
           header-filter
-          search-enabled
-          search-placeholder="搜索姓名 / 工号"
           :cols="needVisibleCols"
           :rows="CONTRACT_NEED_TERMINATE.rows"
           :total="CONTRACT_NEED_TERMINATE.total"
@@ -310,6 +317,6 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
         v-model:open="signOpen"
         :preset-employee-id="signPresetEmployeeId"
       />
-    </pagetabs>
+    </OptionalPageTabs>
   </div>
 </template>

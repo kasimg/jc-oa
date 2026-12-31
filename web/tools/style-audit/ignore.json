@@ -1,1 +1,5 @@
-{}
+{
+  "handwritten-search": {
+    "src/components/SysFieldAclPanel.vue": [303]
+  }
+}

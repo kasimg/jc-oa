@@ -1,11 +1,11 @@
 package com.jc.oa.settle.service;
 
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.common.permission.PermissionConstants;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.settle.dto.ReconcileEntitySummaryView;
 import com.jc.oa.settle.dto.ReconcileEntitySummaryView.InvoicingEntityView;
 import com.jc.oa.settle.dto.ReconcileEntitySummaryView.PayerEntityView;
@@ -43,6 +43,7 @@ public class SettleReconcileEntityQueryService {
     private final SettleReconcileValidator validator;
     private final RoleViewSource roleViews;
     private final ProjectRowsSource projectRows;
+    private final PointGate pointGate;
 
     public ReconcileEntitySummaryView entitySummary(String from, String to, String month,
             String project, String customer, String invoicingEntity, String payerEntity) {
@@ -67,10 +68,11 @@ public class SettleReconcileEntityQueryService {
     }
 
     private Set<String> visibleProjects(RoleView role) {
-        if (PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        if (pointGate.holds(ProjectTabScopeRules.TAB_ALL)) {
             return null;
         }
-        return ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), role.base());
+        return ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                role.nickname(), pointGate.heldPoints());
     }
 
     private List<InvoicingEntityView> invoicing(SettleReconcileSource.Snapshot snap,

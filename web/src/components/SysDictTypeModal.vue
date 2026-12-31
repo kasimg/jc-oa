@@ -7,6 +7,7 @@ import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
+import { useDialogForm } from '@/composables/useDialogForm'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { saveDictType } from '@/data/system'
 import { toast } from '@/stores/toast'
@@ -15,43 +16,33 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const form = reactive({ name: '', code: '' })
-const err = ref('')
-const saving = ref(false)
 const { isDirty } = useFormDirty(form, () => props.open)
 const nameInp = ref<HTMLInputElement | null>(null)
 const codeInp = ref<HTMLInputElement | null>(null)
 
+const { err, saving, reset: resetErr, run: save } = useDialogForm({
+  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
+  validate: () => {
+    const missing: string[] = []
+    if (!form.name.trim()) missing.push('字典名称')
+    if (!form.code.trim()) missing.push('字典编码')
+    return missing.length ? `请填写：${missing.join('、')}` : ''
+  },
+  onInvalid: () => nextTick(() => (!form.name.trim() ? nameInp : codeInp).value?.focus()),
+  act: () => saveDictType(form.name, form.code),
+  after: () => {
+    toast('字典类型已创建')
+    emit('saved')
+  },
+  onError: (msg) => toast(msg, 'err'),
+})
+
 watch(() => props.open, (o) => {
   if (o) {
     Object.assign(form, { name: '', code: '' })
-    err.value = ''
+    resetErr()
   }
 })
-
-async function save(): Promise<void> {
-  if (saving.value) return
-  err.value = ''
-  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
-  const missing: string[] = []
-  if (!form.name.trim()) missing.push('字典名称')
-  if (!form.code.trim()) missing.push('字典编码')
-  if (missing.length) {
-    err.value = `请填写：${missing.join('、')}`
-    nextTick(() => (!form.name.trim() ? nameInp : codeInp).value?.focus())
-    return
-  }
-  saving.value = true
-  try {
-    await saveDictType(form.name, form.code)
-    toast('字典类型已创建')
-    emit('saved')
-  } catch (e) {
-    err.value = e instanceof Error ? e.message : String(e)
-    toast(err.value, 'err')
-  } finally {
-    saving.value = false
-  }
-}
 </script>
 
 <template>

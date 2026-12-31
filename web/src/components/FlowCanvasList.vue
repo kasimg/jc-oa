@@ -194,7 +194,7 @@ function resetDrag(): void {
       </button>
       <div
         v-if="menuAt === -2"
-        class="relative z-20 mt-1 w-40 overflow-hidden rounded-[10px] border border-line bg-panel shadow-lg"
+        class="relative z-[var(--z-popover)] mt-1 w-40 overflow-hidden rounded-[10px] border border-line bg-panel shadow-lg"
       >
         <button
           v-for="k in INSERT_KINDS"
@@ -402,7 +402,7 @@ function resetDrag(): void {
           </button>
           <div
             v-if="menuAt === i"
-            class="absolute top-9 z-20 w-40 overflow-hidden rounded-[10px] border border-line bg-panel shadow-lg"
+            class="absolute top-9 z-[var(--z-popover)] w-40 overflow-hidden rounded-[10px] border border-line bg-panel shadow-lg"
           >
             <button
               v-for="k in INSERT_KINDS"

@@ -7,7 +7,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
@@ -193,6 +195,14 @@ useTopbarActions(computed<TopbarActionItem[]>(() => [
   },
 ]))
 
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => LEDGER_TABS.map((t) => ({
+  name: `personneltransfer:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
 useFilterRail(computed(() => ({
   scopes: LEDGER_TABS.map((t) => ({ key: t.key, label: t.label, shortLabel: t.label.slice(0, 2) })),
   activeScope: tab.value,
@@ -221,7 +231,9 @@ useFilterRail(computed(() => ({
     />
 
     <!-- 页签 + 面板槽 (分段签视觉单源 Tabs.vue) -->
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="LEDGER_TABS"
       :active="tab"
       bounded
@@ -236,8 +248,6 @@ useFilterRail(computed(() => ({
         v-model:page-size="size"
         header-filter
         hide-top-bar
-        search-enabled
-        search-placeholder="搜索员工姓名 / 工号"
         :cols="visibleCols"
         :rows="activeRows"
         :total="LEDGER_LIST.total"
@@ -248,6 +258,6 @@ useFilterRail(computed(() => ({
         :empty-text="activeEmptyText"
         @reset="clearFilter"
       />
-    </PageTabs>
+    </OptionalPageTabs>
   </div>
 </template>

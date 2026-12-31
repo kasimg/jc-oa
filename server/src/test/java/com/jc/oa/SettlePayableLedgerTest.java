@@ -189,7 +189,7 @@ class SettlePayableLedgerTest extends SettleChainSupport {
         jdbc.update("insert into sys_role (name, role_key, order_num, data_scope, status, is_preset) "
                 + "values (?, ?, 994, 5, 0, false)", roleKey, roleKey);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', id, "
-                + "'{\"base\":\"pm\",\"points\":[]}'::jsonb from sys_role where role_key = ?", roleKey);
+                + "'{\"base\":\"pm\",\"points\":[\"act:project.tab.pm\"]}'::jsonb from sys_role where role_key = ?", roleKey);
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "
                 + "where role_key = ?", uid, roleKey);
         return loginSession(username, SMOKE_PASSWORD);

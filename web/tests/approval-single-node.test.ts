@@ -2,11 +2,8 @@
 // 单人 = mode 单值 (不加新键) / 单人只开放三型范围 / 单人禁自选追加 / 存量三值往返字节等价;
 // 员工标签条件摘要恒非空 (台账有名拼名、无名拼个数), 不再落「未设置条件」。
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  NODE_APPROACHES, branchSummary, conditionText, isSingleMode,
-  nodeSummaryWithSingle, parseFlowTree, serializeFlowTree, sourceOptionsForMode,
-  type FlowNodeInput,
-} from '@/data/approvalFlowShape'
+import { NODE_APPROACHES, isSingleMode, parseFlowTree, serializeFlowTree, sourceOptionsForMode, type FlowNodeInput } from '@/data/approvalFlowShape'
+import { branchSummary, conditionText, nodeSummaryWithSingle } from '@/data/approvalFlowCanvas'
 import { ORG_EMPLOYEE_LABELS } from '@/data/orgLabel'
 
 function node(over: Partial<FlowNodeInput> = {}): FlowNodeInput {

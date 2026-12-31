@@ -11,7 +11,7 @@ vi.mock('@/api/http', () => ({
   post: vi.fn(),
 }))
 
-import { createApp, h, reactive } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 import type { App } from 'vue'
 import ApprovalApplyModal from '@/components/ApprovalApplyModal.vue'
 import { get, post } from '@/api/http'
@@ -71,19 +71,75 @@ function mountModal(): { state: { open: boolean } } {
 
 const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(301)
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
+const dateCombo = (): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].find((el) => el.querySelector('.lucide-calendar'))
+const timeCombo = (): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].find((el) => el.querySelector('.lucide-clock'))
+
+async function pickDate(combo: HTMLElement | undefined, ymd: string): Promise<void> {
+  expect(combo, '未找到日期选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '日期弹层未打开').toBeTruthy()
+  for (let i = 0; i < 48; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const navBtn = pop!.querySelector<HTMLButtonElement>(
+      ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    if (!navBtn) break
+    navBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
+async function pickTime(combo: HTMLElement | undefined, hhmm: string): Promise<void> {
+  const [hh, mm] = hhmm.split(':')
+  expect(combo, '未找到时间选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '时间弹层未打开').toBeTruthy()
+  const hourBtn = pop!.querySelector<HTMLButtonElement>(`[data-hour="${hh}"]`)
+  const minBtn = pop!.querySelector<HTMLButtonElement>(`[data-minute="${mm}"]`)
+  expect(hourBtn, `未找到小时 ${hh}`).toBeTruthy()
+  expect(minBtn, `未找到分钟 ${mm}`).toBeTruthy()
+  hourBtn!.click()
+  minBtn!.click()
+  await nextTick()
+  const confirmBtn = [...pop!.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => b.textContent?.trim() === '确定')
+  expect(confirmBtn, '未找到确定按钮').toBeTruthy()
+  confirmBtn!.click()
+  await nextTick()
+}
+
 /** 点开第 idx 个 OaSelect 并点中含词面的选项 (照 approval-apply-custom-types 点击形态) */
 async function pickOption(idx: number, word: string): Promise<void> {
   const box = host.querySelectorAll('.oas')[idx]
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').includes(word))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
 }
 
 /** 原生 input/textarea 赋值 + input 事件 (v-model 收) */
-function setInput(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+function setInput(el: HTMLTextAreaElement, value: string): void {
   el.value = value
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -113,9 +169,9 @@ describe('发起弹窗 · 补卡提交 ext 形状', () => {
     await settle()
     await pickOption(0, '打卡补卡')
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
-    setInput(host.querySelector('input[type="time"]') as HTMLInputElement, '18:05')
+    await pickTime(timeCombo(), '18:05')
     setInput(host.querySelector('textarea') as HTMLTextAreaElement, '补卡表单改版测试')
     // 手选链 (类型下拉后第 2 个 OaSelect: 类型/审批人 —— 班次下拉已删)
     await pickOption(1, '审批人甲')

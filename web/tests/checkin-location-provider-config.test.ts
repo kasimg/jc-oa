@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
-import { CHECKIN_LOCATION_PROVIDER, SYSTEM_API_ON, saveCheckinLocationProvider } from '@/data/system'
+import { SYSTEM_API_ON } from '@/data/system'
+import { CHECKIN_LOCATION_PROVIDER, saveCheckinLocationProvider } from '@/data/systemCheckin'
 
 describe('打卡定位方式配置 mock 轨', () => {
   it('保存只改内存台账, 不发网络', async () => {
@@ -48,11 +49,11 @@ describe('打卡定位方式配置 API 轨', () => {
     })
   }
 
-  async function importTrack(raw: unknown, calls: Call[], failSave = false): Promise<typeof import('@/data/system')> {
+  async function importTrack(raw: unknown, calls: Call[], failSave = false): Promise<typeof import('@/data/systemCheckin')> {
     vi.resetModules()
     vi.stubEnv('VITE_API_DOMAINS', 'system')
     vi.stubGlobal('fetch', fakeFetch(raw, calls, failSave))
-    return await import('@/data/system')
+    return await import('@/data/systemCheckin')
   }
 
   it('loadCheckinParams 回灌定位方式; 缺键/脏值回落 amap', async () => {

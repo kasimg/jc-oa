@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class AttendanceMonthlyAggregateQueryService {
     private final AttendanceQueryService queryService;
     private final AttendanceFactory factory;
     private final AttendanceProps props;
+    private final AttendanceConfidentialZoneQuery confidentialZoneQuery;
 
     /** 目标员工 (去重保序) 该月聚合行; 一次取全月日结/加班/入账/人名, 不按员工逐查 */
     public List<AggregateRow> aggregates(Collection<Long> employeeIds, int statYear, int statMonth) {
@@ -48,6 +50,7 @@ public class AttendanceMonthlyAggregateQueryService {
         if (targets.isEmpty()) {
             return List.of();
         }
+        Set<Long> confidentialIds = confidentialZoneQuery.confidentialEmployeeIds(targets);
         YearMonth ym = YearMonth.of(statYear, statMonth);
         Map<Long, List<AttendanceDailyEntity>> daysByEmployee = dailyMapper.selectList(
                         Wrappers.<AttendanceDailyEntity>lambdaQuery()
@@ -70,7 +73,7 @@ public class AttendanceMonthlyAggregateQueryService {
             List<AttendanceDailyEntity> days = daysByEmployee.getOrDefault(employeeId, List.of());
             int credited = creditedMinutes.getOrDefault(employeeId, 0);
             AttendanceMonthlyEntity monthly = factory.monthly(employeeId, statYear, statMonth,
-                    AttendanceMonthlyAggSupport.aggregate(days, props),
+                    AttendanceMonthlyAggSupport.aggregate(days, props, confidentialIds.contains(employeeId)),
                     overtimeCounts.getOrDefault(employeeId, 0L), credited);
             rows.add(new AggregateRow(employeeId, names.get(employeeId),
                     !days.isEmpty() || credited != 0, monthly));

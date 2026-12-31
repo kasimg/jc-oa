@@ -11,44 +11,22 @@
 // 刀D2 拆分 (2026-11-09): 台账与双轨接线 (settleStore) 催办 (settleUrge) 付款待办/资金聚合/付款标记
 //   (settlePay) 各住子模块 —— 本文件保留行形状 + 申请侧读写 + 结算单侧读写 + 月报派生 + 文尾汇总转发
 //   (引用方 import 不变)。
-import { fetchBlob, patch, post } from '@/api/http'
+import { post } from '@/api/http'
 import type { Envelope } from '@/data/helpers'
 import { PROJECTS } from './projects'
 import { SUPPLIERS, type Supplier } from './suppliers'
 import { money, nowStr, sessionName, sessionUser } from '@/utils/format'
-import { downloadBlob } from '@/utils/csv'
-import { SETTLE_API_ON, SETTLE_APPLIES, SETTLE_BILLS, applyApplyRow, applyBillPatch, applyBillRow, bodyOf, normalizeApply, normalizeBill, removeApplyRows, syncAppliesAfterWrite, sessionAcct, supName, unwrap } from './settleStore'
+import { SETTLE_API_ON, SETTLE_APPLIES, applyApplyRow, bodyOf, normalizeApply, removeApplyRows, syncAppliesAfterWrite, sessionAcct, supName, unwrap } from './settleStore'
 import {
-  BILL_FIRST,
-  BILL_OFF,
-  BILL_TRANSITIONS,
-  BILL_UPLOAD_FROM,
-  type BillState,
+  SETTLE_RETURNED,
   type SettleCombo,
   type SettleStepPlan,
   applyStepPlan,
-  step,
-  payFailPatch,
-  payNotePatch,
-  BILL_PAY_FROM,
-  billApprovePatch,
-  BILL_VOID_FROM,
   comboKeyOf,
-  billDocName,
-  buildBill,
-  checkRepay,
-  defaultAcct,
-  finConfirmPatch,
   linesTotal,
-  pendingGeneration,
-  repayPatch,
   sameCombo,
-  uploadPatch,
-  uploadWhy,
-  voidPatch,
-  withdrawPatch,
-} from '@/biz/settle';
-import { SETTLE_RETURNED } from '@/biz/settle';;
+  step,
+} from '@/biz/settle'
 import { applyBatchKey } from '@/biz/settleBatch'
 import { isDraftApplyRows } from '@/biz/settleDelete'
 import { APPLY_STATES } from '@/biz/state-texts.gen';
@@ -576,196 +554,7 @@ export interface SettleBill {
   payments?: BillPayment[]
 }
 /** 供应商发起结算单的入参 (按分组独立指定收款账户, 兼容旧共用 acct) */
-interface BillGenOptions {
-  who?: string
-  acct?: string
-  groupAccounts?: { payMonth: string, payer: string, agreementId: string, accountId?: string, acct: string }[]
-}
-
-/** 结算单发号 SB-YYMM-Sxxx (补结算 -B/-B2 判重) */
-export function nextBillCode(sup: string, payMonth: string, supplement: boolean): string {
-  const base = `SB-${payMonth.slice(2, 7).replace('-', '')}-${sup.replace(/-/g, '')}`
-  const used = new Set(SETTLE_BILLS.map((b) => b.id))
-  for (let n = 0; n < 99; n++) {
-    const cand = supplement ? (n === 0 ? `${base}-B` : `${base}-B${n + 1}`) : (n === 0 ? base : `${base}-${n + 1}`)
-    if (!used.has(cand)) return cand
-  }
-  return `${base}-B99`
-}
-
-/** 供应商发起结算单：POST /settle/bill-generate (按分组独立绑定收款账户) */
-export async function generateBillsFor(sid: string, opts: BillGenOptions = {}): Promise<{ created: SettleBill[] }> {
-  if (!SETTLE_API_ON) {
-    const by = opts.who || sessionName()
-    const at = nowStr()
-    const supplier = supOf(sid)
-    const accounts = supOf(sid)?.accounts ?? []
-    const created: SettleBill[] = []
-    for (const g of pendingGeneration(SETTLE_APPLIES, SETTLE_BILLS, sid)) {
-      const picked = opts.groupAccounts?.find((x) => x.payMonth === g.payMonth && x.payer === g.payer)
-      const acct = (picked?.accountId ? accounts.find((a) => a.id === picked.accountId) : undefined)
-        ?? accounts.find((a) => a.acct === (picked?.acct || opts.acct)) ?? defaultAcct(accounts)
-      const agreement = supplier?.agreements?.find((a) => a.id === picked?.agreementId)
-      const b = buildBill(g, { id: nextBillCode(sid, g.payMonth, g.supplement), by, byAcct: sessionAcct(by), at, agreementNo: agreement?.agreementNo ?? supplier?.agreementNo, acct })
-      b.agreementSignedOn = agreement?.signedOn ?? supplier?.agreementSignedOn
-      SETTLE_BILLS.push(b)
-      created.push(b)
-    }
-    return { created }
-  }
-  const body = bodyOf({ sup: sid, ...(opts.acct ? { acct: opts.acct } : {}), ...(opts.groupAccounts?.length ? { groupAccounts: opts.groupAccounts } : {}) })
-  const out = unwrap(await post<Envelope<{ created?: SettleBill[] }>>('/settle/bill-generate', body), '生成结算单')
-  const created = (out.created ?? []).map(normalizeBill)
-  for (const b of created) applyBillRow(b)
-  return { created }
-}
-
-/**
- * 下载结算单 .docx（服务端模板生成，2026-11-25 起不再前端拼 Word HTML）：
- * 二进制走 fetchBlob 单源（401/网络/业务错误分流同 api/http），文件名与后端 FMT_DOC_NAME 同规则。
- */
-export async function downloadBillDoc(b: Pick<SettleBill, 'id' | 'payMonth' | 'sup'>): Promise<void> {
-  downloadBlob(billDocName(b, supOf(b.sup)), await fetchBlob(`/settle/bill-doc?id=${encodeURIComponent(b.id)}`))
-}
-
-/**
- * 财务审批结算单（第一关）：通过 → 待供应商上传确认（收款账户发起时已绑，审批只读不改绑）；
- * 退回 → 已退回、applies 清空、原单号记进 released（供应商据此重新发起重选账户）。
- * 账户与意见两条判据在 checkBillApprove，由弹窗调用；
- * 状态不对 mock 轨静默不动，API 轨由后端 STL-0002 上抛。
- * L12 接真：API 轨 POST /settle/bill-approve {id, pass, note?} 写后整行回读重注。
- */
-export async function approveBill(b: SettleBill, pass: boolean, note = '', opts: { who?: string } = {}): Promise<void> {
-  const by = opts.who || sessionName()
-  if (!SETTLE_API_ON) {
-    if (b.state !== BILL_TRANSITIONS.approve.from) return
-    applyBillPatch(b, billApprovePatch(b, pass, note, { by, byAcct: sessionAcct(by), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(
-    await post<Envelope<SettleBill>>('/settle/bill-approve', bodyOf({ id: b.id, pass, note })),
-    '财务审批',
-  )))
-}
-
-/**
- * 供应商撤回结算单（仅「待财务审批」窗口; 财务已批之后再撤会作废他人已做的工作）：
- * 与财务审批退回同构 —— 单子留档「已退回」、applies 清空、原单号记进 released，申请回到可发起；
- * 撤回不填理由。状态不对 mock 轨静默不动，API 轨由后端 STL-0002 上抛。
- * API 轨 POST /settle/bill-withdraw {id} 写后整行回读重注。
- */
-export async function withdrawBill(b: SettleBill, who = ''): Promise<void> {
-  const by = who || sessionName()
-  if (!SETTLE_API_ON) {
-    if (b.state !== BILL_FIRST) return
-    applyBillPatch(b, withdrawPatch(b, { by, byAcct: sessionAcct(by), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(
-    await post<Envelope<SettleBill>>('/settle/bill-withdraw', bodyOf({ id: b.id })),
-    '撤回结算单',
-  )))
-}
-
-/** 作废结算单 (未付款): 留档已退回/释放申请/留痕作废结算单; 意见判据在 checkVoid; API 轨 POST /settle/bill-void {id,note} */
-export async function voidBill(b: SettleBill, note: string, who = ''): Promise<void> {
-  const by = who || sessionName()
-  if (!SETTLE_API_ON) {
-    if (BILL_VOID_FROM.includes(b.state as BillState)) applyBillPatch(b, voidPatch(b, note, { by, byAcct: sessionAcct(by), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(await post<Envelope<SettleBill>>('/settle/bill-void', bodyOf({ id: b.id, note })), '作废结算单')))
-}
-
-// —— 结算闭环(unit④): 结算单写动作 —— 状态机单源(BILL_STATES 全集/BILL_FLOW 链/BILL_TRANSITIONS 转移表)
-// 与各环节计划 (uploadPatch/finConfirmPatch/payFailPatch/repayPatch/payNotePatch) 在 src/biz/settle.ts (OPT-17),
-// 上面再导出; 拆批(splitBatch)随发起权一起搬到成单那一刻(buildBill 内), 财务确认不再重算。
-/** 上传的真实文件元信息(门户 File 转记录用) */
-export interface UploadFileMeta { name: string; size: number; type: string; path?: string }
-/** 供应商上传盖章件+发票并确认 → 待财务确认; V345 起代传也必须带真实文件 (无演示件缺省);
- *  「待供应商上传确认」与「已驳回」两格都能传, 驳回后重传才算新一轮 (ver+1 在 uploadPatch);
- *  API 轨 POST /settle/bill-upload 请求体恒带 files 元信息。 */
-export async function billUpload(b: SettleBill, files: { stamps: UploadFileMeta[], invs: UploadFileMeta[] } | undefined, who = ''): Promise<void> {
-  if (!SETTLE_API_ON) {
-    if (!BILL_UPLOAD_FROM.includes(b.state as BillState)) return
-    const by = who || sessionName()
-    const at = nowStr()
-    const stamps = files?.stamps ?? []
-    const invs = files?.invs ?? []
-    if (uploadWhy(stamps, invs)) return
-    const allStamps: BillFile[] = [...b.stampFiles, ...stamps.map((f, i) => ({ id: `stamp-${b.id}-${b.stampFiles.length + i + 1}`, ...f, at, by }))]
-    const allInvs: BillFile[] = [...b.invFiles, ...invs.map((f, i) => ({ id: `inv-${b.id}-${b.invFiles.length + i + 1}`, ...f, at, by }))]
-    applyBillPatch(b, uploadPatch(b, allStamps, allInvs, { by, byAcct: sessionAcct(by), at }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(await post<Envelope<SettleBill>>('/settle/bill-upload', { id: b.id, ...(who ? { who } : {}), files }), '上传材料并确认')))
-}
-
-/**
- * 财务确认材料: 通过 → 待付款(批次沿用成单时算好的 mid/end, 不再重算); 驳回 → 已驳回并归档本轮材料快照。
- * 驳回意见必填的判据在 checkFinConfirm, 视图当堂显示, 这里只据它决定落不落库。
- * L12 接真：API 轨 POST /settle/bill-finance-confirm {id, pass, note?} 两支都走端点
- * (驳回 → 已驳回 status=5 + ver+1, 重传算新一轮), 写后整行回读重注; mock 轨语义不变。
- */
-export async function billFinanceConfirm(b: SettleBill, pass = true, note = ''): Promise<void> {
-  if (!SETTLE_API_ON) {
-    if (b.state !== BILL_TRANSITIONS.confirm.from) return
-    applyBillPatch(b, finConfirmPatch(b, pass, note, { by: sessionName(), byAcct: sessionUser(), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(
-    await post<Envelope<SettleBill>>('/settle/bill-finance-confirm', bodyOf({ id: b.id, pass, note })),
-    '财务确认',
-  )))
-}
-
-/** 待付款记录备注：编辑 payNote 并留痕（仅财务可编辑、内部角色可见）。L09 接真:
- *  API 轨 PATCH /settle/bill-paynote 写后整行回读原地替换; 「—」→「—」无变化不发请求
- *  (与 mock 的 payNotePatch 回 null 同判据短路); mock 轨保持本地 mutate 语义不变 */
-export async function setBillPayNote(b: SettleBill, note: string, who = ''): Promise<void> {
-  const by = who || sessionName()
-  const pn = payNotePatch(b, note, { by, at: nowStr() })
-  if (!SETTLE_API_ON) {
-    if (pn) Object.assign(b, pn)
-    return
-  }
-  if (!pn) return
-  applyBillRow(normalizeBill(unwrap(await patch<Envelope<SettleBill>>('/settle/bill-paynote', { id: b.id, note }), '保存付款备注')))
-}
-
-/**
- * 标记付款结果为「支付失败」(待付款/支付中均可标, 已付记录与金额保留): **不落成本快照** ——
- * 计入时点是打款完成，没打出去就不算成本。成功那一支走登记付款 (registerBillPay / 批量 markPaid)。
- * L12 接真：API 轨 POST /settle/bill-mark-result {id, ok:false, note} 写后整行回读重注; mock 轨本地 mutate 不变。
- */
-export async function markBillFailed(b: SettleBill, note = '', who = ''): Promise<void> {
-  const by = who || sessionName()
-  if (!SETTLE_API_ON) {
-    if (!BILL_PAY_FROM.includes(b.state as BillState)) return
-    applyBillPatch(b, payFailPatch(b, note, { by, byAcct: sessionAcct(by), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(
-    await post<Envelope<SettleBill>>('/settle/bill-mark-result', bodyOf({ id: b.id, ok: false, note })),
-    '标记付款结果',
-  )))
-}
-
-/** 支付失败 → 重新发起付款(净已付 > 0 回「支付中」, = 0 回「待付款」): 原因必填的判据在 checkRepay, 视图当堂显示。
- *  L12 接真：API 轨 POST /settle/bill-repay {id, note}(原因必填 STL-0008 服务端同闸) 整行回读重注。 */
-export async function repayBill(b: SettleBill, note: string, who = ''): Promise<void> {
-  const by = who || sessionName()
-  if (!SETTLE_API_ON) {
-    if (b.state !== BILL_OFF.fail) return
-    if (checkRepay(note)) return
-    applyBillPatch(b, repayPatch(b, note, { by, byAcct: sessionAcct(by), at: nowStr() }))
-    return
-  }
-  applyBillRow(normalizeBill(unwrap(
-    await post<Envelope<SettleBill>>('/settle/bill-repay', bodyOf({ id: b.id, note })),
-    '重新发起付款',
-  )))
-}
+// 结算单写动作已拆至 ./settleBillOps.ts
 
 // ──── 子模块转发 (刀D2 拆分: 同域子模块转发是常驻域入口形态, arch-guard EXEMPT 已带理由登记;
 //      与生成链 facade 清欠对象〔跨域借道〕不同类, 转手导出专刀不在其射程) ────
@@ -785,3 +574,8 @@ export type {
   PayrollLog, PayrollPay, PayKind, PayTodoRow, ApScheduleRow, FundTypeRow, FundMonthRow,
   FundPayerRow, InInvRow, ProjPaidRow,
 } from './settlePay'
+export {
+  nextBillCode, generateBillsFor, downloadBillDoc, approveBill, withdrawBill, voidBill,
+  billUpload, billFinanceConfirm, setBillPayNote, markBillFailed, repayBill,
+} from './settleBillOps'
+export type { BillGenOptions, UploadFileMeta } from './settleBillOps'

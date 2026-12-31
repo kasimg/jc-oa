@@ -7,6 +7,8 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import OaSelect from '@/components/OaSelect.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
   CONFIRM_STATES,
@@ -250,6 +252,136 @@ const balanceCols: OaCol<BalanceRow2>[] = [
   { key: 'remark', title: '备注', filterType: 'text', filterValue: (r) => r.remark || '', tdClass: 'max-w-[200px] truncate', tip: (r) => r.remark, text: (r) => r.remark || '—' },
 ]
 
+// ──── 一页多列表左侧筛选域（工单 05）：targets = 考勤明细 / 假期余额，共享条件 = 关键词 + 年份 + 月份 ────
+const activeRailTarget = shallowRef<'daily' | 'balance'>('daily')
+const sharedSearch = shallowRef('')
+const dailiesSeq = reqSeq()
+
+async function reloadDailiesFor(year: string, month: string): Promise<void> {
+  const o = overview.value
+  if (!o || !year || !month) return
+  const my = dailiesSeq.next()
+  const ym = `${year}-${month.padStart(2, '0')}`
+  const { from, to } = monthBoundsOf(`${ym}-01`)
+  monthLabel.value = ym
+  try {
+    const page = await fetchMyDailies(o.employeeId, from, to)
+    if (!dailiesSeq.isLatest(my)) return
+    dailies.value = page.rows
+  } catch {
+    if (!dailiesSeq.isLatest(my)) return
+    dailies.value = []
+  }
+}
+
+function onSharedYearChange(v: string): void {
+  if (v === myYear.value && v === balanceYear.value) return
+  myYear.value = v
+  balanceYear.value = v
+  void reloadBalance()
+  if (myYear.value && myMonth.value) {
+    void reloadMonthly()
+    void reloadDailiesFor(myYear.value, myMonth.value)
+  }
+}
+
+function onSharedMonthChange(v: string): void {
+  if (v === myMonth.value) return
+  myMonth.value = v
+  if (myYear.value && myMonth.value) {
+    void reloadMonthly()
+    void reloadDailiesFor(myYear.value, myMonth.value)
+  }
+}
+
+const dailyBaseRows = computed<DailyRow2[]>(() => {
+  const q = sharedSearch.value.trim().toLowerCase()
+  if (!q) return dailies.value
+  return dailies.value.filter((r) =>
+    r.workDate.toLowerCase().includes(q)
+    || r.statusText.toLowerCase().includes(q)
+    || (r.firstPunchAt || '').toLowerCase().includes(q)
+    || (r.lastPunchAt || '').toLowerCase().includes(q),
+  )
+})
+
+const balanceBaseRows = computed<BalanceRow2[]>(() => {
+  const q = sharedSearch.value.trim().toLowerCase()
+  if (!q) return balances.value
+  return balances.value.filter((r) =>
+    r.leaveTypeText.toLowerCase().includes(q)
+    || String(r.statYear).includes(q)
+    || (r.remark || '').toLowerCase().includes(q),
+  )
+})
+
+const dailyFilter = useTableHeaderFilter(
+  () => dailyBaseRows.value,
+  () => dailyCols,
+  { topFilterKey: () => sharedSearch.value },
+)
+
+const balanceFilter = useTableHeaderFilter(
+  () => balanceBaseRows.value,
+  () => balanceCols,
+  { topFilterKey: () => sharedSearch.value },
+)
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: sharedSearch.value,
+  searchPlaceholder: '关键词搜明细/余额…',
+  onUpdateSearch: (v) => { sharedSearch.value = v },
+  activeTarget: activeRailTarget.value,
+  onSelectTarget: (k) => { activeRailTarget.value = k === 'balance' ? 'balance' : 'daily' },
+  sharedFilters: [
+    {
+      key: 'year',
+      label: '年份',
+      kind: 'select',
+      value: myYear.value,
+      options: yearSelectOpts.value.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: onSharedYearChange,
+    },
+    {
+      key: 'month',
+      label: '月份',
+      kind: 'select',
+      value: myMonth.value,
+      options: monthSelectOpts.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: onSharedMonthChange,
+    },
+  ],
+  targets: [
+    {
+      key: 'daily',
+      label: '考勤明细',
+      cols: dailyCols,
+      colFilters: dailyFilter.colFilters.value,
+      conflictCols: dailyFilter.conflictCols.value,
+      facetLoader: dailyFilter.facetLoader,
+      onUpdateColFilters: (next) => { dailyFilter.colFilters.value = next },
+      onClearAll: () => {
+        dailyFilter.clearColFilters()
+        sharedSearch.value = ''
+      },
+    },
+    {
+      key: 'balance',
+      label: '假期余额',
+      cols: balanceCols,
+      colFilters: balanceFilter.colFilters.value,
+      conflictCols: balanceFilter.conflictCols.value,
+      facetLoader: balanceFilter.facetLoader,
+      onUpdateColFilters: (next) => { balanceFilter.colFilters.value = next },
+      onClearAll: () => {
+        balanceFilter.clearColFilters()
+        sharedSearch.value = ''
+      },
+    },
+  ],
+})))
+
 /** 确认本月考勤: 后端幂等 (已确认再确认无副作用), 故确认后按钮收起; 未封账前重算会让本人回未确认 */
 async function onConfirm(): Promise<void> {
   if (!myYear.value || !myMonth.value) return
@@ -371,10 +503,15 @@ onMounted(() => { void reload() })
         <ListPane
           v-model:page="dailyPage"
           v-model:page-size="dailySize"
+          v-model:col-filters="dailyFilter.colFilters.value"
+          v-model:sort="dailyFilter.sort.value"
           header-filter
           :cols="dailyCols"
-          :rows="dailies"
+          :rows="dailyFilter.filteredRows.value"
           :row-key="dailyIdOf"
+          :conflict-cols="dailyFilter.conflictCols.value"
+          :facet-loader="dailyFilter.facetLoader"
+          :filter-epoch="dailyFilter.filterEpoch.value"
           empty-text="本月暂无日汇总记录"
         />
       </div>
@@ -467,10 +604,15 @@ onMounted(() => { void reload() })
         <ListPane
           v-model:page="balancePage"
           v-model:page-size="balanceSize"
+          v-model:col-filters="balanceFilter.colFilters.value"
+          v-model:sort="balanceFilter.sort.value"
           header-filter
           :cols="balanceCols"
-          :rows="balances"
+          :rows="balanceFilter.filteredRows.value"
           :row-key="balanceIdOf"
+          :conflict-cols="balanceFilter.conflictCols.value"
+          :facet-loader="balanceFilter.facetLoader"
+          :filter-epoch="balanceFilter.filterEpoch.value"
           empty-text="暂未授予任何假期额度"
         >
           <template #top-left>

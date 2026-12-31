@@ -6,6 +6,7 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
@@ -270,20 +271,19 @@ function onAct(r: ExpenseRow, k: string): void {
               </select>
             </OaFormField>
             <OaFormField label="费用归属月">
-              <input
+              <OaDateField
                 v-model="form.attributionMonth"
-                type="month"
-                class="inp h-9 w-full"
-              >
+                kind="month"
+                class="h-9 w-full"
+              />
             </OaFormField>
           </template>
           <template v-if="mode === 'create'">
             <OaFormField label="发生日期">
-              <input
+              <OaDateField
                 v-model="form.occurredOn"
-                type="date"
-                class="inp h-9 w-full"
-              >
+                class="h-9 w-full"
+              />
             </OaFormField>
             <OaFormField
               label="金额（元）"
@@ -317,11 +317,10 @@ function onAct(r: ExpenseRow, k: string): void {
             </OaFormField>
             <div class="grid grid-cols-2 gap-3">
               <OaFormField label="实际收付日">
-                <input
+                <OaDateField
                   v-model="form.paidOn"
-                  type="date"
-                  class="inp h-9 w-full"
-                >
+                  class="h-9 w-full"
+                />
               </OaFormField>
               <OaFormField label="实际收付金额">
                 <input
@@ -350,11 +349,10 @@ function onAct(r: ExpenseRow, k: string): void {
               >
             </OaFormField>
             <OaFormField label="发生日期">
-              <input
+              <OaDateField
                 v-model="form.occurredOn"
-                type="date"
-                class="inp h-9 w-full"
-              >
+                class="h-9 w-full"
+              />
             </OaFormField>
             <OaFormField label="事由">
               <input
@@ -385,11 +383,10 @@ function onAct(r: ExpenseRow, k: string): void {
               >
             </OaFormField>
             <OaFormField label="退款日期">
-              <input
+              <OaDateField
                 v-model="form.occurredOn"
-                type="date"
-                class="inp h-9 w-full"
-              >
+                class="h-9 w-full"
+              />
             </OaFormField>
             <OaFormField
               label="退款原因"
@@ -408,11 +405,10 @@ function onAct(r: ExpenseRow, k: string): void {
               required
               :error="fErr.paidOn"
             >
-              <input
+              <OaDateField
                 v-model="form.paidOn"
-                type="date"
-                class="inp h-9 w-full"
-              >
+                class="h-9 w-full"
+              />
             </OaFormField>
             <OaFormField label="实际收付金额（空=费用金额）">
               <input

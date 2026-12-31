@@ -246,9 +246,9 @@ onMounted(() => { navSynced = true })
       bounded
       @select="selectTab"
     >
-      <!-- 审批签二级签行: 纯导航 (签级动作已上提页头) -->
+      <!-- 审批签二级签行: 仅独立挂载回退显示；主框架下已收归左侧筛选域数据视角 -->
       <Tabs
-        v-if="tab === 'approval'"
+        v-if="tab === 'approval' && !hasSubTabsRail"
         v-model="subIdx"
         class="mb-3 flex-none"
         :tabs="SUB_TITLES"
@@ -259,6 +259,14 @@ onMounted(() => { navSynced = true })
         <component
           :is="activePanel"
           :key="activeKey"
+          v-bind="tab === 'approval' && hasSubTabsRail ? {
+            scopes: MINE_APPROVAL_SUBS.map((s) => ({ key: s.key, label: s.label })),
+            activeScope: subKey,
+            onSelectScope: (k: string) => {
+              const hit = MINE_APPROVAL_SUBS.find((s) => s.key === k)
+              if (hit) sub = hit.key
+            },
+          } : {}"
           :ref="(c: unknown) => {
             if (tab === 'asset') assetRef = c as MyAssetHandle | null
             else if (tab === 'attendance') attendanceRef = c as MyAttendanceHandle | null

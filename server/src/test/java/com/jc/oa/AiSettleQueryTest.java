@@ -32,7 +32,7 @@ class AiSettleQueryTest extends BizReturnTestSupport {
         insertBizSup(9101, "查询供应商甲", "张三");
         insertProject(9101, "PRJ-AIQ", "查询测试项目", "管理员", OWNER);
         insertProject(9102, "PRJ-AIQ2", "别的项目", "管理员", "链测·aiq_pm");
-        biz = roleSession("aiq_biz", "business", "[\"act:settle.reject\"]");
+        biz = roleSession("aiq_biz", "business", "[\"act:settle.reject\",\"act:project.tab.biz\"]");
         apiKey = createKey(biz, "结算查询");
     }
 
@@ -91,9 +91,10 @@ class AiSettleQueryTest extends BizReturnTestSupport {
         insertApply(9311, "SA-2612-Q11", 9101, "查询供应商甲", 9101, "2026-12", 2, 1, "镇江嘉创", 3, "400");
         insertApply(9312, "SA-2612-Q12", 9101, "查询供应商甲", 9101, "2026-12", 2, 1, "镇江嘉创", 3, "400");
         insertApply(9313, "SA-2612-Q13", 9101, "查询供应商甲", 9102, "2026-12", 2, 1, "镇江嘉创", 3, "400");
-        jdbc.update("update prj_project set pm = '链测·aiq_pm_row', pms = '[\"链测·aiq_pm_row\"]'::jsonb where id = 9101");
+        jdbc.update("update prj_project set pm = '链测·aiq_pm_row', pms = '[\"链测·aiq_pm_row\"]'::jsonb, "
+                + "biz_owners = '[\"链测·aiq_pm_row\"]'::jsonb where id = 9101");
         jdbc.update("update prj_project set pm = '管理员', pms = '[\"管理员\"]'::jsonb where id = 9102");
-        String pmSession = roleSession("aiq_pm_row", "pm", "[]");
+        String pmSession = roleSession("aiq_pm_row", "pm", "[\"act:project.tab.pm\"]");
         jdbc.update("update sys_role set data_scope = 5 where role_key = 'chain_aiq_pm_row'");
         String pmKey = createKey(pmSession, "PM范围");
         String body = getJson(pmKey, APPLIES);

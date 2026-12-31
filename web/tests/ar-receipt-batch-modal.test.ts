@@ -54,6 +54,33 @@ function setInput(host: HTMLElement, label: string, value: string): void {
   el!.dispatchEvent(new Event('input'))
 }
 
+async function setDate(host: HTMLElement, label: string, ymd: string): Promise<void> {
+  const trigger = host.querySelector(`[role="combobox"][aria-label="${label}"]`) as HTMLElement | null
+  expect(trigger, `未找到日期字段 ${label}`).toBeTruthy()
+  trigger!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '未打开日期弹层').toBeTruthy()
+  const [ty, tm] = ymd.split('-').map(Number)
+  for (let i = 0; i < 36; i++) {
+    if (pop!.querySelector(`[data-date="${ymd}"]`)) break
+    const m = pop!.textContent?.match(/(\d{4})年\s*(\d{1,2})月/)
+    if (!m) break
+    const diff = (ty! * 12 + tm!) - (Number(m[1]) * 12 + Number(m[2]))
+    if (diff === 0) break
+    const btn = pop!.querySelector<HTMLButtonElement>(
+      diff > 0 ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    expect(btn, '未找到切月按钮').toBeTruthy()
+    btn!.click()
+    await nextTick()
+  }
+  const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+  expect(dayBtn, `未找到日期按钮 ${ymd}`).toBeTruthy()
+  dayBtn!.click()
+  await nextTick()
+}
+
 function button(host: HTMLElement, text: string): HTMLButtonElement {
   const b = [...host.querySelectorAll('button')].find((x) => (x.textContent ?? '').includes(text)) as HTMLButtonElement | undefined
   expect(b, `未找到按钮 ${text}`).toBeTruthy()
@@ -65,7 +92,9 @@ async function pickCustomer(host: HTMLElement, name: string): Promise<void> {
   expect(shell).toBeTruthy()
   shell.click()
   await nextTick()
-  const opt = [...host.querySelectorAll('.oa-opt')].find((x) => (x.textContent ?? '').includes(name)) as HTMLElement | undefined
+  const popId = shell.getAttribute('aria-controls')
+  const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? host
+  const opt = [...pop.querySelectorAll('.oa-opt')].find((x) => (x.textContent ?? '').includes(name)) as HTMLElement | undefined
   expect(opt, `未找到客户选项 ${name}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await nextTick()
@@ -106,7 +135,7 @@ describe('ArBatchConfirmModal 跨项目批量确认', () => {
       await nextTick()
     }
     expect(m.host.textContent).toContain('已选合计 ¥100.00')
-    setInput(m.host, '实际到账日', '2027-01-20')
+    await setDate(m.host, '实际到账日', '2027-01-20')
     setInput(m.host, '本笔转账金额', '99.99')
     await nextTick()
     button(m.host, '确认批量收款').click()
@@ -139,7 +168,7 @@ describe('ArConfirmModal 单笔确认实际到账日', () => {
     await flushPromises()
     expect(arConfirmPay).not.toHaveBeenCalled()
     expect(m.host.textContent).toContain('实际到账日必填')
-    setInput(m.host, '实际到账日', '2027-01-15')
+    await setDate(m.host, '实际到账日', '2027-01-15')
     await nextTick()
     button(m.host, '确认已收款').click()
     await flushPromises()

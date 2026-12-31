@@ -181,7 +181,7 @@ class ProjectCustomerLockFinanceFlowTest extends ProjectCustomerLockFinanceSuppo
         List<String> all = List.of("已发生项目报销", "已发生项目专项费用", "已发生开票", "已发生应收", "已发生客户回款");
 
         String hiddenSession = financeRoleSession("pcl_fin_hidden_" + sfx, "pcl_fin_hidden_rl_" + sfx,
-                "无财务权限", "[]");
+                "无财务权限", "[\"act:project.tab.all\"]");
         ResponseEntity<String> hiddenResp = rest.exchange("/api/project/" + code,
                 HttpMethod.GET, new HttpEntity<>(cookieHeader(hiddenSession)), String.class);
         assertThat(hiddenResp.getStatusCode().value()).isEqualTo(200);
@@ -194,7 +194,7 @@ class ProjectCustomerLockFinanceFlowTest extends ProjectCustomerLockFinanceSuppo
         }
 
         String visibleSession = financeRoleSession("pcl_fin_visible_" + sfx, "pcl_fin_visible_rl_" + sfx,
-                "有财务权限", "[\"act:reim.pay\",\"act:cost.edit\",\"act:ar.invoice\",\"act:ar.receipt\",\"act:dunning\"]");
+                "有财务权限", "[\"act:project.tab.all\",\"act:reim.pay\",\"act:cost.edit\",\"act:ar.invoice\",\"act:ar.receipt\",\"act:dunning\"]");
         Map<String, Object> visibleRow = projectRowOfAs(visibleSession, code);
         assertThat(visibleRow).containsEntry("customerLocked", true);
         @SuppressWarnings("unchecked")

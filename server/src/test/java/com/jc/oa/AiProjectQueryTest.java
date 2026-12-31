@@ -38,7 +38,7 @@ class AiProjectQueryTest extends AiTestSupport {
         aiProjectClean();
         aiProjectDictStubs();
         aiProjectGrantBusinessCreate();
-        bizUserId = aiProjectUser("aip_biz", "AIP核验商务", "business");
+        bizUserId = aiProjectUser("aip_biz", "商务甲", "business");
         bizKey = aiProjectKey(bizUserId, "核验测试");
         pmUserId = aiProjectUser("aip_pm", PM_NAME, "pm");
         pmKey = aiProjectKey(pmUserId, "核验PM测试");

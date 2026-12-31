@@ -75,11 +75,18 @@ const checks = (el: HTMLElement): HTMLInputElement[] =>
 const saveBtn = (el: HTMLElement): HTMLButtonElement | null =>
   [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('保存')) ?? null
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 /** 打开下拉框面板 (MultiSelect 根壳点击) 并返回选项词面 */
 async function openMultiSelectOptions(el: HTMLElement, index: number): Promise<string[]> {
-  el.querySelectorAll('.ppk')[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const ppk = el.querySelectorAll('.ppk')[index]
+  ppk?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  return [...el.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+  const pop = popOf(ppk) ?? el
+  return [...pop.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
 }
 
 describe('规章制度分配抽屉', () => {
@@ -203,7 +210,8 @@ describe('规章制度分配抽屉', () => {
     el.querySelectorAll('.ppk-inp')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
     await openMultiSelectOptions(el, 0)
-    const opt = [...el.querySelectorAll('.oa-opt')].find((o) => o.textContent?.trim() === '审核角色')
+    const rolePop = popOf(el.querySelectorAll('.ppk')[0]) ?? el
+    const opt = [...rolePop.querySelectorAll('.oa-opt')].find((o) => o.textContent?.trim() === '审核角色')
     opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
     await nextTick()
     el.querySelectorAll('.ppk-inp')[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

@@ -91,7 +91,7 @@ class SettleBizReturnGuardTest extends BizReturnTestSupport {
     @Test
     void nonOwnerRejectedAndInvisibleProjectFoldsToNotFound() {
         insertApply(9321, "SA-2612-G21", 9101, "边界供应商甲", 9101, "2026-12", 1, 1, "镇江嘉创", 3, "400");
-        String otherBiz = roleSession("br_guard_other", "business", "[\"act:settle.reject\"]");
+        String otherBiz = roleSession("br_guard_other", "business", "[\"act:settle.reject\",\"act:project.tab.all\"]");
         String denied = postAs(otherBiz, PREVIEW, body("调价退回", false, List.of(item("SA-2612-G21"))));
         assertThat(code(denied)).isEqualTo("STL-0076");
         assertThat(code(postAs(otherBiz, BATCH, body("调价退回", false, List.of(item("SA-2612-G21"))))))

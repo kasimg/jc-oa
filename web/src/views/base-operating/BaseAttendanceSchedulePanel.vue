@@ -17,10 +17,8 @@ import {
   type ChipTone,
 } from '@/data/baseAttMatrixStyle'
 import type { AttendanceMemberRow } from '@/data/attendance'
-import {
-  ATTENDANCE_GROUP_TYPES, isWeekend, monthDaysOf, weekdayCharOf,
-  type AttendanceSchedLeaveRow, type AttendanceSchedRow,
-} from '@/data/attendanceconfig'
+import { ATTENDANCE_GROUP_TYPES, isWeekend, monthDaysOf, weekdayCharOf } from '@/data/attendanceconfig'
+import { type AttendanceSchedLeaveRow, type AttendanceSchedRow } from '@/data/attendanceSchedule'
 import {
   BASE_GROUPS, BASE_PLANS, BASE_SCHEDULE_LEAVES, BASE_SCHEDULES, BASE_SHIFTS,
   fetchBaseAttGroupDetail, loadBaseAttGroups, loadBaseAttPlans,

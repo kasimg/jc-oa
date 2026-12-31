@@ -80,10 +80,55 @@ const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(301)
 const textOf = (test: string): string | null =>
   host.querySelector(`[data-test="${test}"]`)?.textContent?.trim() ?? null
 
-/** 原生 input 赋值 + input 事件 (v-model 收) */
-function setInput(el: HTMLInputElement, value: string): void {
-  el.value = value
-  el.dispatchEvent(new Event('input', { bubbles: true }))
+const dateCombo = (): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].find((el) => el.querySelector('.lucide-calendar'))
+const timeCombo = (): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].find((el) => el.querySelector('.lucide-clock'))
+
+async function pickDate(combo: HTMLElement | undefined, ymd: string): Promise<void> {
+  expect(combo, '未找到日期选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '日期弹层未打开').toBeTruthy()
+  for (let i = 0; i < 48; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const navBtn = pop!.querySelector<HTMLButtonElement>(
+      ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    if (!navBtn) break
+    navBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
+async function pickTime(combo: HTMLElement | undefined, hhmm: string): Promise<void> {
+  const [hh, mm] = hhmm.split(':')
+  expect(combo, '未找到时间选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '时间弹层未打开').toBeTruthy()
+  const hourBtn = pop!.querySelector<HTMLButtonElement>(`[data-hour="${hh}"]`)
+  const minBtn = pop!.querySelector<HTMLButtonElement>(`[data-minute="${mm}"]`)
+  expect(hourBtn, `未找到小时 ${hh}`).toBeTruthy()
+  expect(minBtn, `未找到分钟 ${mm}`).toBeTruthy()
+  hourBtn!.click()
+  minBtn!.click()
+  await nextTick()
+  const confirmBtn = [...pop!.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => b.textContent?.trim() === '确定')
+  expect(confirmBtn, '未找到确定按钮').toBeTruthy()
+  confirmBtn!.click()
+  await nextTick()
 }
 
 beforeEach(() => {
@@ -111,7 +156,8 @@ describe('补卡字段组件 · 四字段与默认时刻', () => {
     expect(labels).toContain('卡类型')
     expect(labels).toContain('班段')
     expect(labels.some((l) => l.includes('班次'))).toBe(false)
-    expect(host.querySelector('input[type="time"]')).not.toBeNull()
+    expect(dateCombo()).toBeTruthy()
+    expect(timeCombo()).toBeTruthy()
     // 只读展示, 面板内无下拉可选
     expect(host.querySelector('.oas')).toBeNull()
   })
@@ -129,7 +175,7 @@ describe('补卡字段组件 · 四字段与默认时刻', () => {
   it('选日期拉当日班次: 班段词面只读展示, 时刻默认 = 班段上班时刻, 卡类型随之 = 上班', async () => {
     const { state } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(getMock.mock.calls.map((c) => String(c[0])).some((p) => p.startsWith('/attendance/self'))
       && getMock.mock.calls.map((c) => String(c[0])).some((p) => p.includes('date=2026-11-10'))).toBe(true)
@@ -144,15 +190,15 @@ describe('补卡字段组件 · 四字段与默认时刻', () => {
   it('手改时刻保留: 不被重新拉取覆盖', async () => {
     const { state } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(state.punchedAt).toBe('09:00')
-    setInput(host.querySelector('input[type="time"]') as HTMLInputElement, '12:30')
+    await pickTime(timeCombo(), '12:30')
     expect(state.punchedAt).toBe('12:30')
     // 重拉 (换日期再换回) 不覆盖手改值
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-11')
+    await pickDate(dateCombo(), '2026-11-11')
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(state.punchedAt).toBe('12:30')
   })
@@ -171,9 +217,9 @@ describe('补卡卡类型就近预显示 (复刻服务端 nearestPunchType)', ()
   ])('时刻 %s → %s', async (at, expected) => {
     const { state } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
-    setInput(host.querySelector('input[type="time"]') as HTMLInputElement, at)
+    await pickTime(timeCombo(), at)
     expect(state.punchedAt).toBe(at)
     await nextTick()
     expect(textOf('patch-punch-type')).toBe(expected)
@@ -190,7 +236,7 @@ describe('补卡字段组件 · 无班次与读取失败', () => {
     stubGet({ start: '' })
     const { over, state } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(textOf('patch-no-shift')).toContain('没有考勤班次')
     expect(over.at(-1)).toBe(true)
@@ -203,7 +249,7 @@ describe('补卡字段组件 · 无班次与读取失败', () => {
     stubGet({ start: '', fail: true })
     const { over } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(textOf('patch-sched-fail')).toContain('读取失败')
     expect(over.at(-1)).toBe(false)
@@ -215,7 +261,7 @@ describe('补卡字段组件 · 无班次与读取失败', () => {
     stubGet({ start: '' })
     const { over } = mountFields()
     await settle()
-    setInput(host.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-10')
+    await pickDate(dateCombo(), '2026-11-10')
     await settle()
     expect(over.at(-1)).toBe(true)
     app?.unmount()

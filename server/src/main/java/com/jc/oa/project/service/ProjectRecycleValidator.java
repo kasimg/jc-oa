@@ -1,8 +1,9 @@
 package com.jc.oa.project.service;
 
 import com.jc.oa.common.base.OaTexts;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.project.ProjectErrorCode;
 import com.jc.oa.project.entity.PrjProjectEntity;
 import com.jc.oa.project.mapping.ProjectMapping;
@@ -15,10 +16,12 @@ import org.springframework.stereotype.Component;
 public class ProjectRecycleValidator {
 
     private final RoleViewSource roleViews;
+    private final PointGate pointGate;
 
-    /** 行可见性闸: 不可见按不存在回 PRJ-0001 (与 ProjectWriteService.requireTouchable 同律) */
+    /** 行可见性闸: 不可见按不存在回 PRJ-0001 (与 ProjectTouchScopeValidator 同律) */
     public void assertTouchable(PrjProjectEntity current) {
-        if (!ScopeRules.touchable(ProjectPersonnel.scopeOf(current), roleViews.current())) {
+        if (!ProjectTabScopeRules.matchesProject(ProjectPersonnel.tabPeopleOf(current),
+                roleViews.current().nickname(), pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS))) {
             throw ProjectErrorCode.NOT_FOUND.of();
         }
     }

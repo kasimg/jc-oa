@@ -73,7 +73,19 @@ public enum CustomerErrorCode implements ErrorCode {
     DELETE_REASON_REQUIRED("CUS-0017", "删除原因为必填"),
 
     /** CUS-0018 删除原因超长 (列宽 500) */
-    DELETE_REASON_TOO_LONG("CUS-0018", "删除原因最长 {} 字");
+    DELETE_REASON_TOO_LONG("CUS-0018", "删除原因最长 {} 字"),
+
+    /** CUS-0019 客户页签不合法 (缺 tab 或值域外; ADR 0027 工单 03) */
+    TAB_INVALID("CUS-0019", "客户页签不合法"),
+
+    /** CUS-0020 无权查看该页签 (未持对应 act:customer.tab.<签> 权限点) */
+    TAB_FORBIDDEN("CUS-0020", "无权查看该页签"),
+
+    /** CUS-0021 合同页签参数不合法 (GET /api/contractTabs?tab=owner|all) */
+    CONTRACT_TAB_INVALID("CUS-0021", "合同页签参数不合法"),
+
+    /** CUS-0022 无权查看该合同页签 (缺少对应 act:contract.tab.* 权限点) */
+    CONTRACT_TAB_FORBIDDEN("CUS-0022", "无权查看该合同页签");
 
     private final String code;
     private final String message;

@@ -7,9 +7,11 @@ import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { AlertTriangle, ArrowLeftRight, FileText, Plus, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import InvoiceSummaryPanel from '@/components/InvoiceSummaryPanel.vue'
@@ -180,6 +182,14 @@ useFilterRail(computed(() => {
     onClearAll: resetFilters,
   }
 }))
+
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `invoices:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
 </script>
 
 <template>
@@ -188,7 +198,9 @@ useFilterRail(computed(() => {
     <!-- 页面级动作钉页头默认槽最右 (页面模板统一线刀6: ToolRow 退役, 两钮无闸原样) -->
     <PageHeader title="票据管理" />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -204,8 +216,6 @@ useFilterRail(computed(() => {
           v-model:page-size="pageSize"
           header-filter
           hide-top-bar
-          search-enabled
-          search-placeholder="搜索发票号码 / 购方 / 销方…"
           :cols="invCols"
           :rows="filtered"
           :facet-loader="facetLoader"
@@ -293,7 +303,7 @@ useFilterRail(computed(() => {
 
       <!-- 页签二: 开票汇总表（与 /ar 共用 InvoiceSummaryPanel） -->
       <InvoiceSummaryPanel v-else />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 客户名称映射抽屉（与 /ar 共用 CustMapPanel）— 壳收编通用 Drawer (Z3): 宽 720 / z-50 缺省 / 内容区自滚保真 (max-h-full 内滚, header·footer 定住) -->
     <Drawer

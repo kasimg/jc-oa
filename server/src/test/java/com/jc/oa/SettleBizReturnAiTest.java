@@ -38,7 +38,7 @@ class SettleBizReturnAiTest extends BizReturnTestSupport {
         insertBizSup(9101, "AI退回供应商甲", "张三");
         insertBizSup(9102, "AI退回供应商乙", "李四");
         insertProject(9101, "PRJ-AI-BR", "AI商务退回项目", "管理员", OWNER_NAME);
-        ownerSession = roleSession(OWNER_USER, "business", "[\"act:settle.reject\"]");
+        ownerSession = roleSession(OWNER_USER, "business", "[\"act:settle.reject\",\"act:project.tab.biz\"]");
         ownerId = jdbc.queryForObject("select id from sys_user where username = ?", Long.class, OWNER_USER);
         ownerKey = createKey(ownerSession, "商务退回密钥");
     }
@@ -144,7 +144,7 @@ class SettleBizReturnAiTest extends BizReturnTestSupport {
                 .containsEntry("result_status", "FORBIDDEN").containsEntry("result_code", "AI-0008");
         assertThat(aiBatchKey(noPointKey, "idem-denied", req).getStatusCode().value()).isEqualTo(403);
 
-        String otherSession = roleSession("br_ai_other", "business", "[\"act:settle.reject\"]");
+        String otherSession = roleSession("br_ai_other", "business", "[\"act:settle.reject\",\"act:project.tab.all\"]");
         String otherKey = createKey(otherSession, "非负责人密钥");
         ResponseEntity<String> notOwner = aiPostKey(otherKey, PREVIEW, req);
         assertThat(notOwner.getStatusCode().value()).isEqualTo(403);

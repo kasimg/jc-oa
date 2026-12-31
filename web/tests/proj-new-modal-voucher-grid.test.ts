@@ -54,11 +54,18 @@ function getCardByTitle(host: HTMLElement, title: string): HTMLElement | undefin
     .find((c) => c.querySelector('[role="button"]')?.textContent?.includes(title))
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 async function pickOaSelect(field: HTMLElement, matchText: string): Promise<void> {
+  const shell = field.classList.contains('oas') ? field : field.querySelector<HTMLElement>('.oas')
   const inp = field.querySelector<HTMLInputElement>('.oas-inp')!
   inp.dispatchEvent(new FocusEvent('focus'))
   await nextTick()
-  const opt = [...field.querySelectorAll<HTMLElement>('.oa-opt')]
+  const pop = popOf(shell) ?? field
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => o.textContent?.includes(matchText))
   expect(opt, `未找到选项: ${matchText}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown'))
@@ -66,10 +73,12 @@ async function pickOaSelect(field: HTMLElement, matchText: string): Promise<void
 }
 
 async function pickMultiSelectFirst(container: HTMLElement, matchText?: string): Promise<string> {
+  const shell = container.classList.contains('ppk') ? container : container.querySelector<HTMLElement>('.ppk')
   const inp = container.querySelector<HTMLInputElement>('.ppk-inp')!
   inp.dispatchEvent(new FocusEvent('focus'))
   await nextTick()
-  const opts = [...container.querySelectorAll<HTMLElement>('.oa-opt')]
+  const pop = popOf(shell) ?? container
+  const opts = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
   const target = matchText ? opts.find((o) => o.textContent?.includes(matchText)) : opts[0]
   expect(target, `未找到多选选项: ${matchText ?? '第一项'}`).toBeTruthy()
   const txt = target!.textContent?.trim() ?? ''
@@ -204,7 +213,7 @@ describe('ProjNewModal 动态计价明细表格与校验报错分工', () => {
     const stageInp = stageSel.querySelector<HTMLInputElement>('.oas-inp')!
     stageInp.dispatchEvent(new FocusEvent('focus'))
     await nextTick()
-    const stageOpt = [...stageSel.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes('标注'))!
+    const stageOpt = [...(popOf(stageSel) ?? stageSel).querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.includes('标注'))!
     stageOpt.dispatchEvent(new MouseEvent('mousedown'))
     await nextTick()
     pricingSec.querySelector<HTMLButtonElement>('[data-testid="exec-manual-add-btn"]')!.click()
@@ -294,7 +303,7 @@ describe('ProjNewModal 动态计价明细表格与校验报错分工', () => {
       const inp = sel.querySelector<HTMLInputElement>('.oas-inp')!
       inp.dispatchEvent(new FocusEvent('focus'))
       await nextTick()
-      const nonEmptyOpt = [...sel.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())
+      const nonEmptyOpt = [...(popOf(sel) ?? sel).querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())
       nonEmptyOpt?.dispatchEvent(new MouseEvent('mousedown'))
       await nextTick()
     }
@@ -348,7 +357,7 @@ describe('ProjNewModal 动态计价明细表格与校验报错分工', () => {
       const inp = sel.querySelector<HTMLInputElement>('.oas-inp')!
       inp.dispatchEvent(new FocusEvent('focus'))
       await nextTick()
-      const nonEmptyOpt = [...sel.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())
+      const nonEmptyOpt = [...(popOf(sel) ?? sel).querySelectorAll<HTMLElement>('.oa-opt')].find((o) => o.textContent?.trim())
       nonEmptyOpt?.dispatchEvent(new MouseEvent('mousedown'))
       await nextTick()
     }

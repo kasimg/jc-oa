@@ -11,11 +11,12 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface AiCustomerRefMapper {
 
-    /** 客户 live 行 (匹配三字段 + 主键) */
-    record CustomerRow(Long id, String code, String name, String shortName) {
+    /** 客户 live 行 (匹配三字段 + 主键 + 商务归属，供 ADR 0027 客户页签裁行) */
+    record CustomerRow(Long id, String code, String name, String shortName, String bizOwner, String bizOwners) {
     }
 
     /** 全部 live 客户, id 升序 (候选序即此序) */
-    @Select("select id, code, name, short_name from cus_customer where deleted = false order by id")
+    @Select("select id, code, name, short_name, biz_owner, coalesce(biz_owners::text, '[]') as biz_owners "
+            + "from cus_customer where deleted = false order by id")
     List<CustomerRow> customers();
 }

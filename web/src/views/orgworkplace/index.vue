@@ -17,6 +17,7 @@ import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActi
 import WorkplaceListPane from './WorkplaceListPane.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTreeCollapse } from '@/composables/useTreeCollapse'
 import {
   ORG_WORK_AREAS, ORG_WORK_AREA_HISTORY, ORG_WORK_DISTRICTS, ORG_WORK_PLACES,
   createWorkArea, createWorkPlace, loadWorkAreaHistory, loadWorkAreaTree, loadWorkDistricts,
@@ -45,7 +46,7 @@ useKeepAliveRefresh(() => void loadAll())
 
 // ──── 工作区域树 (扁平表渲染 + 折叠) ────
 
-const collapsed = reactive<Record<string, true>>({})
+const { collapsed, toggle: toggleAreaId } = useTreeCollapse()
 interface AreaRow { node: OrgWorkAreaNode; depth: number }
 const areaRows = computed<AreaRow[]>(() => {
   const out: AreaRow[] = []
@@ -64,10 +65,9 @@ function isVirtual(node: OrgWorkAreaNode): boolean {
   return node.id === 'unknown_group'
 }
 
-function toggleArea(node: OrgWorkAreaNode): void {
+const toggleArea = (node: OrgWorkAreaNode): void => {
   if (!node.children.length) return
-  if (collapsed[node.id]) delete collapsed[node.id]
-  else collapsed[node.id] = true
+  toggleAreaId(node.id)
 }
 
 const areaModalOpen = ref(false)

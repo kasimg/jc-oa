@@ -9,7 +9,9 @@ import { Plus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSearch from '@/components/OaSearch.vue'
+import { useDialogForm } from '@/composables/useDialogForm'
 import { useFormDirty } from '@/composables/useFormDirty'
+import { useListFilters } from '@/composables/useListFilters'
 import { comboApText, pricingItemsOf, type PricingItem } from '@/biz/pricing'
 import { PRICING_CONFIG, loadPricingConfig } from '@/data/pricingConfig'
 import { SUPPLIERS, supUsableOf } from '@/data/suppliers'
@@ -24,7 +26,6 @@ interface DetailDraft {
   ap: string
 }
 const state = reactive({ sel: [] as string[], drafts: {} as Record<string, Record<string, DetailDraft>> })
-const err = shallowRef('')
 const { isDirty } = useFormDirty(state, () => props.open && !!props.project)
 
 /** 模板因子序 (配置面快照; 未拉到 = 空 → comboValsText 按 vals 原序拼) */
@@ -65,10 +66,9 @@ const candidates = shallowRef<{ id: string; name: string; match: number }[]>([])
 const nameOf = (id: string): string => candidates.value.find((c) => c.id === id)?.name ?? id
 
 /** 名称模糊搜索词 (空白 = 全量; 只过滤清单, 已勾选的计价明细区不受影响) */
-const keyword = shallowRef('')
-const shownCandidates = computed(() => {
-  const kw = keyword.value.trim().toLowerCase()
-  return kw ? candidates.value.filter((c) => c.name.toLowerCase().includes(kw)) : candidates.value
+const { keyword, filtered: shownCandidates } = useListFilters(() => candidates.value, {
+  keywordKeys: ['name'],
+  ignoreCase: true,
 })
 
 watch(() => props.open, (o) => {
@@ -83,7 +83,7 @@ watch(() => props.open, (o) => {
   state.sel = []
   state.drafts = {}
   keyword.value = ''
-  err.value = ''
+  resetErr()
 })
 
 /** 勾选/取消供应商: 勾上铺一张空草稿表, 取消整块 (含已勾组合与已填价) 一起丢 */
@@ -103,55 +103,55 @@ function toggleRow(supId: string, key: string): void {
   if (d) d.checked = !d.checked
 }
 
-const saving = shallowRef(false)
-
 /** 勾选行 → 提交条目 (hit 组合行: comboId + legacy 投影三键, type/unit 取 data_type/unit 因子值) */
 function rowOf(r: PricingItem, apText: string): SupItemInput {
   const ap = apText.trim() === '' ? null : Number(apText)
   return { comboId: r.comboId, type: r.type, unit: r.unit, stage: r.stage, ap }
 }
 
+function rowsOf(supId: string): SupItemInput[] {
+  const drafts = state.drafts[supId] ?? {}
+  return rows.value
+    .filter((r) => drafts[r.key]?.checked)
+    .map((r) => rowOf(r, drafts[r.key]?.ap ?? ''))
+}
+
 /** 串行逐家挂入 (后端 /party-add 一次一家): 中途失败即停, 报已成功几家, 已成功的不回滚 */
-async function add(): Promise<void> {
-  const p = props.project
-  if (!p || saving.value) return
-  err.value = ''
-  if (!state.sel.length) {
-    err.value = '请选择供应商'
-    toast(err.value, 'err')
-    return
-  }
-  const rowsOf = (supId: string): SupItemInput[] => {
-    const drafts = state.drafts[supId] ?? {}
-    return rows.value
-      .filter((r) => drafts[r.key]?.checked)
-      .map((r) => rowOf(r, drafts[r.key]?.ap ?? ''))
-  }
-  for (const supId of state.sel) {
-    if (!rowsOf(supId).length) {
-      err.value = `${nameOf(supId)} 至少填一条计价明细（没有组合挂不进项目）`
-      toast(err.value, 'err')
-      return
+let partialDone = 0
+const { err, saving, reset: resetErr, fail: errRefFail, run: submitAdd } = useDialogForm({
+  validate: () => {
+    if (!state.sel.length) return '请选择供应商'
+    for (const supId of state.sel) {
+      if (!rowsOf(supId).length) return `${nameOf(supId)} 至少填一条计价明细（没有组合挂不进项目）`
     }
-  }
-  saving.value = true
-  let done = 0
-  try {
+    return ''
+  },
+  onInvalid: () => toast(err.value, 'err'),
+  act: async () => {
+    const p = props.project!
+    partialDone = 0
     for (const supId of state.sel) {
       await addParty(p.id, supId, nameOf(supId), rowsOf(supId))
-      done += 1
+      partialDone += 1
     }
+    return partialDone
+  },
+  after: (done) => {
     toast(`已添加 ${done} 家供应商`)
     emit('saved')
-  } catch (e) {
+  },
+  onError: (msg) => {
     // 行内红字保留 (toast 是补充不是替代), 校验/后端错误经全局 toast 再说一遍
-    const msg = e instanceof Error ? e.message : String(e)
-    err.value = done ? `已添加 ${done} 家，其余失败：${msg}` : msg
+    if (partialDone) {
+      errRefFail(`已添加 ${partialDone} 家，其余失败：${msg}`)
+      emit('saved')
+    }
     toast(err.value, 'err')
-    if (done) emit('saved')
-  } finally {
-    saving.value = false
-  }
+  },
+})
+async function add(): Promise<void> {
+  if (!props.project) return
+  await submitAdd()
 }
 </script>
 

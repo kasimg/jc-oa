@@ -6,11 +6,16 @@ import { Paperclip } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import WorkReportDetailDrawer from '@/components/WorkReportDetailDrawer.vue'
-import { useFilterRail } from '@/components/filterRailBridge'
+import { useFilterRail, type FilterRailScopeItem } from '@/components/filterRailBridge'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { MY_REPORTS, RECEIVED_REPORTS, type WorkReportRow } from '@/data/report'
 
-const props = defineProps<{ mode: 'mine' | 'received' }>()
+const props = defineProps<{
+  mode: 'mine' | 'received'
+  scopes?: FilterRailScopeItem[]
+  activeScope?: string | null
+  onSelectScope?: (key: string) => void
+}>()
 
 const rows = computed(() => (props.mode === 'received' ? RECEIVED_REPORTS : MY_REPORTS))
 const listKeyword = shallowRef('')
@@ -65,6 +70,9 @@ function resetListFilters(): void {
 }
 
 const hasFilterRail = useFilterRail(computed(() => ({
+  scopes: props.scopes,
+  activeScope: props.activeScope,
+  onSelectScope: props.onSelectScope,
   searchEnabled: true,
   search: listKeyword.value,
   searchPlaceholder: '提交人 / 今日工作 / 明日计划',

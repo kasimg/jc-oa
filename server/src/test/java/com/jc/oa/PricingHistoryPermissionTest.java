@@ -138,9 +138,9 @@ class PricingHistoryPermissionTest extends PricingHistoryChainTestSupport {
     }
 
     private void assertDeniedRoles() {
-        for (String session : List.of(employeePricingCookie(), hrPricingCookie(), supplierPricingCookie())) {
-            Map<String, Object> data = historyData(session, "");
-            assertThat(data.get("rows")).as("无权角色整键不发").isNull();
+        assertThat(historyData(supplierPricingCookie(), "").get("rows")).as("供应商整键不发").isNull();
+        for (String session : List.of(employeePricingCookie(), hrPricingCookie())) {
+            assertThat(historyRows(session, "")).as("无页签点内部角色零行").isEmpty();
         }
     }
 
@@ -165,7 +165,7 @@ class PricingHistoryPermissionTest extends PricingHistoryChainTestSupport {
 
     private void assertExports(ProjectSeed a, ProjectSeed b) {
         String bizExport = scopedRoleSession("ph_biz_exp", BIZ_NICK, "ph_biz_exp_rl", "business", 1,
-                "[\"menu:pricingHistory\",\"page:pricingHistory\",\"act:pricingHistory.export\"]");
+                "[\"menu:pricingHistory\",\"page:pricingHistory\",\"act:pricingHistory.export\",\"act:pricingHistory.all\"]");
         ResponseEntity<byte[]> bizResp = exportHistory(bizExport, Map.of("project", a.projCode()));
         assertThat(bizResp.getStatusCode().value()).isEqualTo(200);
         assertThat(bizResp.getBody()).isNotNull();
@@ -174,7 +174,7 @@ class PricingHistoryPermissionTest extends PricingHistoryChainTestSupport {
         String bizText = PricingHistoryXlsxUtil.bytesText(bizResp.getBody());
         assertThat(bizText).contains("0.0055", "5.50", "甲方单位").doesNotContain(b.projCode());
         String pmExport = scopedRoleSession("ph_pm_exp", PH_PM_NICK, "ph_pm_exp_rl", "pm", 5,
-                "[\"menu:pricingHistory\",\"page:pricingHistory\",\"act:pricingHistory.export\"]");
+                "[\"menu:pricingHistory\",\"page:pricingHistory\",\"act:pricingHistory.export\",\"act:project.tab.pm\"]");
         ResponseEntity<byte[]> pmResp = exportHistory(pmExport, Map.of());
         assertThat(pmResp.getStatusCode().value()).isEqualTo(200);
         String pmHeader = PricingHistoryXlsxUtil.headerLine(pmResp.getBody());

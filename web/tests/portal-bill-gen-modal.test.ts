@@ -98,9 +98,11 @@ describe('BillGenModal (门户发起结算单, 唯一发起入口)', () => {
     expect(m.el.textContent).toContain('收款账户')
     expect(m.el.querySelector('.oas-cur')?.textContent).toContain('工商银行成都分行 · 4402200000009981 · 成都云标数据服务有限公司 [默认]')
     // 开下拉: 主/备两条都在候选里 (S001 双账户档)
-    m.el.querySelector('.oas')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const acctBox = m.el.querySelector<HTMLElement>('.oas')!
+    acctBox.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opts = [...m.el.querySelectorAll('.oa-opt')]
+    const acctPop = document.getElementById(acctBox.getAttribute('aria-controls') ?? '') ?? document.body
+    const opts = [...acctPop.querySelectorAll('.oa-opt')]
     expect(opts.some((o) => (o.textContent ?? '').includes('7712000000003345'))).toBe(true)
     // 点选备用账户 → 提交 → mock 轨成单落所选账户
     opts.find((o) => (o.textContent ?? '').includes('7712000000003345'))!
@@ -130,10 +132,11 @@ describe('BillGenModal (门户发起结算单, 唯一发起入口)', () => {
     const before = SETTLE_BILLS.length
     const m = await mount(BillGenModal, { open: true, sid: 'S001', who: '测试' })
     try {
-      const select = [...m.el.querySelectorAll('.oas')].find((node) => node.textContent?.includes('KJ-2023-0412'))!
+      const select = [...m.el.querySelectorAll<HTMLElement>('.oas')].find((node) => node.textContent?.includes('KJ-2023-0412'))!
       select.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await nextTick()
-      const alternate = [...m.el.querySelectorAll('.oa-opt')].find((o) => o.textContent?.includes('补充协议'))!
+      const pop = document.getElementById(select.getAttribute('aria-controls') ?? '') ?? document.body
+      const alternate = [...pop.querySelectorAll('.oa-opt')].find((o) => o.textContent?.includes('补充协议'))!
       alternate.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       await nextTick()
       const submit = [...m.el.querySelectorAll('button')].find((b) => b.textContent?.includes('发起结算单'))!

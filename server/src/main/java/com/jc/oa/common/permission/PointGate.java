@@ -1,6 +1,7 @@
 package com.jc.oa.common.permission;
 
 import com.jc.oa.common.base.OperatorHolder;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -39,13 +40,58 @@ public class PointGate {
         if (PermissionConstants.ADMIN.equals(base())) {
             return true;
         }
-        Set<String> held = new HashSet<>(points.pointsOf(OperatorHolder.get()));
-        held.addAll(roles.current().points());
+        Set<String> held = heldPoints();
         for (String point : required) {
             if (held.contains(point)) {
                 return true;
             }
+            if (point != null && point.startsWith("act:") && held.contains(point.substring(4))) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /**
+     * 当前会话有效权限点集 (若依 perms 原样 ∪ RoleView.points 双向 act: 归一化)。
+     * 不剥离 sys_role_menu 中目录行自带的 act: 前缀，确保权威载体 (sys_field_data) 撤点后不被粗粒度索引轨穿透写闸。
+     */
+    public Set<String> heldPoints() {
+        Set<String> held = new HashSet<>(points.pointsOf(OperatorHolder.get()));
+        RoleView role = roles.current();
+        if (role != null) {
+            addNormalized(held, role.points());
+        }
+        return held;
+    }
+
+    private static void addNormalized(Set<String> held, Collection<String> raw) {
+        if (raw == null) {
+            return;
+        }
+        for (String p : raw) {
+            if (p == null || p.isEmpty()) {
+                continue;
+            }
+            held.add(p);
+            if (p.startsWith("act:")) {
+                held.add(p.substring(4));
+            } else if (!p.startsWith("menu:") && !p.startsWith("page:")) {
+                held.add("act:" + p);
+            }
+        }
+    }
+
+    /** 返回候选点集中当前会话实际持有的子集; admin 基线返回全部候选点 (复用 act: 前缀归一化) */
+    public Set<String> heldPoints(Collection<String> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            return Set.of();
+        }
+        if (PermissionConstants.ADMIN.equals(base())) {
+            return Set.copyOf(candidates);
+        }
+        Set<String> held = heldPoints();
+        held.retainAll(candidates);
+        return held;
     }
 }

@@ -19,7 +19,7 @@ import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import ListPane from '@/components/ListPane.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import BankParseFlowModal from './BankParseFlowModal.vue'
 import BankBatchPanel from '@/components/BankBatchPanel.vue'
 import BankManualModal from '@/components/BankManualModal.vue'
@@ -287,7 +287,9 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
       @change="batchRef?.upload($event)"
     >
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="true"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TAB_DEFS"
       :active="tab"
       bounded
@@ -332,8 +334,6 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
             v-model:page-size="pageSize"
             header-filter
             hide-top-bar
-            search-enabled
-            search-placeholder="搜索摘要 / 对方户名 / 对公账户…"
             :has-extra-active="fMonth !== ''"
             :cols="flowCols"
             :rows="filtered"
@@ -473,7 +473,7 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
         v-if="tab === 'ledger' || tab === 'writeoff'"
         @write-off="openWriteOff"
       />
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- ═══ 核销候选抽屉 (K8: 自绘居中壳收编 Drawer lg; 行内「确认核销」是行级动作留内容区不迁 #footer) ═══ -->
     <Drawer

@@ -19,6 +19,6 @@ public class ProjectReadSource implements ProjectRowsSource {
 
     @Override
     public List<?> projectRows() {
-        return projectQueryService.rows();
+        return projectQueryService.allRows();
     }
 }

@@ -6,7 +6,7 @@ import { Paperclip } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import WorkReportDetailDrawer from '@/components/WorkReportDetailDrawer.vue'
-import { useFilterRail } from '@/components/filterRailBridge'
+import { useFilterRail, type FilterRailScopeItem } from '@/components/filterRailBridge'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   ALL_REPORTS, DEPT_REPORTS, REPORT_VIEWS, loadReportPage, queryReportFacets,
@@ -14,7 +14,12 @@ import {
 } from '@/data/report'
 import { toast } from '@/stores/toast'
 
-const props = defineProps<{ view: Extract<ReportSubKey, 'dept' | 'all'> }>()
+const props = defineProps<{
+  view: Extract<ReportSubKey, 'dept' | 'all'>
+  scopes?: FilterRailScopeItem[]
+  activeScope?: string | null
+  onSelectScope?: (key: string) => void
+}>()
 
 const state = computed(() => (props.view === REPORT_VIEWS.all ? ALL_REPORTS : DEPT_REPORTS))
 const keyword = shallowRef('')
@@ -78,6 +83,9 @@ function onResetAll(): void {
 }
 
 const hasFilterRail = useFilterRail(computed(() => ({
+  scopes: props.scopes,
+  activeScope: props.activeScope,
+  onSelectScope: props.onSelectScope,
   searchEnabled: true,
   search: keyword.value,
   searchPlaceholder: '提交人 / 今日工作 / 明日计划',

@@ -22,6 +22,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.jc.oa.common.base.OaTexts;
+import com.jc.oa.common.security.ActorUtils;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.RoleViewSource;
+import com.jc.oa.reim.ReimConstants;
+import com.jc.oa.reim.ReimErrorCode;
 import com.jc.oa.reim.mapping.ReimMapping;
 
 /**
@@ -47,6 +52,8 @@ public class ReimQueryService {
     private final ReimUserRefMapper userRefMapper;
     private final ReimExpRefMapper expRefMapper;
     private final ReimProjectRefMapper projectMapper;
+    private final RoleViewSource roleViews;
+    private final PointGate pointGate;
 
     /** bootstrap 用: 全量报销单聚合行 (注解 View 直出, FA2 面 5), created_at DESC, id DESC */
     public List<ReimRowView> rows() {
@@ -57,6 +64,65 @@ public class ReimQueryService {
         }
         View v = loadView(reims.stream().map(ReimbursementEntity::getId).toList());
         return reims.stream().map(r -> rowOf(r, v)).collect(Collectors.toList());
+    }
+
+    /**
+     * 报销页签行集 (GET /api/reimTabs?tab=): 值域闸 REIM-0009 + 点闸 REIM-0010
+     * (act:reim.tab.<签>) + 按签裁行 (mine 优先匹配 userId, 为空时回落 personName 姓名兜底)。
+     */
+    public List<ReimbursementsRowView> tabRows(String tab) {
+        String key = tabKey(tab);
+        if (!pointGate.holds(String.format(ReimConstants.FMT_REIM_TAB_POINT, key))) {
+            throw ReimErrorCode.TAB_FORBIDDEN.of();
+        }
+        if (ReimConstants.TAB_ALL.equals(key)) {
+            return listRows();
+        }
+        return mineListRows();
+    }
+
+    /**
+     * 老读口同源收口 (GET /api/reimbursements): 持 all 返回全量; 仅持 mine 返回本人发起报销;
+     * 两点均无返回空集。
+     */
+    public List<ReimbursementsRowView> scopedListRows() {
+        if (pointGate.holds(ReimConstants.REIM_TAB_ALL_POINT)) {
+            return listRows();
+        }
+        if (pointGate.holds(ReimConstants.REIM_TAB_MINE_POINT)) {
+            return mineListRows();
+        }
+        return List.of();
+    }
+
+    private List<ReimbursementsRowView> mineListRows() {
+        Long userId = ActorUtils.idOrNull();
+        String nick = roleViews.current().nickname();
+        List<ReimbursementEntity> reims = reimMapper.selectList(Wrappers.<ReimbursementEntity>lambdaQuery()
+                .orderByDesc(ReimbursementEntity::getCreatedAt).orderByDesc(ReimbursementEntity::getId))
+                .stream()
+                .filter(r -> mineMatch(r, userId, nick))
+                .toList();
+        if (reims.isEmpty()) {
+            return List.of();
+        }
+        View v = loadView(reims.stream().map(ReimbursementEntity::getId).toList());
+        return ReimbursementsRowView.ofAll(reims.stream().map(r -> rowOf(r, v)).toList());
+    }
+
+    private static boolean mineMatch(ReimbursementEntity r, Long userId, String nick) {
+        if (r.getUserId() != null) {
+            return userId != null && r.getUserId().equals(userId);
+        }
+        return OaTexts.hasText(nick) && nick.equals(r.getPersonName());
+    }
+
+    private static String tabKey(String tab) {
+        String value = OaTexts.blankToNull(OaTexts.trim(tab));
+        if (value == null || !ReimConstants.REIM_TABS.contains(value)) {
+            throw ReimErrorCode.TAB_INVALID.of();
+        }
+        return value;
     }
 
     /** 各反查索引 + 留痕一次装载 (rows 全量跑批不 N+1) */

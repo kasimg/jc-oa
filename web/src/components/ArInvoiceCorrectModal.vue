@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { Pencil, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
@@ -247,12 +248,11 @@ watch([open, () => props.invoice], ([o]) => {
           required
           :error="fErr.issuedOn"
         >
-          <input
+          <OaDateField
             v-model="cIssuedOn"
-            type="date"
             aria-label="更正开票日期"
-            class="inp h-9 w-full text-[13px]"
-          >
+            class="h-9 w-full text-[13px]"
+          />
         </OaFormField>
         <OaFormField label="发票类型">
           <OaSelect

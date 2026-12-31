@@ -55,12 +55,15 @@ function employee(id: string, name: string, workStatus: number): typeof ATT_EMPL
 }
 
 async function selectMultiEmployees(el: HTMLElement, names: string[]): Promise<string[]> {
-  el.querySelector('.ppk')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const ppk = el.querySelector('.ppk')
+  ppk?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const labels = [...el.querySelectorAll<HTMLElement>('.oa-opt')]
+  const popId = ppk?.getAttribute('aria-controls')
+  const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? el
+  const labels = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .map((o) => o.textContent?.trim() ?? '')
   for (const name of names) {
-    const opt = [...el.querySelectorAll<HTMLElement>('.oa-opt')]
+    const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
       .find((o) => o.textContent?.includes(name))
     if (!opt) throw new Error(`找不到员工候选 ${name}`)
     opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))

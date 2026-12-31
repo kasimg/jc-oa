@@ -7,6 +7,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import ApprovalFlow from '@/components/ApprovalFlow.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import { toast } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
@@ -161,11 +162,11 @@ function download(f: ReimInvFile): void {
         class="flex items-center gap-2 border-b border-line bg-bg px-3.5 py-2.5 text-[13px]"
       >
         <span class="shrink-0 text-ink-3">调整费用归属月</span>
-        <input
+        <OaDateField
           v-model="monthInput"
-          type="month"
-          class="inp h-8 flex-1 text-[12.5px]"
-        >
+          kind="month"
+          class="h-8 flex-1 text-[12.5px]"
+        />
         <button
           type="button"
           class="btn sm shrink-0"

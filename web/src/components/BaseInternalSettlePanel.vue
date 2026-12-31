@@ -7,6 +7,7 @@ import { Plus } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaDateField from '@/components/OaDateField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
@@ -251,11 +252,11 @@ defineExpose<BaseInternalSettleHandle>({ reload, openCustomPicker })
       <template #top-left>
         <div class="flex items-center gap-2 text-[12.5px] text-ink-2">
           <span>归属月：</span>
-          <input
+          <OaDateField
             v-model="fYm"
-            type="month"
-            class="inp h-9 w-[150px] text-[12.5px] tabular-nums"
-          >
+            kind="month"
+            class="h-9 w-[150px] text-[12.5px]"
+          />
           <button
             v-if="fYm"
             class="btn sm"
@@ -324,11 +325,11 @@ defineExpose<BaseInternalSettleHandle>({ reload, openCustomPicker })
             />
           </OaFormField>
           <OaFormField label="归属自然月">
-            <input
+            <OaDateField
               v-model="pickerForm.ym"
-              type="month"
-              class="inp h-9 w-full text-[13px] tabular-nums"
-            >
+              kind="month"
+              class="h-9 w-full text-[13px]"
+            />
           </OaFormField>
         </div>
       </OaModalCard>

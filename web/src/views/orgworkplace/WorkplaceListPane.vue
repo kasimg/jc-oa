@@ -48,8 +48,6 @@ const placeSize = shallowRef(20)
     v-model:page-size="placeSize"
     v-model:search="keyword"
     header-filter
-    search-enabled
-    search-placeholder="搜索名称 / 省市 / 地址…"
     :cols="placeCols"
     :rows="searchedPlaces"
     :row-key="placeIdOf"

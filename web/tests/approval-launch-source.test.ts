@@ -71,7 +71,9 @@ async function dropdownWords(): Promise<string[]> {
   const box = host.querySelector('.oas')
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const words = [...host.querySelectorAll('.oa-opt')].map((o) => (o.textContent ?? '').trim())
+  const popId = box?.getAttribute('aria-controls')
+  const pop = popId ? document.getElementById(popId) : null
+  const words = [...(pop?.querySelectorAll('.oa-opt') ?? [])].map((o) => (o.textContent ?? '').trim())
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
   return words

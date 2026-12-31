@@ -10,6 +10,8 @@ import { computed, onMounted, shallowRef } from 'vue'
 import ApprovalApplyModal from '@/components/ApprovalApplyModal.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   ASSET_BADGE, SELF_ASSETS, assetRepairAllowed, assetReturnAllowed, catNameOf, heldSince,
   loadSelfAssets, statusOf, type AssetItem,
@@ -63,6 +65,36 @@ const cols: OaCol<AssetItem>[] = [
   } },
 ]
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => baseAssets.value, () => cols, {
+  topFilterKey: () => kw.value,
+})
+
+function resetFilters(): void {
+  kw.value = ''
+  clearColFilters()
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜编号 / 资产名称 / 项目…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
 function onAct(a: AssetItem, k: string): void {
   if (k === 'repair') openApply(ASSET_REPAIR_FORM_TYPE, a.id)
   else if (k === 'return') openApply(ASSET_RETURN_FORM_TYPE, a.id)
@@ -76,20 +108,26 @@ defineExpose<MyAssetHandle>({ openApply })
 </script>
 
 <template>
-  <!-- 一卡两段 (表头合并排序筛选 + 极简顶栏搜索) -->
+  <!-- 一卡两段 (表头合并排序筛选 + 主框架下筛选收归左侧筛选域) -->
   <div class="flex min-h-0 flex-1 flex-col">
     <ListPane
       v-model:search="kw"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="size"
+      :hide-top-bar="hasFilterRail"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
       search-placeholder="搜编号 / 资产名称 / 项目…"
       :cols="cols"
-      :rows="baseAssets"
+      :rows="filteredRows"
+      :conflict-cols="conflictCols"
+      :facet-loader="facetLoader"
+      :filter-epoch="filterEpoch"
       :row-key="rowKeyOf"
       empty-text="你名下暂无在册资产"
-      @reset="kw = ''"
+      @reset="resetFilters"
       @act="onAct"
     />
 

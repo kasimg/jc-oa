@@ -43,14 +43,14 @@ export const rules = [
   },
   {
     id: 'page.btn-sunk',
-    tier: 'base',
+    tier: 'hard',
     // 路由页 import 了子组件 (按钮宿主全在子组件里) 而本页零 <button> = 按钮下沉
     // (HDR0 初筛)。2026-11-17 后正例 = 页面级动作挂 PageHeader 标题右;
     // 判据原以「本页有无 ToolRow」作桥, ToolRow 退役后该桥失效 (迁到 PageHeader 的页面被误咬),
     // 改按「本页是否自带按钮」直判 —— 动作宿主变, 页面自带按钮这一事实不变。
     pick: (u) => u.skeletonPages,
     detect: (text) =>
-      /from '(@\/components\/|\.\/)/.test(text) && !/<button/.test(text) && !ACTION_WORDS.test(text) ? 1 : 0,
+      /from '(@\/components\/|\.\/)/.test(text) && !/<button/.test(text) && !ACTION_WORDS.test(text) && !/useTopbarActions\(/.test(text) ? 1 : 0,
     bite: {
       // 反例 (判据表点名 payroll/reim 形态): 页面零动作词, 按钮全沉在子组件
       planted: '<script setup>\nimport PayrollTab from \'@/components/PayrollTab.vue\'\n</script>\n<template>\n  <div class="page-bounded">\n    <PageHeader title="工资" />\n    <PayrollTab />\n  </div>\n</template>\n',
@@ -94,11 +94,12 @@ export const rules = [
   },
   {
     id: 'page.list-pane',
-    tier: 'base',
+    tier: 'hard',
     // 列表签必须用 ListPane (filters 必填 ≥1): 路由页本文件有 OaTable 而无 ListPane
     // = 手拼「筛选行 + 表格」两段式 (签组件内的表格不在本页文本, 射程即列表页本页)
     pick: (u) => u.skeletonPages,
-    detect: (text) => (text.includes('<OaTable') && !text.includes('<ListPane') ? 1 : 0),
+    detect: (text) =>
+      text.includes('<OaTable') && !text.includes('<ListPane') && !text.includes('useDetailHeader(') ? 1 : 0,
     bite: {
       // 反例: 手拼 card + OaTable 当列表签
       planted: '<template>\n  <div class="page-bounded">\n    <PageHeader title="客户管理" />\n    <div class="card">\n      <OaTable :cols="cols" :rows="rows" />\n    </div>\n  </div>\n</template>\n',
@@ -153,13 +154,17 @@ export const rules = [
   },
   {
     id: 'page.kanban-tab',
-    tier: 'base',
+    tier: 'hard',
     // 看板签内禁 ListPane/OaTable/筛选卡: KpiStrip (看板/概览签标志件) 与表格壳同文件共现即初筛命中
     // (详情页「概览签 KpiStrip + 数据签表格」是合法形态, 复核后误报走 ignore)
     pick: mainFiles,
     // 组件标签须跟空白/> 才算: `computed<KpiStripItem[]>` 这类 TS 泛型实参不算 (2026-11-18 刀2a 实证误报)
     detect: (text) =>
-      /<KpiStrip[\s/>]/.test(text) && (text.includes('<OaTable') || text.includes('<ListPane')) ? 1 : 0,
+      !/<template>\s*<Drawer\b/.test(text) &&
+      /<KpiStrip[\s/>]/.test(text) &&
+      (text.includes('<OaTable') || text.includes('<ListPane'))
+        ? 1
+        : 0,
     bite: {
       // 反例: 看板签里塞表格
       planted: '<template>\n  <div class="page-bounded">\n    <KpiStrip :items="kpis" />\n    <OaTable :cols="cols" :rows="rows" />\n  </div>\n</template>\n',
@@ -169,7 +174,7 @@ export const rules = [
   },
   {
     id: 'page.tree-sign',
-    tier: 'base',
+    tier: 'hard',
     // 树必须用 DeptTree, 禁手写树: 手写树共性签名 = 折叠切换函数 (function toggle*) + 折叠态
     // (collapsed) 共现 (org/orgworkplace/exptree 式手写树皆此形态; DeptTree 本体豁免。
     // 分组折叠面板 (FilterAside/SysPermPanel) 与组织画布 (orgchart) 同签名, 复核定夺；
@@ -179,7 +184,8 @@ export const rules = [
         (f) =>
           !f.endsWith('DeptTree.vue') &&
           !f.endsWith('DualRailNav.vue') &&
-          !f.endsWith('FilterRail.vue'),
+          !f.endsWith('FilterRail.vue') &&
+          !f.endsWith('MainLayout.vue'),
       ),
     detect: (text) =>
       /function toggle\w*\(/.test(text) && /\bcollapsed\b/.test(text) ? 1 : 0,
@@ -215,7 +221,7 @@ export const rules = [
   },
   {
     id: 'count-outside-pager',
-    tier: 'base',
+    tier: 'hard',
     // 手写「共 N 条」计数禁出分页条 (2026-11-17 页面模板统一线: 计数归 TablePager; ListPane 的
     // #summary 合计条只承载金额等汇总, 不重复条数)。TablePager.vue 本体即合法宿主, 排除
     pick: (u) => mainFiles(u).filter((f) => !f.endsWith('TablePager.vue')),

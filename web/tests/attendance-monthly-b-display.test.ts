@@ -37,9 +37,10 @@ describe('全假种 tip 词面 (leaveBreakdown → 人话)', () => {
 })
 
 describe('迟到/早退计次口径 tip 与连击色档', () => {
-  it('口径词面钉住三条规则 (≥5min 记 1 次 / 1–4min 连 3 日记 1 次 / 断连击条件)', () => {
+  it('口径词面钉住规则 (≥5min 记 1 次 / 1–4min 连续 3 日记 1 次 / 保密区迟到累计 3 次 / 断连击条件)', () => {
     expect(LATE_EARLY_COUNT_TIP).toContain('≥5 分钟')
     expect(LATE_EARLY_COUNT_TIP).toContain('1–4 分钟连续 3 个工作日')
+    expect(LATE_EARLY_COUNT_TIP).toContain('保密区迟到累计 3 次')
     expect(LATE_EARLY_COUNT_TIP).toContain('请假')
     expect(LATE_EARLY_COUNT_TIP).toContain('缺对应侧卡')
     expect(LATE_EARLY_COUNT_TIP).toContain('休息日')

@@ -3,6 +3,7 @@ package com.jc.oa.project.service;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.permission.BootstrapKeys;
 import com.jc.oa.common.permission.PermissionPolicy;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.project.ProjectConstants;
@@ -31,6 +32,7 @@ public class ProjectCustomerLockValidator {
     private final ProjectCustomerLockQueryService lockQuery;
     private final RoleViewSource roleViews;
     private final PermissionPolicy permissionPolicy;
+    private final PointGate pointGate;
     private final PrjPersonnelRefMapper personnelRef;
     private final PrjCustomerRefMapper customerRefs;
 
@@ -59,7 +61,7 @@ public class ProjectCustomerLockValidator {
         throw ProjectErrorCode.CUSTOMER_LOCKED.of(reasons);
     }
 
-    /** 目标客户须在当前角色可读的客户目录内 (与服务端客户目录收窄同源); 客户未变不检查 */
+    /** 目标客户须在当前角色可读的客户目录内 (ADR 0027: 须持 customer.tab.all 或负责该客户的 customer.tab.biz); 客户未变不检查 */
     private void assertTargetSelectable(PrjProjectEntity current, Long target) {
         if (!changed(current, target)) {
             return;
@@ -67,7 +69,13 @@ public class ProjectCustomerLockValidator {
         RoleView role = roleViews.current();
         boolean readable = role != null && !role.supplierSession()
                 && permissionPolicy.readable(BootstrapKeys.CUSTOMERS, role);
-        if (!readable || target == null || customerRefs.customerNamesByIds(List.of(target)).isEmpty()) {
+        boolean hasAll = pointGate.holds("act:customer.tab.all");
+        boolean hasBiz = !hasAll && pointGate.holds("act:customer.tab.biz");
+        if (!readable || (!hasAll && !hasBiz) || target == null
+                || customerRefs.customerNamesByIds(List.of(target)).isEmpty()) {
+            throw ProjectErrorCode.CUSTOMER_FORBIDDEN.of();
+        }
+        if (hasBiz && (!OaTexts.hasText(role.nickname()) || !poolOf(target).contains(role.nickname()))) {
             throw ProjectErrorCode.CUSTOMER_FORBIDDEN.of();
         }
     }

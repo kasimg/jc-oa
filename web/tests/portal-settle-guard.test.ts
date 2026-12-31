@@ -327,7 +327,6 @@ describe('G3 手册与词面单源: guide.html/门户视图无内部链词; sett
     'portal/src/views/settle/index.vue',
     'portal/src/views/home/index.vue',
     'src/components/SettleDetailModal.vue',
-    'src/components/SettleApplyBlock.vue',
     'src/components/SettleBillDetailModal.vue',
     'src/components/SupplierSettleTab.vue',
   ]

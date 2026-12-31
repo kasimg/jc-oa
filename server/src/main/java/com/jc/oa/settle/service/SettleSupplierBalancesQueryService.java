@@ -6,6 +6,7 @@ import static com.jc.oa.common.base.OaTexts.trim;
 
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.handler.OaJsonb;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ProjectRowsSource;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -48,6 +49,7 @@ public class SettleSupplierBalancesQueryService {
     private final ProjectNoQuery projectNoQuery;
     private final SettleReconcileRefMapper reconcileRefMapper;
     private final ProjectRowsSource projectRows;
+    private final PointGate pointGate;
 
     /** 供应商余额行集 */
     public List<SettleSupplierBalanceView> supplierBalances(SettleSupplierBalanceQuery query) {
@@ -62,8 +64,10 @@ public class SettleSupplierBalancesQueryService {
             return List.of();
         }
         SettlePayableSource.Snapshot snap = source.load();
+        Set<String> heldPoints = supplierSelf ? Set.of() : pointGate.heldPoints();
         SettleSupplierBalanceFilter filter = SettleSupplierBalanceFilter.of(me, supplierSelf,
-                query.project(), query.customer(), query.allowedProjects(), reconcileRefMapper, projectRows);
+                heldPoints, query.project(), query.customer(), query.allowedProjects(),
+                reconcileRefMapper, projectRows);
         Map<Key, Acc> accs = accumulate(snap, period, supFilter, payerFilter, supplierSelf, selfSid, filter);
         Set<Long> activeLinked = activeLinkedApplies(snap, period);
         List<SettleSupplierBalanceView> out = new ArrayList<>();

@@ -11,10 +11,8 @@ import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
-import {
-  ATTENDANCE_GROUP_TYPES, addDays, loadShiftOptions, mondayOf, saveAttendancePlan,
-  SHIFT_OPTIONS, type AttendancePlanForm, type AttendancePlanRow,
-} from '@/data/attendanceconfig'
+import { ATTENDANCE_GROUP_TYPES, addDays, loadShiftOptions, mondayOf, SHIFT_OPTIONS } from '@/data/attendanceconfig'
+import { saveAttendancePlan, type AttendancePlanForm, type AttendancePlanRow } from '@/data/attendanceSchedule'
 import { ATT_GROUP_OPTIONS, loadAttendanceGroupOptions, WORKDAY_OPTIONS } from '@/data/attendance'
 import { todayText } from '@/utils/format'
 import { submitWithToast } from '@/stores/toast'

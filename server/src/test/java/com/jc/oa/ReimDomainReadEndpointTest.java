@@ -59,21 +59,22 @@ public class ReimDomainReadEndpointTest extends ReimTestSupport {
 
     @Test
     void employeeSeesOnlyRowsInVisibleProjects() {
-        // 测试库只跑 Flyway: 角色行是 V4 旧键 (staff), seed 改名链这里手工补 (B5/B6/B7/B8a 同款)
         jdbc.execute("update sys_role set role_key = 'employee' where role_key = 'staff'");
         long mine = insertProject(9682L, "PRJ-EMP9", "报销读端点·员工档项目");
         long other = insertProject(9683L, "PRJ-EMP9X", "报销读端点·他人项目");
         try {
             jdbc.update("update prj_project set pm = ? where id = ?", EMP_PM_NAME, mine);
             jdbc.update("update prj_project set pm = '报销读端点·他人PM' where id = ?", other);
-            insertReim(96811L, "BXM-RD8B-11", 4, 1, SMOKE_NAME, "可见项目档", mine, null, null, 1);
-            insertReim(96812L, "BXM-RD8B-12", 4, 1, SMOKE_NAME, "他人项目档", other, null, null, 1);
-            insertReim(96813L, "BXM-RD8B-13", 4, 2, SMOKE_NAME, "非项目档", null, null, null, 1);
-            String empCookie = login(asUserWithRole("reim_read_emp", EMP_PM_NAME, "employee"));
-            // scope=mine: proj ∈ 登录人可见项目集 (projects 行 pm 命中连带), 悬空/非项目行不命中 (deriveInScope)
+            insertReim(96811L, "BXM-RD8B-11", 4, 1, EMP_PM_NAME, "本人发起档", mine, null, null, 1);
+            insertReim(96812L, "BXM-RD8B-12", 4, 1, SMOKE_NAME, "他人发起档", other, null, null, 1);
+            insertReim(96813L, "BXM-RD8B-13", 4, 2, SMOKE_NAME, "他人非项目档", null, null, null, 1);
+            grantEmployeeReimMinePoint();
+            String empUser = asUserWithRole("reim_read_emp", EMP_PM_NAME, "employee");
+            Long empUid = jdbc.queryForObject("select id from sys_user where username = ?", Long.class, empUser);
+            jdbc.update("update reim_reimbursement set user_id = ? where id = 96811", empUid);
+            String empCookie = login(empUser);
+            // ADR 0027: 报销老读口已收口为 act:reim.tab.mine (按报销人 userId / 姓名兜底), 不再按关联项目裁行
             List<Map<String, Object>> rows = JsonPath.parse(get("/api/reimbursements", empCookie)).read("$.data.rows");
-            // 与库存量脱钩 (D2): 直接钉 id 谓词 —— 可见项目行照发, 不可见项目/非项目行被裁;
-            // 别家行不落断言 (原 hasSize(1) 借「库里无别家行」间接钉, 数据漂即炸)
             assertThat(rows).extracting(r -> r.get("id"))
                     .contains("BXM-RD8B-11").doesNotContain("BXM-RD8B-12", "BXM-RD8B-13");
             assertThat(byId(rows, "BXM-RD8B-11")).containsEntry("projName", "报销读端点·员工档项目");
@@ -81,6 +82,24 @@ public class ReimDomainReadEndpointTest extends ReimTestSupport {
             jdbc.update("delete from reim_reimbursement where id in (96811, 96812, 96813)");
             jdbc.update("delete from prj_project where id in (?, ?)", mine, other);
         }
+    }
+
+    private void grantEmployeeReimMinePoint() {
+        jdbc.update("""
+                update sys_field_data f
+                   set data = jsonb_set(
+                       coalesce(f.data, '{}'::jsonb),
+                       '{points}',
+                       case
+                           when jsonb_typeof(f.data -> 'points') = 'array'
+                               then (f.data -> 'points') || '["act:reim.tab.mine"]'::jsonb
+                           else '["act:reim.tab.mine"]'::jsonb
+                       end,
+                       true)
+                  from sys_role r
+                 where f.biz_object = 'sysadmin.role' and f.biz_id = r.id and r.role_key = 'employee'
+                   and not (coalesce(f.data -> 'points', '[]'::jsonb) @> '["act:reim.tab.mine"]'::jsonb)
+                """);
     }
 
     private Map<String, Object> byId(List<Map<String, Object>> rows, String id) {

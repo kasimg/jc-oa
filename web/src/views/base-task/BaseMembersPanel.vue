@@ -13,7 +13,9 @@ import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { baseDeptSubtree, loadBases, saveBaseTaskMember, type BaseMemberRow, type BaseTaskDetail } from '@/data/base'
 import { ensureOrgBoot } from '@/data/org'
 import { BOOT_ERRORS } from '@/data/helpers'
@@ -151,6 +153,36 @@ const memberCols: OaCol<BaseMemberRow>[] = [
   },
 ]
 
+const {
+  colFilters,
+  sort,
+  filteredRows,
+  conflictCols,
+  facetLoader,
+  filterEpoch,
+  clearColFilters,
+} = useTableHeaderFilter(() => memberRows.value, () => memberCols, {
+  topFilterKey: () => keyword.value,
+})
+
+function resetFilters(): void {
+  keyword.value = ''
+  clearColFilters()
+}
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜成员姓名…',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: memberCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
+
 function onMemberAct(row: BaseMemberRow): void {
   quitTarget.value = row
 }
@@ -168,16 +200,22 @@ defineExpose({ membersOf, bind })
     <!-- 成员表 (ListPane 表头合并排序筛选) -->
     <ListPane
       v-model:search="keyword"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
       search-placeholder="搜成员姓名…"
       :cols="memberCols"
-      :rows="memberRows"
+      :rows="filteredRows"
+      :conflict-cols="conflictCols"
+      :facet-loader="facetLoader"
+      :filter-epoch="filterEpoch"
       :row-key="(m: BaseMemberRow) => m.id"
       empty-text="还没有成员, 由任务负责人绑定 (一人可同时挂多个任务)"
-      @reset="keyword = ''"
+      @reset="resetFilters"
       @act="onMemberAct"
     />
 

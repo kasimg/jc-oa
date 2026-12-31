@@ -85,7 +85,7 @@ abstract class PricingHistoryTestSupport extends InquiryTestSupport {
 
     protected String pmMineCookie() {
         return scopedRoleSession("ph_pm", PH_PM_NICK, "ph_pm_rl", "pm", 5,
-                "[\"menu:pricingHistory\",\"page:pricingHistory\"]");
+                "[\"menu:pricingHistory\",\"page:pricingHistory\",\"act:project.tab.pm\"]");
     }
 
     protected String employeePricingCookie() {

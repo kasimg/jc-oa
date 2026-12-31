@@ -125,15 +125,20 @@ function mountModal(p: { project?: Project | null, exist?: SettleApply | null, b
     },
     /** 按字段标签点名第 nth 个打款公司下拉, 点选「镇江嘉创」 */
     async pickCompany(nth = 0) {
-      const boxes = [...el.querySelectorAll('.oas')].filter((b) =>
+      const boxes = [...el.querySelectorAll<HTMLElement>('.oas')].filter((b) =>
         (b.parentElement?.firstElementChild?.textContent ?? '').trim().startsWith('打款公司'))
       const box = boxes[nth]
       if (!box) throw new Error(`找不到第 ${nth + 1} 个打款公司下拉`)
-      if (!box.querySelector('.oa-pop')) (box as HTMLElement).click()
+      const popOf = (): Element | null => {
+        const id = box.getAttribute('aria-controls')
+        return (id ? document.getElementById(id) : null) ?? box.querySelector('.oa-pop')
+      }
+      if (!popOf()) box.click()
       await tick()
-      const opt = [...box.querySelectorAll('.oa-opt')].find((o) => (o.textContent?.trim() ?? '').includes('镇江嘉创'))
+      const pop = popOf() ?? document.body
+      const opt = [...pop.querySelectorAll('.oa-opt')].find((o) => (o.textContent?.trim() ?? '').includes('镇江嘉创'))
       if (!opt) throw new Error('打款公司下拉里没有「镇江嘉创」')
-      opt.dispatchEvent(new Event('mousedown'))
+      opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       return tick()
     },
     rows: (): HTMLTableRowElement[] => [...el.querySelectorAll('tbody tr')].filter((tr) => tr.querySelector('input')) as HTMLTableRowElement[],

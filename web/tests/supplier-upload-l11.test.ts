@@ -59,7 +59,7 @@ describe('mock 轨变更快照携带 path (L11 数据层透传)', () => {
 
 describe('假上传与下载链的接线 (源码扫描, 缺一处即红)', () => {
   const drawer = read('src/components/SupplierChangeDrawer.vue')
-  const view = read('src/views/supplier/index.vue')
+  const view = read('src/views/supplier/index.vue') + '\n' + read('src/views/supplier/SupplierFilesTab.vue')
 
   it('抽屉 pickSupFile 选文件即上传 supplier 域, size 维持 KB 归一', () => {
     expect(drawer).toContain("uploadAttach(SUP_API_ON, 'supplier', f)")

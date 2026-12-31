@@ -71,18 +71,18 @@ class PermissionHotpathIntegrationTest extends OaIntegrationTest {
         long userId = insertUserWithRole("employee");
         String cookie = loginSession(USER, PASS);
 
-        // employee 被 customers denyBases 整键拦除 → rows 为 null/缺失
-        JsonNode deniedBefore = getJson("/api/customers", cookie).path("data").path("rows");
+        // employee 无 act:bank.view 显式查看点 → rows 为 null/缺失 (ADR 0027 显式点控制)
+        JsonNode deniedBefore = getJson("/api/bankFlows", cookie).path("data").path("rows");
         assertThat(deniedBefore.isNull() || deniedBefore.isMissingNode()).isTrue();
 
         // 不重登, 直接换绑角色为 admin → 下一请求立即放行
         rebindRole(userId, "admin");
-        JsonNode allowed = getJson("/api/customers", cookie).path("data").path("rows");
+        JsonNode allowed = getJson("/api/bankFlows", cookie).path("data").path("rows");
         assertThat(allowed.isArray()).isTrue();
 
         // 再次换回 employee → 下一请求立即重新拦除
         rebindRole(userId, "employee");
-        JsonNode deniedAfter = getJson("/api/customers", cookie).path("data").path("rows");
+        JsonNode deniedAfter = getJson("/api/bankFlows", cookie).path("data").path("rows");
         assertThat(deniedAfter.isNull() || deniedAfter.isMissingNode()).isTrue();
     }
 

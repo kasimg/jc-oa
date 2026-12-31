@@ -405,8 +405,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-model:sort="typeFilter.sort.value"
         header-filter
         hide-top-bar
-        search-enabled
-        search-placeholder="搜索假种名称…"
         :cols="typeCols"
         :rows="typeFilter.filteredRows.value"
         :row-key="typeKeyOf"
@@ -428,8 +426,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-model:sort="schemaFilter.sort.value"
         header-filter
         hide-top-bar
-        search-enabled
-        search-placeholder="搜索方案名/假种…"
         :cols="schemaCols"
         :rows="schemaFilter.filteredRows.value"
         :row-key="rowIdOf"

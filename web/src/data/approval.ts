@@ -729,13 +729,15 @@ export {
   EMPTY_NODE_MODE_OPTIONS, DURATION_OP_OPTIONS, durationOpText, DURATION_OP_BETWEEN,
   CONDITION_DIMS, CONDITION_DIM_OPTIONS, conditionDimText, dimIsSetValued,
   INITIATOR_KINDS, INITIATOR_KIND_OPTIONS,
-  FLOW_TREE_BRANCH_MAX, newBlankNode, newBranchSeedNodes, nodePlaceholderText, newBranchRow,
+  serializeFlowTree, parseFlowTree, saveApprovalFlowDef, serializeRouteNodes, parseRouteNodes,
+  nodePlaceholderText, APPROVAL_FLOW_DEFS,
+} from './approvalFlowShape'
+export {
+  FLOW_TREE_BRANCH_MAX, newBlankNode, newBranchSeedNodes, newBranchRow,
   newBranchNode, insertBranchWithTail, renumberBranches, removeBranchAndMaybeDissolve,
   newInitiatorNode, initiatorNodeText,
-  serializeFlowTree, parseFlowTree, saveApprovalFlowDef, serializeRouteNodes, parseRouteNodes,
   nodeSummary, nodeSummaryWithSingle, conditionText, branchSummary,
-  APPROVAL_FLOW_DEFS,
-} from './approvalFlowShape'
+} from './approvalFlowCanvas'
 export type {
   ApprovalComponentOption, ApprovalComponentField, ApprovalCtrlMeta, ApprovalCtrlSnapshot,
   ApprovalCtrlChild, LinesRow,

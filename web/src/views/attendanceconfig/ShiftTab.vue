@@ -117,8 +117,6 @@ onMounted(() => {
       v-model:col-filters="shiftFilter.colFilters.value"
       v-model:sort="shiftFilter.sort.value"
       header-filter
-      search-enabled
-      search-placeholder="搜索班次名称…"
       :cols="shiftFilter.visibleCols.value"
       :rows="ATT_SHIFTS.rows"
       :total="ATT_SHIFTS.total"

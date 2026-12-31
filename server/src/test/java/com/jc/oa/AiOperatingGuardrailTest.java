@@ -69,7 +69,7 @@ class AiOperatingGuardrailTest extends OperatingAiTestSupport {
     @Test
     @DisplayName("OA 有权人员正式确认后, 外部 Agent 查询实时读到更新后的已确认收支与结余")
     void oaConfirmationVisibleImmediatelyToAiQuery() {
-        String biz = baseSession("op_ai_biz_confirm", BIZ_NICK, "business", "[]", 1);
+        String biz = baseSession("op_ai_biz_confirm", BIZ_NICK, "business", "[\"act:project.tab.biz\"]", 1);
         KeyMaterial key = keyFor("op_ai_biz_confirm", "确认人查询");
         assertBeforeConfirm(key.raw());
         Long periodId = jdbc.queryForObject("select id from settle_customer where deleted = false "

@@ -32,8 +32,8 @@ class ProjectForecastPermissionTest extends ProjectForecastTestSupport {
     @Test
     void pmMaskedToCostSideAndScopedWhileFinanceSeesRevenueAndSupplierDenied() {
         seedFacts();
-        String pm = baseSession("fc_perm_pm", PM_NICK, "pm", "[]", 5);
-        String fin = baseSession("fc_perm_fin", "核算权限财务", "finance", "[]", 1);
+        String pm = baseSession("fc_perm_pm", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
+        String fin = baseSession("fc_perm_fin", "核算权限财务", "finance", "[\"act:project.tab.all\"]", 1);
         String biz = bizCookie();
         String sup = supplierCookie(9101);
         assertPmMaskedAndScoped(pm);
@@ -90,7 +90,7 @@ class ProjectForecastPermissionTest extends ProjectForecastTestSupport {
     void writerNeedsPointAndTimelineHidesAccountingFromNonMoneyRole() {
         seedFacts();
         assertOk(setOriginal(PROJECT_B, "revenue", "200000", "第二个项目预算"));
-        String pm = baseSession("fc_perm_pm2", PM_NICK, "pm", "[]", 5);
+        String pm = baseSession("fc_perm_pm2", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         String nopoint = baseSession("fc_perm_fin_nop", "无点财务", "finance", "[]", 1);
         assertThat(postStatus(nopoint, ORIGINAL, Map.of("project", PROJECT_B, "kind", "expense",
                 "amount", "100", "basis", "无点尝试"))).isEqualTo(403);

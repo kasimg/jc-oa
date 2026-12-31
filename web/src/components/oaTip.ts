@@ -18,6 +18,14 @@ let timer: number | undefined
 
 /** 触发元素 → 当前文案 (updated 时刷新; 空串/undefined = 不显, 同原生 title 空值) */
 const texts = new WeakMap<HTMLElement, string>()
+/** 挂了 .overflow 修饰符的元素集合: 仅当文本真实横向溢出时才弹出 */
+const overflowOnly = new WeakSet<HTMLElement>()
+
+function canShowTip(el: HTMLElement): boolean {
+  if (!texts.get(el)) return false
+  if (overflowOnly.has(el) && el.scrollWidth <= el.clientWidth) return false
+  return true
+}
 
 function hide(): void {
   if (timer !== undefined) {
@@ -33,7 +41,7 @@ function hide(): void {
 
 function show(el: HTMLElement): void {
   const text = texts.get(el)
-  if (!text || !el.isConnected) return
+  if (!text || !el.isConnected || !canShowTip(el)) return
   host = el
   tip = document.createElement('div')
   tip.className = 'oa-tip'
@@ -54,7 +62,7 @@ function show(el: HTMLElement): void {
 
 function onEnter(this: HTMLElement): void {
   hide()
-  if (!texts.get(this)) return
+  if (!canShowTip(this)) return
   timer = window.setTimeout(() => {
     timer = undefined
     show(this)
@@ -62,15 +70,18 @@ function onEnter(this: HTMLElement): void {
 }
 
 export const vOaTip: Directive<HTMLElement, string | undefined> = {
-  mounted(el, { value }) {
+  mounted(el, { value, modifiers }) {
     texts.set(el, value ?? '')
+    if (modifiers.overflow) overflowOnly.add(el)
     el.addEventListener('mouseenter', onEnter)
     el.addEventListener('mouseleave', hide)
     el.addEventListener('focusin', onEnter)
     el.addEventListener('focusout', hide)
   },
-  updated(el, { value }) {
+  updated(el, { value, modifiers }) {
     texts.set(el, value ?? '')
+    if (modifiers.overflow) overflowOnly.add(el)
+    else overflowOnly.delete(el)
     // 显示中文案热更 (行数据翻新时 tip 跟着换)
     if (tip && host === el) tip.textContent = value ?? ''
   },

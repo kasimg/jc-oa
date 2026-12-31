@@ -3,7 +3,7 @@
 // 两套口径并列：权责发生（开票/验收归月）与现金流（实际收付）；成本与成本管理页同源（costledger），现金来自 banks
 import { computed, ref, shallowRef } from 'vue'
 import { AlertTriangle, Landmark, Receipt, TrendingUp, Wallet } from 'lucide-vue-next'
-import OaSelect from '@/components/OaSelect.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import HBarList from '@/components/HBarList.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -103,36 +103,43 @@ function exportBoardCsv(): void {
   downloadCsv(`已开票信息_${boardPeriod.value}.csv`, lines.join('\n'))
   toast(`已导出 已开票信息_${boardPeriod.value}.csv`)
 }
+useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '筛选条件',
+  sharedFilters: [
+    {
+      key: 'gran',
+      label: '粒度',
+      kind: 'select',
+      value: boardGran.value,
+      options: granOptions.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: onBoardGran,
+    },
+    {
+      key: 'period',
+      label: '期间',
+      kind: 'select',
+      value: boardPeriod.value,
+      options: boardOptions.value.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: (v) => { boardPeriod.value = v },
+    },
+    {
+      key: 'basis',
+      label: '口径',
+      kind: 'select',
+      value: basis.value,
+      options: basisOptions.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: onBasis,
+    },
+  ],
+})))
+
 /** 导出按钮随页骨架归页头默认槽 (无签页 = 标题右动作; 刀6 ToolRow 退役), 本件保留导出动作本体供页壳调用 */
 defineExpose({ exportBoardCsv })
 </script>
 
 <template>
   <div>
-    <!-- 筛选条 (页头/导出钮已在页壳归位: 无签页 = PageHeader 标题右动作;
-         本件只留粒度/口径/期间筛选) -->
-    <section class="card mb-4 card-pad">
-      <div class="flex flex-wrap items-center gap-2">
-        <OaSelect
-          size="md"
-          :options="granOptions"
-          :model-value="boardGran"
-          @update:model-value="onBoardGran"
-        />
-        <OaSelect
-          v-model="boardPeriod"
-          size="md"
-          :options="boardOptions"
-          placeholder="选月份"
-        />
-        <OaSelect
-          size="md"
-          :options="basisOptions"
-          :model-value="basis"
-          @update:model-value="onBasis"
-        />
-      </div>
-    </section>
+    <!-- 筛选已迁入左侧 FilterRail（工单 07） -->
 
     <!-- KPI g-5, 随口径换第 1/4/5 张卡 -->
     <div class="grid grid-cols-5 gap-3">

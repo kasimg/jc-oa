@@ -211,7 +211,8 @@ public class SettleDraftOwnerOnlyTest extends SettleTestSupport {
         jdbc.update("""
                 insert into sys_field_data (biz_object, biz_id, data)
                 select 'sysadmin.role', r.id,
-                    '{"base":"pm","points":["act:settle.apply","act:settle.bizApprove","act:settle.reject"]}'::jsonb
+                    ('{"base":"pm","points":["act:settle.apply","act:settle.bizApprove","act:settle.reject",'
+                    || '"act:project.tab.pm","act:project.tab.biz","act:settle.record.all"]}')::jsonb
                 from sys_role r where r.role_key = ?
                 """, roleKey);
         jdbc.update("delete from sys_user_role where user_id = (select id from sys_user where username = ?)",

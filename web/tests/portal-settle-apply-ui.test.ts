@@ -7,7 +7,6 @@ import type { App } from 'vue'
 import { createApp, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
-import SettleApplyBlock from '@/components/SettleApplyBlock.vue'
 import { applyPortalBillLine, PORTAL_APPLY_STATES } from '@/biz/settlePortal'
 import { SETTLE_BILLS } from '@/data/settles'
 import type { SettleApply, SettleStep } from '@/data/settles'
@@ -57,15 +56,6 @@ async function mountMain(apply: SettleApply): Promise<{ app: App, el: HTMLDivEle
   return { app, el }
 }
 
-function kvOf(host: HTMLElement): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const item of host.querySelectorAll<HTMLElement>('.kv-item')) {
-    const k = (item.querySelector('.kv-k')?.textContent ?? '').trim()
-    const v = (item.querySelector('.kv-v')?.textContent ?? '').trim()
-    out[k] = v
-  }
-  return out
-}
 function flowItems(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('.afl-item')]
 }
@@ -166,25 +156,6 @@ describe('A2 主站回归: 宽居中弹窗五节点横向审批条 + 展开完�
     m.app.unmount(); m.el.remove()
   })
 
-  it('SettleApplyBlock 缺省: 块内五节点时间轴 + 当前节点/商务负责人原样', async () => {
-    const apply = mkApply({ state: '待商务审批', pm: '沈枭雄' })
-    const app = createApp(SettleApplyBlock as never, { apply })
-    const el = document.createElement('div')
-    document.body.appendChild(el)
-    app.mount(el)
-    await flushPromises()
-    await nextTick()
-    const items = flowItems(el)
-    expect(items).toHaveLength(5)
-    expect(items.map((x) => x.querySelector('.afl-name')?.textContent?.trim())).toEqual([
-      'PM 提交', '商务审批', '供应商确认', '总经办审批', '财务审批',
-    ])
-    const kvs = kvOf(el)
-    expect(kvs['当前节点']).toBe('待商务审批（后续：供应商确认 → 总经办审批 → 财务审批）')
-    expect(kvs['商务负责人']).toBeDefined()
-    expect(el.textContent).toContain('审批节点')
-    app.unmount(); el.remove()
-  })
 })
 
 describe('A3 禁内部链: portal DOM 无内部时间轴/内部词/内部人名账号/商务负责人', () => {

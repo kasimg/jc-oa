@@ -83,6 +83,28 @@ function popover(): HTMLElement {
   return pop
 }
 
+async function pickOaDate(trigger: HTMLElement, ymd: string): Promise<void> {
+  trigger.click()
+  await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error('自绘日期弹层未打开')
+  const [targetY, targetM] = ymd.split('-').map(Number)
+  const match = /(\d{4})年\s*(\d{1,2})月/.exec(pop.textContent ?? '')
+  if (!match) throw new Error(`无法解析日期弹层年月: ${pop.textContent}`)
+  const diff = (targetY! - Number(match[1])) * 12 + (targetM! - Number(match[2]))
+  const stepLabel = diff > 0 ? '下个月' : '上个月'
+  for (let i = 0; i < Math.abs(diff); i++) {
+    const stepBtn = pop.querySelector<HTMLButtonElement>(`button[aria-label="${stepLabel}"]`)
+    if (!stepBtn) throw new Error(`找不到「${stepLabel}」按钮`)
+    stepBtn.click()
+  }
+  if (diff !== 0) await tick()
+  const dayBtn = pop.querySelector<HTMLButtonElement>(`button[data-date="${ymd}"]`)
+  if (!dayBtn) throw new Error(`日期弹层中找不到 ${ymd}`)
+  dayBtn.click()
+  await tick()
+}
+
 async function confirmFirstFacetOption(el: HTMLElement, colKey: string, labelMatch: string): Promise<void> {
   triggerOf(el, colKey).click()
   await tick()
@@ -163,13 +185,11 @@ describe('考勤管理表头合并排序筛选交互', () => {
     expect(dailyCall).toContain('colFilters=')
     expect(dailyCall).toContain('101')
 
-    const dateInputs = [...el.querySelectorAll<HTMLInputElement>('input[type="date"]')]
-    expect(dateInputs.length).toBe(2)
-    dateInputs[0].value = '2026-10-01'
-    dateInputs[0].dispatchEvent(new Event('input'))
-    dateInputs[1].value = '2026-10-31'
-    dateInputs[1].dispatchEvent(new Event('input'))
-    await tick()
+    expect(el.querySelectorAll('input[type="date"]').length).toBe(0)
+    const dateCombos = [...el.querySelectorAll<HTMLElement>('[role="combobox"]')]
+    expect(dateCombos.length).toBe(2)
+    await pickOaDate(dateCombos[0]!, '2026-10-01')
+    await pickOaDate(dateCombos[1]!, '2026-10-31')
 
     const punchAfterRange = getMock.mock.calls.map(([u]) => String(u)).reverse()
       .find((u) => u.startsWith('/attendance/punches?'))

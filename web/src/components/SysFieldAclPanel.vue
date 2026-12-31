@@ -268,7 +268,7 @@ async function save(): Promise<void> {
 <template>
   <div class="card">
     <!-- 头部含保存钮 (走查 Q8 收尾): 面板落在外层滚动区内, 头部 sticky 保持保存恒可见 -->
-    <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-bg px-[18px] pb-3 pt-4">
+    <div class="sticky top-0 z-[var(--z-sticky)] flex items-start justify-between gap-3 border-b border-line bg-bg px-[18px] pb-3 pt-4">
       <div>
         <div class="text-[15px] font-bold">
           签字段权限 · {{ role?.name || '—' }}

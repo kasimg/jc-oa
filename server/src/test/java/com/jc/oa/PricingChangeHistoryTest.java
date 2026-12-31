@@ -241,7 +241,7 @@ class PricingChangeHistoryTest extends PricingChangeHistoryTestSupport {
         ensureUser(PM_USER, PH_PM_NICK, PW);
         String pm = scopedRoleSession(PM_USER, PH_PM_NICK, "pc_pm_rl", "pm", 5,
                 "[\"menu:pricingHistory\",\"page:pricingHistory\",\"page:project\",\"act:project.stages\","
-                        + "\"act:project.price\",\"act:project.party\"]");
+                        + "\"act:project.price\",\"act:project.party\",\"act:project.tab.pm\"]");
         return new ScopeFixture(projA, projB, stageA, stageB, custId, detailB, supCode, pm, businessCookie());
     }
 

@@ -1,5 +1,6 @@
 package com.jc.oa.settle.mapper;
 
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.settle.SettleConstants;
 import java.math.BigDecimal;
@@ -18,11 +19,16 @@ public interface SettleProjectRefMapper {
 
     /** 项目投影行 (byCode, 带名快照; JSONB 列一律 ::text, 先例 ReimProjectMapper) */
     record PrjRef(Long pid, String pcode, String pname, String ppm,
-            String ppms, String pmembers, String passistants) {
+            String ppms, String pmembers, String passistants, String pbiz, String pbiz1) {
 
         /** 范围四组名直出 (闸侧判据 ScopeRules.People, 两处调用共用) */
         public ScopeRules.People people() {
             return new ScopeRules.People(ppm, ppms, pmembers, passistants);
+        }
+
+        /** 页签权限点判据用完整项目人员快照 (含 bizOwner/bizOwners) */
+        public ProjectTabScopeRules.ProjectPeople projectPeople() {
+            return new ProjectTabScopeRules.ProjectPeople(ppm, ppms, pbiz1, pbiz, pmembers, passistants);
         }
     }
 
@@ -33,6 +39,11 @@ public interface SettleProjectRefMapper {
         /** 范围四组名直出 (同 PrjRef.people) */
         public ScopeRules.People people() {
             return new ScopeRules.People(ppm, ppms, pmembers, passistants);
+        }
+
+        /** 页签权限点判据用完整项目人员快照 (含 bizOwner/bizOwners) */
+        public ProjectTabScopeRules.ProjectPeople projectPeople() {
+            return new ProjectTabScopeRules.ProjectPeople(ppm, ppms, pbiz1, pbiz, pmembers, passistants);
         }
     }
 
@@ -47,7 +58,8 @@ public interface SettleProjectRefMapper {
     /** 按项目编号定位 (create 写侧校验 + 行级范围闸; 查无返回 null → STL-0005) */
     @Select("""
         select id as pid, code as pcode, name as pname, pm as ppm,
-        pms::text as ppms, members::text as pmembers, assistants::text as passistants
+        pms::text as ppms, members::text as pmembers, assistants::text as passistants,
+        biz_owners::text as pbiz, biz_owner as pbiz1
         from prj_project where code = #{code} and deleted = false limit 1
         """)
     PrjRef byCode(String code);

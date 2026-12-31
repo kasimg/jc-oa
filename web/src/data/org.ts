@@ -21,7 +21,7 @@ import { assertApiOn, makeBoot, seedRows, unwrap, unwrapVoid } from '@/data/help
 import type { Envelope } from '@/data/helpers'
 import { todayText } from '@/utils/format'
 import { ORG_API_ON } from './orgShared'
-import { fetchJobCategories, fetchJobPositions } from './orgPosition'
+import { fetchJobCategories, fetchJobPositions } from './orgJobCategory'
 import { fetchJobLevelLayers, fetchJobLevels } from './orgGrade'
 
 /**
@@ -577,20 +577,26 @@ export async function changeDepartmentEmployees(
 
 export { ORG_API_ON } from './orgShared'
 export type {
-  OrgJobCategoryNode, OrgPositionRow, OrgPositionsQuery, OrgJobCategoryForm, OrgPositionForm,
+  OrgPositionRow, OrgPositionsQuery, OrgPositionForm,
   OrgPositionNameCheck, OrgPositionRef, OrgPositionRelationRow, OrgPositionLevelRangeResult,
-  OrgJobPositionRow, OrgJobPositionForm, OrgPositionOptionRow,
+  OrgPositionOptionRow,
 } from './orgPosition'
+export type {
+  OrgJobCategoryNode, OrgJobCategoryForm, OrgJobPositionRow, OrgJobPositionForm,
+} from './orgJobCategory'
 export {
-  ORG_JOB_CATEGORIES, ORG_POSITIONS, ORG_POSITION_OPTIONS, ORG_POSITION_RELATION,
-  ORG_POSITION_HISTORY, ORG_JOB_POSITIONS, POSITION_STATUSES, POSITION_STATUS_TEXT,
+  ORG_POSITIONS, ORG_POSITION_OPTIONS, ORG_POSITION_RELATION,
+  ORG_POSITION_HISTORY, POSITION_STATUSES, POSITION_STATUS_TEXT,
   positionStatusText, positionStatusLabel, positionStatusBadge, fetchPositionsPage, loadOrgPositionsPage, queryOrgPositionFacets, loadOrgPositionOptions,
-  findCategory, categorySubtreeIds, categoryParentOptions, categoryFlatOptions, categoryVisibleRows,
   saveJobCategory, removeJobCategory, checkPositionName, savePosition, removePosition,
   disablePosition, savePositionRole, reEnablePosition, mergePositions, loadPositionRelation,
   savePositionRelation, savePositionLevelRange, loadPositionHistory,
-  addJobPosition, mergeJobPositions, removeJobPositions, sortJobPositions,
 } from './orgPosition'
+export {
+  ORG_JOB_CATEGORIES, ORG_JOB_POSITIONS,
+  findCategory, categorySubtreeIds, categoryParentOptions, categoryFlatOptions, categoryVisibleRows,
+  addJobPosition, mergeJobPositions, removeJobPositions, sortJobPositions,
+} from './orgJobCategory'
 export type {
   OrgJobLevelRow, OrgJobChannelRow, OrgJobGroupRow, OrgJobLevelLeaf, OrgJobChannelTreeRow, OrgJobLevelForm,
 } from './orgGrade'

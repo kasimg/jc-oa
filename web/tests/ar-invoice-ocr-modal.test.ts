@@ -66,6 +66,35 @@ function inputByLabel(host: HTMLElement, label: string): HTMLInputElement {
   return el!
 }
 
+function dateByLabel(host: HTMLElement, label: string): HTMLElement {
+  const el = host.querySelector(`[role="combobox"][aria-label="${label}"]`) as HTMLElement | null
+  expect(el, `未找到日期字段 ${label}`).toBeTruthy()
+  return el!
+}
+
+async function pickDate(host: HTMLElement, label: string, ymd: string): Promise<void> {
+  const combo = dateByLabel(host, label)
+  combo.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, `日期弹层未打开: ${label}`).toBeTruthy()
+  for (let i = 0; i < 24; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const nextBtn = pop!.querySelector<HTMLButtonElement>(ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]')
+    if (!nextBtn) break
+    nextBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
 async function fillQuestion(host: HTMLElement, label: string, value: string): Promise<void> {
   const el = inputByLabel(host, label)
   el.value = value
@@ -77,7 +106,7 @@ async function chooseOption(host: HTMLElement, idx: number, text: string): Promi
   const boxes = [...host.querySelectorAll<HTMLElement>('.oas')]
   boxes[idx]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const opt = [...host.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(text))
+  const opt = [...document.body.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(text))
   expect(opt, `下拉未找到选项 ${text}`).toBeTruthy()
   opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await nextTick()
@@ -148,7 +177,7 @@ describe('ArInvoiceModal 发票 OCR 校正与保存', () => {
     // 客户 C101 (映射表命中, OaSelect 已选词面走 .oas-cur) 与票面全字段回填
     expect([...m.host.querySelectorAll('.oas-cur')].some((el) => (el.textContent ?? '').includes('快手'))).toBe(true)
     expect(inputByLabel(m.host, '发票号码').value).toBe('INV-OCR-001')
-    expect(inputByLabel(m.host, '开票日期').value).toBe('2026-11-15')
+    expect(dateByLabel(m.host, '开票日期').textContent).toContain('2026-11-15')
     expect(inputByLabel(m.host, '价税合计').value).toBe('88.50')
     expect(inputByLabel(m.host, '不含税金额').value).toBe('86.00')
     expect(inputByLabel(m.host, '税额').value).toBe('2.50')
@@ -157,7 +186,7 @@ describe('ArInvoiceModal 发票 OCR 校正与保存', () => {
     expect(inputByLabel(m.host, '销方名称').value).toBe('开票主体有限公司')
     expect(inputByLabel(m.host, '销方税号').value).toBe('91110000MA0000002B')
     expect(inputByLabel(m.host, '价税合计').className).toContain('ring-accent')
-    expect(inputByLabel(m.host, '开票日期').className).toContain('ring-accent')
+    expect(dateByLabel(m.host, '开票日期').className).toContain('ring-accent')
     const last = toasts[toasts.length - 1]
     expect(last.kind).toBe('warn')
     expect(last.msg).toContain('已识别回填 12 项')
@@ -186,8 +215,8 @@ describe('ArInvoiceModal 发票 OCR 校正与保存', () => {
     await flushPromises()
     // 客户名=主档名, 自动带出客户 C101 与同名抬头; 项目仍需手选
     await chooseOption(m.host, 5, 'PRJ-D101')
-    await fillQuestion(m.host, '开票日期', '2026-11-15')
-    await fillQuestion(m.host, '约定回款日', '2026-12-15')
+    await pickDate(m.host, '开票日期', '2026-11-15')
+    await pickDate(m.host, '约定回款日', '2026-12-15')
     await fillQuestion(m.host, '价税合计', '106')
     await fillQuestion(m.host, '不含税金额', '100.00')
     await fillQuestion(m.host, '税额', '6.00')
@@ -226,7 +255,7 @@ describe('ArInvoiceModal 发票 OCR 校正与保存', () => {
     expect(toasts[toasts.length - 1]).toMatchObject({ kind: 'err' })
     expect(toasts[toasts.length - 1]?.msg).toContain('识别服务暂时不可用')
     await fillQuestion(m.host, '发票号码', 'INV-MAN-001')
-    await fillQuestion(m.host, '开票日期', '2026-11-20')
+    await pickDate(m.host, '开票日期', '2026-11-20')
     await fillQuestion(m.host, '价税合计', '100')
     await chooseOption(m.host, 3, '快手')
     await chooseOption(m.host, 4, '[演示]快手科技(北京)有限公司')
@@ -254,8 +283,8 @@ describe('ArInvoiceModal 发票 OCR 校正与保存', () => {
     await flushPromises()
     await flushPromises()
     await chooseOption(m.host, 5, 'PRJ-D101')
-    await fillQuestion(m.host, '开票日期', '2026-11-15')
-    await fillQuestion(m.host, '约定回款日', '2026-12-15')
+    await pickDate(m.host, '开票日期', '2026-11-15')
+    await pickDate(m.host, '约定回款日', '2026-12-15')
     await fillQuestion(m.host, '价税合计', '106')
     await fillQuestion(m.host, '不含税金额', '100.00')
     await fillQuestion(m.host, '税额', '5.00')

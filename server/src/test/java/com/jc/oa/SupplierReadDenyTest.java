@@ -104,7 +104,11 @@ public class SupplierReadDenyTest extends SettleTestSupport {
                         .as("候选 " + entry.getKey()).isInstanceOf(List.class);
             }
             assertThat((List<?>) rowsOf(session, "/api/approval/candidates")).as("approvalCandidates").isNotEmpty();
-            assertThat((List<?>) rowsOf(session, "/api/urgeLogs")).as("urgeLogs").isNotEmpty();
+            Object urgeLogs = rowsOf(session, "/api/urgeLogs");
+            assertThat(urgeLogs).as("urgeLogs").isInstanceOf(List.class);
+            if (session.equals(cookie)) {
+                assertThat((List<?>) urgeLogs).as("admin urgeLogs").isNotEmpty();
+            }
         }
     }
 

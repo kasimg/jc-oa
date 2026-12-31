@@ -3,6 +3,7 @@
 // 存在搜索、列筛选或排序时停用行拖拽调序, 恢复全量默认序后允许拖拽 1..n 重排落库。
 import { computed, shallowRef } from 'vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
@@ -14,6 +15,13 @@ import { designableTemplates } from '@/data/approvalCustom'
 import { submitWithToast } from '@/stores/toast'
 
 const emit = defineEmits<{ open: [formType: number] }>()
+
+type TemplateScope = 'all' | 'enabled' | 'disabled'
+const TEMPLATE_SCOPES = [
+  { key: 'all', label: '全部模板', shortLabel: '全部' },
+  { key: 'enabled', label: '启用中', shortLabel: '启用' },
+  { key: 'disabled', label: '已停用', shortLabel: '停用' },
+]
 
 interface TemplateRowView {
   formType: number
@@ -65,12 +73,16 @@ const rowClickOf = (r: TemplateRowView): void => emit('open', r.formType)
 const page = shallowRef(1)
 const pageSize = shallowRef(20)
 const kw = shallowRef('')
+const scope = shallowRef<TemplateScope>('all')
 
 const baseRows = computed(() => {
   const word = kw.value.trim().toLowerCase()
-  if (!word) return rows.value
-  return rows.value.filter((r) =>
-    r.name.toLowerCase().includes(word) || r.remark.toLowerCase().includes(word))
+  return rows.value.filter((r) => {
+    if (scope.value === 'enabled' && !r.enabled) return false
+    if (scope.value === 'disabled' && r.enabled) return false
+    if (!word) return true
+    return r.name.toLowerCase().includes(word) || r.remark.toLowerCase().includes(word)
+  })
 })
 
 const {
@@ -83,16 +95,35 @@ const {
   filterEpoch,
   clearColFilters,
 } = useTableHeaderFilter(() => baseRows.value, () => cols, {
-  topFilterKey: () => kw.value,
+  topFilterKey: () => [scope.value, kw.value],
 })
 
-const filterActive = computed(() => kw.value.trim() !== '' || hasActiveColFilters.value || !!sort.value.dir)
+const filterActive = computed(() => scope.value !== 'all' || kw.value.trim() !== '' || hasActiveColFilters.value || !!sort.value.dir)
 const emptyText = computed(() => (filterActive.value ? '没有命中筛选的模板' : '还没有自建模板'))
 
 function resetFilters(): void {
+  scope.value = 'all'
   kw.value = ''
   clearColFilters()
 }
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: TEMPLATE_SCOPES,
+  activeScope: scope.value,
+  onSelectScope: (key: string) => {
+    if (key === 'all' || key === 'enabled' || key === 'disabled') scope.value = key
+  },
+  searchEnabled: true,
+  search: kw.value,
+  searchPlaceholder: '搜索名称 / 备注…',
+  onUpdateSearch: (v: string) => { kw.value = v },
+  cols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: resetFilters,
+})))
 
 /** 行拖拽页内换位 → 全量新序 1..n 重排落库 (失败 err toast, 台账留旧序) */
 async function onRowDrop(from: number, to: number): Promise<void> {
@@ -115,9 +146,11 @@ async function onRowDrop(from: number, to: number): Promise<void> {
     v-model:sort="sort"
     v-model:page="page"
     v-model:page-size="pageSize"
+    :hide-top-bar="hasFilterRail"
     header-filter
     search-enabled
     search-placeholder="搜索名称 / 备注…"
+    :has-extra-active="scope !== 'all'"
     :cols="cols"
     :rows="filteredRows"
     :facet-loader="facetLoader"

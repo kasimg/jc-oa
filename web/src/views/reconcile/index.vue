@@ -14,7 +14,6 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import OaDateField from '@/components/OaDateField.vue'
-import OaSearch from '@/components/OaSearch.vue'
 import ReconcileBoardPanel from '@/components/SettleReconcileBoardPanel.vue'
 import ReconcileDetailBody from './ReconcileDetailBody.vue'
 import Drawer from '@/components/Drawer.vue'
@@ -346,21 +345,24 @@ useFilterRail(computed<FilterRailConfig>(() => {
             v-model="filters.to"
             class="inp h-9 w-[150px]"
           />
-          <span class="w-[150px]"><OaSearch
+          <input
             v-model="filters.month"
-            :size="36"
+            class="inp h-9 w-[150px]"
             placeholder="统计月 YYYY-MM"
-          /></span>
-          <span class="w-[150px]"><OaSearch
+            @keydown.enter="applyFilter"
+          >
+          <input
             v-model="filters.project"
-            :size="36"
+            class="inp h-9 w-[150px]"
             placeholder="项目编号"
-          /></span>
-          <span class="w-[150px]"><OaSearch
+            @keydown.enter="applyFilter"
+          >
+          <input
             v-model="filters.customer"
-            :size="36"
+            class="inp h-9 w-[150px]"
             placeholder="客户"
-          /></span>
+            @keydown.enter="applyFilter"
+          >
           <button
             class="btn"
             type="button"
@@ -425,8 +427,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
           v-model:page-size="pageSize"
           header-filter
           hide-top-bar
-          search-enabled
-          search-placeholder="搜索项目编号 / 名称 / 客户 / 负责人…"
           :has-extra-active="Boolean(filters.from || filters.to || filters.month)"
           :cols="columns"
           :rows="filteredLedgerRows"

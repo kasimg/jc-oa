@@ -2,22 +2,24 @@
 // 报销管理 (只读轨) — 对照 docs/dom/reim.md 与 ref-reim*.png
 // 刀3 切片②: 发起/审批迁审批引擎链 (审批中心发起, 自定义型 2100 回写 reim 镜像), 本页只读:
 // 筛选列表 + 查看抽屉; 打款执行在 AP 付款待办 (双时点, 见 ReimDetailDrawer 字段行)
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
+import PageTabs from '@/components/PageTabs.vue'
 import ReimDetailDrawer from '@/components/ReimDetailDrawer.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
-  REIMBURSEMENTS,
-  ensureReimsBoot,
   expNodeName,
   type Reimbursement,
 } from '@/data/reimbursements'
+import { defaultReimTab, visibleReimTabs, type ReimTabKey } from '@/biz/reimTabs'
+import { REIM_TAB_ROWS, ensureReimTabBoot, reimTabErrorTag } from '@/data/reimTabs'
+import { useAuthStore } from '@/stores/auth'
 // 展示文案单源在 biz 层 (SRC biz/reim.js 同位)：页面只渲染，不再抄第二遍
 import {
   REIM_EMPTY_NOTE,
@@ -30,13 +32,29 @@ import { money } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const hasPoint = (p: string): boolean => auth.hasPoint(p)
+const tabDefs = computed(() => visibleReimTabs(hasPoint))
+const activeTab = ref<ReimTabKey | null>(defaultReimTab(hasPoint))
+const activeRows = computed<Reimbursement[]>(() => (activeTab.value ? REIM_TAB_ROWS[activeTab.value] : []))
+
+watch(tabDefs, (list) => {
+  const first = list[0]
+  if (!first) {
+    activeTab.value = null
+    return
+  }
+  if (!activeTab.value || !list.some((t) => t.key === activeTab.value)) {
+    activeTab.value = first.key
+  }
+})
 
 // —— 极简顶栏搜索 + 表头合并排序筛选 ——
 const kw = ref('')
 const baseRows = computed(() => {
   const q = kw.value.trim()
-  if (!q) return [...REIMBURSEMENTS]
-  return REIMBURSEMENTS.filter((r) => r.id.includes(q.toUpperCase()) || r.person.includes(q) || r.reason.includes(q) || r.dept.includes(q))
+  if (!q) return [...activeRows.value]
+  return activeRows.value.filter((r) => r.id.includes(q.toUpperCase()) || r.person.includes(q) || r.reason.includes(q) || r.dept.includes(q))
 })
 
 const page = shallowRef(1)
@@ -96,22 +114,30 @@ function dotClass(state: string): string {
 
 // —— 查看抽屉 ——
 const viewId = ref<string | null>(null)
-const viewRow = computed(() => (viewId.value ? REIMBURSEMENTS.find((r) => r.id === viewId.value) ?? null : null))
+const viewRow = computed(() => (viewId.value ? activeRows.value.find((r) => r.id === viewId.value) ?? null : null))
 function openView(id: string): void { viewId.value = id }
 
-// API 轨先兜一次换水再处理 ?doc= 直开(后端行可能首屏未就绪); mock 轨 Promise.resolve 行为不变
-// 警示条重试同路 (L23)
+// API 轨按当前有权页签拉数 (无 all 点绝不发 tab=all); ?doc= 深链仅匹配当前有权签内行,
+// 若在 mine 签未命中且持有 all 签点, 自动切至 all 签以支持审批人从消息中心深链直达
 function reloadReims(): void {
-  void ensureReimsBoot().then(() => {
+  const t = activeTab.value
+  if (!t) return
+  void ensureReimTabBoot(t).then(() => {
     const doc = String(route.query.doc ?? '')
-    if (doc && REIMBURSEMENTS.some((r) => r.id === doc)) {
+    if (!doc) return
+    if (activeRows.value.some((r) => r.id === doc)) {
       openView(doc)
       void router.replace({ query: {} })
+    } else if (t !== 'all' && tabDefs.value.some((d) => d.key === 'all')) {
+      activeTab.value = 'all'
     }
   })
 }
-// KeepAlive 刀1: 重拉挪 activated(?doc= 深链判定随 reloadReims 每次露面重查 —— query 已
-// replace 清掉后是空转, 深链无效未清时是良性重试; 滚动随签存/恢复), 首启不双请求
+watch(activeTab, () => {
+  page.value = 1
+  reloadReims()
+})
+// KeepAlive 刀1: 重拉挪 activated
 useKeepAliveRefresh(reloadReims)
 
 useFilterRail(computed(() => ({
@@ -137,8 +163,15 @@ useFilterRail(computed(() => ({
     />
 
     <DataLoadBanner
-      tag="reimbursements"
+      :tag="activeTab ? reimTabErrorTag(activeTab) : 'reimbursements'"
       :retry="reloadReims"
+    />
+
+    <PageTabs
+      v-if="tabDefs.length"
+      :tabs="tabDefs"
+      :active="activeTab ?? ''"
+      @select="(k: string) => { activeTab = k as ReimTabKey }"
     />
 
     <!-- 报销签: 极简顶栏 + 表头合并排序筛选 (总额合计沿 #foot, 计数归 TablePager) -->
@@ -150,8 +183,6 @@ useFilterRail(computed(() => ({
       v-model:page-size="pageSize"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索报销单号 / 报销人 / 事由 / 部门…"
       :cols="reimCols"
       :rows="filtered"
       :facet-loader="facetLoader"

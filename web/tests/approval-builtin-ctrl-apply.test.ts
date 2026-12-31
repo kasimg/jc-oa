@@ -180,20 +180,78 @@ const starOn = (t: string): boolean => !!labelByText(t)?.querySelector('.text-do
 const fieldByLabel = (t: string): HTMLInputElement | HTMLTextAreaElement | null =>
   labelByText(t)?.parentElement?.querySelector('input, textarea') ?? null
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
+async function pickDate(combo: HTMLElement | null | undefined, ymd: string): Promise<void> {
+  expect(combo, '未找到日期选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '日期弹层未打开').toBeTruthy()
+  for (let i = 0; i < 48; i += 1) {
+    const dayBtn = pop!.querySelector<HTMLButtonElement>(`[data-date="${ymd}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await nextTick()
+      return
+    }
+    const cells = pop!.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const navBtn = pop!.querySelector<HTMLButtonElement>(
+      ymd.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]',
+    )
+    if (!navBtn) break
+    navBtn.click()
+    await nextTick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${ymd}`)
+}
+
+async function pickTime(combo: HTMLElement | null | undefined, hhmm: string): Promise<void> {
+  const [hh, mm] = hhmm.split(':')
+  expect(combo, '未找到时间选择框').toBeTruthy()
+  combo!.click()
+  await nextTick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  expect(pop, '时间弹层未打开').toBeTruthy()
+  const hourBtn = pop!.querySelector<HTMLButtonElement>(`[data-hour="${hh}"]`)
+  const minBtn = pop!.querySelector<HTMLButtonElement>(`[data-minute="${mm}"]`)
+  expect(hourBtn, `未找到小时 ${hh}`).toBeTruthy()
+  expect(minBtn, `未找到分钟 ${mm}`).toBeTruthy()
+  hourBtn!.click()
+  minBtn!.click()
+  await nextTick()
+  const confirmBtn = [...pop!.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => b.textContent?.trim() === '确定')
+  expect(confirmBtn, '未找到确定按钮').toBeTruthy()
+  confirmBtn!.click()
+  await nextTick()
+}
+
+const dateCombos = (): HTMLElement[] =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].filter((el) => el.querySelector('.lucide-calendar'))
+const timeCombos = (): HTMLElement[] =>
+  [...host.querySelectorAll<HTMLElement>('[role="combobox"]')].filter((el) => el.querySelector('.lucide-clock'))
+
 /** 类型下拉点选指定词面 */
 async function pickType(word: string): Promise<void> {
-  host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const box = host.querySelector('.oas')
+  box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  const opt = [...host.querySelectorAll('.oa-opt')].find((o) => (o.textContent ?? '').trim() === word)
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])].find((o) => (o.textContent ?? '').trim() === word)
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await nextTick()
 }
 
 /** 点开第 idx 个 OaSelect 并点中含词面的选项 */
 async function pickOption(idx: number, word: string): Promise<void> {
-  host.querySelectorAll('.oas')[idx]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  const box = host.querySelectorAll('.oas')[idx]
+  box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await settle()
-  const opt = [...host.querySelectorAll('.oa-opt')].find((o) => (o.textContent ?? '').includes(word))
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])].find((o) => (o.textContent ?? '').includes(word))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await nextTick()
 }
@@ -259,12 +317,12 @@ describe('发起弹窗 · 内置型模板配置的通用控件', () => {
     const { state } = mount(ApprovalApplyModal, {})
     await openIt(state)
     await pickType('出差')
-    const dates = [...host.querySelectorAll('input[type="date"]')] as HTMLInputElement[]
-    setInput(dates[0], '2026-11-20')
-    setInput(dates[1], '2026-11-22')
-    const times = [...host.querySelectorAll('input[type="time"]')] as HTMLInputElement[]
-    setInput(times[0], '09:00')
-    setInput(times[1], '12:00')
+    const dates = dateCombos()
+    await pickDate(dates[0], '2026-11-20')
+    await pickDate(dates[1], '2026-11-22')
+    const times = timeCombos()
+    await pickTime(times[0], '09:00')
+    await pickTime(times[1], '12:00')
     setInput(ctrlTextInput(), '李四')
     setInput(host.querySelector('textarea') as HTMLTextAreaElement, '客户现场支持')
     // 手选审批链 (类型下拉之后第 2 个 OaSelect; 无流程定义 = 必须自选)
@@ -289,12 +347,12 @@ describe('发起弹窗 · 事假日期+时刻自动时长 (计划档 §3.1 #13-#
     await openIt(state)
     await pickType('请假')
     await pickOption(1, '事假')
-    const dates = [...host.querySelectorAll('input[type="date"]')] as HTMLInputElement[]
-    setInput(dates[0], '2026-11-20')
-    setInput(dates[1], '2026-11-20')
-    const timeInputs = [...host.querySelectorAll('input[type="time"]')] as HTMLInputElement[]
-    setInput(timeInputs[0], times[0])
-    setInput(timeInputs[1], times[1])
+    const dates = dateCombos()
+    await pickDate(dates[0], '2026-11-20')
+    await pickDate(dates[1], '2026-11-20')
+    const timeInputs = timeCombos()
+    await pickTime(timeInputs[0], times[0])
+    await pickTime(timeInputs[1], times[1])
     await nextTick()
     setInput(host.querySelector('textarea') as HTMLTextAreaElement, '事假半天')
     await pickOption(2, '审批人甲')
@@ -330,9 +388,10 @@ describe('发起弹窗 · 请假类型字段设置 (v5 样式单源)', () => {
   }
   /** 点开标签所在块内的 OaSelect, 返回弹层选项词面 */
   async function openLabelSelect(t: string): Promise<string[]> {
-    labelByText(t)?.parentElement?.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = labelByText(t)?.parentElement?.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
-    return [...host.querySelectorAll('.oa-opt')].map((o) => (o.textContent ?? '').trim())
+    return [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])].map((o) => (o.textContent ?? '').trim())
   }
 
   it('设计器改名 + 勾必填: 名字/星/提示按设置, 必填不出「不归假种」槽', async () => {

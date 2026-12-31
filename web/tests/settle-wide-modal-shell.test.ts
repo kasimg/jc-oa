@@ -57,7 +57,7 @@ describe('SettleWideModal 共享宽弹窗壳', () => {
     expect(m.el.innerHTML).toContain('bg-ink/35')
     expect(m.el.innerHTML).toContain('width: min(1600px, 96vw)')
     expect(m.el.innerHTML).toContain('rounded-[10px]')
-    expect(m.el.innerHTML).toContain('fixed inset-0 z-50')
+    expect(m.el.innerHTML).toContain('fixed inset-0 z-[var(--z-modal)]')
     expect(m.el.querySelector('.nav-back')?.textContent).toBe('返回')
     expect(m.el.querySelector('.crumb-txt')?.textContent).toBe('结算管理 / SA-001')
     expect(m.el.querySelector('.tool-print')?.textContent).toBe('打印汇总')
@@ -79,7 +79,7 @@ describe('SettleWideModal 共享宽弹窗壳', () => {
     await nextTick()
 
     expect(m.el.innerHTML).toContain('fixed inset-0 z-[60]')
-    expect(m.el.innerHTML).not.toContain('z-50')
+    expect(m.el.innerHTML).not.toContain('z-[var(--z-modal)]')
     expect(m.el.querySelector('.border-t.border-line-2')).toBeNull()
     m.app.unmount()
   })

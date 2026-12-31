@@ -135,7 +135,7 @@ const empCols: OaCol<OrgDeptEmployeeRow>[] = [
       员工列表加载失败：{{ loadError }}
     </p>
     <template v-else>
-      <div class="sticky top-0 z-10 bg-bg pb-1">
+      <div class="sticky top-0 z-[var(--z-sticky)] bg-bg pb-1">
         <OaModalCard :title="`批量调动（已选 ${selected.length} 人）`">
           <div class="flex flex-wrap items-end gap-3">
             <OaFormField

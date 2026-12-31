@@ -12,6 +12,7 @@ import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { fetchBaseTaskDailies, saveBaseDaily, type BaseDailyRow, type BaseTaskDetail } from '@/data/base'
@@ -111,6 +112,31 @@ function clearFilter(): void {
   ym.value = monthText()
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜填报人 / 日期…',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  sharedFilters: [
+    {
+      key: 'ym',
+      label: '月份',
+      kind: 'text',
+      value: ym.value,
+      placeholder: 'YYYY-MM',
+      onUpdate: (v: string) => {
+        if (/^\d{4}-\d{2}$/.test(v)) ym.value = v
+      },
+    },
+  ],
+  cols: dailyCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
+
 /** 面板动作把手 (卡头退役, 刀3切片4): 「填写日报」钮住父页页头 #tab-actions, 直调本面板 openEdit 不经 emit */
 export interface BaseDailiesHandle { fill(): void }
 function fill(): void {
@@ -171,8 +197,9 @@ watch(editOpen, (v) => {
       v-model:sort="sort"
       v-model:page="page"
       v-model:page-size="pageSize"
+      :hide-top-bar="hasFilterRail"
       header-filter
-      search-enabled
+      :search-enabled="!hasFilterRail"
       search-placeholder="搜填报人 / 日期…"
       :cols="dailyCols"
       :rows="filteredRows"
@@ -185,7 +212,10 @@ watch(editOpen, (v) => {
       @act="onDailyAct"
       @reset="clearFilter"
     >
-      <template #top-left>
+      <template
+        v-if="!hasFilterRail"
+        #top-left
+      >
         <OaDateField
           v-model="ym"
           kind="month"

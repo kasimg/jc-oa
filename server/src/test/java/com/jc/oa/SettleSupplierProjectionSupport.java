@@ -185,7 +185,9 @@ abstract class SettleSupplierProjectionSupport extends SettleTestSupport {
         jdbc.update("insert into sys_role (name, role_key, order_num, data_scope, status, is_preset) "
                 + "values (?, ?, 993, 1, 0, false)", roleKey, roleKey);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', id, "
-                + "?::jsonb from sys_role where role_key = ?", "{\"base\":\"" + base + "\"}", roleKey);
+                + "?::jsonb from sys_role where role_key = ?",
+                "{\"base\":\"" + base + "\",\"points\":[\"act:project.tab.all\",\"act:settle.record.all\",\"act:settle.bill.all\"]}",
+                roleKey);
         jdbc.update("delete from sys_user_role where user_id = ?", uid);
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "
                 + "where role_key = ?", uid, roleKey);

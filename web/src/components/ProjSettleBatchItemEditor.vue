@@ -5,6 +5,7 @@
 // 同一路径 (供应商锁定、组合扣自己、mismatch 提示照原), 行为与旧版单供应商表单一致。
 import { computed, ref, shallowRef, toRef, watch } from 'vue'
 import { AlertTriangle, Trash2 } from 'lucide-vue-next'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -355,65 +356,65 @@ defineExpose({ check, packLines, sumTotal })
       </span>
 
       <div class="grid min-w-0 flex-1 grid-cols-2 gap-2.5 lg:grid-cols-[minmax(160px,1.25fr)_minmax(110px,0.85fr)_minmax(185px,1.4fr)_minmax(125px,1fr)_minmax(110px,0.85fr)]">
-        <div>
-          <div class="text-[11.5px] font-semibold text-ink-2">
-            供应商 <span class="text-down">*</span>
-          </div>
+        <OaFormField
+          label="供应商"
+          required
+        >
           <OaSelect
             v-model="item.sup"
-            class="mt-1 w-full"
+            class="w-full"
             size="md"
             :disabled="editing"
             :options="supSelectOptions"
           />
-        </div>
-        <div>
-          <div class="text-[11.5px] font-semibold text-ink-2">
-            结算周期 <span class="text-down">*</span>
-          </div>
+        </OaFormField>
+        <OaFormField
+          label="结算周期"
+          required
+        >
           <OaSelect
             v-model="item.period"
-            class="mt-1 w-full"
+            class="w-full"
             size="md"
             :options="monthSelectOptions"
             placeholder="请选择结算周期"
           />
-        </div>
-        <div>
-          <div class="text-[11.5px] font-semibold text-ink-2">
-            打款公司 <span class="text-down">*</span>
-          </div>
+        </OaFormField>
+        <OaFormField
+          label="打款公司"
+          required
+        >
           <OaSelect
             v-model="item.company"
-            class="mt-1 w-full"
+            class="w-full"
             size="md"
             :options="companySelectOptions"
           />
-        </div>
-        <div>
-          <div class="text-[11.5px] font-semibold text-ink-2">
-            付款方式 <span class="text-down">*</span>
-          </div>
+        </OaFormField>
+        <OaFormField
+          label="付款方式"
+          required
+        >
           <OaSelect
             v-model="item.method"
-            class="mt-1 w-full"
+            class="w-full"
             size="md"
             :options="methodSelectOptions"
           />
-        </div>
-        <div>
-          <div class="text-[11.5px] font-semibold text-ink-2">
-            付款月份 <span class="text-down">*</span>
-          </div>
+        </OaFormField>
+        <OaFormField
+          label="付款月份"
+          required
+        >
           <OaSelect
             :model-value="item.payMonth"
-            class="mt-1 w-full"
+            class="w-full"
             size="md"
             :options="monthSelectOptions"
             placeholder="请选择付款月份"
             @update:model-value="onPayMonth"
           />
-        </div>
+        </OaFormField>
       </div>
 
       <div class="shrink-0 border-l border-line-2 pl-3.5 text-right">

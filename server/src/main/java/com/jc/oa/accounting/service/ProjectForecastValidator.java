@@ -12,8 +12,9 @@ import com.jc.oa.accounting.mapper.ForecastOriginalMapper;
 import com.jc.oa.accounting.mapping.ProjectForecastMapping;
 import com.jc.oa.common.base.OaMoneyUtils;
 import com.jc.oa.common.base.OaTexts;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,7 @@ public class ProjectForecastValidator {
     private final AccountingProjectRefMapper projectRefMapper;
     private final ForecastOriginalMapper originalMapper;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
 
     /** 归一后的预估入参 (original/remaining 共用) */
     public record ForecastInput(String kind, BigDecimal amount, boolean unknown, String basis) {
@@ -44,9 +46,11 @@ public class ProjectForecastValidator {
         if (project == null) {
             throw ProjectAccountingErrorCode.NOT_FOUND.of();
         }
-        ScopeRules.People people = new ScopeRules.People(project.ppm(), project.ppms(),
+        ProjectTabScopeRules.ProjectPeople people = new ProjectTabScopeRules.ProjectPeople(
+                project.ppm(), project.ppms(), project.pbizOwner(), project.pbizOwners(),
                 project.pmembers(), project.passistants());
-        if (!ScopeRules.touchable(people, roles.current())) {
+        if (!ProjectTabScopeRules.matchesProject(people, roles.current().nickname(),
+                pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS))) {
             throw ProjectAccountingErrorCode.NOT_FOUND.of();
         }
         return project;

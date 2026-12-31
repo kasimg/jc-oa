@@ -12,7 +12,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ClipboardList, Plus, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
-import { useSubTabs } from '@/components/subTabsBridge'
 import { useFilterRail } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -105,11 +104,22 @@ function switchTab(next: string): void {
   void reload()
 }
 
-// ──── 深链聚焦 (?focus=<id>) ────
+// ──── 深链聚焦 (?focus=<id> & ?tab=/?sub=<view>) ────
 const route = useRoute()
 const router = useRouter()
 const focusId = ref('')
 let landing = false
+
+function parseTaskTab(raw: unknown): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const text = typeof value === 'string' ? value : ''
+  return tabs.value.some((t) => t.key === text) ? text : null
+}
+
+function applyQueryTab(): void {
+  const next = parseTaskTab(route.query.tab ?? route.query.sub)
+  if (next && next !== tab.value) tab.value = next
+}
 
 function indexOf(id: string): number {
   return TASK_ROWS.findIndex((r) => r.id === id)
@@ -122,6 +132,7 @@ async function landFocus(): Promise<void> {
   if (landing) return
   landing = true
   try {
+    applyQueryTab()
     const id = focusIdOf(route.query)
     if (!id) {
       await reload()
@@ -158,8 +169,13 @@ async function landFocus(): Promise<void> {
 // KeepAlive 每次露面重拉 (含首启, 不双请求) + 滚动随签存/恢复
 useKeepAliveRefresh(() => void landFocus())
 // 页签缓存期间再点一条消息深链: 路由 query 变了但组件不会重新激活, 靠这只看门
-useSelfQueryWatch('task', () => route.query.focus, (v) => {
-  if (v) void landFocus()
+useSelfQueryWatch('task', () => route.query, (q) => {
+  if (focusIdOf(q)) {
+    void landFocus()
+    return
+  }
+  const next = parseTaskTab(q.tab ?? q.sub)
+  if (next && next !== tab.value) switchTab(next)
 })
 
 // ──── 抽屉 ────
@@ -184,17 +200,14 @@ function shortLabelOf(key: string, fallback: string): string {
   return fallback
 }
 
-const hasSubTabs = useSubTabs(computed(() =>
-  tabs.value.map((t) => ({
-    name: t.key,
-    title: t.label,
-    shortLabel: shortLabelOf(t.key, t.label),
-    active: tab.value === t.key,
-    onSelect: () => switchTab(t.key),
-  })),
-))
-
 const hasFilterRail = useFilterRail(computed(() => ({
+  scopes: tabs.value.map((t) => ({
+    key: t.key,
+    label: t.label,
+    shortLabel: shortLabelOf(t.key, t.label),
+  })),
+  activeScope: tab.value,
+  onSelectScope: switchTab,
   searchEnabled: true,
   search: keyword.value,
   searchPlaceholder: '搜标题 / 说明 / 双方姓名…',
@@ -239,7 +252,7 @@ const emptyTitle = computed(() => {
     <!-- 动作宿主 (2026-11-17 页面模板统一): 页面级动作进标题行右侧默认槽, 钉最右;
          「刷新」保留 (本域无实时通道, 露面重拉之外没有别的入水口; 常驻 page-bounded 期间手动补拉仍是唯一途径) -->
     <PageHeader
-      v-if="!hasSubTabs"
+      v-if="!hasFilterRail"
       title="任务中心"
     >
       <button
@@ -263,7 +276,7 @@ const emptyTitle = computed(() => {
     />
 
     <OptionalPageTabs
-      :enabled="!hasSubTabs"
+      :enabled="!hasFilterRail"
       wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabs"
       :active="tab"

@@ -68,7 +68,7 @@ function countTierTip(d: AttendanceDailyRow): string {
   const minutes = Math.max(d.lateMinutes, d.earlyMinutes)
   const tier = lateStreakTier(minutes)
   if (tier === 'counted') return `${minutes} 分 ≥ 5 分：当日计 1 次`
-  if (tier === 'streak') return `${minutes} 分：1–4 分连击中的一日，连续 3 个工作日才计 1 次`
+  if (tier === 'streak') return `${minutes} 分：1–4 分低额迟到/早退，普通区连续 3 个工作日、保密区迟到累计 3 次才计 1 次`
   return ''
 }
 const loadSeq = reqSeq()
@@ -162,7 +162,7 @@ const gridCells = computed<{ day: number; mark: string; title: string; tone: str
       mark: d ? d.gridMark : '',
       title: d
         ? `${d.workDate} ${d.statusText}${d.overtimeMinutes ? ` · 加班 ${d.overtimeMinutes} 分` : ''}`
-          + (tier === 'streak' ? ` · 迟到/早退连击中的一日（连续 3 个工作日才计 1 次）` : '')
+          + (tier === 'streak' ? ` · 1–4 分低额迟到/早退（普通区连续 3 个工作日，保密区迟到累计 3 次才计 1 次）` : '')
         : '非出勤日/未重算',
       tone: d ? dayMarkToneByMinutes(d.gridMark, d.lateMinutes, d.earlyMinutes) : '',
     })

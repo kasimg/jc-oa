@@ -11,9 +11,11 @@ import { AlertTriangle, Check, Paperclip, Plus, Upload, Wallet } from 'lucide-vu
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Tabs from '@/components/Tabs.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol } from '@/components/OaTable.vue'
 import ArManualModal from '@/components/ArManualModal.vue'
@@ -254,6 +256,14 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
   return []
 }))
 
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `ar:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
 useFilterRail(computed(() => {
   if (tab.value !== 'ledger') return null
   const cur = arColFilters.value.state?.values ?? []
@@ -296,7 +306,9 @@ useFilterRail(computed(() => {
       :retry="reloadAr"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -328,8 +340,6 @@ useFilterRail(computed(() => {
             v-model:page-size="arPageSize"
             header-filter
             hide-top-bar
-            search-enabled
-            search-placeholder="搜索收款单号 / 客户 / 项目 / 发票…"
             :cols="arCols"
             :rows="arRows"
             :facet-loader="arFacetLoader"
@@ -544,7 +554,7 @@ useFilterRail(computed(() => {
           <CustMapPanel ref="custMapRef" />
         </div>
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- ============ 弹窗们 ============ -->
     <!-- ============ 弹窗们 ============ -->

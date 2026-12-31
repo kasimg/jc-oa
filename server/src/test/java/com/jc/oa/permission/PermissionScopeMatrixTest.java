@@ -19,52 +19,39 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>批 4 换格登记: 与生成器 MINE_KEYS 同步; 改名单必须过本类登记。</p>
  */
 @Tag("data-safety") class PermissionScopeMatrixTest {
-    /** scope=mine 的键 (批 4 登记表, 与生成器 MINE_KEYS 同步; settlePermits 删; finCashExpense/行带 proj) */
-    static final Set<String> MINE_KEYS = Set.of(
-            "projects", "contracts", "settleApplies", "reimbursements", "receivables", "invoices",
-            "costs", "settleBills", "urgeLogs", "finCashExpense", "bizTimeline", "settlePayableRows", "receipts",
-            "reconInvoiceDiffs", "reconcileLedger", "reconcileExceptions", "pricingHistory", "expenses", "projectForecast",
-            "operatingOverview");
-    /** 跨 PM 聚合键: mine 角色整键不发 (现只剩 urgeLogs) */
+    /** ADR 0027 (工单 08): 角色级 scope=mine 已全部退役并迁至 serverFiltered + 显式页签权限点 */
+    static final Set<String> MINE_KEYS = Set.of();
+    /** 跨 PM 聚合键: mine 角色整键不发 (保留兼容常量) */
     static final Set<String> MINE_DROP_KEYS = Set.of("urgeLogs");
     /** 样例行 pm/members 显示名 (金矩阵同款) */
     static final String MATRIX_NICKNAME = "矩阵操作员";
     private final PermissionPolicy policy = new PermissionPolicy();
     private final BootstrapNarrower narrower = new BootstrapNarrower(policy);
     @Test
-    @DisplayName("批 4 行级格: mine 裁行 / self 同谓词裁空 / 供应商身份链断整键不发 / DROP 整键不发 / all 原样 / 词表外不裁")
+    @DisplayName("ADR 0027 收窄链契约: 策略零 scope=mine / 零非供应商 denyBases / 零非* readRoles / 供应商身份链断整键不发")
     void scopeRowMatrixPinned() {
         Map<String, Object> tables = representativeRows();
-        // pm (赵一凡, mine; 2026-12-17 数据域页签权限刀换格): 只认负责人组 pm/pms → P1 命中, P4 (只 members) 不命中; P2 不命中, P3 脏串不做子串
-        Map<String, Object> pm = NarrowForTests.narrow(narrower, tables, new RoleView("pm", "pm", false, "mine", List.of(), "赵一凡"));
-        assertThat(idsOf(pm, "projects")).containsExactly("P1");
-        assertThat(idsOf(pm, "settleApplies")).containsExactly("SA1");
-        // settleBills 2026-12-17 移出 MINE_DROP: 改按项目并集裁行 (P1 可见 → 只剩 B1)
-        assertThat(idsOf(pm, "settleBills")).containsExactly("B1");
+        // ADR 0027: projects/settleApplies/settleBills/urgeLogs 均已迁为 serverFiltered,
+        // 收窄链不再按角色基线 scope 暗裁行 (行范围统一由服务内页签权限点裁行)
+        Map<String, Object> pm = NarrowForTests.narrow(narrower, tables,
+                new RoleView("pm", "pm", false, "serverFiltered", List.of(), "赵一凡"));
+        assertThat(idsOf(pm, "projects")).containsExactly("P1", "P2", "P3", "P4");
+        assertThat(idsOf(pm, "settleApplies")).containsExactly("SA1", "SA2", "SA3", "SA4");
+        assertThat(idsOf(pm, "settleBills")).containsExactly("B1", "B2", "B3", "B4");
         assertThat(idsOf(pm, "suppliers")).containsExactly("S1");
 
-        // employee (赵一凡, mine): 保持四组 → P1 (pm) / P4 (members JSON 串) 均命中, 连带同判
-        Map<String, Object> employee = NarrowForTests.narrow(narrower, tables,
-                new RoleView("employee", "employee", false, "mine", List.of(), "赵一凡"));
-        assertThat(idsOf(employee, "projects")).containsExactly("P1", "P4");
-        assertThat(idsOf(employee, "settleApplies")).containsExactly("SA1");
-        assertThat(idsOf(employee, "settleBills")).containsExactly("B1", "B4");
-
-        // 无角色会话 (RoleViewService NO_ROLE: base 落 employee, scope=self, 昵称空串): 同谓词裁空, 聚合键不发
+        // 无角色会话 (RoleViewService NO_ROLE): 内部读键不再由 ReadGate 暗裁, 由服务端权限点控制
         Map<String, Object> noRole = NarrowForTests.narrow(narrower, tables,
                 new RoleView("", "employee", false, "self", List.of(), ""));
-        assertThat((List<?>) noRole.get("projects")).isEmpty();
-        assertThat((List<?>) noRole.get("settleApplies")).isEmpty();
-        assertThat((List<?>) noRole.get("settleBills")).isEmpty();
-        assertThat(noRole).doesNotContainKey("urgeLogs");
+        assertThat(idsOf(noRole, "projects")).containsExactly("P1", "P2", "P3", "P4");
 
-        // supplier 基线 sid=null (身份链断): 整键不发 —— 换格登记 (2026-11-07 从严刀: 落内部视图改为全键不发)
+        // supplier 基线 sid=null (身份链断): 整键不发 (fail-closed 不变)
         Map<String, Object> supplier = NarrowForTests.narrow(narrower, tables,
                 new RoleView("supplier", "supplier", false, "self", List.of(), "赵大客户"));
         assertThat(supplier).isEmpty();
         // admin (all): 原样透传, 一行不少
         Map<String, Object> admin = NarrowForTests.narrow(narrower, tables,
-                new RoleView("admin", "admin", true, "all", List.of(), "管理员"));
+                new RoleView("admin", "admin", true, "serverFiltered", List.of(), "管理员"));
         assertThat(idsOf(admin, "projects")).containsExactly("P1", "P2", "P3", "P4");
         assertThat(idsOf(admin, "settleApplies")).containsExactly("SA1", "SA2", "SA3", "SA4");
         assertThat(idsOf(admin, "settleBills")).containsExactly("B1", "B2", "B3", "B4");
@@ -222,7 +209,9 @@ import static org.assertj.core.api.Assertions.assertThat;
             "baseOperatingPayrollSlipCandidates", "baseOperatingPayrollSlipFeedbacks",
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates", // ticket 09
-            "baseOperatingAdjustments", "baseOperatingLedger" // ticket 12
+            "baseOperatingAdjustments", "baseOperatingLedger", // ticket 12
+            // ADR 0027 (工单 03/04/06): 客户/合同/报销/结算单四组分签读键
+            "customerTabs", "contractTabs", "reimTabs", "settleBillTabs"
     };
 
     /** 服务端已过滤读键 (闸不再裁行) */
@@ -251,16 +240,27 @@ import static org.assertj.core.api.Assertions.assertThat;
             "baseOperatingPayrollSlipCandidates", "baseOperatingPayrollSlipFeedbacks",
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates",
-            "baseOperatingAdjustments", "baseOperatingLedger");
+            "baseOperatingAdjustments", "baseOperatingLedger",
+            // ADR 0027 (工单 03-08): 20 个旧 mine 键 + 客户/映射/四分签读键全部迁至 serverFiltered
+            "projects", "customers", "customerTabs", "custMap",
+            "contracts", "contractTabs", "reimbursements", "reimTabs",
+            "settleApplies", "settleBills", "settleBillTabs", "urgeLogs",
+            "receivables", "invoices", "receipts", "costs", "finCashExpense",
+            "bizTimeline", "settlePayableRows", "reconInvoiceDiffs",
+            "reconcileLedger", "reconcileExceptions", "pricingHistory",
+            "expenses", "projectForecast", "operatingOverview");
 
     @Test
-    @DisplayName("policy 词表与登记表一致: 全量读键 + scope=mine/serverFiltered/all 对齐")
+    @DisplayName("policy 词表与登记表一致: 零 scope=mine / 空 projectScopeKeys / 零非供应商 denyBases / 全量 readRoles=['*']")
     void policyMineKeysMatchTheRegister() {
         assertThat(policy.readAcl()).containsOnlyKeys(READ_KEY_REGISTER);
+        assertThat(policy.projectScopeKeys()).isEmpty();
         policy.readAcl().forEach((key, rule) -> {
-            String expected = SERVER_FILTERED_KEYS.contains(key) ? "serverFiltered"
-                    : MINE_KEYS.contains(key) ? "mine" : "all";
+            String expected = SERVER_FILTERED_KEYS.contains(key) ? "serverFiltered" : "all";
             assertThat(rule.scope()).as("读键 " + key + " 的 scope").isEqualTo(expected);
+            assertThat(rule.readRoles()).as("读键 " + key + " 的 readRoles").containsExactly("*");
+            assertThat(rule.denyBases()).as("读键 " + key + " 的 denyBases")
+                    .allSatisfy(b -> assertThat(b).isEqualTo("supplier"));
         });
         assertThat(ScopeRules.MINE_DROP_KEYS).containsExactly("urgeLogs");
     }

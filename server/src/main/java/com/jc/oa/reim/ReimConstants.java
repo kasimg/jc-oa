@@ -14,6 +14,15 @@ public final class ReimConstants {
     /** reim 域域名标识与读键 (读端点/留痕共用) */
     public static final String DOMAIN = "reim";
     public static final String KEY_REIMBURSEMENTS = "reimbursements";
+    public static final String KEY_REIM_TABS = "reimTabs";
+
+    /** 报销页签值域与权限点 (ADR 0027 工单 04) */
+    public static final String TAB_MINE = "mine";
+    public static final String TAB_ALL = "all";
+    public static final java.util.Set<String> REIM_TABS = java.util.Set.of(TAB_MINE, TAB_ALL);
+    public static final String FMT_REIM_TAB_POINT = "act:reim.tab.%s";
+    public static final String REIM_TAB_MINE_POINT = "act:reim.tab.mine";
+    public static final String REIM_TAB_ALL_POINT = "act:reim.tab.all";
 
     /** 单号: BXM + 8 位 [A-Z0-9] (mock genReimId 同款; 字符表去易混位) */
     public static final String CODE_PREFIX = "BXM";

@@ -103,7 +103,9 @@ async function pickCustomer(root: ParentNode, optionText: string): Promise<void>
   const box = customerBox(root)
   box.click()
   await settle()
-  const opt = [...box.querySelectorAll<HTMLElement>('.oa-opt')]
+  const popId = box.getAttribute('aria-controls')
+  const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? box
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => (o.textContent ?? '').includes(optionText))
   if (!opt) throw new Error(`客户候选项「${optionText}」不在场`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))

@@ -5,8 +5,8 @@ import static com.jc.oa.common.base.OaConstants.EMPTY;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.permission.PermissionConstants;
 import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleView;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.settle.entity.SettleApplyEntity;
 import com.jc.oa.settle.entity.SettleBillApplyEntity;
 import com.jc.oa.settle.entity.SettleBillEntity;
@@ -39,29 +39,34 @@ final class SettleSupplierBalanceFilter {
         this.allowedProjects = allowedProjects;
     }
 
-    static SettleSupplierBalanceFilter of(RoleView role, boolean supplierSelf, String project,
-            String customer, SettleReconcileRefMapper mapper, ProjectRowsSource projectRows) {
-        return of(role, supplierSelf, project, customer, null, mapper, projectRows);
+    static SettleSupplierBalanceFilter of(RoleView role, boolean supplierSelf, Set<String> heldPoints,
+            String project, String customer, SettleReconcileRefMapper mapper,
+            ProjectRowsSource projectRows) {
+        return of(role, supplierSelf, heldPoints, project, customer, null, mapper, projectRows);
     }
 
     /** allowedProjects: 经营分析预裁的可见/筛选项目编号集 (null = 不额外限制; 空集 = 全不命中) */
-    static SettleSupplierBalanceFilter of(RoleView role, boolean supplierSelf, String project,
-            String customer, Set<String> allowedProjects, SettleReconcileRefMapper mapper,
-            ProjectRowsSource projectRows) {
+    static SettleSupplierBalanceFilter of(RoleView role, boolean supplierSelf, Set<String> heldPoints,
+            String project, String customer, Set<String> allowedProjects,
+            SettleReconcileRefMapper mapper, ProjectRowsSource projectRows) {
         String proj = OaTexts.trim(project);
         String cust = OaTexts.trim(customer);
-        Set<String> vis = visible(role, supplierSelf, projectRows);
+        Set<String> vis = visible(role, supplierSelf, heldPoints, projectRows);
         Map<Long, LedgerProjectRef> refs = proj.isEmpty() && cust.isEmpty() && vis == null
                 && allowedProjects == null ? null : loadRefs(mapper);
         return new SettleSupplierBalanceFilter(proj, cust, refs, vis, allowedProjects);
     }
 
-    private static Set<String> visible(RoleView role, boolean supplierSelf,
+    private static Set<String> visible(RoleView role, boolean supplierSelf, Set<String> heldPoints,
             ProjectRowsSource projectRows) {
-        if (role == null || supplierSelf || PermissionConstants.SCOPE_ALL.equals(role.scope())) {
+        if (role == null || supplierSelf) {
             return null;
         }
-        return ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), role.base());
+        Set<String> held = heldPoints == null ? Set.of() : heldPoints;
+        if (PermissionConstants.ADMIN.equals(role.base()) || ProjectTabScopeRules.hasAll(held)) {
+            return null;
+        }
+        return ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), held);
     }
 
     private static Map<Long, LedgerProjectRef> loadRefs(SettleReconcileRefMapper mapper) {

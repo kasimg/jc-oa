@@ -111,8 +111,6 @@ useFilterRail(computed(() => ({
       v-model:page-size="pageSize"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索员工姓名或动态内容"
       :cols="visibleCols"
       :rows="HR_HISTORY.rows"
       :total="HR_HISTORY.total"

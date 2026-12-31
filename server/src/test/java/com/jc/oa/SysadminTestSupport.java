@@ -52,15 +52,21 @@ abstract class SysadminTestSupport extends OaIntegrationTest {
      *  auth.sql 本身幂等 (ON CONFLICT upsert), 每个测试类重新装载一次即恢复纯净基线,
      *  本支撑类的用例对任何执行序免疫 (2026-10-26 hros 并入执行序债收口)。 */
     private void reseedIfDrifted() {
-        // 全新临时库在 auth.sql 首次装载前该行不存在（queryForObject 会 0 行抛错）——
-        // 0 行 = 最大程度漂移，按「需重灌」处理而非炸探针（Mac 首跑暴露的执行序掩债）。
-        List<Integer> rows = new JdbcTemplate(dataSource).queryForList(
+        JdbcTemplate tpl = new JdbcTemplate(dataSource);
+        List<Integer> rows = tpl.queryForList(
                 "select coalesce(jsonb_array_length(data::jsonb->'points'), 0) "
                         + "from sys_field_data where biz_object = 'sysadmin.role' "
                         + "and biz_id = (select id from sys_role where role_key = 'business')",
                 Integer.class);
         Integer points = rows.isEmpty() ? 0 : rows.get(0);
-        if (points == null || points < 60) {
+        Integer paMenus = tpl.queryForObject(
+                "select count(*) from sys_role_menu rm join sys_role r on r.id = rm.role_id "
+                        + "where r.role_key = 'pa' and r.deleted = false", Integer.class);
+        Integer wecomMenus = tpl.queryForObject(
+                "select count(*) from sys_role_menu rm join sys_menu m on m.id = rm.menu_id "
+                        + "where m.perms = 'act:wecom.broadcast'", Integer.class);
+        if (points == null || points < 60 || paMenus == null || paMenus == 0
+                || wecomMenus == null || wecomMenus == 0) {
             SEEDED.set(false);
         }
     }

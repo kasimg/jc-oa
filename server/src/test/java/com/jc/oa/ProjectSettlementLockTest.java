@@ -246,7 +246,7 @@ class ProjectSettlementLockTest extends ProjectSettlementLockSupport {
         jdbc.update("insert into sys_role (name, role_key, order_num, data_scope, status, is_preset) "
                 + "values ('结算锁定无点角色', ?, 995, 1, 0, false)", roleKey);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) select 'sysadmin.role', r.id, "
-                + "'{\"base\":\"business\",\"points\":[]}'::jsonb from sys_role r where r.role_key = ?",
+                + "'{\"base\":\"business\",\"points\":[\"act:project.tab.all\"]}'::jsonb from sys_role r where r.role_key = ?",
                 roleKey);
         jdbc.update("delete from sys_user_role where user_id = ?", uid);
         jdbc.update("insert into sys_user_role (user_id, role_id) select ?, id from sys_role "

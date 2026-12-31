@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
   <!-- 命令面板: 遮罩不挂点击 (F1 站规), 关闭只走 Esc / × -->
   <div
     v-if="open"
-    class="fixed inset-0 z-70 flex items-start justify-center bg-ink/35 pt-[12vh]"
+    class="fixed inset-0 z-[var(--z-toast)] flex items-start justify-center bg-ink/35 pt-[12vh]"
     role="dialog"
     aria-modal="true"
     aria-label="搜索功能"

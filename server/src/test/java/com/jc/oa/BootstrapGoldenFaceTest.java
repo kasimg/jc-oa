@@ -57,8 +57,15 @@ class BootstrapGoldenFaceTest extends OaIntegrationTest {
         jdbc.execute("update sys_role set role_key = 'pdirector' where role_key = 'project-director'");
         jdbc.execute("update sys_role set role_key = 'bdirector' where role_key = 'business-director'");
         jdbc.execute("update sys_role set role_key = 'employee' where role_key = 'staff'");
-        // V4 的 pm data_scope=1 是迁移期快照, 行裁只在 5 生效 (dev seed 口径, 面 1 先例)
+        // V4 的 pm data_scope=1 是迁移期快照; 补齐 employee 改名后的 V483 菜单点确保跨类执行序幂等
         jdbc.execute("update sys_role set data_scope = 5 where role_key = 'pm'");
+        jdbc.execute("""
+                insert into sys_role_menu (role_id, menu_id)
+                select r.id, m.id from sys_role r, sys_menu m
+                where r.role_key = 'employee' and r.deleted = false
+                  and m.perms in ('act:contract.tab.owner', 'act:reim.tab.mine')
+                on conflict (role_id, menu_id) do nothing
+                """);
     }
 
     long ensureFaceUser(String password, String username, String nickname) {

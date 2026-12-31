@@ -52,8 +52,8 @@ public class CustomerDomainReadEndpointTest extends CustomerTestSupport {
         // 测试库只跑 Flyway: 角色行是 V4 旧键 (staff), seed 改名链这里手工补 (NarrowedView 同款)
         jdbc.execute("update sys_role set role_key = 'employee' where role_key = 'staff'");
         String empCookie = login(asUserWithRole("cust_read_emp", "客户域读端点·员工", "employee"));
-        // denyBases[customers]+=employee: 整键不发 = rows null (解析不能变成放行的 HTTP 面)
-        assertThat(JsonPath.<Object>read(get("/api/customers", empCookie), "$.data.rows")).isNull();
+        // ADR 0027 工单 03: customers 移除 employee denyBases 改 serverFiltered, 两签均无 → 空集 []
+        assertThat(JsonPath.<List<Object>>read(get("/api/customers", empCookie), "$.data.rows")).isEmpty();
         // contracts mine scope 连带行裁: 员工无项目归属 → 键在行空 (0 行合法, 与 projects 同判)
         assertThat(JsonPath.<List<Object>>read(get("/api/contracts", empCookie), "$.data.rows")).isEmpty();
     }
@@ -63,10 +63,10 @@ public class CustomerDomainReadEndpointTest extends CustomerTestSupport {
     void pmIsDeniedCustomerKeysEndpointAndAggregate() {
         // 测试库 pm 角色行 V4 即 role_key='pm' (employee 才有 staff→employee 改名链), 直接挂载
         String pmCookie = login(asUserWithRole("cust_read_pm", "客户域读端点·项目经理", "pm"));
-        // B4 数据钉 (denyBases[customers/custMap]+=pm): 整键不发 = rows null (聚合对拍半边
-        // 随 B9b 退役); pm 页面路径 B3 已断奶 customers
-        assertThat(JsonPath.<Object>read(get("/api/customers", pmCookie), "$.data.rows")).isNull();
-        assertThat(JsonPath.<Object>read(get("/api/custMap", pmCookie), "$.data.rows")).isNull();
+        // ADR 0027 工单 03: customers/custMap 移除 pm denyBases 改 serverFiltered + 显式权限点控制,
+        // 无对应权限点 → 空集 []
+        assertThat(JsonPath.<List<Object>>read(get("/api/customers", pmCookie), "$.data.rows")).isEmpty();
+        assertThat(JsonPath.<List<Object>>read(get("/api/custMap", pmCookie), "$.data.rows")).isEmpty();
     }
 
     @Test

@@ -152,7 +152,7 @@ describe('批量加入工具条 (⑤ 视图侧)', () => {
     expect(view).toContain('ORG_DEPT_TREE')
     expect(view).toContain('deptSubtreeIds')
     expect(view).toContain('ensureOrgBoot')
-    expect(view).toContain("from '@/data/orgPosition'")
+    expect(view).toContain("from '@/data/orgJobCategory'")
     expect(view).toContain('ORG_JOB_POSITIONS')
     expect(view).toContain('void fetchJobPositions().catch(() => {})')
     expect(view).toContain('deptPicked.value = []')

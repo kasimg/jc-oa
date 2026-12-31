@@ -99,12 +99,17 @@ function mountModal(): { state: { open: boolean } } {
 
 const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(301)
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
 /** 点开第 idx 个 OaSelect 并点中含词面的选项 (照 approval-patch-card-submit 点击形态) */
 async function pickOption(idx: number, word: string): Promise<void> {
   const box = host.querySelectorAll('.oas')[idx]
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').includes(word))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
@@ -122,7 +127,7 @@ async function candidateNames(labelPrefix: string): Promise<string[]> {
   const box = pickerBox(labelPrefix)
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-  const words = [...host.querySelectorAll('.oa-opt')].map((o) => (o.textContent ?? '').trim())
+  const words = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])].map((o) => (o.textContent ?? '').trim())
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
   return words.filter((w) => !w.startsWith('（选择'))
@@ -133,7 +138,7 @@ async function pickIn(labelPrefix: string, word: string): Promise<void> {
   const box = pickerBox(labelPrefix)
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)
-  const opt = [...host.querySelectorAll('.oa-opt')]
+  const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     .find((o) => (o.textContent ?? '').includes(word))
   opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await vi.advanceTimersByTimeAsync(1)

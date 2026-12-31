@@ -34,3 +34,35 @@ export function bizRowsOf<T extends Pick<SettleApply, 'proj'>>(
   const hit = new Set(projects.filter((p) => nameList(p.bizOwners, p.bizOwner).includes(name)).map((p) => p.id))
   return rows.filter((a) => hit.has(a.proj))
 }
+
+/** 结算单子页签键（结算单由供应商发起，主站不设 mine 签） */
+export type BillTab = 'biz' | 'all'
+
+export const BILL_TAB_DEFS = [
+  { key: 'biz', label: '我负责的商务', point: 'settle.bill.biz' },
+  { key: 'all', label: '全部', point: 'settle.bill.all' },
+] as const
+
+/** 按权限点过滤结算单子页签清单 */
+export function billTabsOf(hasPoint: (point: string) => boolean): { key: BillTab, label: string }[] {
+  return BILL_TAB_DEFS.filter((t) => hasPoint(t.point)).map(({ key, label }) => ({ key, label }))
+}
+
+/** 默认落位首个有权的结算单子页签 */
+export function defaultBillTab(tabs: readonly { key: BillTab }[]): BillTab | null {
+  return tabs[0]?.key ?? null
+}
+
+/** mock 轨结算单商务签过滤：关联申请所属项目的商务负责人名单命中当前用户 */
+export function billBizRowsOf<T extends { applies: readonly string[] }>(
+  bills: readonly T[],
+  applies: readonly { id: string, proj: string }[],
+  projects: readonly { id: string, bizOwners?: string[], bizOwner?: string }[],
+  me: string,
+): T[] {
+  const name = me.trim()
+  if (!name) return []
+  const hitProjects = new Set(projects.filter((p) => nameList(p.bizOwners, p.bizOwner).includes(name)).map((p) => p.id))
+  const hitApplies = new Set(applies.filter((a) => hitProjects.has(a.proj)).map((a) => a.id))
+  return bills.filter((b) => b.applies.some((id) => hitApplies.has(id)))
+}

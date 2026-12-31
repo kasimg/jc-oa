@@ -1,6 +1,7 @@
 package com.jc.oa.pricinghistory.controller;
 
 import com.jc.oa.common.file.DownloadSupport;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -28,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 历史计价台账读端点与导出 (ticket 06):
- * GET /api/pricingHistory 读键 pricingHistory 经 ReadGate 过闸 (项目并集裁行; 服务内按角色裁客户侧);
+ * GET /api/pricingHistory 读键 pricingHistory 经 ReadGate pageByProjectTabs 过闸
+ * (持 act:pricingHistory.all 或 act:project.tab.all 全量，否则按项目页签权限点裁行);
  * POST /api/pricingHistory/export 写点 pricingHistory.export 与列表同筛选/范围/字段脱敏直出 xlsx.
  */
 @Tag(name = "历史计价台账", description = "客户侧与执行侧报价、参考价、结算与调价追溯 (读/导出)")
@@ -37,15 +39,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PricingHistoryController {
 
+    private static final String POINT_PRICING_HISTORY_ALL = "act:pricingHistory.all";
+
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final PricingHistoryQueryService queryService;
     private final PricingHistoryExportService exportService;
 
     @GetMapping("/pricingHistory")
     @Operation(summary = "历史计价台账行集",
             description = "支持 project/customer/supplier/from/to/dataType/unit/condition/side/entryKind/id/customerPricingId 过滤; "
-                    + "ReadGate 过闸 (denyBases employee/supplier/hr; scope=mine 项目并集裁行); "
+                    + "ReadGate pageByProjectTabs (denyBases supplier; 持 act:pricingHistory.all 或 act:project.tab.all 全量); "
                     + "项目经理仅见执行侧记录, 客户侧单价/金额/客户全称按字段权限隐藏")
     public ApiResult<PricingHistoryReadResult> pricingHistory(
             @RequestParam(required = false) String project,
@@ -67,8 +72,8 @@ public class PricingHistoryController {
                 dataType, unit, condition, side, entryKind, id, customerPricingId, base,
                 executionDetailId);
         List<com.jc.oa.pricinghistory.dto.PricingHistoryView> rows = queryService.list(query, role);
-        return ApiResult.ok(gate.page(PricingHistoryConstants.READ_KEY, rows, role,
-                PricingHistoryReadResult::new));
+        return ApiResult.ok(gate.pageByProjectTabs(PricingHistoryConstants.READ_KEY, rows, role,
+                pointGate, PricingHistoryReadResult::new, POINT_PRICING_HISTORY_ALL));
     }
 
     @RequiresPoint(PricingHistoryConstants.EXPORT_POINT)

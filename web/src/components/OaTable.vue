@@ -12,6 +12,9 @@ import TablePager from '@/components/TablePager.vue'
 import OaEditableCell from '@/components/OaEditableCell.vue'
 import OaHeaderFilterTrigger from '@/components/OaHeaderFilterTrigger.vue'
 import OaHeaderFilterPopover from '@/components/OaHeaderFilterPopover.vue'
+import { useTableModuleTheme, type TableModuleColorProp } from '@/components/tableModuleTheme'
+import { canResizeTableCol, useTableColWidths } from '@/composables/useTableColWidths'
+import { useTableBulkEdit } from '@/composables/useTableBulkEdit'
 import {
   cleanColumnFilterMap,
   computeClientFacets,
@@ -24,17 +27,22 @@ import {
   type FacetLoader,
   type TableSortState,
 } from '@/biz/tableFilter'
+import { displayCellText, rawCellValue } from '@/components/oaTableBulk'
 import {
-  buildBatchBulkPlan,
-  buildPasteBulkPlan,
-  displayCellText,
-  rawCellValue,
-  saveBulkCells,
-  type BulkPlan,
-} from '@/components/oaTableBulk'
+  cellEditorType,
+  cellHistLoader,
+  cellLocked as isCellLocked,
+  cellMarked,
+  cellOptions,
+  cellReverter,
+  cellSaver,
+  computeStripeLookup,
+  moreRowActs,
+  rowActClass,
+  shownRowActs,
+} from '@/components/oaTableRowHelpers'
 import type { OaCol, OaRowAct } from '@/components/oaTableTypes'
 import type { PasteReject } from '@/components/oaTablePaste'
-import type { OaCellHistoryItem, OaCellOption } from '@/components/OaEditableCell.vue'
 
 const props = withDefaults(defineProps<{
   cols: OaCol<T>[]
@@ -94,6 +102,10 @@ const props = withDefaults(defineProps<{
   showInlineFilterBar?: boolean
   /** 前端内置过滤排序模式下的默认排序比较器 */
   defaultCompare?: (a: T, b: T) => number
+  /** 模块色覆盖 ('none' 表示不注入模块色, 供门户或中性表格使用) */
+  moduleColor?: TableModuleColorProp
+  /** 表格持久化标识（ADR 0029）：用于列宽 localStorage 键，缺省回退列 key 签名 */
+  tableKey?: string
 }>(), {
   rowKey: undefined, total: undefined, emptyText: '暂无数据', selectable: false, selectionBar: true,
   minWidth: undefined, rowClass: undefined, stripeKey: undefined, sortKey: '', sortDir: '',
@@ -101,7 +113,10 @@ const props = withDefaults(defineProps<{
   batchAssign: false, batchRows: undefined, pasteFill: false,
   headerFilter: false, facetLoader: undefined, conflictCols: undefined,
   filterEpoch: 0, hasActiveFilter: false, showInlineFilterBar: true, defaultCompare: undefined,
+  moduleColor: undefined, tableKey: undefined,
 })
+
+const { moduleKey, themeAttrs } = useTableModuleTheme(() => props.moduleColor)
 
 const page = defineModel<number>('page', { required: true })
 const pageSize = defineModel<number>('pageSize', { required: true })
@@ -211,7 +226,25 @@ function sortArrow(key: string): string {
     ? (effectiveSortDir.value === 'asc' ? '↑' : '↓')
     : '↕'
 }
+const {
+  hasCustomColWidths,
+  colWidthStyle,
+  onResizeStart,
+  resetColWidth,
+  resetAllColWidths,
+  consumeSuppressHeaderClick,
+} = useTableColWidths({
+  cols: () => props.cols,
+  tableKey: () => props.tableKey,
+  thMap,
+})
+
+function canResizeCol(col: OaCol<T>): boolean {
+  return canResizeTableCol(col)
+}
+
 function onThClick(col: OaCol<T>): void {
+  if (consumeSuppressHeaderClick()) return
   if (!props.headerFilter) {
     if (col.sortable) emit('sort', col.key)
     return
@@ -262,22 +295,8 @@ watch(pagerTotal, (n) => {
   if (page.value > last) page.value = last
 })
 
-// ──── 批次斑马纹 (stripeKey): 页内可见序连续同键一段, 段间 A/B 交替; 行对象→类名查表 (键为空也成段, 页面定回退) ────
-const stripeOf = computed(() => {
-  if (!props.stripeKey) return (): string => ''
-  const cls = new Map<T, string>()
-  let prev: string | undefined
-  let band: 'a' | 'b' = 'b'
-  for (const row of viewRows.value) {
-    const k = props.stripeKey(row)
-    if (k !== prev) {
-      band = band === 'a' ? 'b' : 'a'
-      prev = k
-    }
-    cls.set(row, `oa-stripe-${band}`)
-  }
-  return (row: T): string => cls.get(row) ?? ''
-})
+// ──── 批次斑马纹 (stripeKey): 页内可见序连续同键一段, 段间 A/B 交替 ────
+const stripeOf = computed(() => computeStripeLookup(viewRows.value, props.stripeKey))
 
 // ──── 勾选 (刀2): 键一律 rowKey 派生 (缺 rowKey 时下标键跨页语义不成立, 勾选模式务必传 rowKey) ────
 
@@ -325,30 +344,9 @@ function isExpanded(row: T, i: number): boolean {
   return expandedSet.value.has(keyOf(row, i))
 }
 
-/** 行按钮同显上限: 默认最多 2 个核心文案动作, 超出收「更多」下拉菜单 (ADR 0021) */
-const ACT_MAX = 2
-
-function rowActs(col: OaCol<T>, row: T): OaRowAct[] { return col.acts?.(row) ?? [] }
-function actMax(col: OaCol<T>): number { return col.actsMax ?? ACT_MAX }
-function shownActs(col: OaCol<T>, row: T): OaRowAct[] {
-  return rowActs(col, row).slice(0, actMax(col))
-}
-function moreItems(col: OaCol<T>, row: T): { key: string; label: string; title?: string; danger: boolean; disabled: boolean }[] {
-  const all = rowActs(col, row)
-  if (all.length <= actMax(col)) return []
-  return all.slice(actMax(col)).map((a) => ({
-    key: a.k,
-    label: a.t,
-    title: a.title && a.title !== a.t ? a.title : undefined,
-    danger: a.danger === true,
-    disabled: a.disabled === true,
-  }))
-}
-
-function actClass(a: OaRowAct): string {
-  if (a.danger) return 'oa-row-act danger'
-  return a.primary ? 'oa-row-act primary' : 'oa-row-act'
-}
+function shownActs(col: OaCol<T>, row: T): OaRowAct[] { return shownRowActs(col, row) }
+function moreItems(col: OaCol<T>, row: T) { return moreRowActs(col, row) }
+function actClass(a: OaRowAct): string { return rowActClass(a) }
 
 function keyOf(row: T, i: number): string | number {
   return props.rowKey ? props.rowKey(row) : i
@@ -356,104 +354,39 @@ function keyOf(row: T, i: number): string | number {
 
 function cellText(col: OaCol<T>, row: T): string { return displayCellText(col, row) }
 function cellRaw(col: OaCol<T>, row: T): string | number { return rawCellValue(col, row) }
+function cellLocked(col: OaCol<T>, row: T): boolean { return isCellLocked(props.editing, col, row) }
 
-/** onSave 桥接; 未配置 = 配置缺陷, reject 让格标红 (契约: editable 列必配 onSave) */
-function cellSaver(col: OaCol<T>, row: T): (v: string | number) => Promise<void> {
-  const save = col.onSave
-  if (!save) return (): Promise<void> => Promise.reject(new Error(`列 ${col.key} 缺 onSave 回调`))
-  return (v) => save(row, col, v)
-}
-
-function cellLocked(col: OaCol<T>, row: T): boolean {
-  return !props.editing || (col.locked?.(row, col) ?? false)
-}
-
-function cellHistLoader(col: OaCol<T>, row: T): (() => Promise<OaCellHistoryItem[]>) | undefined {
-  const load = col.historyLoader?.(row, col)
-  if (load == null) return undefined
-  // 两形兼容 (刀 E 起): 返回 loader 函数 (条件制) 或直接返回 Promise (既有恒配置形) —— 均包成组件 loader
-  return typeof load === 'function'
-    ? (load as () => Promise<OaCellHistoryItem[]>)
-    : (): Promise<OaCellHistoryItem[]> => load
-}
-
-/** 贴片徽标桥接 (刀C-2): marked(row,col) → 组件 marked prop */
-function cellMarked(col: OaCol<T>, row: T): boolean {
-  return col.marked?.(row, col) ?? false
-}
-
-/** select 选项桥接 (刀 E): col.options(row,col) → 组件 options prop; 配置即 select 编辑器 */
-function cellOptions(col: OaCol<T>, row: T): OaCellOption[] | undefined {
-  return col.options?.(row, col)
-}
-
-/** 编辑器类型折算: options 配置 = select, 否则随 num (number/text) */
-function cellEditorType(col: OaCol<T>): 'select' | 'number' | 'text' {
-  return col.options ? 'select' : (col.num ? 'number' : 'text')
-}
-
-/** 恢复回调桥接 (刀C-2): onRevert(row,col) → 组件 onRevert prop; 未配置 = 组件不出 ↺ 钮 */
-function cellReverter(col: OaCol<T>, row: T): (() => Promise<void>) | undefined {
-  const revert = col.onRevert
-  return revert ? (): Promise<void> => revert(row, col) : undefined
-}
-
-// ──── 编辑形态 (2026-11-29): 批量赋值 + TSV 粘贴 —— 解析/控件已抽出, 这里只留接线、确认框与执行 ────
-
-/** 可赋值列: 无 options 的 number/text 可编辑列 (下拉列值域固定, 不参与批量; D5) */
-const assignCols = computed(() => props.cols.filter((c) => c.type === 'editable'
-  && c.onSave !== undefined && c.options === undefined))
-
-const assignOpen = shallowRef(false)
-watch(() => props.editing, (v) => { if (!v) assignOpen.value = false }) // 切查看关闭批量面板
-const bulkBusy = shallowRef(false)
-/** 批量赋值作用行: 页面缓存优先 (跨页), 缺省吃当前 rows 的勾选 */
-const targetRows = computed<T[]>(() => props.batchRows ?? props.rows.filter((r) => selKeys.value.has(selKeyOf(r))))
-
-const bulkPlan = shallowRef<BulkPlan<T> | null>(null)
-
-/** 批量赋值点「应用」: 目标行在此定死 (确认中改筛选不影响) */
-function openBatch(col: OaCol<T>, value: string | number): void {
-  const plan = buildBatchBulkPlan(props.cols, col, value, targetRows.value)
-  if (plan) bulkPlan.value = plan
-}
-
-/** 多格粘贴: 落点行列由闭包带给 OaTable, 表格不记活动格 (D32) */
-function onPasteBlock(text: string, row: T, col: OaCol<T>): void {
-  const res = buildPasteBulkPlan(text, row, col, viewRows.value, props.cols)
-  if (!res.ok) emit('pasteReject', res.reject)
-  else if (res.plan) bulkPlan.value = res.plan
-}
-
-/** 粘贴入口桥接: 未开 pasteFill 返回 undefined, 格子不挂监听 */
-function pasteBlocker(col: OaCol<T>, row: T): ((text: string) => void) | undefined {
-  return props.pasteFill ? (text) => onPasteBlock(text, row, col) : undefined
-}
-
-function cancelBulk(): void {
-  if (bulkBusy.value) return // 保存中忽略关闭事件 (D35)
-  bulkPlan.value = null
-}
-
-async function runBulk(): Promise<void> {
-  const plan = bulkPlan.value
-  if (!plan || bulkBusy.value) return
-  bulkBusy.value = true
-  const items = plan.kind === 'batch'
-    ? plan.rows.map((row) => ({ row, col: plan.col, value: plan.value, bad: false }))
-    : plan.cells
-  const result = await saveBulkCells(items)
-  bulkBusy.value = false
-  emit('bulkResult', { kind: plan.kind, ...result })
-  bulkPlan.value = null
-  if (plan.kind === 'batch') assignOpen.value = false
-}
+// ──── 编辑形态 (2026-11-29): 批量赋值 + TSV 粘贴 ────
+const {
+  assignCols,
+  assignOpen,
+  bulkBusy,
+  bulkPlan,
+  openBatch,
+  pasteBlocker,
+  cancelBulk,
+  runBulk,
+} = useTableBulkEdit({
+  cols: () => props.cols,
+  rows: () => props.rows,
+  viewRows: () => viewRows.value,
+  editing: () => props.editing,
+  pasteFill: () => props.pasteFill,
+  batchRows: () => props.batchRows,
+  selKeys: () => selKeys.value,
+  selKeyOf,
+  onBulkResult: (r) => emit('bulkResult', r),
+  onPasteReject: (r) => emit('pasteReject', r),
+})
 </script>
 
 <template>
-  <!-- flex-1 撑满外壳 (ListPane 表框): 容器给足高度时分页条沉卡底 (mt-auto), 空白留在表体上方;
-       无高度的独立用法 flex-1 无富余空间, 版式零变化 -->
-  <div class="flex min-h-0 flex-1 flex-col">
+  <!-- flex-1 撑满外壳 (ListPane 表框); 分页条随末行紧贴 (工单 04 取消 mt-auto 与固定高留白) -->
+  <div
+    data-test="oa-table-root"
+    class="oa-table-root flex min-h-0 flex-1 flex-col"
+    v-bind="themeAttrs"
+  >
     <!-- 内置合并筛选胶囊条（供未套 ListPane 的裸挂 OaTable header-filter 使用） -->
     <div
       v-if="headerFilter && showInlineFilterBar && hasAnyActiveFilter"
@@ -470,7 +403,7 @@ async function runBulk(): Promise<void> {
       />
     </div>
     <div
-      class="oa-scroll min-h-[160px] overflow-auto"
+      class="oa-scroll overflow-auto"
       :class="{ 'oa-nocap': !cap }"
     >
       <table
@@ -497,6 +430,7 @@ async function runBulk(): Promise<void> {
               :key="col.key"
               :ref="(el) => setThRef(col.key, el)"
               v-oa-tip="col.thTip"
+              :style="colWidthStyle(col)"
               :class="[
                 col.num ? 'num' : '',
                 col.width ?? '',
@@ -527,6 +461,15 @@ async function runBulk(): Promise<void> {
                   >{{ sortArrow(col.key) }}</span>
                 </template>
               </slot>
+              <span
+                v-if="canResizeCol(col)"
+                data-test="col-resize"
+                class="oa-col-resize"
+                aria-hidden="true"
+                @mousedown.stop.prevent="onResizeStart($event, col.key)"
+                @dblclick.stop.prevent="resetColWidth(col.key)"
+                @click.stop
+              />
             </th>
           </tr>
         </thead>
@@ -588,7 +531,7 @@ async function runBulk(): Promise<void> {
                     col.frozen ? 'oa-frozen' : '',
                     col.tdClass ?? '',
                   ]"
-                  :style="col.cellStyle?.(row)"
+                  :style="[col.cellStyle?.(row), colWidthStyle(col)]"
                 >
                   <slot
                     :name="`cell-${col.key}`"
@@ -642,9 +585,11 @@ async function runBulk(): Promise<void> {
                         :col="col"
                       />
                     </OaEditableCell>
-                    <template v-else>
-                      {{ cellText(col, row) }}
-                    </template>
+                    <span
+                      v-else
+                      v-oa-tip.overflow="col.tip?.(row) ? undefined : cellText(col, row)"
+                      class="oa-cell-text"
+                    >{{ cellText(col, row) }}</span>
                   </slot>
                 </td>
               </tr>
@@ -690,8 +635,11 @@ async function runBulk(): Promise<void> {
       v-if="pager"
       v-model:page="page"
       v-model:page-size="pageSize"
-      class="mt-auto flex-none"
+      class="flex-none"
       :total="pagerTotal"
+      :module-color="moduleKey ?? 'none'"
+      :show-reset-col-widths="hasCustomColWidths"
+      @reset-col-widths="resetAllColWidths"
     />
     <OaHeaderFilterPopover
       v-if="headerFilter"
@@ -732,13 +680,40 @@ async function runBulk(): Promise<void> {
 </template>
 
 <style scoped>
-/* 表头吸顶: 滚动区内 sticky, 底色沿 .tbl thead th 的 panel-2 盖住滑行行
-   (border-collapse 下表头底线可能随滚动隐去, 取舍见任务计划「已知坑」) */
+/* 表头吸顶: 滚动区内 sticky; 主站模块色模式下使用 10% 模块色混白实底 + 32% 模块色底线 + 松墨粗字,
+   防止吸顶/冻结表头滚过数据时透底; 门户/无模块色回退中性 panel-2 */
 .oa-scroll thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--color-panel-2);
+}
+.oa-table-root[data-module-color] .oa-scroll thead th {
+  background: color-mix(in srgb, var(--tbl-mod) 10%, var(--color-bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--tbl-mod) 32%, var(--color-bg));
+  color: var(--color-ink);
+  font-weight: 600;
+}
+/* 列宽拖拽把手: 贴合非操作/非勾选列表头右缘, 悬浮显模块色提示线 */
+.oa-col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 3;
+}
+.oa-col-resize:hover {
+  background: color-mix(in srgb, var(--tbl-mod, var(--color-accent)) 45%, transparent);
+}
+/* 默认数据格单行紧凑省略 (工单 04; 复合插槽列不包裹, 保留原结构) */
+.oa-cell-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 首列冻结 (刀C-1): 声明 frozen 的列 sticky 左冻, 默认不冻结 (既有消费页零影响)。
    底色必须实底 —— 透明会让横向滑行的相邻格透出来; 右缘 inset 阴影补 border-collapse 丢边;
@@ -753,6 +728,9 @@ async function runBulk(): Promise<void> {
 .oa-scroll thead th.oa-frozen {
   background: var(--color-panel-2);
   z-index: 2;
+}
+.oa-table-root[data-module-color] .oa-scroll thead th.oa-frozen {
+  background: color-mix(in srgb, var(--tbl-mod) 10%, var(--color-bg));
 }
 /* 批次斑马纹 (stripeKey): 底色打 td 上 (border-collapse 下 tr 底观感差, 且盖 frozen 列同色成整行);
    A 档 = 白底 (显式声明与 B 对仗), B 档 = 主题蓝软色 (accent-soft-2, 醒目但不出格) */

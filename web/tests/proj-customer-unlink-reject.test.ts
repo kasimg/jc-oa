@@ -101,7 +101,9 @@ describe('ProjEditDrawer 换客户确认后服务端拒绝', () => {
     expect(box).toBeTruthy()
     box!.click()
     await settle()
-    const opt = [...box!.querySelectorAll<HTMLElement>('.oa-opt')]
+    const popId = box!.getAttribute('aria-controls')
+    const pop = (popId ? document.getElementById(popId) : null) ?? document.body.querySelector('.oa-pop') ?? box!
+    const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
       .find((o) => (o.textContent ?? '').includes('新客户（NEW）'))
     expect(opt).toBeTruthy()
     opt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))

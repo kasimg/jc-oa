@@ -246,11 +246,14 @@ describe('BankManualModal ADR 0025 预设 1 行为测试', () => {
     amtInp.dispatchEvent(new Event('input'))
     await nextTick()
 
-    // 选择对公账户
-    const accInp = m.host.querySelector<HTMLInputElement>('.oas-inp')!
+    // 选择对公账户 (OaSelect 弹层 Teleport 至 body 并经 aria-controls 关联)
+    const accShell = m.host.querySelector<HTMLElement>('.oas')!
+    const accInp = accShell.querySelector<HTMLInputElement>('.oas-inp')!
     accInp.dispatchEvent(new FocusEvent('focus'))
     await nextTick()
-    const accOpt = [...m.host.querySelectorAll<HTMLElement>('.oa-opt')]
+    const accPopId = accShell.getAttribute('aria-controls')
+    const accPop = accPopId ? document.getElementById(accPopId) : document.body.querySelector('.oa-pop')
+    const accOpt = [...(accPop?.querySelectorAll<HTMLElement>('.oa-opt') ?? [])]
       .find((o) => o.textContent?.trim() === firstAcc)!
     accOpt.dispatchEvent(new MouseEvent('mousedown'))
     await nextTick()

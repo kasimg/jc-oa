@@ -101,10 +101,10 @@ async function mount(page: unknown, path: string, routes: { path: string, name: 
   return host
 }
 
-/** 客户列表挂载 (先换水再挂: 本页直接遍历 reactive 的 CUSTOMERS) */
+/** 客户列表挂载 (ADR 0027 分签拉数: 授予 customer.tab.all 并桩 /customerTabs?tab=all) */
 async function mountCustomers(rows: Record<string, unknown>[], can: string[]): Promise<Host> {
-  login(can)
-  serve({ '/customers': rows })
+  login([...can, 'customer.tab.all'])
+  serve({ '/customers': rows, '/customerTabs?tab=all': rows })
   resetCustomersBoot()
   await ensureCustomersBoot()
   return mount(CustomersPage, '/customers', [{ path: '/customer/:id', name: 'customer-detail', component: null }])
@@ -224,10 +224,10 @@ describe('客户列表行级删除', () => {
     expect(host.el.textContent).toContain('申请删除客户')
     expect(modalOpen(host)).toBe(true)
 
-    const before = getsOf('/customers')
+    const before = getsOf('/customerTabs?tab=all')
     await submitModal(host, '客户合并')
     expect(postMock).toHaveBeenCalledWith('/customer/delete-apply', { id: 'C1', reason: '客户合并' })
-    expect(getsOf('/customers')).toBeGreaterThan(before)
+    expect(getsOf('/customerTabs?tab=all')).toBeGreaterThan(before)
   })
 
   it('#3 行 deletePending: 状态列旁出「删除审核中」徽标 + 钮保留但置灰 + 悬停「删除审核中」+ 点击不弹窗 (#11)', async () => {

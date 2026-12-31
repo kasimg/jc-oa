@@ -152,7 +152,7 @@ function roots(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('.fixed.inset-0')]
 }
 function parentRoot(el: HTMLElement): HTMLElement {
-  const hit = roots(el).find((x) => x.classList.contains('z-50'))
+  const hit = roots(el).find((x) => x.classList.contains('z-[var(--z-modal)]'))
   if (!hit) throw new Error('月份列表抽屉未打开')
   return hit
 }
@@ -196,20 +196,49 @@ async function click(scope: HTMLElement, text: string): Promise<void> {
 }
 async function setInput(scope: HTMLElement, label: string, value: string): Promise<void> {
   const input = scope.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
-  if (!input) throw new Error(`找不到输入框「${label}」`)
-  input.value = value
-  input.dispatchEvent(new Event('input'))
+  if (input) {
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await tick()
+    return
+  }
+  const combo = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!combo) throw new Error(`找不到输入框「${label}」`)
+  combo.click()
   await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error(`日期弹层未打开: ${label}`)
+  for (let i = 0; i < 24; i += 1) {
+    const dayBtn = pop.querySelector<HTMLButtonElement>(`[data-date="${value}"]`)
+    if (dayBtn) {
+      dayBtn.click()
+      await tick()
+      return
+    }
+    const cells = pop.querySelectorAll<HTMLButtonElement>('[data-date]')
+    const curYm = (cells[15] ?? cells[0])?.getAttribute('data-date')?.slice(0, 7) ?? ''
+    const nextBtn = pop.querySelector<HTMLButtonElement>(value.slice(0, 7) > curYm ? 'button[aria-label="下个月"]' : 'button[aria-label="上个月"]')
+    if (!nextBtn) break
+    nextBtn.click()
+    await tick()
+  }
+  throw new Error(`未在日历弹层中找到日期 ${value}`)
 }
-function inputOf(scope: HTMLElement, label: string): HTMLInputElement | null {
-  return scope.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+function inputOf(scope: HTMLElement, label: string): { value: string } | null {
+  const input = scope.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+  if (input) return input
+  const combo = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!combo) return null
+  const valSpan = combo.querySelector('.text-ink')
+  return { value: valSpan ? (valSpan.textContent?.trim() ?? '') : '' }
 }
 async function pickCycle(scope: HTMLElement, word: string): Promise<void> {
   const box = scope.querySelector<HTMLElement>('[aria-label="结算周期"]')
   if (!box) throw new Error('找不到结算周期下拉')
   box.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await tick()
-  const opt = [...scope.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === word)
+  const pop = document.getElementById(box.getAttribute('aria-controls') ?? '') ?? document.body
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === word)
   if (!opt) throw new Error(`找不到周期选项「${word}」`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await tick()

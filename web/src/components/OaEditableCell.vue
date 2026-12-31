@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
     </template>
     <div
       v-if="histOpen"
-      class="absolute left-0 top-full z-50 mt-1 max-w-[260px] min-w-[140px] overflow-hidden rounded-[10px] border border-line bg-panel py-1 shadow-overlay"
+      class="absolute left-0 top-full z-[var(--z-popover)] mt-1 max-w-[260px] min-w-[140px] overflow-hidden rounded-[10px] border border-line bg-panel py-1 shadow-overlay"
     >
       <div
         v-if="histBusy"

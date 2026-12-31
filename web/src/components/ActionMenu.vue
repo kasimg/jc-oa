@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
     </slot>
     <div
       v-if="open"
-      class="absolute right-0 z-50 min-w-[124px] overflow-hidden rounded-[10px] border border-line bg-panel py-1 shadow-overlay"
+      class="absolute right-0 z-[var(--z-popover)] min-w-[124px] overflow-hidden rounded-[10px] border border-line bg-panel py-1 shadow-overlay"
       :class="up ? 'bottom-full mb-1' : 'top-full mt-1'"
       role="menu"
       @click.stop

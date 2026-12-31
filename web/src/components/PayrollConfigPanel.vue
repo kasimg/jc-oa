@@ -288,10 +288,10 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-col">
+  <div class="flex min-h-0 flex-1 flex-col">
     <OptionalPageTabs
       :enabled="!props.hideSubTabs"
-      wrapper-class="flex min-h-0 flex-col"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="SUB_TABS"
       :active="props.active"
       bounded

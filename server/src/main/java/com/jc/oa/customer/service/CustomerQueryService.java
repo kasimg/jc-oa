@@ -14,6 +14,10 @@ import com.jc.oa.customer.mapper.CusCustomerMapper;
 import com.jc.oa.customer.mapper.CustomerDeleteRefMapper;
 import com.jc.oa.common.base.MasterDeleteSupport;
 import com.jc.oa.common.base.OaTexts;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.RoleViewSource;
+import com.jc.oa.customer.CustomerConstants;
+import com.jc.oa.customer.CustomerErrorCode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -42,6 +46,8 @@ public class CustomerQueryService {
     private final CusCustomerInvoiceMapper invoiceMapper;
     private final CusCustomerContactMapper contactMapper;
     private final CustomerDeleteRefMapper deleteRefMapper;
+    private final PointGate pointGate;
+    private final RoleViewSource roleViews;
 
     /** bootstrap 用: 全量客户行, 创建时间倒序 + id 倒序稳定 (批次6.5 裁决: 业务单据表统一创建时间倒序) */
     public List<CustomerView> rows() {
@@ -65,6 +71,56 @@ public class CustomerQueryService {
     /** 读端点用: 列表行包 = rows() 同一查询的行 View 映射 (B2 样板批 Q-6, 砍 contact/phone 两键; projects/ar 已于 Q13 删除) */
     public List<CustomerRowView> listRows() {
         return CustomerRowView.ofAll(rows());
+    }
+
+    /**
+     * 老读口 GET /api/customers 同源收口 (ADR 0027 工单 03):
+     * 持有 customer.tab.all 返回全量; 仅持 customer.tab.biz 返回本人负责商务的客户; 两签均无返回空集。
+     */
+    public List<CustomerRowView> listRowsForCurrent() {
+        if (pointGate.holds(CustomerConstants.CUSTOMER_TAB_ALL_POINT)) {
+            return listRows();
+        }
+        if (pointGate.holds(CustomerConstants.CUSTOMER_TAB_BIZ_POINT)) {
+            String nick = roleViews.current().nickname();
+            if (!OaTexts.hasText(nick)) {
+                return List.of();
+            }
+            return listRows().stream().filter(r -> bizMatches(r, nick)).toList();
+        }
+        return List.of();
+    }
+
+    /**
+     * 客户页签行集 (GET /api/customerTabs?tab=biz|all):
+     * 值域闸 CUS-0019 + 点闸 CUS-0020 (服务内判点 act:customer.tab.&lt;签&gt;) + 按签裁行。
+     */
+    public List<CustomerRowView> tabRows(String tab) {
+        String key = tabKey(tab);
+        if (!pointGate.holds(String.format(CustomerConstants.FMT_TAB_POINT, key))) {
+            throw CustomerErrorCode.TAB_FORBIDDEN.of();
+        }
+        List<CustomerRowView> all = listRows();
+        if (CustomerConstants.TAB_ALL.equals(key)) {
+            return all;
+        }
+        String nick = roleViews.current().nickname();
+        if (!OaTexts.hasText(nick)) {
+            return List.of();
+        }
+        return all.stream().filter(r -> bizMatches(r, nick)).toList();
+    }
+
+    private static boolean bizMatches(CustomerRowView r, String nick) {
+        return (r.bizOwners() != null && r.bizOwners().contains(nick)) || nick.equals(r.bizOwner());
+    }
+
+    private static String tabKey(String tab) {
+        String value = OaTexts.blankToNull(OaTexts.trim(tab));
+        if (value == null || !CustomerConstants.TABS.contains(value)) {
+            throw CustomerErrorCode.TAB_INVALID.of();
+        }
+        return value;
     }
 
     /** 写端点返回体: 与 rows 同一套映射, 单行版 */

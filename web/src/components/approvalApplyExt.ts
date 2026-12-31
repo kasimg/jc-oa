@@ -249,3 +249,88 @@ export function buildApprovalApplyExt(ctx: BuildExtContext): string {
   const ctrls = buildCustomCtrlsPayload(customControls, customMeta, ctrlValuesForArea)
   return ctrls ? JSON.stringify({ ...JSON.parse(ext || '{}'), ...JSON.parse(ctrls) }) : ext
 }
+
+export interface ApprovalApplyValidationInput {
+  formType: number | null
+  showStdDates: boolean
+  endRequired: boolean
+  customNoPreset: boolean
+  startDate: string
+  endDate: string
+  reason: string
+  customControls: readonly string[]
+  customMeta: Record<string, { required?: boolean; name?: string } | undefined>
+  ctrlValuesForArea: Record<string, string>
+  attachCount: number
+  attachCtrlRequired: boolean
+  attachCtrlName?: string
+  backfillOn: boolean
+  backfillApplyTime: string
+  needsChain: boolean
+  chainCount: number
+  needsCcChoice: boolean
+  ccCount: number
+  singleNodesCount: number
+  singlePicks: Record<number, string>
+  ctrlTypeId: (id: string) => string
+  customControlAttachId: string
+}
+
+export interface ApprovalApplyValidationResult {
+  ok: boolean
+  openBase?: boolean
+  openFlow?: boolean
+  firstErrorMsg?: string
+  errors: Partial<Record<'formType' | 'startDate' | 'endDate' | 'reason' | 'attach' | 'chain' | 'cc', string>>
+  ctrlErrors: Record<string, string>
+}
+
+export function validateApprovalApply(input: ApprovalApplyValidationInput): ApprovalApplyValidationResult {
+  const errors: ApprovalApplyValidationResult['errors'] = {}
+  const ctrlErrors: Record<string, string> = {}
+
+  if (input.formType === null) errors.formType = '必选'
+  if (input.showStdDates && !input.startDate) errors.startDate = '必填'
+  if (input.showStdDates && input.endRequired && !input.endDate) errors.endDate = '必填'
+  if (!input.customNoPreset && !input.reason.trim()) errors.reason = '必填'
+  for (const k of input.customControls) {
+    const m = input.customMeta[k]
+    if (!m?.required) continue
+    if (input.ctrlTypeId(k) === input.customControlAttachId) {
+      if (!input.attachCount) errors.attach = '必传'
+      continue
+    }
+    if (!String(input.ctrlValuesForArea[k] ?? '').trim()) ctrlErrors[k] = '必填'
+  }
+  if (errors.formType || errors.startDate || errors.endDate || errors.reason || errors.attach
+    || Object.keys(ctrlErrors).length > 0) {
+    return { ok: false, openBase: true, errors, ctrlErrors }
+  }
+  if (input.backfillOn && !input.backfillApplyTime) {
+    return { ok: false, openBase: true, firstErrorMsg: '补录须填写原发起时间', errors, ctrlErrors }
+  }
+  if (input.needsChain && !input.chainCount) {
+    errors.chain = '必选'
+    return { ok: false, openFlow: true, errors, ctrlErrors }
+  }
+  if (input.needsCcChoice && !input.ccCount) {
+    errors.cc = '必选'
+    return { ok: false, openFlow: true, errors, ctrlErrors }
+  }
+  if (input.attachCtrlRequired && !input.attachCount) {
+    errors.attach = '必传'
+    return { ok: false, openBase: true, firstErrorMsg: `请上传「${input.attachCtrlName || '附件'}」`, errors, ctrlErrors }
+  }
+  for (let i = 0; i < input.singleNodesCount; i++) {
+    if (!input.singlePicks[i]) {
+      return {
+        ok: false,
+        openFlow: true,
+        firstErrorMsg: '该审批流程有「单人」审批节点，请先为每个单人节点选定一名审批人',
+        errors,
+        ctrlErrors,
+      }
+    }
+  }
+  return { ok: true, errors, ctrlErrors }
+}

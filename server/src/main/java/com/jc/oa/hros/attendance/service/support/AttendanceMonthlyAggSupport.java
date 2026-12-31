@@ -16,9 +16,10 @@ import java.util.Map;
 /**
  * 月报聚合纯函数 (V199 工资考勤全链刀②, 取代 V113 SQL monthlyAgg): 输入某员工当月全部日结行,
  * 输出各档计数与 min 契约列。口径 (总计划 §3 + 11-01 规则 B/D + 11-13 月报增强刀 A):
- * ① G1 计次 (迟到与早退全链对称, 同一状态机): 当日 ≥ 门槛分钟记 1 次并算断; 低于门槛连续 N 个
+ * ① G1 计次 (普通区迟到早退同一状态机): 当日 ≥ 门槛分钟记 1 次并算断; 低于门槛连续 N 个
  *    工作日记 1 次后清零重数; 准时 / 请假 / 缺对应侧卡 (该侧分钟 0) 算断; 休息日无日结行天然
- *    跳过不断; 月初从零起 (按月聚合);
+ *    跳过不断; 月初从零起 (按月聚合); 保密区迟到改累计规则: 低于门槛的迟到累计满 N 次记 1 次
+ *    并清零, 准时 / 请假 / 缺卡 / ≥门槛迟到均不清累计 (早退两区均维持连续规则);
  * ② G2 同日多异常都记: 迟到与早退各持一个计数, 缺卡日携带的迟到照计 (DJ11/LS09);
  * ③ 实出勤按实际到岗折天: 正常/迟到/早退/缺卡日 1 天; 半天假 (portion=2) 当天上的另半天计 0.5 天
  *    (另半天缺卡/迟到/早退照计 0.5, 判罚照记); 小时假 (portion=3) 计 1 − 请假折天 (三位小数);
@@ -46,11 +47,21 @@ public final class AttendanceMonthlyAggSupport {
     private AttendanceMonthlyAggSupport() {
     }
 
-    /** 聚合 (行按归属日升序排序后逐行累计; 空表 = 无行, 调用方清月行; 计次阈值经 props) */
+    /** 聚合 (普通区连续规则; 行按归属日升序排序后逐行累计; 空表 = 无行, 调用方清月行) */
     public static MonthlyAgg aggregate(List<AttendanceDailyEntity> days, AttendanceProps props) {
+        return aggregate(days, props, false);
+    }
+
+    /**
+     * 聚合 (行按归属日升序排序后逐行累计; 空表 = 无行, 调用方清月行; 计次阈值经 props)。
+     * confidentialLateAccumulate = true (保密区): 迟到 1~门槛-1 分钟累计满 lateStreakDays 次记 1 次,
+     * 准时 / 请假 / 缺卡 / ≥门槛迟到不清累计; 早退两区仍按连续规则。
+     */
+    public static MonthlyAgg aggregate(List<AttendanceDailyEntity> days, AttendanceProps props,
+            boolean confidentialLateAccumulate) {
         List<AttendanceDailyEntity> sorted = days.stream()
                 .sorted(Comparator.comparing(AttendanceDailyEntity::getWorkDate)).toList();
-        Acc acc = new Acc(props);
+        Acc acc = new Acc(props, confidentialLateAccumulate);
         for (AttendanceDailyEntity d : sorted) {
             acc.accept(d);
         }
@@ -62,24 +73,28 @@ public final class AttendanceMonthlyAggSupport {
         return lateMinutes >= props.lateCountMinutes();
     }
 
-    /** G1 计次状态机 (迟到/早退各持一个实例, 镜像对称): 返回本日是否算断由状态机自理 streak */
+    /** G1 计次状态机 (迟到/早退各持一个实例): accumulative=true 时按累计规则, 否则按连续规则 */
     private static final class G1Counter {
         private final AttendanceProps props;
+        private final boolean accumulative;
         private int count;
         private int streak;
 
-        private G1Counter(AttendanceProps props) {
+        private G1Counter(AttendanceProps props, boolean accumulative) {
             this.props = props;
+            this.accumulative = accumulative;
         }
 
         void accept(int minutes) {
             if (minutes <= 0) {
-                streak = 0;
+                breakStreak();
                 return;
             }
             if (countsLate(minutes, props)) {
                 count++;
-                streak = 0;
+                if (!accumulative) {
+                    streak = 0;
+                }
                 return;
             }
             streak++;
@@ -89,8 +104,10 @@ public final class AttendanceMonthlyAggSupport {
             }
         }
 
-        void reset() {
-            streak = 0;
+        void breakStreak() {
+            if (!accumulative) {
+                streak = 0;
+            }
         }
     }
 
@@ -113,17 +130,17 @@ public final class AttendanceMonthlyAggSupport {
         private int trip;
         private final Map<Integer, LeaveBreakdownRow> breakdown = new LinkedHashMap<>();
 
-        private Acc(AttendanceProps props) {
-            this.late = new G1Counter(props);
-            this.early = new G1Counter(props);
+        private Acc(AttendanceProps props, boolean confidentialLateAccumulate) {
+            this.late = new G1Counter(props, confidentialLateAccumulate);
+            this.early = new G1Counter(props, false);
         }
 
         void accept(AttendanceDailyEntity d) {
             int status = d.getStatus() == null ? 0 : d.getStatus();
-            // 整天假 (V222 起恒 status=6, 迟到早退分钟已清零) 独走请假档并算断两档 G1 连计
+            // 整天假 (V222 起恒 status=6, 迟到早退分钟已清零) 独走请假档并算断两档 G1 连计 (累计区迟到不断)
             if (status == AttendanceDailyStatusEnum.LEAVE.code()) {
-                late.reset();
-                early.reset();
+                late.breakStreak();
+                early.breakStreak();
                 acceptLeave(d);
                 return;
             }

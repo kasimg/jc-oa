@@ -133,8 +133,8 @@ public abstract class SettleTestSupport extends OaIntegrationTest {
                 """, id, "HT-" + id);
         jdbc.update("""
                 insert into sup_contact (id, supplier_id, name, phone, contact_role, is_main, created_at)
-                OVERRIDING SYSTEM VALUE values (?, ?, ?, '13800000000', 1, true, now())
-                """, id, id, mainContact);
+                OVERRIDING SYSTEM VALUE values (?, ?, ?, ?, 1, true, now())
+                """, id, id, mainContact, String.format("138%08d", id % 100_000_000L));
         jdbc.update("""
                 insert into sup_bank_account (id, supplier_id, bank_name, branch_no, account_no_enc,
                     account_name, is_default, created_at)

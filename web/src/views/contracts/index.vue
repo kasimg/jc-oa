@@ -38,8 +38,14 @@ import {
   type ContractTermProgress,
 } from '@/biz/contracts'
 import {
-  CONTRACTS, type Contract, contractCustomerLabel, refreshContracts,
+  type Contract, contractCustomerLabel,
 } from '@/data/contracts'
+import {
+  defaultContractTab, visibleContractTabs, type ContractTabKey,
+} from '@/biz/contractTabs'
+import {
+  CONTRACT_TAB_ROWS, ensureContractTabBoot, refreshContractTab, refreshLoadedContractTabs,
+} from '@/data/contractTabs'
 import { RECEIVABLES } from '@/data/receivables'
 import { toast } from '@/stores/toast'
 import { downloadCsv } from '@/utils/csv'
@@ -50,14 +56,39 @@ import { PT } from '@/permPoints'
 // P2 按钮闸 (刀5-F4): 页头新建 + 行内编辑 = contract.edit (POST /api/contracts/save 新增编辑合一);
 // 明细/导出纯前端不闸, 弹窗内提交钮不重复闸。seed 树点 act:contract.edit 同名对齐。
 const auth = useAuthStore()
+const hasPoint = (p: string): boolean => auth.hasPoint(p)
+const scopeTabs = computed(() => visibleContractTabs(hasPoint))
+const scopeTab = ref<ContractTabKey | null>(defaultContractTab(hasPoint))
+const activeContracts = computed<Contract[]>(() => (scopeTab.value ? CONTRACT_TAB_ROWS[scopeTab.value] : []))
 
 const ready = ref(false)
-// KeepAlive 露面真重拉 (进页即拉治理刀 2026-11-11, 含首挂): refreshContracts 作废 boot 备忘
-// 真发 GET, 换水落地才立 ready (骨架/空态词面不闪); 失败静默走 BOOT_ERRORS 警示条
+// KeepAlive 露面真重拉 (按当前有权页签拉数，无 all 点不发 tab=all)
 useKeepAliveRefresh(() => {
-  void refreshContracts().then(() => {
+  const t = scopeTab.value
+  if (!t) {
+    ready.value = true
+    return
+  }
+  void refreshContractTab(t).finally(() => {
     ready.value = true
   })
+})
+
+watch(scopeTabs, (list) => {
+  const first = list[0]
+  if (!first) {
+    scopeTab.value = null
+    return
+  }
+  if (!scopeTab.value || !list.some((t) => t.key === scopeTab.value)) {
+    scopeTab.value = first.key
+  }
+})
+
+watch(scopeTab, (next) => {
+  page.value = 1
+  wPage.value = 1
+  if (next) void ensureContractTabBoot(next)
 })
 
 const tab = ref<'ledger' | 'watch'>('ledger')
@@ -105,7 +136,7 @@ interface LedgerRow { c: Contract, st: ContractStatus, prog: ContractProgress }
 
 const ledgerBaseRows = computed<LedgerRow[]>(() => {
   const k = ledgerKw.value.trim()
-  return CONTRACTS
+  return activeContracts.value
     .filter((c) => !k || (c.no + c.name + contractCustomerLabel(c)).includes(k))
     .map((c) => ({ c, st: contractStatus(c), prog: contractProgress(c, RECEIVABLES) }))
 })
@@ -124,7 +155,7 @@ const {
 })
 
 /** 要盯的: 规则层现算的全量告警 (合同 × 问题 展开行, 按 days 倒序) */
-const alerts = computed(() => contractAlerts(CONTRACTS, RECEIVABLES))
+const alerts = computed(() => contractAlerts(activeContracts.value, RECEIVABLES))
 const watchBaseRows = computed(() => {
   const k = watchKw.value.trim()
   return alerts.value.filter((a) => !k || (a.c.no + a.c.name).includes(k))
@@ -279,6 +310,22 @@ useFilterRail(computed<FilterRailConfig>(() => {
 <template>
   <div class="page-bounded">
     <PageHeader title="客户合同" />
+
+    <div
+      v-if="scopeTabs.length"
+      class="mb-2 flex items-center gap-1.5"
+    >
+      <button
+        v-for="t in scopeTabs"
+        :key="t.key"
+        type="button"
+        class="btn btn-sm"
+        :class="scopeTab === t.key ? 'primary' : ''"
+        @click="scopeTab = t.key"
+      >
+        {{ t.label }}
+      </button>
+    </div>
 
     <PageTabs
       :tabs="TAB_DEFS"
@@ -465,7 +512,7 @@ useFilterRail(computed<FilterRailConfig>(() => {
       :open="modalOpen"
       :editing="editing"
       @close="modalOpen = false"
-      @saved="modalOpen = false"
+      @saved="modalOpen = false; void refreshLoadedContractTabs()"
     />
   </div>
 </template>

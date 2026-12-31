@@ -3,7 +3,7 @@
 // 数据一次拉全图: GET /api/org/chart/detail 的部门节点内嵌启用岗位 (同部门 parentId 串链),
 // 只读展示; 页头「新建管理机构 / 设置公司负责人」与机构节点删除是仅有的写口。
 // 交互只改变视图 (缩放/平移/折叠), 不改数据, 视图状态不持久化。
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ChevronDown, ChevronRight, Plus, Save, UserRound, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
@@ -18,6 +18,7 @@ import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useTreeCollapse } from '@/composables/useTreeCollapse'
 import {
   ORG_CHART, createOrgAgency, loadOrgChart, removeOrgAgency, setOrgCompanyLeader,
   type OrgChartNode, type OrgChartPosition,
@@ -75,7 +76,7 @@ interface LayoutEdge { key: string; d: string }
 interface ChartLayout { nodes: LayoutNode[]; edges: LayoutEdge[]; width: number; height: number }
 
 /** 折叠登记: 键存在 = 该节点收起 (部门节点与岗位链都算) */
-const collapsed = reactive<Record<string, true>>({})
+const { collapsed, toggle: toggleNode } = useTreeCollapse()
 
 function typeText(node: OrgChartNode): string {
   if (node.type === 1) return '公司'
@@ -199,11 +200,6 @@ const layout = computed<ChartLayout>(() => {
 
   return { nodes, edges, width: rootNode.subW, height }
 })
-
-function toggleNode(key: string): void {
-  if (collapsed[key]) delete collapsed[key]
-  else collapsed[key] = true
-}
 
 // ──── 缩放 / 平移 / 适应画布 ────
 

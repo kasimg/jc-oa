@@ -38,7 +38,7 @@ class SettleBillDocTest extends SettleTestSupport {
 
         String text = textOf(resp.getBody());
         assertThat(text).contains("镇江嘉创网络科技有限公司", "镇江市京口区禹山路303号")
-                .contains("龙口涵誉网络科技有限公司", "山东省烟台市龙口市徐福街道", "13800000000")
+                .contains("龙口涵誉网络科技有限公司", "山东省烟台市龙口市徐福街道", "13800009101")
                 .contains("【2024】年【2】月【3】日", "HT-HISTORIC")
                 .doesNotContain("HT-9101")
                 .contains(String.format("日期：%d年%d月%d日", LocalDate.now().getYear(),

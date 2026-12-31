@@ -7,7 +7,14 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
 import OaSearch from '@/components/OaSearch.vue'
-import { countFilterRailActive, type FilterRailConfig } from '@/components/filterRailBridge'
+import OaDateField from '@/components/OaDateField.vue'
+import OaRangeField from '@/components/OaRangeField.vue'
+import {
+  countFilterRailActive,
+  resolveActiveTarget,
+  type FilterRailConfig,
+  type FilterRailSharedFilter,
+} from '@/components/filterRailBridge'
 import type { OaCol } from '@/components/oaTableTypes'
 import {
   colFilterTypeOf,
@@ -44,6 +51,26 @@ const handleTip = computed<string>(() =>
   activeScopeLabel.value ? `${activeScopeLabel.value} · 展开筛选栏` : '展开筛选栏',
 )
 
+const localTargetKey = ref<string>('')
+const hasMultiTargets = computed<boolean>(() => (props.config.targets?.length ?? 0) > 1)
+const currentTarget = computed(() =>
+  resolveActiveTarget(
+    props.config.activeTarget
+      ? props.config
+      : { ...props.config, activeTarget: localTargetKey.value || undefined },
+  ),
+)
+
+function selectTarget(key: string): void {
+  localTargetKey.value = key
+  props.config.onSelectTarget?.(key)
+}
+
+function stateKeyOf(colKey: string): string {
+  const t = currentTarget.value
+  return t ? `${t.key}::${colKey}` : colKey
+}
+
 const expandedKeys = ref<Record<string, boolean>>({})
 const facetOptions = ref<Record<string, FacetOption[]>>({})
 const facetLabelCache = ref<Record<string, Record<string, string>>>({})
@@ -51,10 +78,14 @@ const facetLoading = ref<Record<string, boolean>>({})
 const colSearch = ref<Record<string, string>>({})
 const reqSeqMap: Record<string, number> = {}
 
+const currentCols = computed(() => currentTarget.value?.cols ?? props.config.cols ?? [])
+const currentPriorityCols = computed(() => currentTarget.value?.priorityCols ?? props.config.priorityCols ?? [])
+const currentFacetLoader = computed(() => currentTarget.value?.facetLoader ?? props.config.facetLoader)
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const filterableCols = computed<OaCol<any>[]>(() => {
-  const raw = (props.config.cols ?? []).filter((c) => c.filterable !== false && c.type !== 'actions')
-  const priority = props.config.priorityCols ?? []
+  const raw = currentCols.value.filter((c) => c.filterable !== false && c.type !== 'actions')
+  const priority = currentPriorityCols.value
   if (!priority.length) return raw
   const rank = new Map<string, number>()
   priority.forEach((k, i) => rank.set(k, i))
@@ -66,12 +97,12 @@ const filterableCols = computed<OaCol<any>[]>(() => {
 })
 
 const conflictSet = computed<Set<string>>(() => {
-  const c = props.config.conflictCols
+  const c = currentTarget.value?.conflictCols ?? props.config.conflictCols
   if (!c) return new Set()
   return c instanceof Set ? c : new Set(c)
 })
 
-const activeFilters = computed<ColumnFilterMap>(() => props.config.colFilters ?? {})
+const activeFilters = computed<ColumnFilterMap>(() => currentTarget.value?.colFilters ?? props.config.colFilters ?? {})
 
 const hasSearch = computed(() => Boolean(props.config.search && props.config.search.trim() !== ''))
 
@@ -92,7 +123,7 @@ const hasAnyActive = computed(() => hasSearch.value || activeColEntries.value.le
 function summarizeFilter(col: OaCol<any>, f: ColumnFilter): string {
   const parts: string[] = []
   if (f.values?.length) {
-    const cached = facetLabelCache.value[col.key]
+    const cached = facetLabelCache.value[stateKeyOf(col.key)]
     const labels = f.values.map((v) => cached?.[v] ?? (col.filterLabel ? col.filterLabel(v) : v))
     parts.push(labels.length <= 2 ? labels.join('、') : `${labels.slice(0, 2).join('、')} +${labels.length - 2}`)
   }
@@ -103,44 +134,56 @@ function summarizeFilter(col: OaCol<any>, f: ColumnFilter): string {
 }
 
 async function loadFacet(colKey: string): Promise<void> {
-  const loader = props.config.facetLoader
+  const loader = currentFacetLoader.value
   if (!loader) return
-  const token = (reqSeqMap[colKey] = (reqSeqMap[colKey] ?? 0) + 1)
-  facetLoading.value = { ...facetLoading.value, [colKey]: true }
+  const sk = stateKeyOf(colKey)
+  const token = (reqSeqMap[sk] = (reqSeqMap[sk] ?? 0) + 1)
+  facetLoading.value = { ...facetLoading.value, [sk]: true }
   try {
-    const res = await loader(colKey, colSearch.value[colKey] ?? '', activeFilters.value)
-    if (token !== reqSeqMap[colKey]) return
-    facetOptions.value = { ...facetOptions.value, [colKey]: res.items }
+    const res = await loader(colKey, colSearch.value[sk] ?? '', activeFilters.value)
+    if (token !== reqSeqMap[sk]) return
+    facetOptions.value = { ...facetOptions.value, [sk]: res.items }
     if (res.items.length) {
-      const nextMap: Record<string, string> = { ...(facetLabelCache.value[colKey] ?? {}) }
+      const nextMap: Record<string, string> = { ...(facetLabelCache.value[sk] ?? {}) }
       for (const item of res.items) {
         if (item.label) nextMap[item.value] = item.label
       }
-      facetLabelCache.value = { ...facetLabelCache.value, [colKey]: nextMap }
+      facetLabelCache.value = { ...facetLabelCache.value, [sk]: nextMap }
     }
   } catch {
     // 静默容错，保留上一次选项以免闪空
   } finally {
-    if (token === reqSeqMap[colKey] && facetLoading.value[colKey]) {
-      facetLoading.value = { ...facetLoading.value, [colKey]: false }
+    if (token === reqSeqMap[sk] && facetLoading.value[sk]) {
+      facetLoading.value = { ...facetLoading.value, [sk]: false }
     }
   }
 }
 
+function isExpanded(colKey: string): boolean {
+  return Boolean(expandedKeys.value[stateKeyOf(colKey)])
+}
+
 function toggleCol(colKey: string): void {
-  const next = !expandedKeys.value[colKey]
-  expandedKeys.value = { ...expandedKeys.value, [colKey]: next }
+  const sk = stateKeyOf(colKey)
+  const next = !expandedKeys.value[sk]
+  expandedKeys.value = { ...expandedKeys.value, [sk]: next }
   if (next) void loadFacet(colKey)
 }
 
 function refreshExpandedFacets(): void {
-  for (const [k, open] of Object.entries(expandedKeys.value)) {
-    if (open) void loadFacet(k)
+  for (const col of filterableCols.value) {
+    if (expandedKeys.value[stateKeyOf(col.key)]) void loadFacet(col.key)
   }
 }
 
 watch(
-  [() => props.config.colFilters, () => props.config.search, () => props.config.activeScope],
+  [
+    () => currentTarget.value?.key,
+    () => activeFilters.value,
+    () => props.config.search,
+    () => props.config.activeScope,
+    () => props.config.sharedFilters?.map((s) => s.value).join('|'),
+  ],
   () => { refreshExpandedFacets() },
   { deep: true },
 )
@@ -152,7 +195,8 @@ function updateColFilter(colKey: string, nextFilter: ColumnFilter | undefined): 
   } else {
     next[colKey] = nextFilter
   }
-  props.config.onUpdateColFilters?.(next)
+  const updater = currentTarget.value?.onUpdateColFilters ?? props.config.onUpdateColFilters
+  updater?.(next)
 }
 
 function toggleOption(colKey: string, val: string, checked: boolean): void {
@@ -175,7 +219,8 @@ function onBoundInput(colKey: string, field: 'min' | 'max', raw: string): void {
 }
 
 function onColSearchInput(colKey: string, raw: string): void {
-  colSearch.value = { ...colSearch.value, [colKey]: raw }
+  const sk = stateKeyOf(colKey)
+  colSearch.value = { ...colSearch.value, [sk]: raw }
   void loadFacet(colKey)
 }
 
@@ -192,17 +237,35 @@ function clearCol(colKey: string): void {
 }
 
 function clearAll(): void {
+  const targetClear = currentTarget.value?.onClearAll
+  if (targetClear) {
+    targetClear()
+    return
+  }
   if (props.config.onClearAll) {
     props.config.onClearAll()
     return
   }
   props.config.onUpdateSearch?.('')
-  props.config.onUpdateColFilters?.({})
+  const updater = currentTarget.value?.onUpdateColFilters ?? props.config.onUpdateColFilters
+  updater?.({})
 }
 
 function onSearchUpdate(v: string): void {
   props.config.onUpdateSearch?.(v)
 }
+
+function onSharedUpdate(sf: FilterRailSharedFilter, val: string): void {
+  sf.onUpdate?.(val)
+}
+
+function onSharedEndUpdate(sf: FilterRailSharedFilter, val: string): void {
+  sf.onUpdateEnd?.(val)
+}
+
+const sharedSectionTitle = computed<string>(() =>
+  props.config.sharedLabel ?? (props.config.targets?.length ? '共享条件' : '基础筛选'),
+)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function isRangeCol(col: OaCol<any>): boolean {
@@ -240,7 +303,7 @@ function isDateCol(col: OaCol<any>): boolean {
     v-else
     data-test="filter-rail"
     aria-label="筛选栏"
-    class="sticky top-0 z-10 flex h-screen w-[200px] shrink-0 flex-col border-r border-line bg-bg text-[12.5px]"
+    class="sticky top-0 z-[var(--z-chrome)] flex h-screen w-[200px] shrink-0 flex-col border-r border-line bg-bg text-[12.5px]"
   >
     <!-- 顶部标题与收起按钮 -->
     <div class="flex h-topbar shrink-0 items-center justify-between border-b border-line px-2.5">
@@ -258,6 +321,33 @@ function isDateCol(col: OaCol<any>): boolean {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <!-- 多目标列表分段切换器（仅 targets.length > 1 时渲染） -->
+      <section
+        v-if="hasMultiTargets"
+        data-test="filter-rail-targets"
+        class="shrink-0 border-b border-line px-2 py-2"
+        aria-label="目标列表"
+      >
+        <div class="grid grid-flow-col auto-cols-fr gap-0.5 rounded-[6px] bg-panel-2 p-0.5">
+          <button
+            v-for="target in config.targets"
+            :key="target.key"
+            v-oa-tip="target.label"
+            type="button"
+            data-test="filter-rail-target"
+            :data-target-key="target.key"
+            :aria-pressed="target.key === currentTarget?.key"
+            class="truncate rounded-[5px] px-1.5 py-1 text-center text-[12px] leading-snug transition-colors"
+            :class="target.key === currentTarget?.key
+              ? 'bg-bg font-semibold text-accent shadow-xs'
+              : 'text-ink-2 hover:text-ink'"
+            @click="selectTarget(target.key)"
+          >
+            {{ target.shortLabel ?? target.label }}
+          </button>
+        </div>
+      </section>
+
       <!-- 顶部：唯一的列表全局搜索（置于数据视角、已选条件和字段筛选之上） -->
       <section
         v-if="config.searchEnabled"
@@ -273,6 +363,94 @@ function isDateCol(col: OaCol<any>): boolean {
             :placeholder="config.searchPlaceholder ?? '关键词搜索…'"
             @update:model-value="onSearchUpdate"
           />
+        </div>
+      </section>
+
+      <!-- 跨表共享条件 / 看板全局条件 -->
+      <section
+        v-if="config.sharedFilters?.length"
+        data-test="filter-rail-shared"
+        class="shrink-0 border-b border-line px-2 py-2"
+        :aria-label="sharedSectionTitle"
+      >
+        <div class="mb-1 px-1 text-[12px] font-semibold text-ink-3">
+          {{ sharedSectionTitle }}
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <div
+            v-for="sf in config.sharedFilters"
+            :key="sf.key"
+          >
+            <div
+              v-if="sf.kind === 'range'"
+              class="flex flex-col gap-1 text-[12px] text-ink-2"
+              :data-shared-key="sf.key"
+            >
+              <span class="px-0.5 truncate">{{ sf.label }}</span>
+              <OaRangeField
+                kind="date"
+                size="sm"
+                :compact="true"
+                :start="sf.value"
+                :end="sf.valueEnd ?? ''"
+                :placeholder-start="sf.placeholderStart"
+                :placeholder-end="sf.placeholderEnd"
+                @update:start="onSharedUpdate(sf, $event)"
+                @update:end="onSharedEndUpdate(sf, $event)"
+              />
+            </div>
+            <div
+              v-else-if="sf.kind === 'date' || sf.kind === 'month'"
+              class="flex flex-col gap-1 text-[12px] text-ink-2"
+              :data-shared-key="sf.key"
+            >
+              <span class="px-0.5 truncate">{{ sf.label }}</span>
+              <OaDateField
+                :kind="sf.kind"
+                :placeholder="sf.placeholder"
+                :model-value="sf.value"
+                @update:model-value="onSharedUpdate(sf, $event)"
+              />
+            </div>
+            <label
+              v-else
+              class="flex items-center gap-1.5 text-[12px] text-ink-2"
+            >
+              <span class="w-9 shrink-0 truncate">{{ sf.label }}</span>
+              <select
+                v-if="(sf.kind ?? 'select') === 'select'"
+                :aria-label="sf.label"
+                :data-shared-key="sf.key"
+                class="h-7 w-0 flex-1 rounded border border-line bg-bg px-1.5 text-[12px] text-ink outline-none focus:border-accent"
+                :value="sf.value"
+                @change="onSharedUpdate(sf, ($event.target as HTMLSelectElement).value)"
+              >
+                <option
+                  v-if="sf.clearable"
+                  value=""
+                >
+                  {{ sf.placeholder || '全部' }}
+                </option>
+                <option
+                  v-for="opt in sf.options"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+              <input
+                v-else
+                type="text"
+                :aria-label="sf.label"
+                :data-shared-key="sf.key"
+                class="h-7 w-0 flex-1 rounded border border-line bg-bg px-1.5 text-[12px] text-ink outline-none focus:border-accent"
+                :placeholder="sf.placeholder ?? ''"
+                :value="sf.value"
+                @input="onSharedUpdate(sf, ($event.target as HTMLInputElement).value)"
+              >
+            </label>
+          </div>
         </div>
       </section>
 
@@ -386,7 +564,7 @@ function isDateCol(col: OaCol<any>): boolean {
                 : isColumnFilterActive(activeFilters[col.key])
                   ? 'font-semibold text-accent'
                   : 'text-ink-2'"
-              :aria-expanded="Boolean(expandedKeys[col.key])"
+              :aria-expanded="isExpanded(col.key)"
               @click="toggleCol(col.key)"
             >
               <span class="truncate">{{ col.title }}</span>
@@ -400,7 +578,7 @@ function isDateCol(col: OaCol<any>): boolean {
                   class="rounded bg-accent-soft px-1 text-[11.5px] text-accent"
                 >{{ activeFilters[col.key]?.values?.length }}</span>
                 <ChevronDown
-                  v-if="expandedKeys[col.key]"
+                  v-if="isExpanded(col.key)"
                   class="h-3.5 w-3.5 opacity-60"
                 />
                 <ChevronRight
@@ -411,7 +589,7 @@ function isDateCol(col: OaCol<any>): boolean {
             </button>
 
             <div
-              v-if="expandedKeys[col.key]"
+              v-if="isExpanded(col.key)"
               class="flex flex-col gap-1 px-1.5 pb-2 pt-0.5"
             >
               <!-- 数值区间 -->
@@ -436,46 +614,41 @@ function isDateCol(col: OaCol<any>): boolean {
                 >
               </div>
 
-              <!-- 日期区间 -->
+              <!-- 日期区间（自绘紧凑单月连选） -->
               <div
                 v-if="isDateCol(col)"
                 class="flex flex-col gap-1"
               >
-                <input
-                  type="date"
-                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
-                  aria-label="开始日期"
-                  :value="activeFilters[col.key]?.min ?? ''"
-                  @input="onBoundInput(col.key, 'min', ($event.target as HTMLInputElement).value)"
-                >
-                <input
-                  type="date"
-                  class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
-                  aria-label="结束日期"
-                  :value="activeFilters[col.key]?.max ?? ''"
-                  @input="onBoundInput(col.key, 'max', ($event.target as HTMLInputElement).value)"
-                >
+                <OaRangeField
+                  :kind="colFilterTypeOf(col) === 'month' ? 'month' : 'date'"
+                  size="sm"
+                  :compact="true"
+                  :start="activeFilters[col.key]?.min !== undefined ? String(activeFilters[col.key]?.min) : ''"
+                  :end="activeFilters[col.key]?.max !== undefined ? String(activeFilters[col.key]?.max) : ''"
+                  @update:start="onBoundInput(col.key, 'min', $event)"
+                  @update:end="onBoundInput(col.key, 'max', $event)"
+                />
               </div>
 
               <!-- 分面选项列表（text / enum / multi 统一常显「筛选项…」输入；输入仅查候选项，勾选才筛表） -->
-              <template v-if="!isRangeCol(col) && config.facetLoader">
+              <template v-if="!isRangeCol(col) && currentFacetLoader">
                 <input
-                  v-if="!isDateCol(col) || (facetOptions[col.key]?.length ?? 0) > 6 || (colSearch[col.key] ?? '') !== ''"
+                  v-if="!isDateCol(col) || (facetOptions[stateKeyOf(col.key)]?.length ?? 0) > 6 || (colSearch[stateKeyOf(col.key)] ?? '') !== ''"
                   type="text"
                   data-test="filter-rail-option-search"
                   class="w-full rounded border border-line bg-bg px-1.5 py-0.5 text-[12px] text-ink outline-none focus:border-accent"
                   placeholder="筛选项…"
-                  :value="colSearch[col.key] ?? ''"
+                  :value="colSearch[stateKeyOf(col.key)] ?? ''"
                   @input="onColSearchInput(col.key, ($event.target as HTMLInputElement).value)"
                 >
                 <div
-                  v-if="facetLoading[col.key]"
+                  v-if="facetLoading[stateKeyOf(col.key)]"
                   class="py-1 text-center text-[11.5px] text-ink-3"
                 >
                   加载中…
                 </div>
                 <div
-                  v-else-if="!(facetOptions[col.key]?.length)"
+                  v-else-if="!(facetOptions[stateKeyOf(col.key)]?.length)"
                   class="py-1 text-center text-[11.5px] text-ink-3"
                 >
                   无候选项
@@ -485,7 +658,7 @@ function isDateCol(col: OaCol<any>): boolean {
                   class="flex max-h-[160px] flex-col gap-0.5 overflow-y-auto"
                 >
                   <label
-                    v-for="opt in facetOptions[col.key]"
+                    v-for="opt in facetOptions[stateKeyOf(col.key)]"
                     :key="opt.value"
                     v-oa-tip="opt.label"
                     data-test="filter-rail-option"

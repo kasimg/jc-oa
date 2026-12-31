@@ -169,13 +169,32 @@ describe('工单 19 · 员工中心与审批中心密度改造', () => {
     const scopeButtons = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="审批范围"] button')]
     expect(scopeButtons.map((b) => b.textContent?.trim())).toEqual(['我发起的', '全部人员'])
 
-    // 切到「审批记录」后释放宿主筛选栏并更新顶栏动作
+    // 切到「审批记录」后由 FlowRecPanel 接管筛选栏（全部记录 / 只看我经手的）并更新顶栏动作
     const flowRecTab = ctx.subTabs!.items.value.find((i) => i.title === '审批记录')
     flowRecTab?.onSelect?.()
     await flushPromises()
     await nextTick()
-    expect(ctx.filterRail!.config.value).toBeNull()
+    expect(ctx.filterRail!.config.value?.scopes?.map((s) => s.label)).toEqual([
+      '全部记录',
+      '只看我经手的',
+    ])
+    expect(ctx.filterRail!.config.value?.activeScope).toBe('all')
+    expect(ctx.filterRail!.config.value?.searchEnabled).toBe(true)
+    expect(host.querySelector('.list-pane-top')).toBeNull()
     expect(ctx.topbar!.actions.value.map((i) => i.label)).toContain('导出')
+
+    // 切到「流程设计」后由 ApprovalTemplateList 接管筛选栏（全部模板 / 启用中 / 已停用）
+    const designTab = ctx.subTabs!.items.value.find((i) => i.title === '流程设计')
+    designTab?.onSelect?.()
+    await flushPromises()
+    await nextTick()
+    expect(ctx.filterRail!.config.value?.scopes?.map((s) => s.label)).toEqual([
+      '全部模板',
+      '启用中',
+      '已停用',
+    ])
+    expect(ctx.filterRail!.config.value?.activeScope).toBe('all')
+    expect(ctx.filterRail!.config.value?.searchEnabled).toBe(true)
   })
 
   it('MyTodoPanel 与 MyRequestsPanel 接入 useFilterRail 且隐藏表内重复搜索条', async () => {

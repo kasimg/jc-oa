@@ -84,13 +84,18 @@ async function mountDrawer(
   return { saved }
 }
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
 /** 打开当前抽屉里唯一的成员 MultiSelect, 返回候选词面数组 */
 async function openMemberPanel(): Promise<string[]> {
   const box = host.querySelector<HTMLElement>('.ppk')
   expect(box).not.toBeNull()
   box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
-  return [...host.querySelectorAll<HTMLElement>('.oa-opt')]
+  return [...(popOf(box)?.querySelectorAll<HTMLElement>('.oa-opt') ?? [])]
     .map((o) => (o.textContent ?? '').trim())
 }
 
@@ -163,7 +168,7 @@ describe('老配置已选供应商: 保留显示, 只禁新增', () => {
     expect(chipTexts).toEqual(['供应商甲×', '张三×'])
     expect((host.textContent ?? '').replace(/\s+/g, '')).not.toContain('#2')
     await openMemberPanel()
-    const supOpt = [...host.querySelectorAll<HTMLElement>('.oa-opt')]
+    const supOpt = [...(popOf(host.querySelector('.ppk'))?.querySelectorAll<HTMLElement>('.oa-opt') ?? [])]
       .find((o) => (o.textContent ?? '').includes('供应商甲'))
     expect((supOpt?.textContent ?? '').trim()).toBe('供应商甲 #2')
     // 已选供应商保留在候选里但禁用 (灰显不可点), 内部员工正常可选
@@ -210,11 +215,12 @@ describe('老配置已选供应商: 保留显示, 只禁新增', () => {
     expect(document.querySelector('.oa-tip')?.textContent).not.toContain('zhang2')
     names[1]?.dispatchEvent(new MouseEvent('mouseleave'))
     await openMemberPanel()
-    const opts = [...host.querySelectorAll<HTMLElement>('.oa-opt')].map((o) => (o.textContent ?? '').trim())
+    const opts = [...(popOf(host.querySelector('.ppk'))?.querySelectorAll<HTMLElement>('.oa-opt') ?? [])]
+      .map((o) => (o.textContent ?? '').trim())
     expect(opts).toContain('张三 #1')
     expect(opts).toContain('张三 #3')
     const modeBtns = (): HTMLButtonElement[] =>
-      [...host.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      [...(popOf(host.querySelector('.ppk'))?.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button') ?? [])]
     expect(modeBtns()[0]?.getAttribute('aria-checked')).toBe('true')
     modeBtns()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()

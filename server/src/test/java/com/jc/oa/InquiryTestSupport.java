@@ -35,13 +35,15 @@ public abstract class InquiryTestSupport extends ProjectTestSupport {
 
     protected String businessCookie() {
         ensureRoleUser(BIZ_USER, BIZ_NICK, "inq_biz_rl", "business",
-                "[\"menu:inquiry\",\"page:inquiry\",\"act:inquiry.edit\"]");
+                "[\"menu:inquiry\",\"page:inquiry\",\"act:inquiry.view\",\"act:inquiry.edit\","
+                        + "\"act:pricingHistory.all\",\"act:project.tab.all\"]");
         return loginSession(BIZ_USER, PW);
     }
 
     protected String financeCookie() {
         ensureRoleUser(FIN_USER, FIN_NICK, "inq_fin_rl", "finance",
-                "[\"menu:inquiry\",\"page:inquiry\"]");
+                "[\"menu:inquiry\",\"page:inquiry\",\"act:inquiry.view\","
+                        + "\"act:pricingHistory.all\",\"act:project.tab.all\"]");
         return loginSession(FIN_USER, PW);
     }
 

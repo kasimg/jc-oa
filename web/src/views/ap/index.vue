@@ -24,7 +24,9 @@ import { useFilterRail } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import Tabs from '@/components/Tabs.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { BASE_EXPENSE_AP_TOTALS, loadBaseExpenseApTodo } from '@/data/baseOperatingExpense'
 import { PAY_KIND_LIST, PAY_KINDS, apScheduleRows, inputInvoiceRows, markPaid, payGroupOf, payMarkSummary, payTodoBlock, payTodoRows, refreshSettles, reimDetailKv } from '@/data/settles'
@@ -289,6 +291,14 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
   ]
 }))
 
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => PAGE_TABS.map((t) => ({
+  name: `ap:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: mainTab.value === t.key,
+  onSelect: () => { mainTab.value = t.key },
+}))))
+
 useFilterRail(computed(() => {
   if (mainTab.value !== 'payledger' || subTab.value !== 0 || todoMode.value !== 'general') return null
   return {
@@ -325,7 +335,9 @@ useFilterRail(computed(() => {
       :retry="() => void refreshSettles()"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="PAGE_TABS"
       :active="mainTab"
       bounded
@@ -387,8 +399,6 @@ useFilterRail(computed(() => {
               selectable
               header-filter
               hide-top-bar
-              search-enabled
-              search-placeholder="搜索单号 / 收款方 / 摘要…"
               :has-extra-active="Boolean(todoGroup)"
               :cols="todoCols"
               :rows="todoFiltered"
@@ -490,7 +500,7 @@ useFilterRail(computed(() => {
       <template v-else>
         <ApInvoiceTab :rows="invRows" />
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 标记付款结果 (2026-11-16 表单弹窗 Drawer 化: 说明可选 input 有输入 → sm; 汇总/前置/明细与提交链 1:1 K4) -->
     <Drawer

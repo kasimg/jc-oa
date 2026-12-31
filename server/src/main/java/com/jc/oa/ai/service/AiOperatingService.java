@@ -11,6 +11,7 @@ import com.jc.oa.ai.dto.AiResult;
 import com.jc.oa.ai.enums.AiStatusEnum;
 import com.jc.oa.ai.mapping.AiOperatingMapping;
 import com.jc.oa.ai.security.AiKeyPrincipal;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.web.BizException;
@@ -52,6 +53,7 @@ public class AiOperatingService {
     private final SettleReconcileDetailQueryService detailQuery;
     private final ProjectForecastQueryService forecastQuery;
     private final ReadGate gate;
+    private final PointGate pointGate;
     private final AiOperatingValidator validator;
     private final AiAuditService audit;
 
@@ -63,8 +65,9 @@ public class AiOperatingService {
         RoleView role = validator.requireQueryAccess(principal, op, params, query.project());
         List<OperatingProjectRowView> rows = query(principal, op, params,
                 () -> operatingQuery.overview(query));
-        OperatingOverviewReadResult out = gate.page(SettleOperatingConstants.KEY_OVERVIEW, rows,
-                role, OperatingOverviewReadResult::new);
+        OperatingOverviewReadResult out = gate.pageByProjectTabs(
+                SettleOperatingConstants.KEY_OVERVIEW, rows, role, pointGate,
+                OperatingOverviewReadResult::new);
         return finish(principal, op, params, out, out.rows());
     }
 
@@ -103,8 +106,9 @@ public class AiOperatingService {
         RoleView role = validator.requireQueryAccess(principal, op, params, project);
         List<ProjectForecastRowView> rows = query(principal, op, params,
                 () -> forecastQuery.rows(project));
-        ProjectForecastReadResult out = gate.page(ProjectAccountingConstants.KEY_FORECAST, rows,
-                role, ProjectForecastReadResult::new);
+        ProjectForecastReadResult out = gate.pageByProjectTabs(
+                ProjectAccountingConstants.KEY_FORECAST, rows, role, pointGate,
+                ProjectForecastReadResult::new);
         return finish(principal, op, params, out, out.rows());
     }
 
@@ -116,8 +120,9 @@ public class AiOperatingService {
         RoleView role = validator.requireQueryAccess(principal, op, params, project);
         List<ReconcileLedgerDetailView> rows = query(principal, op, params,
                 () -> detailQuery.detail(project, month));
-        ReconcileLedgerDetailReadResult out = gate.page(SettleReconcileConstants.KEY_LEDGER,
-                rows, role, ReconcileLedgerDetailReadResult::new);
+        ReconcileLedgerDetailReadResult out = gate.pageByProjectTabs(
+                SettleReconcileConstants.KEY_LEDGER, rows, role, pointGate,
+                ReconcileLedgerDetailReadResult::new);
         return finish(principal, op, params, out, out.rows());
     }
 

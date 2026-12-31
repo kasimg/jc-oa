@@ -106,7 +106,7 @@ describe('主站结算单页签: 表头交叉分面、合计、导出与勾选�
   async function mountBillTab(): Promise<HTMLDivElement> {
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       user: 'admin', name: '管理员', role: '管理员',
-      can: ['settle.tab.bill', 'bill.note'],
+      can: ['settle.tab.bill', 'settle.bill.all', 'bill.note'],
     }))
     const router = createRouter({
       history: createMemoryHistory(),

@@ -1,6 +1,7 @@
 package com.jc.oa.common.trail.controller;
 
 import com.jc.oa.common.permission.BootstrapKeys;
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 统一业务时间线读端点 (ticket 02): GET /api/bizTimeline。
- * 读键 bizTimeline 经 ReadGate 过闸 (scope=mine 项目并集裁行 + 供应商 self 白名单);
+ * 读键 bizTimeline 经 ReadGate pageByProjectTabs 过闸 (scope=serverFiltered 按项目页签权限点裁行 + 供应商 self 白名单不变);
  * 服务内先做角色可见范围 (客户敏感侧/供应商可见) 与字段脱敏, 响应壳 {rows, hiddenColumns}。
  */
 @Tag(name = "业务留痕", description = "统一业务时间线与当次变更详情 (读)")
@@ -29,6 +30,7 @@ public class BizTimelineController {
 
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final BizTrailQueryService queryService;
 
     @GetMapping("/bizTimeline")
@@ -45,7 +47,7 @@ public class BizTimelineController {
             @RequestParam(required = false) String event) {
         RoleView role = roles.current();
         TimelineQuery query = TimelineQuery.of(project, doc, docType, operator, from, to, event);
-        return ApiResult.ok(gate.page(BootstrapKeys.BIZ_TIMELINE, queryService.timeline(query, role),
-                role, TimelineReadResult::new));
+        return ApiResult.ok(gate.pageByProjectTabs(BootstrapKeys.BIZ_TIMELINE,
+                queryService.timeline(query, role), role, pointGate, TimelineReadResult::new));
     }
 }

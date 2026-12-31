@@ -168,8 +168,6 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       v-model:page-size="pageSize"
       header-filter
       hide-top-bar
-      search-enabled
-      search-placeholder="搜索员工"
       :cols="visibleCols"
       :rows="SOC_ROWS.rows"
       :total="SOC_ROWS.total"

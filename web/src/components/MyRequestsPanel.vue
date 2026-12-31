@@ -5,13 +5,19 @@ import { computed, shallowRef } from 'vue'
 import ApprovalDetailDrawer from '@/components/ApprovalDetailDrawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
-import { useFilterRail } from '@/components/filterRailBridge'
+import { useFilterRail, type FilterRailScopeItem } from '@/components/filterRailBridge'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import {
   APPROVAL_MINE, approvalStatusLabel, dateRangeText, formTypeFilterLabel,
   loadMinePage, queryApprovalMineFacets, statusBadge, type ApprovalRow,
 } from '@/data/approval'
 import { toast } from '@/stores/toast'
+
+const props = defineProps<{
+  scopes?: FilterRailScopeItem[]
+  activeScope?: string | null
+  onSelectScope?: (key: string) => void
+}>()
 
 const kw = shallowRef('')
 const detailId = shallowRef('')
@@ -79,6 +85,9 @@ function resetFilters(): void {
 }
 
 const hasFilterRail = useFilterRail(computed(() => ({
+  scopes: props.scopes,
+  activeScope: props.activeScope,
+  onSelectScope: props.onSelectScope,
   searchEnabled: true,
   search: kw.value,
   searchPlaceholder: '搜单号 / 事由…',

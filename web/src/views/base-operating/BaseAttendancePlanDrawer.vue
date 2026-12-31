@@ -12,10 +12,8 @@ import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { WORKDAY_OPTIONS } from '@/data/attendanceVocab'
-import {
-  addDays, mondayOf,
-  type AttendancePlanForm, type AttendancePlanRow,
-} from '@/data/attendanceconfig'
+import { addDays, mondayOf } from '@/data/attendanceconfig'
+import { type AttendancePlanForm, type AttendancePlanRow } from '@/data/attendanceSchedule'
 import {
   BASE_PLANS, BASE_SHIFTS,
   deleteBaseAttPlan, runBaseAttPlan, saveBaseAttPlan,

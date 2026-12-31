@@ -37,15 +37,21 @@ public final class SettleConstants {
     /** 权限点: 催办 */
     public static final String URGE_POINT = "settle.urge";
 
-    /** 权限点: 结算记录全部 (can 形, 库内点 act:settle.record.all; mySettleApplies?tab=all) */
-    public static final String RECORD_ALL_POINT = "settle.record.all";
+    /** 权限点: 结算记录全部 (库内点 act:settle.record.all; mySettleApplies?tab=all) */
+    public static final String RECORD_ALL_POINT = "act:settle.record.all";
+    /** 权限点: 结算单我负责的商务 (库内点 act:settle.bill.biz; settleBillTabs?tab=biz) */
+    public static final String BILL_BIZ_POINT = "act:settle.bill.biz";
+    /** 权限点: 结算单全部 (库内点 act:settle.bill.all; settleBillTabs?tab=all) */
+    public static final String BILL_ALL_POINT = "act:settle.bill.all";
 
-    /** mySettleApplies 四签值域 (缺省 mine; 未知 STL-0036; biz = 我负责的(商务): 全状态按登录昵称匹配项目商务负责人名单, admin 不豁免) */
+    /** mySettleApplies 四签值域 (缺省 mine; 未知 STL-0038; biz = 我负责的(商务): 全状态按登录昵称匹配项目商务负责人名单, admin 不豁免) */
     public static final String TAB_MINE = "mine";
     public static final String TAB_PENDING = "pending";
     public static final String TAB_BIZ = "biz";
     public static final String TAB_ALL = "all";
     public static final List<String> APPLY_TABS = List.of(TAB_MINE, TAB_PENDING, TAB_BIZ, TAB_ALL);
+    /** settleBillTabs 二签值域 (结算单由供应商发起, 主站不设 mine 签; 未知/缺失 STL-0038) */
+    public static final List<String> BILL_TABS = List.of(TAB_BIZ, TAB_ALL);
 
     /** settle 路径读闸点集 (V309 SettleFileReadGate: 持任一即读; 不含 bill.gen; ticket 06 摘 settle.permit) */
     public static final Set<String> SETTLE_READ_POINTS = Set.of(APPLY_POINT, BIZ_APPROVE_POINT,
@@ -273,7 +279,7 @@ public final class SettleConstants {
     public static final String FMT_SPLIT_MID_MID_GONE = "月中全付，但付款月 %s 的 15 号已过，并入月末批（%s）";
     public static final String FMT_SPLIT_MID_ALL = "月中全付（%s）";
 
-    /** 编号段词与渲染 (批次补号 -B / 拆批月中 15 号 / 组与金额格式 / 供应商编号 D-sup 口径) */
+    /** 编号段词与渲染 */
     public static final String SEP_BAR = "|";
     public static final String SEP_DASH = "-";
     public static final String SEP_DUNHAO = "、";
@@ -284,16 +290,10 @@ public final class SettleConstants {
     public static final String FMT_GROUP = "#,##0.###";
     public static final String FMT_MONEY2 = "%,.2f";
     public static final String FMT_DAY2 = "%02d";
-    /** 供应商编号去头正则 (S-0004 反解) */
     public static final String RE_SUP_HEAD = "^S-";
-    /** 客户结算月份格式 (YYYY-MM; 非法 STL-0005) */
     public static final String RE_CUSTOMER_MONTH = "^\\d{4}-(0[1-9]|1[0-2])$";
-    /** 未归类客户环节组名 (聚合兜底: 执行环节不属于项目任何客户环节) */
     public static final String UNCLASSIFIED = "未归类";
-    /** 补号天花板 (99 后 -B99 不再增) 与演示文件扩展名 */
     public static final String SUPP_CAP = "99";
     public static final String EXT_PDF = ".pdf";
-
-    private SettleConstants() {
-    }
+    private SettleConstants() { }
 }

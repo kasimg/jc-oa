@@ -56,7 +56,7 @@ abstract class OperatingTestSupport extends ProjectForecastTestSupport {
 
     /** 财务基线会话 (全量数据范围, 金额可见) */
     protected String operatingFinance(String username) {
-        return baseSession(username, "经营财务", "finance", "[]", 1);
+        return baseSession(username, "经营财务", "finance", "[\"act:project.tab.all\"]", 1);
     }
 
     /** 当前测试内的供应商侧结算申请+明细 (已结算) */

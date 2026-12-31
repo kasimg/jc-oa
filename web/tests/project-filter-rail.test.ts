@@ -483,14 +483,24 @@ describe('项目列表迁移至 200px 左侧筛选栏与原位窄展开把手', 
     const nameHeader = main.querySelector('[data-col-key="name"]') as HTMLElement
     expect(nameHeader.dataset.filterState).toBe('filter')
 
-    // 4) 日期与金额列保留各自的区间控件
+    // 4) 日期列改用自绘 OaRangeField 紧凑区间控件，金额列保留各自数值区间控件
     const dateToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="started"] button') as HTMLButtonElement
     dateToggle.click()
     const numToggle = rail.querySelector('[data-test="filter-rail-col"][data-col-key="ar"] button') as HTMLButtonElement
     numToggle.click()
     await tick()
     const dateSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="started"]') as HTMLElement
-    expect(dateSection.querySelectorAll('input[type="date"]').length).toBe(2)
+    expect(dateSection.querySelectorAll('input[type="date"]').length).toBe(0)
+    const rangeTrigger = dateSection.querySelector<HTMLElement>('[data-testid="oa-range-trigger"]')
+    expect(rangeTrigger).not.toBeNull()
+    expect(rangeTrigger?.getAttribute('role')).toBe('combobox')
+    rangeTrigger!.click()
+    await tick()
+    const rangePop = document.body.querySelector<HTMLElement>('[data-testid="oa-range-popover"]')
+    expect(rangePop).not.toBeNull()
+    expect(rangePop?.dataset.mode).toBe('compact')
+    rangeTrigger!.click()
+    await tick()
     const numSection = rail.querySelector('[data-test="filter-rail-col"][data-col-key="ar"]') as HTMLElement
     expect(numSection.querySelectorAll('input[type="number"]').length).toBe(2)
 

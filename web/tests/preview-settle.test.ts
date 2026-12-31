@@ -209,7 +209,7 @@ describe('S2 结算单行 pvInv 预览发票', () => {
   const added: string[] = []
 
   async function mountSettlePage(): Promise<HTMLDivElement> {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: 'admin', name: '管理员', role: '管理员', can: ['settle.tab.record', 'settle.tab.bill'] }))
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: 'admin', name: '管理员', role: '管理员', can: ['settle.tab.record', 'settle.tab.bill', 'settle.bill.all'] }))
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/settle', name: 'settle', component: SettlePage }],

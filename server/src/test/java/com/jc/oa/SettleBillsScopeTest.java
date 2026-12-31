@@ -61,33 +61,31 @@ public class SettleBillsScopeTest extends SettleTestSupport {
     }
 
     @Test
-    @DisplayName("mine 角色读 settleBills: 按项目并集裁行 (任一申请项目可见即出); 无申请/无项目不命中")
+    @DisplayName("无 settle.bill.biz/all 权限点的 pm 读 settleBills 返回空集; all 角色全量可见")
     @SuppressWarnings("unchecked")
     void settleBillsTrimmedByProjectUnion() {
         List<Map<String, Object>> rows = JsonPath.parse(get("/api/settleBills", pmCookie)).read("$.data.rows");
-        assertThat(rows).extracting(r -> r.get("id"))
-                .containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
-        // projectIds 仅判定面自报, 不上 wire
-        assertThat(rows.get(0)).doesNotContainKey("projectIds");
+        assertThat(rows).isEmpty();
         // all 角色全量对照 (4 单全在)
         List<Map<String, Object>> all = JsonPath.parse(get("/api/settleBills", cookie)).read("$.data.rows");
         assertThat(all).hasSize(4);
+        assertThat(all.get(0)).doesNotContainKey("projectIds");
     }
 
     @Test
-    @DisplayName("mine 角色读 urgeLogs: 仍整键不发 (MINE_DROP_KEYS 只剩 urgeLogs); all 角色照发")
+    @DisplayName("urgeLogs 切 serverFiltered: 无权限点的 pm 返回空数组 []; all 角色照发")
     void urgeLogsStillDroppedForMine() {
-        assertThat(JsonPath.<Object>read(get("/api/urgeLogs", pmCookie), "$.data.rows")).isNull();
+        assertThat(JsonPath.<List<Object>>read(get("/api/urgeLogs", pmCookie), "$.data.rows")).isEmpty();
         assertThat(JsonPath.<List<Object>>read(get("/api/urgeLogs", cookie), "$.data.rows")).isNotEmpty();
-        // 默认不授 mine 角色 act:settle.tab.urge: 该测试角色只有 record 点, 无 urge 点
-        assertThat(JsonPath.<Object>read(get("/api/urgeLogs", pmCookie), "$.data.rows")).isNull();
     }
 
     @Test
-    @DisplayName("结算单导出: 非全量范围按可见项目裁单, 供应商会话 AUTH-403")
+    @DisplayName("结算单导出: 持 act:settle.bill.biz 按本人商务负责项目裁单, 供应商会话 AUTH-403")
     void billExportScopedToVisibleProjectsAndRejectsSupplier() throws Exception {
-        String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "pm", 5,
-                "[\"act:bill.note\"]"));
+        jdbc.update("update prj_project set biz_owner = ?, biz_owners = ?::jsonb where id = 9102",
+                PM_NAME, "[\"" + PM_NAME + "\"]");
+        String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "business", 5,
+                "[\"act:bill.note\",\"act:settle.bill.biz\"]"));
         assertThat(exportedCodes(scoped, Map.of())).containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
         String supplier = login(bindRole("settle_exp_sup", "导出供应商", "settle_exp_sup_r",
                 "supplier", 1, "[\"act:bill.note\"]"));
@@ -98,10 +96,12 @@ public class SettleBillsScopeTest extends SettleTestSupport {
     }
 
     @Test
-    @DisplayName("按项目与发起人导出时仅使用可见关联申请")
+    @DisplayName("按项目与发起人导出时仅使用可见关联申请 (持 act:settle.bill.biz)")
     void billExportSearchUsesOnlyVisibleApplies() throws Exception {
-        String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "pm", 5,
-                "[\"act:bill.note\"]"));
+        jdbc.update("update prj_project set biz_owner = ?, biz_owners = ?::jsonb where id = 9102",
+                PM_NAME, "[\"" + PM_NAME + "\"]");
+        String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "business", 5,
+                "[\"act:bill.note\",\"act:settle.bill.biz\"]"));
         assertThat(exportedCodes(scoped, Map.of("kw", "　alpha  ")))
                 .containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
         assertThat(exportedCodes(scoped, Map.of("kw", "甲方发起人"))).containsExactly("SB-S-9403");

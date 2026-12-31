@@ -3,6 +3,11 @@ package com.jc.oa.customer.service;
 import static com.jc.oa.common.base.OaConstants.EMPTY;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.jc.oa.common.base.OaTexts;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.RoleViewSource;
+import com.jc.oa.customer.CustomerConstants;
+import com.jc.oa.customer.CustomerErrorCode;
 import com.jc.oa.customer.dto.ContractView;
 import com.jc.oa.customer.entity.CusContractEntity;
 import com.jc.oa.customer.mapper.CusContractMapper;
@@ -32,6 +37,8 @@ public class ContractQueryService {
 
     private final CusContractMapper contractMapper;
     private final CusUserRefMapper userRefMapper;
+    private final RoleViewSource roleViews;
+    private final PointGate pointGate;
 
     /** 全量合同行, 创建时间倒序 + id 倒序稳定 (批次6.5 裁决: 业务单据表统一创建时间倒序) */
     public List<ContractView> rows() {
@@ -42,6 +49,52 @@ public class ContractQueryService {
             rows.add(toRow(c));
         }
         return rows;
+    }
+
+    /**
+     * 合同页签行集 (GET /api/contractTabs?tab=): 值域闸 CUS-0021 + 点闸 CUS-0022
+     * (act:contract.tab.<签>) + 按签裁行 (owner 匹配合同负责人姓名, all 全量)。
+     */
+    public List<ContractView> tabRows(String tab) {
+        String key = tabKey(tab);
+        if (!pointGate.holds(String.format(CustomerConstants.FMT_CONTRACT_TAB_POINT, key))) {
+            throw CustomerErrorCode.CONTRACT_TAB_FORBIDDEN.of();
+        }
+        List<ContractView> all = rows();
+        if (CustomerConstants.CONTRACT_TAB_ALL.equals(key)) {
+            return all;
+        }
+        return ownerRows(all);
+    }
+
+    /**
+     * 老读口同源收口 (GET /api/contracts): 持 all 返回全量; 仅持 owner 返回本人负责合同;
+     * 两点均无返回空集。
+     */
+    public List<ContractView> scopedRows() {
+        if (pointGate.holds(CustomerConstants.CONTRACT_TAB_ALL_POINT)) {
+            return rows();
+        }
+        if (pointGate.holds(CustomerConstants.CONTRACT_TAB_OWNER_POINT)) {
+            return ownerRows(rows());
+        }
+        return List.of();
+    }
+
+    private List<ContractView> ownerRows(List<ContractView> all) {
+        String nick = roleViews.current().nickname();
+        if (!OaTexts.hasText(nick)) {
+            return List.of();
+        }
+        return all.stream().filter(r -> nick.equals(r.owner())).toList();
+    }
+
+    private static String tabKey(String tab) {
+        String value = OaTexts.blankToNull(OaTexts.trim(tab));
+        if (value == null || !CustomerConstants.CONTRACT_TABS.contains(value)) {
+            throw CustomerErrorCode.CONTRACT_TAB_INVALID.of();
+        }
+        return value;
     }
 
     /** 单行回读 (写端点返回体 = 与 bootstrap 同一形状, 前端拿它原地回灌) */

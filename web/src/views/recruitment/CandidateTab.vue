@@ -232,8 +232,6 @@ function onCandAct(row: RecruitmentCandidateRow, key: string): void {
       v-model:page="candPage"
       v-model:page-size="candSize"
       header-filter
-      search-enabled
-      search-placeholder="搜索姓名 / 手机号"
       :cols="visibleCols"
       :rows="REC_CANDIDATES.rows"
       :total="REC_CANDIDATES.total"

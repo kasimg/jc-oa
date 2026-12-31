@@ -6,6 +6,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { FLOW_LOGS, SYS_FLOWS } from '@/data/system'
@@ -15,6 +16,11 @@ import { downloadCsv } from '@/utils/csv'
 import { toast } from '@/stores/toast'
 
 const router = useRouter()
+
+const FLOW_REC_SCOPES = [
+  { key: 'all', label: '全部记录', shortLabel: '全部' },
+  { key: 'mine', label: '只看我经手的', shortLabel: '我经手' },
+]
 
 const all = computed<FlowInstLog[]>(() => {
   const rows: FlowInstLog[] = []
@@ -77,6 +83,24 @@ function clearFilters(): void {
   clearColFilters()
 }
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  scopes: FLOW_REC_SCOPES,
+  activeScope: onlyMine.value ? 'mine' : 'all',
+  onSelectScope: (key: string) => {
+    if (key === 'all' || key === 'mine') onlyMine.value = key === 'mine'
+  },
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索单据 / 节点 / 操作人 / 意见…',
+  onUpdateSearch: (v: string) => { keyword.value = v },
+  cols: recCols,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilters,
+})))
+
 function viewRoute(r: FlowInstLog): string {
   if (/^SA\d/.test(r.doc) || /^SB\d/.test(r.doc)) return '/settle'
   if (r.doc.startsWith('BXMU')) return '/reim'
@@ -110,6 +134,7 @@ onMounted(() => { void ensureFlowBoot() })
     v-model:sort="sort"
     v-model:page="page"
     v-model:page-size="pageSize"
+    :hide-top-bar="hasFilterRail"
     header-filter
     search-enabled
     search-placeholder="搜索单据 / 节点 / 操作人 / 意见…"
@@ -124,7 +149,10 @@ onMounted(() => { void ensureFlowBoot() })
     @reset="clearFilters"
     @act="onRecAct"
   >
-    <template #top-left>
+    <template
+      v-if="!hasFilterRail"
+      #top-left
+    >
       <button
         type="button"
         class="h-9 cursor-pointer rounded-[9px] border px-3 text-[12.5px] transition-colors"

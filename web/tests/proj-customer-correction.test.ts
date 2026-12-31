@@ -109,11 +109,17 @@ function customerBox(root: ParentNode): HTMLElement {
   return box
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 async function pickCustomer(root: ParentNode, optionText: string): Promise<void> {
   const box = customerBox(root)
   box.click()
   await settle()
-  const opt = [...box.querySelectorAll<HTMLElement>('.oa-opt')]
+  const pop = popOf(box) ?? box
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')]
     .find((o) => (o.textContent ?? '').includes(optionText))
   if (!opt) throw new Error(`客户候选项「${optionText}」不在场`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
@@ -130,7 +136,8 @@ async function pickMulti(root: ParentNode, labelText: string, optionText: string
   if (!ppk) throw new Error(`字段「${labelText}」的 MultiSelect 不在场`)
   ppk.click()
   await settle()
-  const opt = [...ppk.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(optionText))
+  const pop = popOf(ppk) ?? ppk
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(optionText))
   if (!opt) throw new Error(`候选项「${optionText}」不在场`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await settle()
@@ -238,7 +245,7 @@ describe('项目维护抽屉 · 换客户联动 (ticket 05)', () => {
     expect(box.className).toContain('dis')
     box.click()
     await settle()
-    expect(box.querySelector('.oa-pop')).toBeNull()
+    expect(popOf(box)).toBeNull()
     expect(el.textContent).toContain('所属客户已锁定')
     expect(el.textContent).toContain('已填报项目日报')
     expect(el.textContent).toContain('新建项目')

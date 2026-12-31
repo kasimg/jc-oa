@@ -15,7 +15,7 @@ withDefaults(defineProps<{
   busy?: boolean
   okVariant?: 'danger' | 'primary' | 'plain'
   zIndex?: string
-}>(), { consequence: '', okText: '确认', cancelText: '再想想', okVariant: 'danger', zIndex: 'z-50' })
+}>(), { consequence: '', okText: '确认', cancelText: '再想想', okVariant: 'danger', zIndex: 'z-[var(--z-toast)]' })
 
 const emit = defineEmits<{ close: []; ok: [] }>()
 // plain = 素钮 (无修饰类)

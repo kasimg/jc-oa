@@ -118,8 +118,6 @@ onMounted(() => {
       v-model:col-filters="holidayFilter.colFilters.value"
       v-model:sort="holidayFilter.sort.value"
       header-filter
-      search-enabled
-      search-placeholder="搜索节假日名称 / 日期…"
       :cols="holidayCols"
       :rows="holidayFilter.filteredRows.value"
       :row-key="rowIdOf"

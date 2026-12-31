@@ -1,5 +1,6 @@
 package com.jc.oa.fin.controller;
 
+import com.jc.oa.common.permission.PointGate;
 import com.jc.oa.common.permission.ReadGate;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.web.ApiResult;
@@ -31,11 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
  * /api/costHook、/api/coAccounts —— 键名 = readKey = 现 policy 键, 经 {@link ReadGate}
  * 过闸出壳 {rows, hiddenColumns}; 数据源与 {@link FinQueryService} 同一 QueryService 组
  * (B1a 两口一源先例, B9b 聚合退役后为唯一读轨)行裁/fieldAcl 语义与聚合同链零漂移
- * (ReadGateParityTest)。八键 scope=all 无行裁; costs scope=mine (行无 proj 接驳口, mine 档裁空
- * 与聚合同判); fieldAcl 序列化期 hide (balance/amount) 照常生效。行包勘察全键活零可砍 (Q-6 出口)。
- * 行内 projName (bankFlows) 为 Q-C 项目显示格 (VISIBLE identity, 悬空回空串); B7b 五键无跨域显示键
- * —— expTree→costs 同域字典 join 豁免, 裁决见契约 fin.md §1-C。costHook 为复合键 (挂点状态+留痕,
- * 非行集): rows 装单对象, 壳形不破例 (能装 rows 壳就装), 前端 applyCostHook 直吃。
+ * (ReadGateParityTest)。bankFlows 显式校验 {@code act:bank.view}，coAccounts 显式校验 {@code act:coacct.view}；
+ * costs 与 finCashExpense 切 {@code serverFiltered} 按 {@code ProjectTabScopeRules} 裁行；
+ * fieldAcl 序列化期 hide (balance/amount) 照常生效。
  */
 @Tag(name = "财务域", description = "成本台账/支出分类/对公账户/银行流水/解析规则/导入批次/公司账户 (读)")
 @RestController
@@ -43,8 +42,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class FinReadController {
 
+    private static final String POINT_BANK_VIEW = "act:bank.view";
+    private static final String POINT_COACCT_VIEW = "act:coacct.view";
+
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final FinQueryService finQueryService;
     private final FinCashExpenseQuery finCashExpenseQuery;
     private final ExpQueryService expQueryService;
@@ -61,11 +64,12 @@ public class FinReadController {
 
     @GetMapping("/bankFlows")
     @Operation(summary = "银行流水行集",
-            description = "ReadGate 过闸 (scope=all 全量直发); 行全键活零可砍直发 (核销态/项目归属服务端"
+            description = "显式校验 act:bank.view + ReadGate 过闸; 行全键活零可砍直发 (核销态/项目归属服务端"
                     + "现算, projName 为 Q-C 项目显示格 VISIBLE 默认); amount HIDE money")
     public ApiResult<FinFlowsReadResult> bankFlows() {
+        Object rows = pointGate.holds(POINT_BANK_VIEW) ? finQueryService.bankFlows() : null;
         return ApiResult.ok(gate.page(FinConstants.KEY_BANK_FLOWS,
-                finQueryService.bankFlows(), roles.current(), FinFlowsReadResult::new));
+                rows, roles.current(), FinFlowsReadResult::new));
     }
 
     @GetMapping("/bankRules")
@@ -86,11 +90,11 @@ public class FinReadController {
 
     @GetMapping("/costs")
     @Operation(summary = "成本台账行集",
-            description = "ReadGate 过闸 (scope=mine: 行无 proj 接驳口, mine 档裁空与聚合同判); "
+            description = "ReadGate pageByProjectTabs (scope=serverFiltered: 持 act:project.tab.all 全量, 否则按项目页签可见范围裁); "
                     + "行 4 键全活零可砍直发; fieldAcl 序列化期 hide 照常生效 (amount HIDE money)")
     public ApiResult<FinCostsReadResult> costs() {
-        return ApiResult.ok(gate.page(FinConstants.KEY_COSTS,
-                finQueryService.costs(), roles.current(), FinCostsReadResult::new));
+        return ApiResult.ok(gate.pageByProjectTabs(FinConstants.KEY_COSTS,
+                finQueryService.costs(), roles.current(), pointGate, FinCostsReadResult::new));
     }
 
     @GetMapping("/expTree")
@@ -122,21 +126,23 @@ public class FinReadController {
 
     @GetMapping("/finCashExpense")
     @Operation(summary = "实付支出聚合行集 (看板后台化)",
-            description = "ReadGate 过闸 (scope=mine: 行带 proj 走 RowProjView 连带裁, mine 档非项目行"
-                    + "proj='' 天然不命中不发); 行 = 实付两腿 (流水核销/无单据补认) + 按单已核销合计行"
+            description = "ReadGate pageByProjectTabs (scope=serverFiltered: 持 act:project.tab.all 全量, 否则按项目页签可见范围裁); "
+                    + "行 = 实付两腿 (流水核销/无单据补认) + 按单已核销合计行"
                     + "(src=核销合计, doc=单号), 喂 web 收支看板现金流两腿与单据挂载去重; "
                     + "无 @Masked 字段零 fieldAcl 格, hiddenColumns 恒空")
     public ApiResult<FinCashExpenseReadResult> finCashExpense() {
-        return ApiResult.ok(gate.page(FinConstants.KEY_FIN_CASH_EXPENSE,
-                finCashExpenseQuery.cashExpenseRows(), roles.current(), FinCashExpenseReadResult::new));
+        return ApiResult.ok(gate.pageByProjectTabs(FinConstants.KEY_FIN_CASH_EXPENSE,
+                finCashExpenseQuery.cashExpenseRows(), roles.current(), pointGate,
+                FinCashExpenseReadResult::new));
     }
 
     @GetMapping("/coAccounts")
     @Operation(summary = "公司账户行集",
-            description = "ReadGate 过闸 (scope=all 全量直发); live 账户 id ASC, logs 组内新在前; "
+            description = "显式校验 act:coacct.view + ReadGate 过闸; live 账户 id ASC, logs 组内新在前; "
                     + "行 6 键全活零可砍直发 (/coacct 页表格+删除引用判定)")
     public ApiResult<FinCoAcctsReadResult> coAccounts() {
+        Object rows = pointGate.holds(POINT_COACCT_VIEW) ? coAcctQueryService.coAcctViews() : null;
         return ApiResult.ok(gate.page(FinConstants.KEY_CO_ACCOUNTS,
-                coAcctQueryService.coAcctViews(), roles.current(), FinCoAcctsReadResult::new));
+                rows, roles.current(), FinCoAcctsReadResult::new));
     }
 }

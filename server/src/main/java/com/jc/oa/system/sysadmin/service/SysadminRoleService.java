@@ -2,7 +2,6 @@ package com.jc.oa.system.sysadmin.service;
 
 import static com.jc.oa.common.base.OaConstants.EMPTY;
 
-import com.jc.oa.common.permission.PermissionConstants;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.web.DupKeyGuard;
 import com.jc.oa.system.auth.SysManageErrorCode;
@@ -72,7 +71,6 @@ public class SysadminRoleService {
         role.setName(OaTexts.trim(req.name()));
         role.setRemark(OaTexts.blankToNull(req.desc()));
         role.setParentId(parentId);
-        role.setDataScope(dataScopeOf(req.base()));
         role.setIsPreset(false);
         role.setStatus(0);
         role.setOrderNum(nextOrderNum());
@@ -111,7 +109,6 @@ public class SysadminRoleService {
                 store.saveRoleCarrier(role.getId(), base, roleQuery.ownPoints(role),
                         roleQuery.ownReportDeptIds(role));
             }
-            role.setDataScope(dataScopeOf(base));
         }
         if (changed) {
             // MP NOT_NULL 策略跳过实体 null 字段: 清空描述/解除父角色要显式 SET NULL
@@ -265,11 +262,6 @@ public class SysadminRoleService {
     private int nextOrderNum() {
         return roleQuery.ordered().stream().map(SysRoleEntity::getOrderNum).filter(Objects::nonNull)
                 .max(Integer::compareTo).orElse(0) + 10;
-    }
-
-    /** sys_role.data_scope 是若依枚举 (1 全公司 / 5 本人); 基线 mine/self 均落 5 */
-    private static int dataScopeOf(String base) {
-        return PermissionConstants.SCOPE_ALL.equals(SysadminConstants.baseOf(base).scope()) ? 1 : 5;
     }
 
     private RoleRow rowOf(String code) {

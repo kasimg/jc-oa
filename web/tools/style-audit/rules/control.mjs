@@ -50,7 +50,8 @@ export const rules = [
     // 按钮 class 必须含 .btn (或 .oa-row-act/.icon-btn); 禁自拼 bg-* 彩底操作钮 —— 初筛只咬
     // 「无 btn 词 + 语义色实底」形态; 文字链 (hover:underline, 定案 11 合法形态) 与中性底
     // (bg-bg 分段签/排序头) 不咬, .btn 档上的 bg- 覆盖同咬
-    pick: mainFiles,
+    // (无 btn 词 + 语义色实底; 日期选择器底层日历格/确认原语本体豁免)
+    pick: (u) => mainFiles(u).filter((f) => !/(OaDateCalendarGrid|OaDateField|OaRangeField)\.vue$/.test(f)),
     detect: (text) =>
       [...text.matchAll(/<button[^>]*class="([^"]*)"/g)]
         .map((m) => m[1])
@@ -220,22 +221,24 @@ export const rules = [
   },
   {
     id: 'ctrl.z-index',
-    tier: 'base',
-    // 禁裸 z-两位数/任意值, 只用壳件档位 (Drawer zIndex 等 props; 壳件本体与消费方存量入 base 基线清)
+    tier: 'hard',
+    // 禁裸 z-两位数/任意值, 只用 ADR 0029 的 6 档语义令牌 z-[var(--z-...)] 或壳件默认档位
     pick: mainFiles,
     // 剥注释再数 (注释提及 z-50 等不违约; HTML 注释 + 块注释 + 行注释; http:// 与引号内紧贴的不剥)
+    // 显式放行 z-[var(--z-*)] 语义令牌写法
     detect: (text) => {
       const code = text
         .replace(/<!--[\s\S]*?-->/g, '')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/(^|[^:\w"'\\])\/\/[^\n]*/g, '$1')
+        .replace(/z-\[var\(--z-[a-z-]+\)\]/g, '')
       return (code.match(/(?<![\w[-])z-\d{2,}\b|z-\[\d+\]/g) || []).length
     },
     bite: {
       // 反例: 消费方裸写层级
       planted: '<div class="absolute z-[70]">自绘浮层</div>\n',
-      // 正例: 层级走壳件 (Drawer/ConfirmBox 等自带档位)
-      compliant: '<ConfirmBox :open="open" title="确认" />\n',
+      // 正例: 使用语义令牌或壳件默认档位
+      compliant: '<div class="absolute z-[var(--z-modal-popover)]"><ConfirmBox :open="open" title="确认" /></div>\n',
     },
   },
   {
@@ -281,6 +284,23 @@ export const rules = [
       planted: '<template>\n  <span class="text-ink-3">→</span>\n</template>\n',
       // 正例: lucide 组件
       compliant: '<template>\n  <ChevronRight class="h-4 w-4 text-ink-3" />\n</template>\n',
+    },
+  },
+  {
+    id: 'ctrl.no-native-date-input',
+    tier: 'hard',
+    // 禁止业务代码新增原生 <input type="date|month|datetime-local|time"> (ADR 0028 §6: 统一走 OaDateField/OaDateTimeField/OaTimeField/OaRangeField)
+    // 存量 7 个未迁移弹窗/面板暂入 baseline 冻结，只减不增
+    pick: mainFiles,
+    detect: (text) => {
+      const code = text.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\w"'\\])\/\/[^\n]*/g, '$1')
+      return [...code.matchAll(/<input\b[^>]*>/g)].filter((m) =>
+        /\btype=(["'])(?:date|month|datetime-local|time)\1/.test(m[0]),
+      ).length
+    },
+    bite: {
+      planted: '<template>\n  <input v-model="d" type="date" class="inp" />\n</template>\n',
+      compliant: '<template>\n  <OaDateField v-model="d" placeholder="选择日期" />\n</template>\n',
     },
   },
 ]

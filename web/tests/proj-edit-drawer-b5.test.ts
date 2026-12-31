@@ -93,6 +93,11 @@ function fieldBlock(root: ParentNode, labelText: string): HTMLElement {
   return label.parentElement.parentElement
 }
 
+function popOf(shell: Element | null | undefined): Element | null {
+  const id = shell?.getAttribute('aria-controls')
+  return (id ? document.getElementById(id) : null) ?? shell?.querySelector('.oa-pop') ?? null
+}
+
 /** MultiSelect 壳里打字并点选候选 */
 async function pickMulti(root: ParentNode, labelText: string, optionText: string): Promise<void> {
   const ppk = fieldBlock(root, labelText).querySelector<HTMLElement>('.ppk')
@@ -104,7 +109,8 @@ async function pickMulti(root: ParentNode, labelText: string, optionText: string
   inp.value = optionText
   inp.dispatchEvent(new Event('input'))
   await settle()
-  const opt = [...ppk.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(optionText))
+  const pop = popOf(ppk) ?? ppk
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').includes(optionText))
   if (!opt) throw new Error(`候选项「${optionText}」不在场`)
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await settle()
@@ -162,7 +168,8 @@ async function pickOaFirst(box: HTMLElement): Promise<void> {
   if (inp) inp.dispatchEvent(new FocusEvent('focus'))
   else box.click()
   await settle()
-  const opt = [...box.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() !== '')
+  const pop = popOf(box) ?? box
+  const opt = [...pop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() !== '')
   if (!opt) throw new Error('OaSelect 无非空候选')
   opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   await settle()

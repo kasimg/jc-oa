@@ -191,7 +191,7 @@ function buttonOf(scope: HTMLElement, text: string): HTMLButtonElement {
 }
 
 async function openMonth(host: Host): Promise<HTMLElement> {
-  const parent = rootOf(host.el, 'z-50')
+  const parent = rootOf(host.el, 'z-[var(--z-modal)]')
   const row = tablesOf(parent)[0]
   if (!row) throw new Error('月份列表无行')
   row.click()
@@ -240,7 +240,7 @@ describe('月度双侧对账与执行明细展示', () => {
     })
     serve(view, monthsOf())
     const host = await mountDrawer()
-    const parent = rootOf(host.el, 'z-50')
+    const parent = rootOf(host.el, 'z-[var(--z-modal)]')
     expect(parent.textContent).toContain('累计客户结算：9,000.00 元')
     expect(parent.textContent).toContain('供应商应付：6,500.00 元')
     expect(parent.textContent).toContain('待结算（审批中）：800.00 元')

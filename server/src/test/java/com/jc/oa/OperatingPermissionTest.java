@@ -45,7 +45,7 @@ class OperatingPermissionTest extends OperatingTestSupport {
 
     @Test
     void pmScopedAndMaskedOnOverviewSummaryAndAnalysis() {
-        String pm = baseSession("op_perm_pm", PM_NICK, "pm", "[]", 5);
+        String pm = baseSession("op_perm_pm", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         String raw = getAs(pm, OVERVIEW + "?month=2026-11");
         assertThat(code(raw)).isEqualTo("OK");
         List<Map<String, Object>> rows = JsonPath.parse(raw).read("$.data.rows");
@@ -111,7 +111,7 @@ class OperatingPermissionTest extends OperatingTestSupport {
     @Test
     void financeBusinessSeeFullAndSupplierDeniedAndEmployeeEmpty() {
         String fin = operatingFinance("op_perm_fin");
-        String biz = baseSession("op_perm_biz", "经营商务", "business", "[]", 1);
+        String biz = baseSession("op_perm_biz", "经营商务", "business", "[\"act:project.tab.all\"]", 1);
         String sup = baseSession("op_perm_sup", "门户供应商", "supplier", "[]", 1);
         String emp = baseSession("op_perm_emp", "无关员工", "employee", "[]", 5);
         assertFull(fin);

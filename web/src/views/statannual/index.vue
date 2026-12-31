@@ -5,7 +5,7 @@
 import { computed, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
-import OaSelect from '@/components/OaSelect.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import AnnualDetailPanel from './AnnualDetailPanel.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import {
@@ -51,6 +51,22 @@ const totals = computed(() => covered.value.reduce((acc, r) => ({
 
 const windowStart = computed(() => points.value[0]?.month ?? '—')
 const windowEnd = computed(() => points.value.at(-1)?.month ?? '—')
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '筛选条件',
+  sharedFilters: [
+    {
+      key: 'year',
+      label: '年份',
+      kind: 'select',
+      value: String(year.value),
+      options: yearOpts.value.length
+        ? yearOpts.value.map((o) => ({ value: o.v, label: o.t }))
+        : [{ value: String(year.value), label: `${year.value} 年` }],
+      onUpdate: onYear,
+    },
+  ],
+})))
 </script>
 
 <template>
@@ -68,18 +84,10 @@ const windowEnd = computed(() => points.value.at(-1)?.month ?? '—')
     </div>
 
     <template v-else>
-      <!-- 年份维度: 轻量控件裸排 (看板签内禁筛选卡) -->
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-[12.5px] text-ink-3">选择年份</span>
-        <OaSelect
-          class="iw-s"
-          size="md"
-          :options="yearOpts"
-          :model-value="String(year)"
-          @update:model-value="onYear"
-        />
-        <span class="text-[12.5px] text-ink-3">
-          数据窗口 {{ windowStart }} ~ {{ windowEnd }} · 本年覆盖 {{ covered.length }} 个月
+      <!-- 年份筛选已迁入左侧 FilterRail（工单 07），内容区仅保留数据窗口只读说明 -->
+      <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-3">
+        <span>
+          {{ year }} 年 · 数据窗口 {{ windowStart }} ~ {{ windowEnd }} · 本年覆盖 {{ covered.length }} 个月
         </span>
         <span
           v-if="!years.length"

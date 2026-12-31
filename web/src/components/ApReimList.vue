@@ -2,11 +2,9 @@
 // 报销只读一览 (2026-10-14 自 views/ap/index.vue 抽出, A4 巨页拆分):
 // 发起/审批/付款在「报销管理」—— 本页只读; 取数直读 REIMBURSEMENTS, 派生列(项目名/用途/备注拼单号)就地现算。
 // 刀3批4 迁 OaTable: 两列排序受控键仍走 useSort 单源, foot 合计按筛选全量自算; 分页 10/页 [10,20,50] 原本标准档照留。
-import { computed, markRaw, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Wallet } from 'lucide-vue-next'
-import KpiStrip from '@/components/KpiStrip.vue'
-import type { KpiStripItem } from '@/components/KpiStrip.vue'
+import ApReimKpi from '@/components/ApReimKpi.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
@@ -16,10 +14,8 @@ import { projName } from '@/data/settles'
 import {
   apStateTone,
 } from '@/biz/settle';
-import { BILL_KEYS } from '@/biz/state-texts.gen';
 import { REIM_FEE_TYPES } from '@/biz/state-texts.gen';
-import { REIM_STATES } from '@/biz/state-texts.gen';
-import { money, moneyMax as money0 } from '@/utils/format'
+import { money } from '@/utils/format'
 
 const STATE_ORDER: Record<string, number> = { 待付款: 0, 待打款: 0, 支付成功: 1, 已付款: 1, 打款成功: 1 }
 function stateRank(s: string): number {
@@ -42,18 +38,6 @@ const reimBaseRows = computed(() => {
   if (!reimKw.value.trim()) return rows
   const q = reimKw.value.trim().toLowerCase()
   return rows.filter((r) => [r.id, r.person, r.reason].some((v) => String(v).toLowerCase().includes(q)))
-})
-
-// 统计带口径 = 全量报销单，不随搜索/状态筛选变
-const reimStrip = computed<KpiStripItem[]>(() => {
-  const rows = reimRows.value
-  const sum = (rs: typeof rows): number => centsSum(rs.map((r) => r.amount))
-  const wait = rows.filter((r) => r.state === BILL_KEYS.pay)
-  return [
-    { label: '本期报销合计', value: money0(sum(rows)), unit: '元', subs: [`${rows.length} 笔`], icon: markRaw(Wallet) },
-    { label: '待打款', value: money0(sum(wait)), unit: '元', subs: [`${wait.length} 笔已批待付`], icon: markRaw(Wallet), iconSoft: 'bg-warn-soft', iconText: 'text-warn' },
-    { label: '已付款', value: money0(sum(rows.filter((r) => r.state === REIM_STATES.paid))), unit: '元', icon: markRaw(Wallet), iconSoft: 'bg-info-soft', iconText: 'text-info' },
-  ]
 })
 
 /** 11 列表 (ADR 0018 表头合并排序筛选): 费用类型/状态徽标 tone 随 biz 单源 */
@@ -93,10 +77,7 @@ type ReimListRow = Reimbursement & { projLabel: string, nodeLabel: string, note:
 </script>
 
 <template>
-  <KpiStrip
-    class="flex-none"
-    :items="reimStrip"
-  />
+  <ApReimKpi :rows="reimRows" />
 
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="mb-3 flex items-start justify-between gap-3">

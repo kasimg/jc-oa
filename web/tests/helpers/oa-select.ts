@@ -20,14 +20,21 @@ function resolve(host: OaLike, sel: Sel): Element {
   return direct
 }
 
+function findPop(root: Element): Element | null {
+  const id = root.getAttribute('aria-controls') ?? root.querySelector('[aria-controls]')?.getAttribute('aria-controls')
+  if (id) return document.getElementById(id)
+  return root.querySelector('.oa-pop') ?? document.body.querySelector('.oa-pop')
+}
+
 /** 选中候选: 点开壳 (已开着不再点 —— 点壳是开合切换, 2026-11-06) → 点中词面为 label 的那一行 (exact 优先, 兼容子串) */
 export async function pickOa(host: OaLike, sel: Sel, label: string): Promise<void> {
   const root = resolve(host, sel)
-  if (!root.querySelector('.oa-pop')) {
+  if (!findPop(root)) {
     root.dispatchEvent(new Event('click'))
     await flushPromises()
   }
-  const opt = [...root.querySelectorAll('.oa-opt')].map((el) => ({ el, text: el.textContent?.trim() ?? '' }))
+  const pop = findPop(root)
+  const opt = [...(pop ?? root).querySelectorAll('.oa-opt')].map((el) => ({ el, text: el.textContent?.trim() ?? '' }))
     .find((o) => o.text === label || o.text.includes(label))
   if (!opt) throw new Error(`OaSelect 助手: ${sel} 里没有候选「${label}」; 实有: ${oaOptionsOf(host, sel).join(' / ')}`)
   opt.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
@@ -37,7 +44,8 @@ export async function pickOa(host: OaLike, sel: Sel, label: string): Promise<voi
 /** 当前候选词面清单 (对应旧测试 findAll('option').map(o => o.text)) */
 export function oaOptionsOf(host: OaLike, sel: Sel): string[] {
   const root = resolve(host, sel)
-  return [...root.querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
+  const pop = findPop(root)
+  return [...(pop ?? root).querySelectorAll('.oa-opt')].map((o) => o.textContent?.trim() ?? '')
 }
 
 /** 当前选中词面: 有值 = .oas-cur 文本; 空值/未选 = input placeholder 或禁用态 .oas-none 词面 */

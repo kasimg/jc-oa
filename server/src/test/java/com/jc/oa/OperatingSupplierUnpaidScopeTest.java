@@ -60,7 +60,7 @@ class OperatingSupplierUnpaidScopeTest extends OperatingTestSupport {
     @Test
     void scopedRoleSeesOnlyOwnProjectActualUnpaidInSupplierDimension() {
         // pm 基线 data_scope=5 (mine): 只可见自己负责的 A 项目; 角色覆盖打开实际未付字段便于断言数值
-        String scoped = baseSession("unp_scope", PM_NICK, "pm", "[]", 5);
+        String scoped = baseSession("unp_scope", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) values "
                 + "('sysadmin.field_acl_override.ledger_unp_scope', 0, "
                 + "'{\"fields\":{\"operatingAnalysis.supplierActualUnpaid\":\"VISIBLE\"}}'::jsonb) "
@@ -91,7 +91,7 @@ class OperatingSupplierUnpaidScopeTest extends OperatingTestSupport {
         assertThat(summaryOf(cookie, "month=2026-12&owner=" + BIZ_B))
                 .containsEntry("supplierActualUnpaid", "870.00");
         // 项目范围用户仅见 A: 整张单挂 A 命中即整单保留 670; 不可见 B 的未成单 200 不计
-        String scoped = baseSession("unp_scope", PM_NICK, "pm", "[]", 5);
+        String scoped = baseSession("unp_scope", PM_NICK, "pm", "[\"act:project.tab.pm\"]", 5);
         jdbc.update("insert into sys_field_data (biz_object, biz_id, data) values "
                 + "('sysadmin.field_acl_override.ledger_unp_scope', 0, "
                 + "'{\"fields\":{\"operatingAnalysis.supplierActualUnpaid\":\"VISIBLE\"}}'::jsonb) "

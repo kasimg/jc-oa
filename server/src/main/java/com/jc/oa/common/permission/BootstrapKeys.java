@@ -21,10 +21,18 @@ public final class BootstrapKeys {
     /** 商务视角结算聚合读口 (2026-12-18; denyBases=supplier, scope=serverFiltered; 服务闸 requireBizViewer) */
     public static final String SETTLE_BIZ_SUMMARY = "settleBizSummary";
     public static final String SETTLE_BILLS = "settleBills";
+    /** 结算单分签读口 (tab=biz|all, 无 mine 签; policy denyBases=supplier, scope=serverFiltered) */
+    public static final String SETTLE_BILL_TABS = "settleBillTabs";
     public static final String URGE_LOGS = "urgeLogs";
     public static final String SUPPLIERS = "suppliers";
     public static final String CUSTOMERS = "customers";
+    /** 客户页签读口 (ADR 0027 工单 03; policy denyBases=supplier, scope=serverFiltered) */
+    public static final String CUSTOMER_TABS = "customerTabs";
     public static final String CONTRACTS = "contracts";
+    /** 合同页签读口 (ADR 0027 工单 04; policy denyBases=supplier, scope=serverFiltered) */
+    public static final String CONTRACT_TABS = "contractTabs";
+    /** 报销页签读口 (ADR 0027 工单 04; policy denyBases=supplier, scope=serverFiltered) */
+    public static final String REIM_TABS = "reimTabs";
     public static final String MESSAGES = "messages";
     public static final String DICT = "DICT";
     /** 字典类型目录 (CT1: code+name, 前端 DICT_ROWS 常量外的新建类型靠它补行) */

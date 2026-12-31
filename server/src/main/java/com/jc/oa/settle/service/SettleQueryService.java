@@ -2,8 +2,6 @@ package com.jc.oa.settle.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.fin.dto.FinMatchedTotalsView;
-import com.jc.oa.fin.service.FinFlowMatchQuery;
 import com.jc.oa.settle.SettleConstants;
 import com.jc.oa.common.permission.PermissionConstants;
 import com.jc.oa.common.permission.RoleView;
@@ -11,8 +9,6 @@ import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.security.ActorUtils;
 import com.jc.oa.settle.SettleErrorCode;
 import com.jc.oa.settle.dto.SettleApplyView;
-import com.jc.oa.settle.dto.SettleBillLogView;
-import com.jc.oa.settle.dto.SettleBillPaymentView;
 import com.jc.oa.settle.dto.SettleBillView;
 import com.jc.oa.settle.dto.SettleLineView;
 import com.jc.oa.settle.dto.SettleMyTaskView;
@@ -22,16 +18,10 @@ import com.jc.oa.settle.dto.SettleUrgeLogView;
 import com.jc.oa.settle.entity.SettleApplyLineEntity;
 import com.jc.oa.settle.entity.SettleApplyEntity;
 import com.jc.oa.settle.entity.SettleApplyStepEntity;
-import com.jc.oa.settle.entity.SettleBillLogEntity;
-import com.jc.oa.settle.entity.SettleBillEntity;
-import com.jc.oa.settle.entity.SettleBillPaymentEntity;
 import com.jc.oa.settle.entity.SettleUrgeLogEntity;
 import com.jc.oa.settle.mapper.SettleApplyLineMapper;
 import com.jc.oa.settle.mapper.SettleApplyMapper;
 import com.jc.oa.settle.mapper.SettleApplyStepMapper;
-import com.jc.oa.settle.mapper.SettleBillLogMapper;
-import com.jc.oa.settle.mapper.SettleBillMapper;
-import com.jc.oa.settle.mapper.SettleBillPaymentMapper;
 import com.jc.oa.settle.mapper.SettleUrgeLogMapper;
 import com.jc.oa.settle.mapping.SettleMapping;
 import java.util.ArrayList;
@@ -67,21 +57,57 @@ public class SettleQueryService {
     private final SettleApplyMapper applyMapper;
     private final SettleApplyLineMapper lineMapper;
     private final SettleApplyStepMapper stepMapper;
-    private final SettleBillMapper billMapper;
-    private final SettleBillLogMapper billLogMapper;
-    private final SettleBillPaymentMapper billPaymentMapper;
     private final SettleUrgeLogMapper urgeMapper;
     private final SettleLookupService lookup;
     private final SettleViewAssembler assembler;
-    private final FinFlowMatchQuery flowMatchQuery;
     private final SettleBizApproveGate bizGate;
     private final RoleViewSource roleViews;
     private final SettleApplyCustomerSideQuery customerSideQuery;
     private final SettleDraftGuard draftGuard;
+    private final SettleTabScopeSupport tabScope;
+    private final SettleBillQuerySupport billSupport;
     // ---------- 键 1: settleApplies ----------
-    /** 聚合/端点共用: 当前会话可见的申请聚合行 (草稿仅保存人可见, ADR-0022), code DESC (新单在前) */
+    /** 聚合/端点共用: 当前会话可见的申请聚合行 (持 record.all 全量, 否则 mine∪pending∪biz; 草稿仅保存人可见 ADR-0022) */
     public List<SettleApplyView> applies() {
-        return viewsOf(visibleApplyRows());
+        return viewsOf(scopedApplyRows());
+    }
+    /** 当前会话按页签权限点可见的申请行集 (与 mySettleApplies 同源; 供应商会话由 ReadGate self 白名单裁行) */
+    List<SettleApplyEntity> scopedApplyRows() {
+        List<SettleApplyEntity> rows = visibleApplyRows();
+        RoleView me = roleViews.current();
+        if (me == null) {
+            return List.of();
+        }
+        if (me.supplierSession() || tabScope.canAccessRecordAll()) {
+            return rows;
+        }
+        boolean admin = PermissionConstants.ADMIN.equals(me.base());
+        Set<Long> myBizProjects = bizProjectsOf(rows, me.nickname(), admin);
+        Set<Long> bizOwned = bizOwnedProjectIds(rows, me.nickname());
+        Set<Long> accountIds = accountIds();
+        Long actorId = ActorUtils.idOrNull();
+        String meName = SettleSession.currentName();
+        List<SettleApplyEntity> out = new ArrayList<>();
+        for (SettleApplyEntity row : rows) {
+            boolean isMine = SettleMapping.isInitiator(row, actorId, meName, accountIds);
+            boolean isPending = !approveActionsOf(row, me, myBizProjects, admin).isEmpty();
+            boolean isBiz = bizOwned.contains(row.getProjectId());
+            if (isMine || isPending || isBiz) {
+                out.add(row);
+            }
+        }
+        return out;
+    }
+    private Set<Long> bizOwnedProjectIds(List<SettleApplyEntity> rows, String nickname) {
+        List<Long> projectIds = rows.stream().map(SettleApplyEntity::getProjectId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (projectIds.isEmpty() || !OaTexts.hasText(nickname)) {
+            return Set.of();
+        }
+        String nick = OaTexts.trim(nickname);
+        Map<Long, Set<String>> owners = bizGate.bizOwnersOf(projectIds);
+        return owners.entrySet().stream().filter(e -> e.getValue().contains(nick))
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
     }
     List<SettleApplyEntity> visibleApplyRows() {
         return draftGuard.filterVisible(applyRows());
@@ -123,27 +149,13 @@ public class SettleQueryService {
             List<SettleApplyEntity> rows, List<SettleApplyLineEntity> lines) {
         return customerSideQuery.forRows(rows, lines, roleViews.current());
     }
-    // ---------- 键 3: settleBills ----------
-    /** 聚合/端点共用: 全量结算单聚合行 (注解 View 直出, FA2 面 5), genAt DESC (契约 §1 排序) */
+    // ---------- 键 3: settleBills / settleBillTabs ----------
     public List<SettleBillView> bills() {
-        List<SettleBillEntity> rows = billMapper.selectList(Wrappers.<SettleBillEntity>lambdaQuery()
-                .orderByDesc(SettleBillEntity::getCreatedAt));
-        if (rows.isEmpty()) {
-            return new ArrayList<>();
-        }
-        Map<Long, String> sups = lookup.supplierNames();
-        Map<Long, List<SettleBillLogView>> logs =
-                assembler.loadBillLogs(billLogRows(rows.stream().map(SettleBillEntity::getId).toList()),
-                        lookup.accounts());
-        // flowMatched 一批一取 (fin 域窄窗口, 看板后台化 2026-11-07; 支出归集行前端优先吃它)
-        FinMatchedTotalsView flowMatched =
-                flowMatchQuery.matchedTotalsByDoc(rows.stream().map(SettleBillEntity::getCode).toList());
-Map<Long, List<SettleBillPaymentView>> payments =
-                assembler.loadBillPayments(billPaymentRows(rows.stream().map(SettleBillEntity::getId).toList()));
-        Map<Long, List<String>> projectIds = lookup.billProjectCodes();
-        List<com.jc.oa.settle.mapper.SettleRefMapper.DefAcct> supAccounts = lookup.supplierAccounts();
-        return rows.stream().map(r -> assembler.billView(r, sups, logs, flowMatched, payments,
-                projectIds.getOrDefault(r.getId(), List.of()), supAccounts)).collect(Collectors.toList());
+        return billSupport.bills();
+    }
+
+    public List<SettleBillView> billTabs(String tab) {
+        return billSupport.billTabs(tab);
     }
 
     /** 在册账号 id 集 (mySettleApplies mine 签兜底判据: created_by 查不到账号时回落姓名) */
@@ -151,32 +163,22 @@ Map<Long, List<SettleBillPaymentView>> payments =
         return lookup.accounts().keySet();
     }
 
-    /** 写端点返回体: 单行结算单聚合 (缺行抛 STL-0001, 同 applyRowOf 拒写语义) */
     public SettleBillView billRowOf(long id) {
-        SettleBillEntity row = requireRow(billMapper.selectById(id));
-        Map<Long, List<String>> projectIds = lookup.billProjectCodes();
-        return assembler.billView(row, lookup.supplierNames(),
-                assembler.loadBillLogs(billLogRows(List.of(id)), lookup.accounts()),
-                flowMatchQuery.matchedTotalsByDoc(List.of(row.getCode())),
-                assembler.loadBillPayments(billPaymentRows(List.of(id))),
-                projectIds.getOrDefault(row.getId(), List.of()), lookup.supplierAccounts());
+        return billSupport.billRowOf(id);
     }
 
     // ---------- 键 4: urgeLogs ----------
 
-    /** bootstrap 用: 全量催办行, at DESC (契约 §1 排序) */
     public List<Map<String, Object>> urgeLogs() {
         return urgeMapper.selectList(Wrappers.<SettleUrgeLogEntity>lambdaQuery()
                         .orderByDesc(SettleUrgeLogEntity::getCreatedAt))
                 .stream().map(r -> OaJsonb.toMap(assembler.urgeView(r))).collect(Collectors.toList());
     }
 
-    /** 写端点返回体: 单行催办聚合 (缺行抛 STL-0001, 同 applyRowOf 拒写语义) */
     public SettleUrgeLogView urgeRowOf(long id) {
         return assembler.urgeView(requireRow(urgeMapper.selectById(id)));
     }
 
-    /** 四个单行访问器共用守卫: 缺行抛 STL-0001 (empty-as-404 已废) */
     private static <T> T requireRow(T row) {
         return SettleErrorCode.NOT_FOUND.require(row);
     }
@@ -185,20 +187,14 @@ Map<Long, List<SettleBillPaymentView>> payments =
         return stepMapper.selectList(Wrappers.<SettleApplyStepEntity>lambdaQuery()
                 .in(SettleApplyStepEntity::getApplyId, ids).orderByAsc(SettleApplyStepEntity::getId));
     }
+
     List<SettleApplyLineEntity> linesOfApplies(List<Long> ids) {
         return ids.isEmpty() ? List.of() : lineRows(ids);
     }
+
     private List<SettleApplyLineEntity> lineRows(List<Long> ids) {
         return lineMapper.selectList(Wrappers.<SettleApplyLineEntity>lambdaQuery()
                 .in(SettleApplyLineEntity::getApplyId, ids).orderByAsc(SettleApplyLineEntity::getId));
-    }
-    private List<SettleBillLogEntity> billLogRows(List<Long> ids) {
-        return billLogMapper.selectList(Wrappers.<SettleBillLogEntity>lambdaQuery()
-                .in(SettleBillLogEntity::getBillId, ids).orderByAsc(SettleBillLogEntity::getId));
-    }
-    private List<SettleBillPaymentEntity> billPaymentRows(List<Long> ids) {
-        return billPaymentMapper.selectList(Wrappers.<SettleBillPaymentEntity>lambdaQuery()
-                .in(SettleBillPaymentEntity::getBillId, ids).orderByAsc(SettleBillPaymentEntity::getId));
     }
 
     // ---------- 移动端待办 (GET /api/settle/my-tasks) ----------

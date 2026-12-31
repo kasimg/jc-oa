@@ -81,10 +81,12 @@ class AiProjectBatchCreateTest extends AiTestSupport {
         assertThat((String) row.get("pms")).contains(PM_NAME);
         assertThat((String) row.get("biz_owners")).contains("商务甲");
         assertThat((String) row.get("customer_stage_ids")).contains(cs1);
+        assertThat(jdbc.queryForObject("select count(*) from prj_customer_pricing where project_id = ?",
+                Long.class, row.get("id"))).isEqualTo(1L);
         assertThat(jdbc.queryForObject("select count(*) from prj_pricing_line where project_id = ?",
-                Long.class, row.get("id"))).isEqualTo(1L);
+                Long.class, row.get("id"))).isZero();
         assertThat(jdbc.queryForObject("select count(*) from prj_pricing where project_id = ?",
-                Long.class, row.get("id"))).isEqualTo(1L);
+                Long.class, row.get("id"))).isZero();
         Map<String, Object> audit = jdbc.queryForMap("select operation, result_status, result_code, "
                 + "biz_codes::text as biz_codes from ai_audit_log order by id desc limit 1");
         assertThat(audit).containsEntry("operation", "projects.batch-create")

@@ -236,13 +236,23 @@ describe('OaTable / ListPane 表头合并排序筛选核心交互', () => {
     expect(pop.textContent).toContain('日期区间')
     expect(pop.textContent).toContain('按月勾选')
 
-    // 先按日期区间筛选
-    const inputs = [...pop.querySelectorAll<HTMLInputElement>('input[type="date"]')]
-    expect(inputs).toHaveLength(2)
-    inputs[0]!.value = '2026-01-01'
-    inputs[0]!.dispatchEvent(new Event('input', { bubbles: true }))
-    inputs[1]!.value = '2026-01-31'
-    inputs[1]!.dispatchEvent(new Event('input', { bubbles: true }))
+    // 先按日期区间筛选（自绘单框 OaRangeField，无原生 input[type="date"]）
+    expect(pop.querySelector('input[type="date"]')).toBeNull()
+    const rangeTrig = pop.querySelector<HTMLElement>('[data-testid="oa-range-trigger"]')
+    expect(rangeTrig).toBeTruthy()
+    rangeTrig!.click()
+    await tick()
+    const rangePop = document.body.querySelector<HTMLElement>('[data-testid="oa-range-popover"]')!
+    // 预设跳到目标月或直接选 2026-01：先点「本年」切到 2026，再通过上月按钮翻至 2026-01，
+    // 这里直接先点「本年」后切到 2026-01-01 ~ 2026-01-31 更稳妥：
+    clickButtonIn(rangePop, '本年')
+    await tick()
+    rangeTrig!.click()
+    await tick()
+    const rangePop2 = document.body.querySelector<HTMLElement>('[data-testid="oa-range-popover"]')!
+    rangePop2.querySelector<HTMLButtonElement>('[data-date="2026-01-01"]')!.click()
+    await tick()
+    rangePop2.querySelector<HTMLButtonElement>('[data-date="2026-01-31"]')!.click()
     await tick()
     clickButtonIn(pop, '确定')
     await tick()
@@ -497,3 +507,172 @@ describe('OaTable / ListPane 表头合并排序筛选核心交互', () => {
     host.remove()
   })
 })
+
+describe('OaHeaderFilterPopover 常驻已选芯片区 (工单 03)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('无已选项时不渲染空白芯片区', async () => {
+    const m = mountShell()
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    const pop = getPopover()
+    expect(pop.querySelector('[data-testid="hf-selected-chips"]')).toBeNull()
+    expect(pop.textContent).toContain('已选 0 项')
+    m.unmount()
+  })
+
+  it('勾选候选项即时渲染芯片，点 × 取消勾选并同步更新计数与复选框', async () => {
+    const m = mountShell()
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    const pop = getPopover()
+
+    const pick = (label: string) => {
+      const cb = [...pop.querySelectorAll<HTMLLabelElement>('label')]
+        .find((l) => l.textContent?.includes(label))
+        ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      if (!cb) throw new Error(`missing checkbox: ${label}`)
+      return cb
+    }
+
+    pick('甲客户').click()
+    pick('乙客户').click()
+    await tick()
+
+    expect(pop.textContent).toContain('已选 2 项')
+    const chipBox = pop.querySelector<HTMLElement>('[data-testid="hf-selected-chips"]')
+    expect(chipBox).toBeTruthy()
+    const chips = [...pop.querySelectorAll<HTMLElement>('[data-testid="hf-selected-chip"]')]
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['甲客户', '乙客户'])
+
+    // 点击「甲客户」芯片上的 ×
+    const removeFirst = chips[0]!.querySelector<HTMLButtonElement>('[data-testid="hf-selected-chip-remove"]')!
+    removeFirst.click()
+    await tick()
+
+    expect(pop.textContent).toContain('已选 1 项')
+    expect(pick('甲客户').checked).toBe(false)
+    expect(pick('乙客户').checked).toBe(true)
+    expect([...pop.querySelectorAll<HTMLElement>('[data-testid="hf-selected-chip"]')].map((c) => c.textContent?.trim())).toEqual(['乙客户'])
+
+    // 再移除最后一项后，芯片区不占位
+    pop.querySelector<HTMLButtonElement>('[data-testid="hf-selected-chip-remove"]')!.click()
+    await tick()
+    expect(pop.textContent).toContain('已选 0 项')
+    expect(pop.querySelector('[data-testid="hf-selected-chips"]')).toBeNull()
+    m.unmount()
+  })
+
+  it('搜索过滤缩小候选列表时，芯片区常驻展示全部已选项（含搜索未命中项与标签）且可直接移除', async () => {
+    const loader = vi.fn<FacetLoader>()
+      .mockImplementationOnce(async () => ({
+        items: [
+          { value: 'c1', label: '华东甲客户', count: 5 },
+          { value: 'c2', label: '华南乙客户', count: 3 },
+          { value: 'c3', label: '华北丙客户', count: 2 },
+        ],
+        totalDistinct: 3,
+        truncated: false,
+      }))
+      .mockImplementationOnce(async () => ({
+        items: [{ value: 'c3', label: '华北丙客户', count: 2 }],
+        totalDistinct: 1,
+        truncated: false,
+      }))
+
+    const m = mountShell({ rows: DEMO_ROWS.slice(0, 2), total: 10, facetLoader: loader })
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    const pop = getPopover()
+
+    const cb = [...pop.querySelectorAll<HTMLLabelElement>('label')]
+      .find((l) => l.textContent?.includes('华东甲客户'))
+      ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+    expect(cb).toBeTruthy()
+    cb!.click()
+    await tick()
+
+    // 搜索「华北」，下方列表仅剩「华北丙客户」
+    const searchInp = pop.querySelector<HTMLInputElement>('[data-testid="hf-search"]')!
+    searchInp.value = '华北'
+    searchInp.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 260))
+    await tick()
+
+    expect(pop.querySelectorAll('label')).toHaveLength(1)
+    expect(pop.querySelector('label')?.textContent).toContain('华北丙客户')
+
+    // 芯片区仍保留未命中的「华东甲客户」且显示原始 label
+    const chips = [...pop.querySelectorAll<HTMLElement>('[data-testid="hf-selected-chip"]')]
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['华东甲客户'])
+
+    // 从芯片区直接移除
+    chips[0]!.querySelector<HTMLButtonElement>('[data-testid="hf-selected-chip-remove"]')!.click()
+    await tick()
+    expect(pop.textContent).toContain('已选 0 项')
+    expect(pop.querySelector('[data-testid="hf-selected-chips"]')).toBeNull()
+    m.unmount()
+  })
+
+  it('已选项较多（超过 2 行）时芯片区限高并支持内部纵向滚动', async () => {
+    const manyRows: DemoRow[] = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      name: `项目${i + 1}`,
+      customer: `长名称客户机构编号${i + 1}`,
+      tags: [],
+      state: '执行中',
+      amount: i * 10,
+      started: '2026-01-01',
+    }))
+    const m = mountShell({ rows: manyRows, pageSize: 20 })
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    const pop = getPopover()
+
+    clickButtonIn(pop, '全选当前')
+    await tick()
+
+    const chipBox = pop.querySelector<HTMLElement>('[data-testid="hf-selected-chips"]')!
+    expect(chipBox).toBeTruthy()
+    expect(chipBox.className).toContain('overflow-y-auto')
+    expect(chipBox.className).toMatch(/max-h-\[/)
+    expect(pop.querySelectorAll('[data-testid="hf-selected-chip"]')).toHaveLength(12)
+    m.unmount()
+  })
+
+  it('点击「清空勾选」或「重置本列」后芯片区同步清空', async () => {
+    const m = mountShell()
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    let pop = getPopover()
+
+    clickButtonIn(pop, '全选当前')
+    await tick()
+    expect(pop.querySelectorAll('[data-testid="hf-selected-chip"]').length).toBeGreaterThan(0)
+
+    clickButtonIn(pop, '清空勾选')
+    await tick()
+    expect(pop.textContent).toContain('已选 0 项')
+    expect(pop.querySelector('[data-testid="hf-selected-chips"]')).toBeNull()
+
+    // 重新勾选后提交，再打开点「重置本列」
+    clickButtonIn(pop, '全选当前')
+    await tick()
+    clickButtonIn(pop, '确定')
+    await tick()
+    expect(m.colFilters.value.customer?.values?.length).toBeGreaterThan(0)
+
+    getTrigger(m.host, 'customer').click()
+    await tick()
+    pop = getPopover()
+    expect(pop.querySelectorAll('[data-testid="hf-selected-chip"]').length).toBeGreaterThan(0)
+    clickButtonIn(pop, '重置本列')
+    await tick()
+    expect(m.colFilters.value.customer).toBeUndefined()
+    expect(document.body.querySelector('[data-testid="hf-selected-chips"]')).toBeNull()
+    m.unmount()
+  })
+})
+

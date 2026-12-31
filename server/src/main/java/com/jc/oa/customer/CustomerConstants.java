@@ -14,6 +14,16 @@ public final class CustomerConstants {
     public static final String CUSTOMER_DELETE_POINT = "customer.delete";
     /** 权限点: 合同编辑 */
     public static final String CONTRACT_EDIT_POINT = "contract.edit";
+    /** 权限点: 客户页签 — 我负责的(商务) / 全部 */
+    public static final String CUSTOMER_TAB_BIZ_POINT = "act:customer.tab.biz";
+    public static final String CUSTOMER_TAB_ALL_POINT = "act:customer.tab.all";
+    /** 权限点: 客户名称映射查看 */
+    public static final String CUSTOMER_MAP_VIEW_POINT = "act:customer.map.view";
+    /** 客户页签全集与权限点模板 */
+    public static final String TAB_BIZ = "biz";
+    public static final String TAB_ALL = "all";
+    public static final java.util.Set<String> TABS = java.util.Set.of(TAB_BIZ, TAB_ALL);
+    public static final String FMT_TAB_POINT = "act:customer.tab.%s";
 
     /** 客户主档行键 (CustomerView 组件序 = 抓包键序; short 是 JSON 键, Java 侧组件名 shortName) */
     public static final String ID = "id";
@@ -44,6 +54,15 @@ public final class CustomerConstants {
     /** customer 域域名标识与第二读键 (读端点/留痕共用) */
     public static final String DOMAIN = "customer";
     public static final String KEY_CONTRACTS = "contracts";
+    public static final String KEY_CONTRACT_TABS = "contractTabs";
+
+    /** 合同页签值域与权限点 (ADR 0027 工单 04) */
+    public static final String CONTRACT_TAB_OWNER = "owner";
+    public static final String CONTRACT_TAB_ALL = "all";
+    public static final java.util.Set<String> CONTRACT_TABS = java.util.Set.of(CONTRACT_TAB_OWNER, CONTRACT_TAB_ALL);
+    public static final String FMT_CONTRACT_TAB_POINT = "act:contract.tab.%s";
+    public static final String CONTRACT_TAB_OWNER_POINT = "act:contract.tab.owner";
+    public static final String CONTRACT_TAB_ALL_POINT = "act:contract.tab.all";
 
     /** 留痕动作词与字段键 (pushLog 首参) */
     public static final String LOG_STATUS = "status";

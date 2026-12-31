@@ -113,15 +113,24 @@ afterEach(() => {
 })
 
 describe('工单 13：财务看板与经营分析布局归位', () => {
-  it('finboard 与 cost 将导出动作注入顶栏，正文无重复按钮且不渲染空筛选栏', async () => {
+  it('finboard 与 cost 将导出动作注入顶栏，全局筛选迁入左侧 FilterRail 且正文无重复按钮与筛选条', async () => {
     const finEl = await mountInShell(FinboardPage, '/finboard')
     expect(finEl.querySelector('[data-test="mock-topbar"]')?.textContent).toContain('导出')
-    expect(finEl.querySelector('[data-test="filter-rail"]')).toBeNull()
+    const finRail = finEl.querySelector('[data-test="filter-rail"]')
+    expect(finRail).not.toBeNull()
+    expect(finRail?.querySelector('[data-shared-key="gran"]')).not.toBeNull()
+    expect(finRail?.querySelector('[data-shared-key="period"]')).not.toBeNull()
+    expect(finRail?.querySelector('[data-shared-key="basis"]')).not.toBeNull()
+    expect(finEl.querySelector('main .oas')).toBeNull()
     expect(finEl.querySelector('main button')?.textContent?.trim()).not.toBe('导出')
 
     const costEl = await mountInShell(CostPage, '/cost')
     expect(costEl.querySelector('[data-test="mock-topbar"]')?.textContent).toContain('导出')
-    expect(costEl.querySelector('[data-test="filter-rail"]')).toBeNull()
+    const costRail = costEl.querySelector('[data-test="filter-rail"]')
+    expect(costRail).not.toBeNull()
+    expect(costRail?.querySelector('[data-shared-key="gran"]')).not.toBeNull()
+    expect(costRail?.querySelector('[data-shared-key="period"]')).not.toBeNull()
+    expect(costEl.querySelector('main .oas')).toBeNull()
   })
 
   it('reconcile 顶栏按权限显示导出；左侧筛选栏含对账看板/项目明细视角，看板无强制列筛选，明细隐藏旧顶部筛选行', async () => {

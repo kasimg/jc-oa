@@ -215,7 +215,7 @@ function closeSup(): void {
     :title="`供应商明细：${supProj.name}`"
     size="lg"
     module="finance"
-    z-index="z-[60]"
+    z-index="z-[var(--z-modal-popover)]"
     @close="closeSup"
   >
     <template #subtitle>

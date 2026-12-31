@@ -64,20 +64,19 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 06 供应商应付/余额读键换格登记: settlePayableRows=mine/supplier 禁; settleSupplierBalances=serverFiltered/employee·pm·hr 禁")
+    @DisplayName("ticket 06 供应商应付/余额读键 (ADR 0027): 均 serverFiltered, 无非供应商 denyBases")
     void settlePayableKeysPinned() {
         assertThat(policy.readRule("settlePayableRows").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("settlePayableRows").scope()).isEqualTo("mine");
-        assertThat(policy.readRule("settleSupplierBalances").denyBases())
-                .containsExactly("employee", "pm", "hr");
+        assertThat(policy.readRule("settlePayableRows").scope()).isEqualTo("serverFiltered");
+        assertThat(policy.readRule("settleSupplierBalances").denyBases()).isEmpty();
         assertThat(policy.readRule("settleSupplierBalances").scope()).isEqualTo("serverFiltered");
     }
 
     @Test
-    @DisplayName("ticket 07 逐票差异读键与写点: reconInvoiceDiffs=mine/supplier 禁; confirm 仅 reconcile.confirm")
+    @DisplayName("ticket 07 逐票差异读键与写点 (ADR 0027): reconInvoiceDiffs=serverFiltered/supplier 禁; confirm 仅 reconcile.confirm")
     void reconDiffKeysPinned() {
         assertThat(policy.readRule("reconInvoiceDiffs").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("reconInvoiceDiffs").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("reconInvoiceDiffs").scope()).isEqualTo("serverFiltered");
         assertThat(policy.writeAcl().get("/api/reconcile/diff-explain").points()).containsExactly("reconcile.explain");
         assertThat(policy.writeAcl().get("/api/reconcile/diff-confirm").points()).containsExactly("reconcile.confirm");
         assertThat(policy.writeAcl().get("/api/reconcile/diff-confirm").bases()).containsExactly("admin");
@@ -89,22 +88,22 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 05 客户回款到账读键: receipts=scope mine / 无 denyBases (同 receivables/invoices 档)")
+    @DisplayName("ticket 05 客户回款到账读键 (ADR 0027): receipts=scope serverFiltered / 无 denyBases")
     void receiptsKeyPinned() {
         assertThat(policy.readRule("receipts").denyBases()).isEmpty();
-        assertThat(policy.readRule("receipts").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("receipts").scope()).isEqualTo("serverFiltered");
         assertThat(policy.writeAcl().get("/api/ar/confirm-pay-batch").points()).containsExactly("ar.receipt");
     }
 
     @Test
-    @DisplayName("ticket 08 项目月度对账台账/主体汇总读键: 均 supplier 禁; 台账 scope=mine, 主体汇总 serverFiltered")
+    @DisplayName("ticket 08 项目月度对账台账/主体汇总读键 (ADR 0027): 均 supplier 禁 + serverFiltered")
     void reconcileKeysPinned() {
         assertThat(policy.readRule("reconcileLedger").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("reconcileLedger").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("reconcileLedger").scope()).isEqualTo("serverFiltered");
         assertThat(policy.readRule("reconcileEntitySummary").denyBases()).containsExactly("supplier");
         assertThat(policy.readRule("reconcileEntitySummary").scope()).isEqualTo("serverFiltered");
         assertThat(policy.readRule("reconcileExceptions").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("reconcileExceptions").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("reconcileExceptions").scope()).isEqualTo("serverFiltered");
         assertThat(policy.fieldAcl("reconcileExceptions").hide()).contains("invoiceAmount",
                 "linkedAmount", "diffAmount", "customerSettledAmount", "snapshots", "customerName");
         assertThat(policy.writeAcl().get("/api/reconcile/export").points())
@@ -119,10 +118,10 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 07 项目全期预估读键与写点: projectForecast=mine/supplier 禁; 收入侧 HIDE; 三写端点同挂 projectForecast.edit")
+    @DisplayName("ticket 07 项目全期预估读键与写点 (ADR 0027): projectForecast=serverFiltered/supplier 禁; 收入侧 HIDE; 三写端点同挂 projectForecast.edit")
     void projectForecastKeysPinned() {
         assertThat(policy.readRule("projectForecast").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("projectForecast").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("projectForecast").scope()).isEqualTo("serverFiltered");
         assertThat(policy.fieldAcl("projectForecast").hide()).contains("revenueOriginalAmount",
                 "revenueConfirmedAmount", "revenueRemainingAmount", "revenueLatestAmount",
                 "revenueDeviationAmount", "revenueAdjustments", "expectedBalanceAmount",
@@ -138,10 +137,10 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 05 费用读键与写点: expenses=mine/supplier 禁; 六写端点复用 cost.edit")
+    @DisplayName("ticket 05 费用读键与写点 (ADR 0027): expenses=serverFiltered/supplier 禁; 六写端点复用 cost.edit")
     void expenseKeysPinned() {
         assertThat(policy.readRule("expenses").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("expenses").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("expenses").scope()).isEqualTo("serverFiltered");
         for (String action : List.of("save", "attribute", "correct", "refund", "pay", "link")) {
             assertThat(policy.writeAcl().get("/api/expense/" + action).points())
                     .as(action).containsExactly("cost.edit");
@@ -149,10 +148,9 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 03 询报价读键与写点: inquiries=employee/pm/supplier/hr 禁; 三写明点同挂 inquiry.edit")
+    @DisplayName("ticket 03 询报价读键与写点 (ADR 0027): inquiries=supplier 禁 + act:inquiry.view 显式点控制; 三写明点同挂 inquiry.edit")
     void inquiryKeysPinned() {
-        assertThat(policy.readRule("inquiries").denyBases())
-                .containsExactly("employee", "pm", "supplier", "hr");
+        assertThat(policy.readRule("inquiries").denyBases()).containsExactly("supplier");
         assertThat(policy.readRule("inquiries").scope()).isEqualTo("all");
         assertThat(policy.fieldAcl("inquiries").hide())
                 .containsExactly("customerName", "quoteAmount", "quotePrice");
@@ -163,10 +161,10 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 08 经营总览与分析读键: operatingOverview=mine/supplier 禁; operatingAnalysis=serverFiltered/supplier 禁; 客户侧金额与收入预估 HIDE")
+    @DisplayName("ticket 08 经营总览与分析读键 (ADR 0027): 均 serverFiltered/supplier 禁; 客户侧金额与收入预估 HIDE")
     void operatingKeysPinned() {
         assertThat(policy.readRule("operatingOverview").denyBases()).containsExactly("supplier");
-        assertThat(policy.readRule("operatingOverview").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("operatingOverview").scope()).isEqualTo("serverFiltered");
         assertThat(policy.readRule("operatingAnalysis").denyBases()).containsExactly("supplier");
         assertThat(policy.readRule("operatingAnalysis").scope()).isEqualTo("serverFiltered");
         assertThat(policy.fieldAcl("operatingOverview").hide()).contains(
@@ -197,11 +195,10 @@ class PermissionMatrixGuardsTest {
     }
 
     @Test
-    @DisplayName("ticket 06 历史计价台账: pricingHistory=employee/supplier/hr 禁, scope=mine; 导出挂 pricingHistory.export; 字段 HIDE 客户侧")
+    @DisplayName("ticket 06 历史计价台账 (ADR 0027): pricingHistory=supplier 禁, scope=serverFiltered; 导出挂 pricingHistory.export; 字段 HIDE 客户侧")
     void pricingHistoryKeysPinned() {
-        assertThat(policy.readRule("pricingHistory").denyBases())
-                .containsExactly("employee", "supplier", "hr");
-        assertThat(policy.readRule("pricingHistory").scope()).isEqualTo("mine");
+        assertThat(policy.readRule("pricingHistory").denyBases()).containsExactly("supplier");
+        assertThat(policy.readRule("pricingHistory").scope()).isEqualTo("serverFiltered");
         assertThat(policy.fieldAcl("pricingHistory").hide())
                 .containsExactly("arPrice", "customerAmount", "customerName");
         assertThat(policy.writeAcl().get("/api/pricingHistory/export").points())

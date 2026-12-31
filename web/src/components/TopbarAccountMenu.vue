@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       role="menu"
-      class="absolute right-0 top-[42px] z-60 w-[220px] overflow-hidden rounded-lg border border-line bg-panel shadow-overlay"
+      class="absolute right-0 top-[42px] z-[var(--z-popover)] w-[220px] overflow-hidden rounded-lg border border-line bg-panel shadow-overlay"
       data-test="account-menu-pop"
       @click.stop
     >

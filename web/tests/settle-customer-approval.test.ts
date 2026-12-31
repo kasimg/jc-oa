@@ -242,8 +242,8 @@ function mustOverlay(el: HTMLElement, z: string): HTMLElement {
 }
 
 function parentRoot(el: HTMLElement): HTMLElement {
-  const hit = overlayAt(el, 'z-50')
-  if (!hit) throw new Error('找不到月份列表抽屉 z-50')
+  const hit = overlayAt(el, 'z-[var(--z-modal)]')
+  if (!hit) throw new Error('找不到月份列表抽屉 z-[var(--z-modal)]')
   return hit
 }
 
@@ -382,7 +382,7 @@ describe('A3 通过: 叠开审批宽弹窗, 非终态内联直过(可带意见),
     const modal = approvalRoot(host)
     expect(modal.textContent).toContain('SA-2612-001')
     expect(modal.textContent).toContain('展开完整轨迹')
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
 
     const opinion = modal.querySelector<HTMLInputElement>('input[type="text"]')!
@@ -394,7 +394,7 @@ describe('A3 通过: 叠开审批宽弹窗, 非终态内联直过(可带意见),
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
 
     const after = mustOverlay(host.el, 'z-[60]')
     expect(after.textContent).toContain('待供应商确认')
@@ -565,7 +565,7 @@ describe('A6 无动作与 50/60/70/80 层叠', () => {
     getView = () => makeView({ apply: applyOfRows([makeApply({ state: '待财务审批' })]) })
     const host = mountParent(PROJECT, ADMIN)
     const detail = await openDetail(host)
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
@@ -577,7 +577,7 @@ describe('A6 无动作与 50/60/70/80 层叠', () => {
     await clickIn(approvalRoot(host), '财务通过')
     const confirm = confirmRoot(host)
     expect(confirm.classList.contains('z-[80]')).toBe(true)
-    expect(confirm.classList.contains('z-50')).toBe(false)
+    expect(confirm.classList.contains('z-[var(--z-modal)]')).toBe(false)
     await clickIn(confirm, '取消')
     expect(overlayAt(host.el, 'z-[80]')).toBeNull()
     expect(overlayAt(host.el, 'z-[70]')).toBeTruthy()
@@ -587,7 +587,7 @@ describe('A6 无动作与 50/60/70/80 层叠', () => {
     await tick()
     expect(overlayAt(host.el, 'z-[70]')).toBeNull()
     expect(overlayAt(host.el, 'z-[60]')).toBeTruthy()
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
   })
 })
 
@@ -613,8 +613,8 @@ describe('A7 zIndex 缺省与透传', () => {
     }
   })
 
-  it('ProjSettleInitModal 缺省 z-50, 传 zIndex=z-[80] 生效', async () => {
-    const cases: Array<[string | undefined, string]> = [[undefined, 'z-50'], ['z-[80]', 'z-[80]']]
+  it('ProjSettleInitModal 缺省 z-[var(--z-modal)], 传 zIndex=z-[80] 生效', async () => {
+    const cases: Array<[string | undefined, string]> = [[undefined, 'z-[var(--z-modal)]'], ['z-[80]', 'z-[80]']]
     for (const [z, want] of cases) {
       const el = document.createElement('div')
       document.body.appendChild(el)
@@ -626,7 +626,7 @@ describe('A7 zIndex 缺省与透传', () => {
       await tick()
       const root = el.querySelector<HTMLElement>('.fixed.inset-0')
       expect(root?.classList.contains(want)).toBe(true)
-      if (want !== 'z-50') expect(root?.classList.contains('z-50')).toBe(false)
+      if (want !== 'z-[var(--z-modal)]') expect(root?.classList.contains('z-[var(--z-modal)]')).toBe(false)
     }
   })
 })
@@ -673,7 +673,7 @@ describe('A6 边界·无动作时层叠不越级', () => {
     // 明细抽屉仍可点可关, 层叠不越级
     await clickIn(detail, '返回月份列表')
     expect(overlayAt(host.el, 'z-[60]')).toBeNull()
-    expect(overlayAt(host.el, 'z-50')).toBeTruthy()
+    expect(overlayAt(host.el, 'z-[var(--z-modal)]')).toBeTruthy()
   })
 })
 

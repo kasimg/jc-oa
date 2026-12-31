@@ -8,7 +8,9 @@
 import { computed, ref, shallowRef } from 'vue'
 import { Plus, Save, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import CoacctOverviewTab from './CoacctOverviewTab.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -186,6 +188,14 @@ useTopbarActions(computed<TopbarActionItem[]>(() => (
     : []
 )))
 
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
+  name: `coacct:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: tab.value === t.key,
+  onSelect: () => { tab.value = t.key },
+}))))
+
 useFilterRail(computed<FilterRailConfig | null>(() => {
   if (tab.value !== 'accounts') return null
   return {
@@ -214,7 +224,9 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
       :retry="() => void ensureFinBoot()"
     />
 
-    <PageTabs
+    <OptionalPageTabs
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="TABS"
       :active="tab"
       bounded
@@ -231,8 +243,6 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
           v-model:page-size="pageSize"
           header-filter
           hide-top-bar
-          search-enabled
-          search-placeholder="搜索公司主体 / 银行 / 账号 / 类型…"
           :cols="coAcctCols"
           :rows="filtered"
           :facet-loader="facetLoader"
@@ -254,7 +264,7 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
       <template v-else>
         <CoacctOverviewTab :kpis="KPIS" />
       </template>
-    </PageTabs>
+    </OptionalPageTabs>
 
     <!-- 新增/编辑抽屉 (壳收编通用 Drawer, Z3): 宽 620 / z-50 缺省 / 内容区自滚保真 (max-h-full 内滚, header·footer 定住) -->
     <Drawer

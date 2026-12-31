@@ -13,18 +13,7 @@ import { assertApiOn, seedRows, unwrap, unwrapVoid } from '@/data/helpers'
 import type { Envelope } from '@/data/helpers'
 import { ORG_API_ON } from './orgShared'
 import type { DeptHistoryRow } from './org'
-
-/** 岗位类别树节点 (GET /api/org/job-categories 行形态, 照后端 JobCategoryNodeView; positionCount = 直属未删岗位数) */
-export interface OrgJobCategoryNode {
-  id: string
-  parentId: string // 根节点后端回 null, 收敛成空串
-  name: string
-  code: string
-  description: string
-  sort: number
-  positionCount: number
-  children: OrgJobCategoryNode[]
-}
+import { fetchJobCategories, type OrgJobCategoryForm } from './orgJobCategory'
 
 /**
  * 岗位行 (GET /api/org/positions 分页体内行形态, 照 PositionView 全字段)。
@@ -87,16 +76,6 @@ export interface OrgPositionsQuery {
   sort?: TableSortState
 }
 
-/** 岗位类别表单 (照 JobCategorySaveRequest; id 空 = 新增) */
-export interface OrgJobCategoryForm {
-  id: string
-  parentId: string // 空串 = 根
-  name: string
-  code: string
-  description: string
-  sort: number
-}
-
 /** 岗位表单 (照 PositionSaveRequest 全字段; add 仅 name 必填, 其余可空 = 未填) */
 export interface OrgPositionForm {
   id: string
@@ -148,30 +127,6 @@ export interface OrgPositionLevelRangeResult {
   relatedCount: number
 }
 
-/** 职务字典行 (GET /api/org/job-positions, 照 JobPositionView; 扁平字典) */
-export interface OrgJobPositionRow {
-  id: string
-  name: string
-  serialNo: string
-  description: string
-  competence: string
-  empCount: number
-  sort: number
-  sortText: string
-  addById: string
-  addDt: number | null
-}
-
-/** 职务新增表单 (JobPositionAddRequest; 仅 name 必填) */
-export interface OrgJobPositionForm {
-  name: string
-  serialNo: string
-  description: string
-  competence: string
-}
-
-/** 岗位类别树根数组 (嵌套 children, 节点带直属岗位数) */
-export const ORG_JOB_CATEGORIES = reactive<OrgJobCategoryNode[]>(seedRows('org', []))
 /** 岗位分页体 (照 personnel 先例: 写后按「最近一次查询」重拉, 模块级记 query) */
 export const ORG_POSITIONS = reactive<{ rows: OrgPositionRow[]; total: number; page: number; size: number; hiddenColumns: string[] }>({
   rows: [], total: 0, page: 1, size: 20, hiddenColumns: [],
@@ -192,8 +147,6 @@ export const ORG_POSITION_RELATION = reactive<OrgPositionRelationRow>({
 })
 /** 当前查看岗位的变更记录 (抽屉打开与写操作后重拉) */
 export const ORG_POSITION_HISTORY = reactive<DeptHistoryRow[]>(seedRows('org', []))
-/** 职务字典全集 (职务管理页签) */
-export const ORG_JOB_POSITIONS = reactive<OrgJobPositionRow[]>(seedRows('org', []))
 
 /** 岗位状态码 (后端 OrgPositionStatusEnum: 1 启用 / 2 停用) */
 export const POSITION_STATUSES = { enabled: 1, disabled: 2 } as const
@@ -245,30 +198,6 @@ function stringList(v: unknown): string[] {
 /** 读端点壳 {rows, hiddenColumns} 拆 rows; code≠OK 抛后端原句 (hide/换水失败同一路) */
 function rowsOf(env: Envelope<{ rows?: unknown }>, action: string): unknown[] {
   return listOf(unwrap(env, action).rows) ?? []
-}
-
-interface CategoryNodeDto {
-  id?: unknown
-  parentId?: unknown
-  name?: unknown
-  code?: unknown
-  description?: unknown
-  sort?: unknown
-  positionCount?: unknown
-  children?: unknown
-}
-
-function toCategoryNode(r: CategoryNodeDto): OrgJobCategoryNode {
-  return {
-    id: text(r.id),
-    parentId: text(r.parentId),
-    name: text(r.name),
-    code: text(r.code),
-    description: text(r.description),
-    sort: num(r.sort),
-    positionCount: num(r.positionCount),
-    children: listOf<CategoryNodeDto>(r.children)?.map(toCategoryNode) ?? [],
-  }
 }
 
 function toPositionRow(r: Record<string, unknown>): OrgPositionRow {
@@ -325,21 +254,6 @@ function toPositionRef(r: Record<string, unknown>): OrgPositionRef {
   return { id: text(r.id), name: text(r.name) }
 }
 
-function toJobPositionRow(r: Record<string, unknown>): OrgJobPositionRow {
-  return {
-    id: text(r.id),
-    name: text(r.name),
-    serialNo: text(r.serialNo),
-    description: text(r.description),
-    competence: text(r.competence),
-    empCount: num(r.empCount),
-    sort: num(r.sort),
-    sortText: text(r.sortText),
-    addById: text(r.addById),
-    addDt: numOrNull(r.addDt),
-  }
-}
-
 /** 变更记录行归一化 (与 hub org.ts 同款; ORG_POSITION_HISTORY 随岗位域住这里) */
 function toHistoryRow(r: Record<string, unknown>): DeptHistoryRow {
   return {
@@ -369,25 +283,6 @@ export async function loadOrgPositionOptions(): Promise<void> {
       status: num(x.status),
     }
   }))
-}
-
-const jobCategoriesSeq = reqSeq()
-
-export async function fetchJobCategories(): Promise<void> {
-  const my = jobCategoriesSeq.next()
-  const rows = rowsOf(await get<Envelope<{ rows?: unknown }>>('/org/job-categories'), '读取岗位类别树')
-  if (!jobCategoriesSeq.isLatest(my)) return // 竞态守卫: 晚到响应丢弃, 不覆盖新态 (连续写动作重拉)
-  ORG_JOB_CATEGORIES.splice(0, ORG_JOB_CATEGORIES.length, ...rows.map((r) => toCategoryNode(r as CategoryNodeDto)))
-}
-
-/** 职务字典全量 (GET /api/org/job-positions; 扁平行集按 sort 升序) */
-const jobPositionsSeq = reqSeq()
-
-export async function fetchJobPositions(): Promise<void> {
-  const my = jobPositionsSeq.next()
-  const rows = rowsOf(await get<Envelope<{ rows?: unknown }>>('/org/job-positions'), '读取职务字典')
-  if (!jobPositionsSeq.isLatest(my)) return // 竞态守卫: 晚到响应丢弃, 不覆盖新态 (连续写动作重拉)
-  ORG_JOB_POSITIONS.splice(0, ORG_JOB_POSITIONS.length, ...rows.map((r) => toJobPositionRow(r as Record<string, unknown>)))
 }
 
 /** 岗位分页查询体 (positions 读端点的 rows = PositionsPageView 对象, 不是行数组) */
@@ -450,60 +345,6 @@ export async function loadOrgPositionsPage(q: OrgPositionsQuery): Promise<void> 
 /** 按「最近一次查询」重拉岗位页 (类别改名等写后刷新内嵌名用) */
 async function reloadPositionsPage(): Promise<void> {
   await loadOrgPositionsPage(lastPositionsQuery)
-}
-
-// ──── 职位类别树 helpers (与部门树同款纪律: 环预筛/缩进候选, 后端仍是最终闸) ────
-
-export function findCategory(id: string, nodes: OrgJobCategoryNode[] = ORG_JOB_CATEGORIES): OrgJobCategoryNode | null {
-  for (const n of nodes) {
-    if (n.id === id) return n
-    const hit = findCategory(id, n.children)
-    if (hit) return hit
-  }
-  return null
-}
-
-/** 某类别及其全部后代 id (换父防环 ORG-1015 的前端预筛) */
-export function categorySubtreeIds(node: OrgJobCategoryNode): Set<string> {
-  const out = new Set<string>()
-  const walk = (n: OrgJobCategoryNode): void => {
-    out.add(n.id)
-    n.children.forEach(walk)
-  }
-  walk(node)
-  return out
-}
-
-/** 上级类别候选扁平表 (depth 缩进; exclude 命中整支剔除; 排除集逻辑同 deptParentOptions) */
-export function categoryParentOptions(exclude?: OrgJobCategoryNode | null): { id: string, label: string }[] {
-  const banned = exclude ? categorySubtreeIds(exclude) : null
-  const out: { id: string, label: string }[] = []
-  const walk = (nodes: OrgJobCategoryNode[], depth: number): void => {
-    for (const n of nodes) {
-      if (!banned?.has(n.id)) out.push({ id: n.id, label: `${'\u3000'.repeat(depth)}${n.name}` })
-      walk(n.children, depth + 1)
-    }
-  }
-  walk(ORG_JOB_CATEGORIES, 0)
-  return out
-}
-
-/** 类别全量扁平 (岗位表单「必选且存在」的下拉源, 不做排除集) */
-export function categoryFlatOptions(): { id: string, label: string }[] {
-  return categoryParentOptions()
-}
-
-/** 类别树可见行扁平化 (列表渲染用, 深度缩进; 折叠登记由视图自管) */
-export function categoryVisibleRows(collapsedIds: Record<string, true>): { node: OrgJobCategoryNode, depth: number }[] {
-  const out: { node: OrgJobCategoryNode, depth: number }[] = []
-  const walk = (nodes: OrgJobCategoryNode[], depth: number): void => {
-    for (const node of nodes) {
-      out.push({ node, depth })
-      if (!collapsedIds[node.id]) walk(node.children, depth + 1)
-    }
-  }
-  walk(ORG_JOB_CATEGORIES, 0)
-  return out
 }
 
 // ──── 职位写动作 (红线 A9: 失败一律 throw Error(后端原句); 视图只经 submitWithToast 收口) ────
@@ -743,49 +584,4 @@ export async function loadPositionHistory(id: string): Promise<void> {
     ...rows.map((r) => toHistoryRow(r)))
 }
 
-/** 新增职务 (仅 name 必填; 重名不拦, 去重走合并) */
-export async function addJobPosition(form: OrgJobPositionForm): Promise<void> {
-  assertApiOn(ORG_API_ON, '组织架构', '新增职务')
-  const name = form.name.trim()
-  if (!name) throw new Error('职务名称为必填')
-  const env = await post<Envelope<unknown>>('/org/job-position/add', {
-    name,
-    serialNo: form.serialNo.trim(),
-    description: form.description.trim(),
-    competence: form.competence.trim(),
-  })
-  unwrapVoid(env, '新增职务')
-  await fetchJobPositions()
-}
-
-/** 合并职务: 源职务对外消失, 目标保留 (与岗位合并同理, 不迁移外部引用) */
-export async function mergeJobPositions(srcId: string, destId: string): Promise<void> {
-  assertApiOn(ORG_API_ON, '组织架构', '合并职务')
-  if (!srcId) throw new Error('源职务为必填')
-  if (!destId) throw new Error('请选择合并目标职务')
-  if (srcId === destId) throw new Error('合并的源职务和目标职务不能相同')
-  const env = await post<Envelope<null>>('/org/job-position/merge', { srcId, destId })
-  unwrapVoid(env, '合并职务')
-  await fetchJobPositions()
-}
-
-/** 批量删除职务 (ids 数组; 全量核存在后逐行逻辑删) */
-export async function removeJobPositions(ids: string[]): Promise<void> {
-  assertApiOn(ORG_API_ON, '组织架构', '删除职务')
-  if (!ids.length) throw new Error('请先勾选要删除的职务')
-  const env = await post<Envelope<null>>('/org/job-position/delete', { ids })
-  unwrapVoid(env, '删除职务')
-  await fetchJobPositions()
-}
-
-/** 职务显式排序 (sortList 明序数组; 后端按 id 落 sort) */
-export async function sortJobPositions(list: { id: string, sort: number }[]): Promise<void> {
-  assertApiOn(ORG_API_ON, '组织架构', '职务排序')
-  if (!list.length) throw new Error('排序列表为必填')
-  for (const item of list) {
-    if (!Number.isInteger(item.sort)) throw new Error('排序值须为整数')
-  }
-  const env = await post<Envelope<null>>('/org/job-position/set-sort', { sortList: list })
-  unwrapVoid(env, '职务排序')
-  await fetchJobPositions()
-}
+// 岗位类别树与职务字典已拆至 ./orgJobCategory.ts

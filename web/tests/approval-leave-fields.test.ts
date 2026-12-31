@@ -295,13 +295,13 @@ describe('假种分档显隐 (切片2: 单位=小时 或 事假走小时档)', (
   it('小时档: 出两个时刻输入, 天档时段下拉不参与', async () => {
     mountFields({ leaveType: LEAVE_CODES.personal, startDate: '2026-11-20', endDate: '2026-11-20' })
     await settle()
-    expect(host.querySelectorAll('input[type="time"]')).toHaveLength(2)
+    expect(host.querySelectorAll('[role="combobox"] svg.lucide-clock')).toHaveLength(2)
   })
 
   it('天档: 不出时刻输入 (日期+上午/下午)', async () => {
     mountFields({ leaveType: LEAVE_CODES.annual, startDate: '2026-11-27', endDate: '2026-11-27' })
     await settle()
-    expect(host.querySelectorAll('input[type="time"]')).toHaveLength(0)
+    expect(host.querySelectorAll('[role="combobox"] svg.lucide-clock')).toHaveLength(0)
     expect(textOf('leave-estimate')).toBe('1 天')
   })
 
@@ -310,7 +310,7 @@ describe('假种分档显隐 (切片2: 单位=小时 或 事假走小时档)', (
       leaveTypeRow(LEAVE_CODES.personal, '事假', LEAVE_UNITS.day, 30))
     mountFields({ leaveType: LEAVE_CODES.personal, startDate: '2026-11-20', endDate: '2026-11-20' })
     await settle()
-    expect(host.querySelectorAll('input[type="time"]')).toHaveLength(2)
+    expect(host.querySelectorAll('[role="combobox"] svg.lucide-clock')).toHaveLength(2)
   })
 })
 

@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.permission.PermissionConstants;
 import com.jc.oa.common.permission.RoleViewSource;
-import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.common.permission.SupplierScopeSource;
 import com.jc.oa.settle.SettleConstants;
 import com.jc.oa.settle.SettleErrorCode;
@@ -41,6 +40,7 @@ public class SettleApplyValidator {
     private final SettleApplyMapper applyMapper;
     private final SettleApplyStepMapper stepMapper;
     private final SettleDraftGuard draftGuard;
+    private final SettleTabScopeSupport tabScope;
 
     /** 锁锚行所属整批 (batch_code 空则自身单号): for update 按 id 序锁全批, status/version 须唯一。 */
     public List<SettleApplyEntity> lockBatch(String code) {
@@ -225,13 +225,13 @@ public class SettleApplyValidator {
         return out;
     }
 
-    /** 行级范围闸 (写链共用): mine/self 角色只能动可见项目下的申请; 不可见=不存在回 STL-0001 */
+    /** 行级范围闸 (写链共用): 与读链同源校验 settle.record.all ∪ 项目页签权限点业务关系; 不可见=STL-0001 */
     public void checkTouchableProject(Long projectId) {
         if (projectId == null) {
             return;
         }
         SettleProjectRefMapper.BizRef project = projectMapper.byId(projectId);
-        if (!ScopeRules.touchable(project == null ? null : project.people(), roleViews.current())) {
+        if (!tabScope.canTouchProject(project == null ? null : project.projectPeople())) {
             throw SettleErrorCode.NOT_FOUND.of();
         }
     }
@@ -287,8 +287,8 @@ public class SettleApplyValidator {
         if (project == null || project.pid() == null) {
             throw SettleErrorCode.FORM_INVALID.of();
         }
-        // 行级范围闸 : mine/self 角色只能往可见项目下挂申请; 不可见 = 不存在
-        if (!ScopeRules.insertAllowed(project.people(), roleViews.current())) {
+        // 行级范围闸 : 与读链同源校验 settle.record.all ∪ 项目页签权限点业务关系; 不可见 = STL-0001
+        if (!tabScope.canTouchProject(project.projectPeople())) {
             throw SettleErrorCode.NOT_FOUND.of();
         }
         attachments(req.attachments());

@@ -21,12 +21,7 @@ import type {
   AttendanceMonthlyRow,
 } from '@/data/attendance'
 import type { AttendanceMatrixRow } from '@/data/attendanceMatrix'
-import type {
-  AttendancePlanForm,
-  AttendancePlanRow,
-  AttendanceSchedLeaveRow,
-  AttendanceSchedRow,
-} from '@/data/attendanceconfig'
+import type { AttendancePlanForm, AttendancePlanRow, AttendanceSchedLeaveRow, AttendanceSchedRow } from '@/data/attendanceSchedule'
 import {
   ATTENDANCE_DETACH_UNSETTLED_CODE,
   AttendanceDetachUnsettledError,

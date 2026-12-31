@@ -166,9 +166,40 @@ function roots(el: HTMLElement): HTMLElement[] {
 }
 
 function parentRoot(el: HTMLElement): HTMLElement {
-  const hit = roots(el).find((x) => x.classList.contains('z-50'))
-  if (!hit) throw new Error('找不到月份总览宽弹窗 z-50')
+  const hit = roots(el).find((x) => x.classList.contains('z-[var(--z-modal)]'))
+  if (!hit) throw new Error('找不到月份总览宽弹窗 z-[var(--z-modal)]')
   return hit
+}
+
+function dateFieldValue(scope: HTMLElement, label: string): string | null {
+  const el = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!el) return null
+  const valSpan = el.querySelector('.text-ink')
+  return valSpan ? (valSpan.textContent?.trim() ?? '') : ''
+}
+
+async function pickMonthField(scope: HTMLElement, label: string, ym: string): Promise<void> {
+  const combo = scope.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)
+  if (!combo) throw new Error(`找不到月份选择框「${label}」`)
+  combo.click()
+  await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error(`月份弹层未打开: ${label}`)
+  const targetYear = Number(ym.slice(0, 4))
+  for (let i = 0; i < 120; i += 1) {
+    const btn = pop.querySelector<HTMLButtonElement>(`[data-month="${ym}"]`)
+    if (btn) {
+      btn.click()
+      await tick()
+      return
+    }
+    const curYear = Number((pop.querySelector('[data-month]')?.getAttribute('data-month') ?? '').slice(0, 4))
+    const navBtn = pop.querySelector<HTMLButtonElement>(targetYear > curYear ? 'button[aria-label="下一年"]' : 'button[aria-label="上一年"]')
+    if (!navBtn) break
+    navBtn.click()
+    await tick()
+  }
+  throw new Error(`未在月份弹层中找到 ${ym}`)
 }
 
 function detailRoot(el: HTMLElement): HTMLElement {
@@ -279,25 +310,20 @@ describe('顶部「+ 录入客户结算」选月条', () => {
     entryBtn.click()
     await tick()
 
-    const monthInput = root.querySelector<HTMLInputElement>('input[type="month"][aria-label="录入归属月"]')
-    if (!monthInput) throw new Error('找不到顶部选月输入框')
-    expect(monthInput.max).toBe(CUR)
+    const monthField = root.querySelector<HTMLElement>('[role="combobox"][aria-label="录入归属月"]')
+    if (!monthField) throw new Error('找不到顶部选月输入框')
     // CUR 已录, PREV 未录, PREV2 已录 -> 默认带出最近未录月 PREV
-    expect(monthInput.value).toBe(PREV)
+    expect(dateFieldValue(root, '录入归属月')).toBe(PREV)
 
     // 拦截晚于当月的月份
-    monthInput.value = '2099-01'
-    monthInput.dispatchEvent(new Event('input'))
-    await tick()
+    await pickMonthField(root, '录入归属月', '2099-01')
     buttonIn(root, '进入录入').click()
     await tick()
     expect(root.textContent).toContain('客户结算月份不能晚于当月')
     expect(roots(host.el).some((x) => x.classList.contains('z-[60]'))).toBe(false)
 
     // 允许手选早于项目启动日 (2026-01-01) 的历史月 2024-05 直进第二层单月录入
-    monthInput.value = '2024-05'
-    monthInput.dispatchEvent(new Event('input'))
-    await tick()
+    await pickMonthField(root, '录入归属月', '2024-05')
     buttonIn(root, '进入录入').click()
     await tick()
 
@@ -376,7 +402,8 @@ describe('客户结算周期设置默认折叠与展开保存', () => {
 
     selectBox.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await tick()
-    const customOpt = [...root.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === '跨月')
+    const selectPop = document.getElementById(selectBox.getAttribute('aria-controls') ?? '') ?? document.body
+    const customOpt = [...selectPop.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() === '跨月')
     customOpt!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await tick()
 

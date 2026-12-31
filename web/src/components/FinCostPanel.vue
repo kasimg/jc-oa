@@ -3,10 +3,10 @@
 // 数据源 = 单据侧分类台账（结算 / 报销 / 工资）+ 无单据补认台账 + 存量流水，与收支看板同源
 import { computed, ref, shallowRef } from 'vue'
 import { Box, TrendingUp, Upload, Wallet } from 'lucide-vue-next'
-import OaSelect from '@/components/OaSelect.vue'
 import HBarList from '@/components/HBarList.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { centsSum } from '@/biz/money'
 import {
@@ -55,6 +55,28 @@ const mom = computed(() => (prev.value ? momPct(total.value, costTotal(gran.valu
 const trendWord = computed(() => (gran.value === GRANS.month ? '按月' : gran.value === GRANS.quarter ? '按季' : '按年'))
 const donut = computed(() => donutSegs(topRows.value, total.value))
 
+useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '筛选条件',
+  sharedFilters: [
+    {
+      key: 'gran',
+      label: '粒度',
+      kind: 'select',
+      value: gran.value,
+      options: (['月', '季', '年'] as const).map((g) => ({ value: g, label: g })),
+      onUpdate: (v) => pickGran(v as Gran),
+    },
+    {
+      key: 'period',
+      label: '期间',
+      kind: 'select',
+      value: period.value,
+      options: options.value.map((p) => ({ value: p, label: p })),
+      onUpdate: (v) => { period.value = v },
+    },
+  ],
+})))
+
 function exportCsv(): void {
   downloadCsv(`成本台账_${period.value}.csv`, costCsv(gran.value, period.value))
   toast(`已导出 成本台账_${period.value}.csv`)
@@ -65,28 +87,7 @@ defineExpose({ exportCsv })
 
 <template>
   <div>
-    <!-- 筛选条 (页头/导出钮已在页壳归位: 无签页 = PageHeader 标题右动作;
-         本件只留粒度/期间筛选) -->
-    <section class="card mb-4 card-pad">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-1 rounded-[8px] bg-panel-2 p-[3px]">
-          <button
-            v-for="g in (['月', '季', '年'] as const)"
-            :key="g"
-            class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
-            :class="gran === g ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
-            @click="pickGran(g)"
-          >
-            {{ g }}
-          </button>
-        </div>
-        <OaSelect
-          v-model="period"
-          size="md"
-          :options="options"
-        />
-      </div>
-    </section>
+    <!-- 筛选已迁入左侧 FilterRail（第二轮 Slice C / ADR 0029） -->
 
     <!-- KPI -->
     <div class="grid grid-cols-4 gap-3">

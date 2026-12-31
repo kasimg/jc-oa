@@ -37,7 +37,7 @@ function pick(m: BellRow): void {
 <template>
   <!-- 点浮层内部不关：要能在里面挨条看完再决定跳不跳 -->
   <div
-    class="absolute right-[26px] top-[54px] z-60 w-[340px] overflow-hidden rounded-lg border border-line bg-panel shadow-overlay"
+    class="absolute right-[26px] top-[54px] z-[var(--z-popover)] w-[340px] overflow-hidden rounded-lg border border-line bg-panel shadow-overlay"
     data-test="bell-pop"
     @click.stop
   >

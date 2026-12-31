@@ -8,6 +8,7 @@ import Drawer from '@/components/Drawer.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
+import { useDialogForm } from '@/composables/useDialogForm'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { CHANNEL_TYPES, createChannel } from '@/data/system'
 import { toast } from '@/stores/toast'
@@ -16,10 +17,25 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const form = reactive({ name: '', type: 'Webhook', note: '', enabled: false })
-const err = ref('')
-const saving = ref(false)
 const nameInp = ref<HTMLInputElement | null>(null)
 const { isDirty } = useFormDirty(form, () => props.open)
+
+const { err, saving, reset: resetErr, run: save } = useDialogForm({
+  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
+  validate: () => (!form.name.trim() ? '请填写：渠道名称' : ''),
+  onInvalid: () => nextTick(() => nameInp.value?.focus()),
+  act: () => createChannel({
+    name: form.name,
+    type: form.type,
+    note: form.note,
+    enabled: form.enabled,
+  }),
+  after: () => {
+    toast('推送渠道已创建')
+    emit('saved')
+  },
+  onError: (msg) => toast(msg, 'err'),
+})
 
 // 下拉换装 OaSelect (2026-11-05 全仓统一刀): 类型词面即值直接吃常量; 初始状态布尔档
 // String 入 / 'true' 判等出桥接 (OaSelect 值域 string, 词面照原 option)
@@ -33,36 +49,9 @@ function onEnabled(v: string): void { form.enabled = v === 'true' }
 watch(() => props.open, (o) => {
   if (o) {
     Object.assign(form, { name: '', type: 'Webhook', note: '', enabled: false })
-    err.value = ''
+    resetErr()
   }
 })
-
-async function save(): Promise<void> {
-  if (saving.value) return
-  err.value = ''
-  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
-  if (!form.name.trim()) {
-    err.value = '请填写：渠道名称'
-    nextTick(() => nameInp.value?.focus())
-    return
-  }
-  saving.value = true
-  try {
-    await createChannel({
-      name: form.name,
-      type: form.type,
-      note: form.note,
-      enabled: form.enabled,
-    })
-    toast('推送渠道已创建')
-    emit('saved')
-  } catch (e) {
-    err.value = e instanceof Error ? e.message : String(e)
-    toast(err.value, 'err')
-  } finally {
-    saving.value = false
-  }
-}
 </script>
 
 <template>

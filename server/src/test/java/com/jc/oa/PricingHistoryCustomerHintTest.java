@@ -143,9 +143,10 @@ class PricingHistoryCustomerHintTest extends PricingChangeHistoryTestSupport {
         assertThat(pmRows).allSatisfy(r -> assertThat(r).containsEntry("side", "execution"));
         assertThat(pmRows).noneMatch(r -> "ar_price".equals(r.get("priceField"))
                 || "10".equals(r.get("priceBefore")) || "12".equals(r.get("priceAfter")));
-        for (String session : List.of(employeePricingCookie(), hrPricingCookie(), supplierPricingCookie())) {
-            Map<String, Object> data = historyData(session, base + "&side=customer");
-            assertThat(data.get("rows")).as("无权角色整键不发").isNull();
+        assertThat(historyData(supplierPricingCookie(), base + "&side=customer").get("rows"))
+                .as("供应商整键不发").isNull();
+        for (String session : List.of(employeePricingCookie(), hrPricingCookie())) {
+            assertThat(historyRows(session, base + "&side=customer")).as("无页签点内部角色零行").isEmpty();
         }
     }
 

@@ -29,7 +29,7 @@ import {
   loadCheckinParams, saveCheckinLiveness, saveCheckinLocationProvider, saveCheckinPhoto,
   saveCheckinSuspiciousNotify, savePatchCardCurrentMonth, savePatchCardDays,
   type CheckinLocationProvider,
-} from '@/data/system'
+} from '@/data/systemCheckin'
 import { useAuthStore } from '@/stores/auth'
 import { PT } from '@/permPoints'
 import { submitWithToast, toast } from '@/stores/toast'
@@ -360,8 +360,6 @@ defineExpose({ openPointCreate, openWifiCreate })
         v-model:col-filters="pointFilter.colFilters.value"
         v-model:sort="pointFilter.sort.value"
         header-filter
-        search-enabled
-        search-placeholder="搜索打卡地点/地址…"
         :cols="pointFilter.visibleCols.value"
         :rows="ATT_CARD_POINTS.rows"
         :total="ATT_CARD_POINTS.total"
@@ -386,8 +384,6 @@ defineExpose({ openPointCreate, openWifiCreate })
         v-model:col-filters="wifiFilter.colFilters.value"
         v-model:sort="wifiFilter.sort.value"
         header-filter
-        search-enabled
-        search-placeholder="搜索 SSID / MAC…"
         :cols="wifiFilter.visibleCols.value"
         :rows="ATT_CARD_WIFIS.rows"
         :total="ATT_CARD_WIFIS.total"

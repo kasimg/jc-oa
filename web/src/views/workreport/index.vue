@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
-import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailScopeItem } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import WorkReportCompose from '@/components/WorkReportCompose.vue'
@@ -38,7 +38,7 @@ function parseSub(raw: unknown): ReportSubKey | null {
 const route = useRoute()
 const router = useRouter()
 const sub = shallowRef<ReportSubKey>(REPORT_VIEWS.mine)
-let pendingSub: ReportSubKey | null = parseSub(route.query.sub)
+let pendingSub: ReportSubKey | null = parseSub(route.query.sub ?? route.query.tab)
 const initialized = shallowRef(false)
 const composeOpen = shallowRef(false)
 const whitelistOpen = shallowRef(false)
@@ -77,7 +77,7 @@ async function activate(): Promise<void> {
   await loadReportToday()
   if (!initialized.value) {
     initialized.value = true
-    const want = pendingSub ?? parseSub(route.query.sub)
+    const want = pendingSub ?? parseSub(route.query.sub ?? route.query.tab)
     pendingSub = null
     const next = resolveInitial(want)
     sub.value = next
@@ -105,7 +105,7 @@ function switchSub(key: ReportSubKey): void {
   if (route.name === ROUTE_NAME) {
     const query: Record<string, string | string[]> = {}
     for (const [k, v] of Object.entries(route.query)) {
-      if (k === 'sub' || v == null) continue
+      if (k === 'sub' || k === 'tab' || v == null) continue
       query[k] = Array.isArray(v) ? v.filter((x): x is string => x !== null) : v
     }
     query.sub = key
@@ -114,9 +114,9 @@ function switchSub(key: ReportSubKey): void {
   loadForSub(key)
 }
 
-/** 站内深链 /reports?sub=… 再跳进来时 (KeepAlive 不重建本页实例) 跟随地址 */
+/** 站内深链 /reports?sub=… 或 ?tab=… 再跳进来时 (KeepAlive 不重建本页实例) 跟随地址 */
 useSelfQueryWatch(ROUTE_NAME, () => route.query, (q) => {
-  const next = parseSub(q.sub)
+  const next = parseSub(q.sub ?? q.tab)
   if (!next) return
   if (!initialized.value) {
     pendingSub = next
@@ -151,15 +151,22 @@ function shortLabelOf(key: ReportSubKey, fallback: string): string {
   return fallback
 }
 
-const hasSubTabs = useSubTabs(computed(() =>
+const scopeItems = computed<FilterRailScopeItem[]>(() =>
   visibleSubs.value.map((t) => ({
-    name: t.key,
-    title: t.label,
+    key: t.key,
+    label: t.label,
     shortLabel: shortLabelOf(t.key, t.label),
-    active: sub.value === t.key,
-    onSelect: () => switchSub(t.key),
   })),
-))
+)
+
+function onSelectScope(key: string): void {
+  const next = parseSub(key)
+  if (next) switchSub(next)
+}
+
+// 仅探测 MainLayout 筛选栏宿主；真实配置由当前活跃子列表（WorkReportList / WorkReportQueryList）统一注册，
+// 避免 KeepAlive onActivated 重排 order 后父层空筛选配置覆盖子列表 searchEnabled 与列筛选。
+const hasFilterRail = useFilterRail(() => null)
 
 useTopbarActions(computed<TopbarActionItem[]>(() => {
   const items: TopbarActionItem[] = []
@@ -191,7 +198,7 @@ const queryView = computed<'dept' | 'all'>(() =>
 <template>
   <div class="page-bounded">
     <PageHeader
-      v-if="!hasSubTabs"
+      v-if="!hasFilterRail"
       title="工作汇报"
     >
       <button
@@ -222,7 +229,7 @@ const queryView = computed<'dept' | 'all'>(() =>
     />
 
     <OptionalPageTabs
-      :enabled="!hasSubTabs"
+      :enabled="!hasFilterRail"
       wrapper-class="flex min-h-0 flex-1 flex-col gap-3"
       :tabs="visibleSubs"
       :active="sub"
@@ -241,12 +248,18 @@ const queryView = computed<'dept' | 'all'>(() =>
         <WorkReportList
           key="mine"
           mode="mine"
+          :scopes="scopeItems"
+          :active-scope="sub"
+          :on-select-scope="onSelectScope"
         />
       </template>
       <WorkReportList
         v-else-if="sub === 'received'"
         key="received"
         mode="received"
+        :scopes="scopeItems"
+        :active-scope="sub"
+        :on-select-scope="onSelectScope"
       />
       <component
         :is="queryPanel"
@@ -254,6 +267,9 @@ const queryView = computed<'dept' | 'all'>(() =>
         :key="sub"
         :ref="(c: unknown) => { queryRef = c as QueryListHandle | null }"
         :view="queryView"
+        :scopes="scopeItems"
+        :active-scope="sub"
+        :on-select-scope="onSelectScope"
       />
     </OptionalPageTabs>
 

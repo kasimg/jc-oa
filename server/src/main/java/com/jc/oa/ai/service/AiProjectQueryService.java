@@ -7,7 +7,10 @@ import com.jc.oa.ai.enums.AiStatusEnum;
 import com.jc.oa.ai.mapping.AiProjectMapping;
 import com.jc.oa.ai.security.AiKeyPrincipal;
 import com.jc.oa.common.permission.BootstrapKeys;
+import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.ReadGate;
+import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.web.BizException;
 import com.jc.oa.project.dto.ProjectRowView;
@@ -15,6 +18,7 @@ import com.jc.oa.project.dto.ProjectsReadResult;
 import com.jc.oa.project.service.ProjectAiLookupQuery;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,8 +27,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * AI 项目核验服务: 按项目编号取聚合行后过 ReadGate projects 读键收窄链, 不可见/不存在统一 AI-0011;
- * 成功壳复用 ProjectsReadResult (脱敏走既有 @Masked/@JsonFilter 链), 每次进入落专项审计。
+ * AI 项目核验服务: 按项目编号取聚合行后按 ProjectTabScopeRules 与 ReadGate projects 读键收窄链校验,
+ * 不可见/不存在统一 AI-0011; 成功壳复用 ProjectsReadResult (脱敏走既有 @Masked/@JsonFilter 链), 每次进入落专项审计。
  */
 @Slf4j
 @Transactional(readOnly = true)
@@ -35,6 +39,7 @@ public class AiProjectQueryService {
     private final ProjectAiLookupQuery lookup;
     private final ReadGate gate;
     private final RoleViewSource roles;
+    private final PointGate pointGate;
     private final AiAuditService audit;
 
     /** 核验单项目: 可见 → SUCCESS + 单行壳; 不可见/不存在 → NEEDS_INPUT AI-0011 (均记审计) */
@@ -60,8 +65,13 @@ public class AiProjectQueryService {
     }
 
     private Optional<ProjectsReadResult> visibleResultOf(String code) {
-        List<ProjectRowView> rows = findRow(code).map(row -> List.of(row)).orElse(List.of());
-        ProjectsReadResult out = gate.page(BootstrapKeys.PROJECTS, rows, roles.current(),
+        RoleView role = roles.current();
+        Set<String> held = pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS);
+        List<ProjectRowView> rows = findRow(code)
+                .filter(row -> role.supplierSession() || ProjectTabScopeRules.matchesRow(row, role.nickname(), held))
+                .map(List::of)
+                .orElse(List.of());
+        ProjectsReadResult out = gate.page(BootstrapKeys.PROJECTS, rows, role,
                 ProjectsReadResult::new);
         return out.rows() instanceof List<?> narrowed && !narrowed.isEmpty()
                 ? Optional.of(out) : Optional.empty();

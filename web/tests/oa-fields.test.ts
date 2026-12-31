@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Oa 时间控件族 (2026-10-31, 全局统一的种子; 本刀只任务中心接入, 其余等迁移刀):
-//   ① utils/format 的 datetime-local 互转单源: 线上形 ↔「T」形, 秒可缺可留, 认不出 (含后端兜底文案「未设置」) 回空;
-//   ② OaDateTimeField 对外只认线上形「yyyy-MM-dd HH:mm:ss」, 控件里是「T」形, 调用方永远不见 T;
-//   ③ OaDateField / OaTimeField 值形与后端同款直通; 四个组件根节点即原生 input, class/disabled 透传;
-//   ④ OaRangeField 按 kind 选档, 起止各自 v-model。
+// Oa 自绘时间控件族测试 (ADR 0028 工单 02):
+//   ① utils/format 的 datetime-local 互转单源: 线上形 ↔「T」形, 秒可缺可留, 认不出回空;
+//   ② OaDateField / OaDateTimeField / OaTimeField 彻底移除原生 date/month/datetime-local/time 外观,
+//      空值展示语义化中文 placeholder, Teleport 到 body 视口定位与自动上翻, 清空按钮与 focus() 暴露;
+//   ③ OaRangeField 单框整合 (开始日期 至 结束日期) + 双月连选日历 + 快捷预设 + 防倒挂 + 200px 窄栏单月紧凑模式。
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import type { App, Component, VNode } from 'vue'
@@ -13,12 +13,11 @@ import OaRangeField from '@/components/OaRangeField.vue'
 import OaTimeField from '@/components/OaTimeField.vue'
 import { dateTimeLocalOf, dateTimeTextOf } from '@/utils/format'
 
-type Mounted = { el: HTMLElement, model: { value: string } }
-type RangeKind = 'date' | 'datetime' | 'time'
+type Mounted = { el: HTMLElement, model: { value: string }, exposeRef: { value: { focus?: () => void } | null } }
+type RangeKind = 'date' | 'datetime' | 'time' | 'month'
 
 const apps: App[] = []
 
-/** 文件里唯一的根组件挂载点 (vue/one-component-per-file): 外面只传 render */
 function mountRoot(render: () => VNode): HTMLElement {
   const app = createApp({ render })
   const el = document.createElement('div')
@@ -30,18 +29,26 @@ function mountRoot(render: () => VNode): HTMLElement {
 
 function mountField(comp: Component, initial: string, attrs: Record<string, unknown> = {}): Mounted {
   const model = ref(initial)
+  const exposeRef = ref<{ focus?: () => void } | null>(null)
   const el = mountRoot(() => h(comp, {
     ...attrs,
+    ref: exposeRef,
     modelValue: model.value,
     'onUpdate:modelValue': (v: string) => { model.value = v },
   }))
-  return { el, model }
+  return { el, model, exposeRef }
 }
 
-function mountRange(kind: RangeKind, start: string, end: string): { el: HTMLElement, start: { value: string }, end: { value: string } } {
+function mountRange(
+  kind: RangeKind,
+  start: string,
+  end: string,
+  extra: Record<string, unknown> = {},
+): { el: HTMLElement, start: { value: string }, end: { value: string } } {
   const s = ref(start)
   const e = ref(end)
   const el = mountRoot(() => h(OaRangeField, {
+    ...extra,
     kind,
     start: s.value,
     end: e.value,
@@ -51,14 +58,17 @@ function mountRange(kind: RangeKind, start: string, end: string): { el: HTMLElem
   return { el, start: s, end: e }
 }
 
-function input(el: HTMLElement, i = 0): HTMLInputElement {
-  return el.querySelectorAll('input')[i] as HTMLInputElement
+function trigger(el: HTMLElement): HTMLElement {
+  const t = el.querySelector<HTMLElement>('[role="combobox"]')
+  if (!t) throw new Error('未找到自绘日期触发框')
+  return t
 }
 
-async function typeInto(inp: HTMLInputElement, value: string): Promise<void> {
-  inp.value = value
-  inp.dispatchEvent(new Event('input', { bubbles: true }))
-  await nextTick()
+function clickButton(root: ParentNode, label: string): void {
+  const btn = [...root.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => b.textContent?.trim() === label)
+  if (!btn) throw new Error(`未找到按钮「${label}」`)
+  btn.click()
 }
 
 afterEach(() => {
@@ -93,79 +103,199 @@ describe('format: datetime-local 互转单源', () => {
   })
 })
 
-describe('OaDateTimeField: 对外线上形, 控件里 T 形', () => {
-  it('回填: 线上形进来, 控件 value 是 T 形; 认不出的文案显空', () => {
-    const a = mountField(OaDateTimeField, '2026-11-05 18:00:00')
-    expect(input(a.el).type).toBe('datetime-local')
-    expect(input(a.el).value).toBe('2026-11-05T18:00')
-    const b = mountField(OaDateTimeField, '未设置')
-    expect(input(b.el).value).toBe('')
+describe('OaDateField / OaDateTimeField / OaTimeField: 全自绘触发框与弹层', () => {
+  it('DOM 中彻底无原生 date/month/datetime-local/time input，空值展示中文 placeholder', () => {
+    for (const [kind, ph] of [
+      ['date', '选择日期'],
+      ['month', '选择月份'],
+      ['datetime', '选择日期时间'],
+      ['time', '选择时间'],
+      ['year', '选择年份'],
+    ] as const) {
+      const m = mountField(OaDateField, '', { kind })
+      expect(m.el.querySelector('input[type="date"],input[type="month"],input[type="datetime-local"],input[type="time"]')).toBeNull()
+      expect(trigger(m.el).textContent?.trim()).toBe(ph)
+    }
   })
 
-  it('用户选值: 发出去的是线上形带秒; 清空发空串', async () => {
-    const m = mountField(OaDateTimeField, '')
-    await typeInto(input(m.el), '2026-11-06T09:30')
-    expect(m.model.value).toBe('2026-11-06 09:30:00')
-    await typeInto(input(m.el), '')
-    expect(m.model.value).toBe('')
-  })
-
-  it('attrs 透传: class 与 inp 基线合并, disabled 落到原生 input', () => {
-    const m = mountField(OaDateTimeField, '', { class: 'h-9 w-full', disabled: true })
-    const inp = input(m.el)
-    expect(inp.classList.contains('inp')).toBe(true)
-    expect(inp.classList.contains('h-9')).toBe(true)
-    expect(inp.disabled).toBe(true)
-  })
-})
-
-describe('OaDateField / OaTimeField: 值形直通', () => {
-  it('日期: yyyy-MM-dd 原样进出', async () => {
+  it('OaDateField(date): 点开 Teleport 到 body，点日期回写 yyyy-MM-dd 并支持清空', async () => {
     const m = mountField(OaDateField, '2026-11-05', { class: 'h-8' })
-    const inp = input(m.el)
-    expect(inp.type).toBe('date')
-    expect(inp.value).toBe('2026-11-05')
-    expect(inp.classList.contains('inp')).toBe(true)
-    expect(inp.classList.contains('h-8')).toBe(true)
-    await typeInto(inp, '2026-12-01')
-    expect(m.model.value).toBe('2026-12-01')
+    const trig = trigger(m.el)
+    expect(trig.classList.contains('inp')).toBe(true)
+    expect(trig.classList.contains('h-8')).toBe(true)
+    expect(trig.textContent).toContain('2026-11-05')
+
+    trig.click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+    expect(pop).toBeTruthy()
+    expect(pop?.parentElement).toBe(document.body)
+
+    const dayBtn = pop!.querySelector<HTMLButtonElement>('[data-date="2026-11-18"]')
+    expect(dayBtn).toBeTruthy()
+    dayBtn!.click()
+    await nextTick()
+    expect(m.model.value).toBe('2026-11-18')
+    expect(document.body.querySelector('[data-testid="oa-date-popover"]')).toBeNull()
+
+    // 点清空按钮回空
+    m.el.querySelector<HTMLButtonElement>('button[aria-label="清空"]')!.click()
+    await nextTick()
+    expect(m.model.value).toBe('')
+    expect(trig.textContent).toContain('选择日期')
   })
 
-  it('纯时分: HH:mm 原样进出', async () => {
+  it('OaDateField(month): 选择月份回写 yyyy-MM', async () => {
+    const m = mountField(OaDateField, '2026-03', { kind: 'month' })
+    trigger(m.el).click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')!
+    pop.querySelector<HTMLButtonElement>('[data-month="2026-08"]')!.click()
+    await nextTick()
+    expect(m.model.value).toBe('2026-08')
+  })
+
+  it('OaDateTimeField: 展示无 T 的可读时间，认不出显空，选值确定回写带秒线上形', async () => {
+    const a = mountField(OaDateTimeField, '2026-11-05 18:00:00')
+    expect(a.el.querySelector('input[type="datetime-local"]')).toBeNull()
+    expect(trigger(a.el).textContent).toContain('2026-11-05 18:00')
+    expect(trigger(a.el).textContent).not.toContain('T')
+
+    const b = mountField(OaDateTimeField, '未设置')
+    expect(trigger(b.el).textContent).toContain('选择日期时间')
+
+    trigger(a.el).click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')!
+    pop.querySelector<HTMLButtonElement>('[data-date="2026-11-06"]')!.click()
+    const hSel = pop.querySelector<HTMLSelectElement>('select[aria-label="小时"]')!
+    const mSel = pop.querySelector<HTMLSelectElement>('select[aria-label="分钟"]')!
+    hSel.value = '9'
+    hSel.dispatchEvent(new Event('change'))
+    mSel.value = '30'
+    mSel.dispatchEvent(new Event('change'))
+    await nextTick()
+    clickButton(pop, '确定')
+    await nextTick()
+    expect(a.model.value).toBe('2026-11-06 09:30:00')
+  })
+
+  it('OaTimeField: 纯时分 HH:mm 弹层选值并回写', async () => {
     const m = mountField(OaTimeField, '09:00')
-    const inp = input(m.el)
-    expect(inp.type).toBe('time')
-    expect(inp.value).toBe('09:00')
-    await typeInto(inp, '18:30')
+    expect(m.el.querySelector('input[type="time"]')).toBeNull()
+    expect(trigger(m.el).textContent).toContain('09:00')
+    trigger(m.el).click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')!
+    pop.querySelector<HTMLButtonElement>('[data-hour="18"]')!.click()
+    pop.querySelector<HTMLButtonElement>('[data-minute="30"]')!.click()
+    await nextTick()
+    clickButton(pop, '确定')
+    await nextTick()
     expect(m.model.value).toBe('18:30')
   })
+
+  it('视口底部空间不足时自动上翻 (up 类 + bottom 锚定)，且暴露 focus() 方法', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+    const m = mountField(OaDateField, '')
+    const trig = trigger(m.el)
+    trig.getBoundingClientRect = () => ({
+      top: 520,
+      bottom: 554,
+      left: 100,
+      right: 280,
+      width: 180,
+      height: 34,
+      x: 100,
+      y: 520,
+      toJSON: () => ({}),
+    })
+
+    // 暴露 focus()
+    m.exposeRef.value?.focus?.()
+    expect(document.activeElement).toBe(trig)
+
+    trig.click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')!
+    expect(pop.classList.contains('up')).toBe(true)
+    expect(pop.style.position).toBe('fixed')
+    expect(pop.style.bottom).not.toBe('auto')
+  })
+
+  it('disabled 禁用态不可打开弹层', async () => {
+    const m = mountField(OaDateField, '2026-11-05', { disabled: true })
+    trigger(m.el).click()
+    await nextTick()
+    expect(document.body.querySelector('[data-testid="oa-date-popover"]')).toBeNull()
+    expect(trigger(m.el).getAttribute('aria-disabled')).toBe('true')
+  })
 })
 
-describe('OaRangeField: 起止两档 + 至', () => {
-  it('kind 选档: date / time / datetime 各出对应原生类型, 中间一个「至」', () => {
-    expect([...mountRange('date', '', '').el.querySelectorAll('input')].map((i) => i.type)).toEqual(['date', 'date'])
-    expect([...mountRange('time', '', '').el.querySelectorAll('input')].map((i) => i.type)).toEqual(['time', 'time'])
-    const dt = mountRange('datetime', '', '')
-    expect([...dt.el.querySelectorAll('input')].map((i) => i.type)).toEqual(['datetime-local', 'datetime-local'])
-    expect(dt.el.textContent).toContain('至')
+describe('OaRangeField: 单框整合 + 双月连选 + 快捷预设 + 防倒挂 + 窄栏紧凑模式', () => {
+  it('空值单框展示「开始日期 至 结束日期」，无原生 date input', () => {
+    const r = mountRange('date', '', '')
+    expect(r.el.querySelector('input[type="date"]')).toBeNull()
+    expect(trigger(r.el).textContent).toContain('开始日期')
+    expect(trigger(r.el).textContent).toContain('至')
+    expect(trigger(r.el).textContent).toContain('结束日期')
   })
 
-  it('起止各自 v-model: 改第二格只动 end; datetime 档对外仍是线上形', async () => {
-    const r = mountRange('datetime', '2026-11-01 09:00:00', '')
-    expect(input(r.el, 0).value).toBe('2026-11-01T09:00')
-    await typeInto(input(r.el, 1), '2026-11-02T18:00')
-    expect(r.start.value).toBe('2026-11-01 09:00:00')
-    expect(r.end.value).toBe('2026-11-02 18:00:00')
+  it('常规宽度点开为双月连选弹层 + 左侧快捷预设；先选晚日期再选早日期自动排序防倒挂', async () => {
+    const r = mountRange('date', '2026-11-01', '2026-11-02')
+    trigger(r.el).click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-range-popover"]')!
+    expect(pop.dataset.mode).toBe('dual')
+    // 双月并排：左侧 11 月，右侧 12 月
+    expect(pop.textContent).toContain('2026年 11月')
+    expect(pop.textContent).toContain('2026年 12月')
+    expect(pop.textContent).toContain('本月')
+    expect(pop.textContent).toContain('近7天')
+    expect(pop.textContent).toContain('近30天')
+    expect(pop.textContent).toContain('本季度')
+
+    // 先选 2026-12-10，再选 2026-11-05 → 自动排序防倒挂
+    pop.querySelector<HTMLButtonElement>('[data-date="2026-12-10"]')!.click()
+    await nextTick()
+    pop.querySelector<HTMLButtonElement>('[data-date="2026-11-05"]')!.click()
+    await nextTick()
+    expect(r.start.value).toBe('2026-11-05')
+    expect(r.end.value).toBe('2026-12-10')
   })
 
-  it('起 > 止: 「至」转红 + 行下红字; 不吞值不拦输入 (四轮定案 23)', async () => {
+  it('200px 窄左侧筛选栏场景自动折叠为紧凑单月连选模式', async () => {
+    const host = document.createElement('div')
+    host.dataset.testid = 'filter-rail'
+    host.style.width = '200px'
+    document.body.appendChild(host)
+    const s = ref('')
+    const e = ref('')
+    const app = createApp({
+      render: () => h(OaRangeField, {
+        kind: 'date',
+        start: s.value,
+        end: e.value,
+        'onUpdate:start': (v: string) => { s.value = v },
+        'onUpdate:end': (v: string) => { e.value = v },
+      }),
+    })
+    app.mount(host)
+    apps.push(app)
+
+    trigger(host).click()
+    await nextTick()
+    const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-range-popover"]')!
+    expect(pop.dataset.mode).toBe('compact')
+    // 紧凑单月仅渲染 1 组星期表头
+    expect(pop.querySelectorAll('[data-date="2026-12-15"]').length).toBeLessThanOrEqual(1)
+  })
+
+  it('外部直接传入起 > 止时保留原值并红字提示「起始不能晚于结束」', () => {
     const r = mountRange('date', '2026-11-10', '2026-11-01')
     expect(r.el.textContent).toContain('起始不能晚于结束')
     expect(r.el.querySelector('.text-down')).toBeTruthy()
-    // 只提示: 两值原样保留, 输入不被拦
     expect(r.start.value).toBe('2026-11-10')
     expect(r.end.value).toBe('2026-11-01')
-    await typeInto(input(r.el, 1), '2026-11-20')
-    expect(r.el.textContent).not.toContain('起始不能晚于结束')
   })
 })

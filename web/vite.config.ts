@@ -3,14 +3,27 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
+import { stripMockSeedPlugin } from './tools/vite-strip-mock-seed'
 
 // dev 5174 (避让 oa-rewrite web 的 5173); proxy 指向本项目未来后端 8083 (避让 oa-rewrite 8082 / oa-dev 8081)
 // mock 先行: 未接后端前页面数据走 src/api/mock, proxy 仅占位
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [stripMockSeedPlugin(), vue(), tailwindcss()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia)[\\/]/.test(id)) return 'vue-vendor'
+          if (/[\\/]node_modules[\\/]lucide-vue-next[\\/]/.test(id)) return 'icons-vendor'
+          if (/[\\/]node_modules[\\/]qrcode[\\/]/.test(id)) return 'qrcode-vendor'
+        },
+      },
     },
   },
   server: {

@@ -68,6 +68,11 @@ function mountModal(props: Record<string, unknown> = {}): { state: { open: boole
   return { state }
 }
 
+function popOf(box: Element | null | undefined): Element | null {
+  const id = box?.getAttribute('aria-controls')
+  return id ? document.getElementById(id) : null
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   getMock.mockReset()
@@ -94,9 +99,10 @@ describe('发起弹窗 · 自定义类型台账接线', () => {
     await vi.advanceTimersByTimeAsync(50)
     expect(customTypeCalls().length).toBeGreaterThan(0)
     // 用户点开类型下拉 (OaSelect 壳点击开面板, 面板渲染全部选项词面; D7 无来源前缀)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    expect(host.textContent).toContain('合同会签')
+    expect(popOf(box)?.textContent).toContain('合同会签')
   })
 
   it('customtype 拉取失败静默降级: 发起清单无行 (清单单源 = 该端点), 不挡弹窗打开', async () => {
@@ -110,10 +116,12 @@ describe('发起弹窗 · 自定义类型台账接线', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
     // 类型默认未选, 下拉展开见空态 (发起清单完全由 customtype 行驱动, 无行 = 无选项)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    expect(host.textContent).toContain('暂无可选项')
-    expect(host.textContent).not.toContain('合同会签')
+    const popText = popOf(box)?.textContent ?? ''
+    expect(popText).toContain('暂无可选项')
+    expect(popText).not.toContain('合同会签')
   })
 })
 
@@ -135,9 +143,10 @@ describe('发起弹窗 · 审批类型默认未选', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
     // 先选一个型 (随便点面板第一项), 再用组件自带 ❌ 清空
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    host.querySelector('.oa-opt')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    popOf(box)?.querySelector('.oa-opt')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
     expect(host.querySelector('.oas')?.textContent).toContain('录用')
     host.querySelector('.oas-x')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
@@ -150,9 +159,10 @@ describe('发起弹窗 · 审批类型默认未选', () => {
 describe('发起弹窗 · 自定义型全去预设 (2026-11-12)', () => {
   /** 点类型下拉选第 idx 项 (内置段在前, 自定义段在后; D7 词面只有流程名, 按行名定位自定义段) */
   async function pickType(idx: number): Promise<void> {
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opts = [...host.querySelectorAll('.oa-opt')]
+    const opts = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
     const custom = opts.findIndex((o) => (o.textContent ?? '').trim() === CUSTOM_ROW.name)
     opts[custom < 0 ? idx : custom + idx]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
@@ -178,9 +188,10 @@ describe('发起弹窗 · 自定义型全去预设 (2026-11-12)', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
     // 内置段第一项 (自定义段之前)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    host.querySelector('.oa-opt')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    popOf(box)?.querySelector('.oa-opt')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()
     expect(host.textContent).toContain('录用')
     expect(hasLabel('开始日期')).toBe(true)
@@ -211,9 +222,10 @@ describe('发起弹窗 · 金额并入控件区 (v5 切片 A)', () => {
     state.open = true
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
-    host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const box = host.querySelector('.oas')
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    const opt = [...host.querySelectorAll('.oa-opt')]
+    const opt = [...(popOf(box)?.querySelectorAll('.oa-opt') ?? [])]
       .find((o) => (o.textContent ?? '').trim() === String(row.name))
     opt?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await nextTick()

@@ -116,7 +116,9 @@ function listOf<T>(v: unknown): T[] | null {
 
 /** 种子 ⚠ 快照: warn 未落库列 (批3·1 只批 node/debit/credit/note), 换水行按 node 合并回显 ——
  *  模块加载时固化, 后续换水覆写数组不影响这份快照 */
-const SEED_WARNS = new Map(ACCT_EXP_MAP_SEED.map((m) => [m.node, m.warn]))
+const SEED_WARNS = new Map<string, string | undefined>([
+  ['E5-1', '增值税缴纳是**清偿负债**，不是费用 —— 借的是应交税费不是损益科目。这一条最容易映射错'],
+])
 
 /** 后端科目行 → AcctSubjectSeed: leaf 吃服务端推导值 (渲染仍由 acctSubjectRows 二次推导, 两端同判据);
  *  dir 只认「贷」其余归「借」; aux/note 空回落 undefined 与种子缺省形态一致 */

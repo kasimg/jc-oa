@@ -376,9 +376,13 @@ describe('结算单搜索范围', () => {
         { id: 'SB-TEST-1', payMonth: '2026-11', sup: 'S001', applies: ['SA-A', 'SA-B'], payer: '镇江嘉创', supplierName: '测试供应商' },
         { id: 'SB-TEST-2', payMonth: '2026-11', sup: 'S001', applies: [], released: ['SA-A'], payer: '镇江嘉创', state: '已退回' },
       ] } },
+      '/settleBillTabs?tab=all': { data: { rows: [
+        { id: 'SB-TEST-1', payMonth: '2026-11', sup: 'S001', applies: ['SA-A', 'SA-B'], payer: '镇江嘉创', supplierName: '测试供应商' },
+        { id: 'SB-TEST-2', payMonth: '2026-11', sup: 'S001', applies: [], released: ['SA-A'], payer: '镇江嘉创', state: '已退回' },
+      ] } },
     })
     await ensureProjectsBoot()
-    const { el } = await mountSettle(['settle.tab.bill', 'settle.tab.record'])
+    const { el } = await mountSettle(['settle.tab.bill', 'settle.bill.all', 'settle.tab.record'])
     await click(el, '结算单')
     const input = el.querySelector<HTMLInputElement>('input[type="search"]')!
     const search = async (kw: string): Promise<void> => {

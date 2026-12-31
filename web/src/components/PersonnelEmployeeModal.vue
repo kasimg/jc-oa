@@ -4,13 +4,14 @@
 // 编辑 = 基本字段回填 (明细行在详情页增删改, 避免本弹窗过长)。
 // 状态列不随 save 变 (后端口径); 姓名/工号/枚举等拒因以后端 PER-1xxx 原句为准。
 import { computed, reactive, ref, watch } from 'vue'
-import { Plus, Save, X } from 'lucide-vue-next'
+import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
 import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
+import PersonnelEmployeeDraftCards, { type ContactDraft, type DraftKind, type EducationDraft, type WorkExpDraft } from '@/components/PersonnelEmployeeDraftCards.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { deptParentOptions, ensureOrgBoot, loadOrgPositionOptions, ORG_POSITION_OPTIONS } from '@/data/org'
 import {
@@ -19,10 +20,9 @@ import {
   type EmployeeAgeOverrides, type PersonnelEmployeeForm, type PersonnelRow,
 } from '@/data/personnel'
 import {
-  DEGREE_OPTIONS, RELATIONSHIP_OPTIONS, saveEducation, saveEmergency, saveFamily, saveWorkExp,
+  saveEducation, saveEmergency, saveFamily, saveWorkExp,
   type EmployeeAges,
 } from '@/data/personnelDetail'
-import { EDUCATION_OPTIONS } from '@/data/personnelRoster'
 import { submitWithToast } from '@/stores/toast'
 
 const props = defineProps<{
@@ -68,37 +68,6 @@ const ageState = reactive({
 
 // ──── 多行明细草稿 (新增时随主档一起保存) ────
 
-interface EducationDraft {
-  school: string
-  education: number | null
-  enrollmentDate: string
-  graduationDate: string
-  major: string
-  degree: number | null
-}
-interface WorkExpDraft {
-  companyName: string
-  departmentName: string
-  positionName: string
-  startDate: string
-  endDate: string
-  workDesc: string
-}
-interface ContactDraft {
-  name: string
-  relationship: number | null
-  mobile: string
-  address: string
-}
-
-const emptyEducation = (): EducationDraft => ({
-  school: '', education: null, enrollmentDate: '', graduationDate: '', major: '', degree: null,
-})
-const emptyWorkExp = (): WorkExpDraft => ({
-  companyName: '', departmentName: '', positionName: '', startDate: '', endDate: '', workDesc: '',
-})
-const emptyContact = (): ContactDraft => ({ name: '', relationship: null, mobile: '', address: '' })
-
 const educations = reactive<EducationDraft[]>([])
 const workExps = reactive<WorkExpDraft[]>([])
 const emergencies = reactive<ContactDraft[]>([])
@@ -139,15 +108,9 @@ const probationOpts = [
   { v: '', t: '（未定）' },
   ...PROBATION_OPTIONS.map((n) => ({ v: String(n), t: n === 0 ? '0（无试用期）' : `${n} 个月` })),
 ]
-const educationOpts = [{ v: '', t: '学历' }, ...EDUCATION_OPTIONS.map((o) => ({ v: String(o.code), t: o.label }))]
-const degreeOpts = [{ v: '', t: '学位' }, ...DEGREE_OPTIONS.map((o) => ({ v: String(o.code), t: o.label }))]
-const relationshipOpts = [{ v: '', t: '与本人关系' }, ...RELATIONSHIP_OPTIONS.map((o) => ({ v: String(o.code), t: o.label }))]
 function onSex(v: string): void { form.sex = v === '' ? null : Number(v) }
 function onWorkType(v: string): void { form.workType = v === '' ? null : Number(v) }
 function onProbationMonths(v: string): void { form.probationMonths = v === '' ? null : Number(v) }
-function onEducation(row: EducationDraft, v: string): void { row.education = v === '' ? null : Number(v) }
-function onDegree(row: EducationDraft, v: string): void { row.degree = v === '' ? null : Number(v) }
-function onRelationship(row: ContactDraft, v: string): void { row.relationship = v === '' ? null : Number(v) }
 
 // 岗位候选: 选了部门只看该部门的岗位; 现值岗位不在部门下时退回全集, 防编辑回填后下拉把现值洗掉
 const positionOptions = computed(() => {
@@ -231,22 +194,36 @@ function ageOverrides(): EmployeeAgeOverrides {
   return out
 }
 
-// ──── 多行明细增删 (草稿数组) ────
+function onAddDraft(kind: DraftKind): void {
+  if (kind === 'education') educations.push({ school: '', education: null, enrollmentDate: '', graduationDate: '', major: '', degree: null })
+  else if (kind === 'workExp') workExps.push({ companyName: '', departmentName: '', positionName: '', startDate: '', endDate: '', workDesc: '' })
+  else if (kind === 'emergency') emergencies.push({ name: '', relationship: null, mobile: '', address: '' })
+  else families.push({ name: '', relationship: null, mobile: '', address: '' })
+}
 
-function addEducation(): void {
-  educations.push(emptyEducation())
+function onUpdateDraftSelect(
+  kind: 'education' | 'emergency' | 'family',
+  index: number,
+  field: 'education' | 'degree' | 'relationship',
+  value: number | null,
+): void {
+  if (kind === 'education') {
+    const row = educations[index]
+    if (!row) return
+    if (field === 'education') row.education = value
+    else if (field === 'degree') row.degree = value
+    return
+  }
+  const list = kind === 'emergency' ? emergencies : families
+  const row = list[index]
+  if (row && field === 'relationship') row.relationship = value
 }
-function addWorkExp(): void {
-  workExps.push(emptyWorkExp())
-}
-function addEmergency(): void {
-  emergencies.push(emptyContact())
-}
-function addFamily(): void {
-  families.push(emptyContact())
-}
-function removeAt<T>(rows: T[], index: number): void {
-  rows.splice(index, 1)
+
+function onRemoveDraft(kind: DraftKind, idx: number): void {
+  if (kind === 'education') educations.splice(idx, 1)
+  else if (kind === 'workExp') workExps.splice(idx, 1)
+  else if (kind === 'emergency') emergencies.splice(idx, 1)
+  else families.splice(idx, 1)
 }
 
 function blankEducation(row: EducationDraft): boolean {
@@ -508,241 +485,16 @@ async function save(keepOpen = false): Promise<void> {
         </div>
       </OaModalCard>
 
-      <!-- 教育经历 -->
-      <OaModalCard
+      <PersonnelEmployeeDraftCards
         v-if="creating"
-        title="教育经历"
-        :palette-index="2"
-      >
-        <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
-          <button
-            class="btn xs"
-            type="button"
-            @click="addEducation"
-          >
-            <Plus class="mr-0.5 h-3 w-3" />添加教育经历
-          </button>
-        </div>
-        <div
-          v-for="(row, idx) in educations"
-          :key="`edu-${idx}`"
-          class="mb-2 grid grid-cols-3 gap-2 rounded-[10px] border border-line/70 p-3"
-        >
-          <div class="col-span-3 flex items-center gap-2">
-            <span class="mr-auto text-[11.5px] text-ink-3">第 {{ idx + 1 }} 段</span>
-            <button
-              class="icon-btn"
-              type="button"
-              @click="removeAt(educations, idx)"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <input
-            v-model="row.school"
-            class="inp h-9 text-[13px]"
-            placeholder="毕业院校"
-          >
-          <OaSelect
-            :model-value="numToV(row.education)"
-            size="md"
-            :options="educationOpts"
-            @update:model-value="(v) => onEducation(row, v)"
-          />
-          <OaSelect
-            :model-value="numToV(row.degree)"
-            size="md"
-            :options="degreeOpts"
-            @update:model-value="(v) => onDegree(row, v)"
-          />
-          <OaDateField
-            v-model="row.enrollmentDate"
-            class="h-9 text-[13px]"
-            title="入学时间"
-          />
-          <OaDateField
-            v-model="row.graduationDate"
-            class="h-9 text-[13px]"
-            title="毕业时间"
-          />
-          <input
-            v-model="row.major"
-            class="inp h-9 text-[13px]"
-            placeholder="专业"
-          >
-        </div>
-      </OaModalCard>
-
-      <!-- 工作经历 -->
-      <OaModalCard
-        v-if="creating"
-        title="工作经历"
-        :palette-index="3"
-      >
-        <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
-          <button
-            class="btn xs"
-            type="button"
-            @click="addWorkExp"
-          >
-            <Plus class="mr-0.5 h-3 w-3" />添加工作经历
-          </button>
-        </div>
-        <div
-          v-for="(row, idx) in workExps"
-          :key="`work-${idx}`"
-          class="mb-2 grid grid-cols-3 gap-2 rounded-[10px] border border-line/70 p-3"
-        >
-          <div class="col-span-3 flex items-center gap-2">
-            <span class="mr-auto text-[11.5px] text-ink-3">第 {{ idx + 1 }} 段</span>
-            <button
-              class="icon-btn"
-              type="button"
-              @click="removeAt(workExps, idx)"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <input
-            v-model="row.companyName"
-            class="inp h-9 text-[13px]"
-            placeholder="前公司"
-          >
-          <input
-            v-model="row.departmentName"
-            class="inp h-9 text-[13px]"
-            placeholder="前公司部门"
-          >
-          <input
-            v-model="row.positionName"
-            class="inp h-9 text-[13px]"
-            placeholder="前公司职位"
-          >
-          <OaDateField
-            v-model="row.startDate"
-            class="h-9 text-[13px]"
-            title="开始日期"
-          />
-          <OaDateField
-            v-model="row.endDate"
-            class="h-9 text-[13px]"
-            title="结束日期"
-          />
-          <input
-            v-model="row.workDesc"
-            class="inp h-9 text-[13px]"
-            placeholder="工作描述"
-          >
-        </div>
-      </OaModalCard>
-
-      <!-- 紧急联系人 -->
-      <OaModalCard
-        v-if="creating"
-        title="紧急联系人"
-        :palette-index="4"
-      >
-        <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
-          <button
-            class="btn xs"
-            type="button"
-            @click="addEmergency"
-          >
-            <Plus class="mr-0.5 h-3 w-3" />添加紧急联系人
-          </button>
-        </div>
-        <div
-          v-for="(row, idx) in emergencies"
-          :key="`emg-${idx}`"
-          class="mb-2 grid grid-cols-2 gap-2 rounded-[10px] border border-line/70 p-3"
-        >
-          <div class="col-span-2 flex items-center gap-2">
-            <span class="mr-auto text-[11.5px] text-ink-3">第 {{ idx + 1 }} 条</span>
-            <button
-              class="icon-btn"
-              type="button"
-              @click="removeAt(emergencies, idx)"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <input
-            v-model="row.name"
-            class="inp h-9 text-[13px]"
-            placeholder="联系人姓名"
-          >
-          <OaSelect
-            :model-value="numToV(row.relationship)"
-            size="md"
-            :options="relationshipOpts"
-            @update:model-value="(v) => onRelationship(row, v)"
-          />
-          <input
-            v-model="row.mobile"
-            class="inp h-9 text-[13px]"
-            placeholder="联系电话"
-          >
-          <input
-            v-model="row.address"
-            class="inp h-9 text-[13px]"
-            placeholder="住址"
-          >
-        </div>
-      </OaModalCard>
-
-      <!-- 家庭成员 -->
-      <OaModalCard
-        v-if="creating"
-        title="家庭成员"
-        :palette-index="5"
-      >
-        <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
-          <button
-            class="btn xs"
-            type="button"
-            @click="addFamily"
-          >
-            <Plus class="mr-0.5 h-3 w-3" />添加家庭成员
-          </button>
-        </div>
-        <div
-          v-for="(row, idx) in families"
-          :key="`fam-${idx}`"
-          class="mb-2 grid grid-cols-2 gap-2 rounded-[10px] border border-line/70 p-3"
-        >
-          <div class="col-span-2 flex items-center gap-2">
-            <span class="mr-auto text-[11.5px] text-ink-3">第 {{ idx + 1 }} 位</span>
-            <button
-              class="icon-btn"
-              type="button"
-              @click="removeAt(families, idx)"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <input
-            v-model="row.name"
-            class="inp h-9 text-[13px]"
-            placeholder="成员姓名"
-          >
-          <OaSelect
-            :model-value="numToV(row.relationship)"
-            size="md"
-            :options="relationshipOpts"
-            @update:model-value="(v) => onRelationship(row, v)"
-          />
-          <input
-            v-model="row.mobile"
-            class="inp h-9 text-[13px]"
-            placeholder="联系电话"
-          >
-          <input
-            v-model="row.address"
-            class="inp h-9 text-[13px]"
-            placeholder="住址"
-          >
-        </div>
-      </OaModalCard>
+        :educations="educations"
+        :work-exps="workExps"
+        :emergencies="emergencies"
+        :families="families"
+        @add="onAddDraft"
+        @remove="onRemoveDraft"
+        @update-select="onUpdateDraftSelect"
+      />
 
       <OaModalCard
         title="备注"

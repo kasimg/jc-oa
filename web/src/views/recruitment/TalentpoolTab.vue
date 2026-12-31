@@ -150,8 +150,6 @@ function onPoolAct(row: RecruitmentTalentpoolRow, key: string): void {
       v-model:page="page"
       v-model:page-size="pageSize"
       header-filter
-      search-enabled
-      search-placeholder="搜索候选人姓名 / 手机号"
       :cols="visibleCols"
       :rows="REC_TALENTPOOLS.rows"
       :total="REC_TALENTPOOLS.total"

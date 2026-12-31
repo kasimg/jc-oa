@@ -139,9 +139,9 @@ public abstract class SettleCustomerTestSupport extends SettleTestSupport {
         return id;
     }
 
-    /** 商务负责人账号 (base=business, 无点) 会话 */
+    /** 商务负责人账号 (base=business, 持 act:project.tab.biz 页签点) 会话 */
     protected String bizCookie() {
-        ensureRoleUser(BIZ_USER, BIZ_NICK, BIZ_ROLE, "business", "[]");
+        ensureRoleUser(BIZ_USER, BIZ_NICK, BIZ_ROLE, "business", "[\"act:project.tab.biz\"]");
         return loginSession(BIZ_USER, PW);
     }
 

@@ -7,7 +7,7 @@ import type { AttendanceLeaveBreakdown } from '@/data/attendance'
 import { LEAVE_CODES, LEAVE_TYPE_FALLBACKS } from '@/data/leave'
 
 /** 迟到/早退计次口径 (列头 tip 单源; 与后端 AttendanceMonthlyAggSupport G1 状态机同义) */
-export const LATE_EARLY_COUNT_TIP = '≥5 分钟当日记 1 次；1–4 分钟连续 3 个工作日记 1 次；请假 / 缺对应侧卡 / 休息日断连击'
+export const LATE_EARLY_COUNT_TIP = '≥5 分钟当日记 1 次；1–4 分钟连续 3 个工作日记 1 次（普通区；保密区迟到累计 3 次记 1 次，早退仍连续）；请假 / 缺对应侧卡 / 休息日断连击（保密区仅影响早退，迟到累计不断）'
 
 /** 迟到/早退列单元格 tip: 次数与分钟分轨 (计次按 G1, 分钟照记总额) */
 export function countMinutesTip(count: number, minutes: number): string {

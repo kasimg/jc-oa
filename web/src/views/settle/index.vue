@@ -25,15 +25,16 @@ import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { tableFilterPayload } from '@/biz/tableFilter'
 import { toast } from '@/stores/toast'
 import { downloadCsv } from '@/utils/csv'
-import { money } from '@/utils/format'
+import { money, sessionName } from '@/utils/format'
 import { PROJECTS, ensureProjectsBoot, refreshProjects } from '@/data/projects'
 import { billRowActs, billTone, billUnpaid } from '@/biz/settle'
+import { billBizRowsOf, billTabsOf, defaultBillTab, type BillTab } from '@/biz/settleTabs'
 import { moneySum } from '@/biz/money'
 import { SETTLE_SEARCH_PLACEHOLDER, matchesSettleSearch, settleSearchQuery } from '@/biz/settleSearch'
 import type { BillActKey } from '@/biz/settle'
 import { APPLY_STATES } from '@/biz/state-texts.gen'
 import { SETTLE_BILLS, draftDelete, downloadBillDoc, ensureSettlesBoot, refreshSettles, setBillPayNote } from '@/data/settles'
-import { billApplySearchFields, ensureMySettlesBoot, refreshLoadedMySettles } from '@/data/settleStore'
+import { BILL_TAB_ROWS, SETTLE_API_ON, SETTLE_APPLIES, billApplySearchFields, ensureBillTabBoot, ensureMySettlesBoot, refreshLoadedBillTabs, refreshLoadedMySettles } from '@/data/settleStore'
 import type { SettleApply, SettleBill } from '@/data/settles'
 import { billRest, exportBillsXlsx, settleBillCsv } from '@/data/settleExport'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -153,6 +154,7 @@ useKeepAliveRefresh(() => {
   }
   void refreshSettles()
   void refreshLoadedMySettles()
+  void refreshLoadedBillTabs()
   void refreshProjects()
 })
 
@@ -257,10 +259,34 @@ function onBillAct(b: SettleBill, k: string): void {
   else if (k === 'pvInv') previewInv(b)
   else runBillAct(k as BillActKey, b)
 }
-// —— ② 结算单: 表头筛选 / 分页 / 勾选 / 详情弹窗入口 ——
+// —— ② 结算单: 子页签 (biz|all, 无 mine) / 表头筛选 / 分页 / 勾选 / 详情弹窗入口 ——
+const billTabs = computed(() => billTabsOf((p) => auth.hasPoint(p)))
+const billTab = ref<BillTab | null>(defaultBillTab(billTabs.value))
+function pickBillTab(k: BillTab): void {
+  billTab.value = k
+  void ensureBillTabBoot(k).catch((e: unknown) => toast((e as Error).message, 'err'))
+}
+watch(billTabs, (next) => {
+  if (!next.some((t) => t.key === billTab.value)) {
+    billTab.value = defaultBillTab(next)
+  }
+})
+watch([tab, billTab], ([t, bt]) => {
+  if (t === 'bill' && bt && SETTLE_API_ON) {
+    void ensureBillTabBoot(bt).catch(() => {})
+  }
+}, { immediate: true })
 const baseBills = computed<SettleBill[]>(() => {
   void tick.value
-  const rows = SETTLE_BILLS.map((b) => ({ ...b }))
+  const activeTab = billTab.value
+  const source = !activeTab
+    ? []
+    : SETTLE_API_ON
+      ? BILL_TAB_ROWS[activeTab]
+      : activeTab === 'biz'
+        ? billBizRowsOf(SETTLE_BILLS, SETTLE_APPLIES, PROJECTS, sessionName())
+        : SETTLE_BILLS
+  const rows = source.map((b) => ({ ...b }))
   const q = settleSearchQuery(bKeyword.value)
   if (!q) return rows
   const projectNames = new Map(PROJECTS.map((p) => [p.id, p.name]))
@@ -506,6 +532,21 @@ useTopbarActions(computed<TopbarActionItem[]>(() => (
       <!-- ② 结算单 (F82 发起入口在本页签；「待申请」二级子标签按甲方 0923-2#1 落在页签①申请列表内，
          草稿=待申请、非草稿合并按流程节点区分 —— 付款许可模型的旧「待申请」区不复活，见 F154) -->
       <template v-if="tab === 'bill'">
+        <div
+          v-if="billTabs.length > 0"
+          class="mb-2.5 flex items-center gap-1.5"
+        >
+          <button
+            v-for="bt in billTabs"
+            :key="bt.key"
+            type="button"
+            class="btn xs"
+            :class="billTab === bt.key ? 'blue' : 'ghost'"
+            @click="pickBillTab(bt.key)"
+          >
+            {{ bt.label }}
+          </button>
+        </div>
         <!-- 发起横幅与按钮已随发起权单源收供应商摘除 (2026-10-20 拍板): 主站零入口连「待发」提示
            也不留, 财务看进度走申请行「已结算」状态 (挂单号=已成单); 发起只在供应商门户 -->
         <!-- 结算单签: 筛选迁至左侧 182px 筛选栏 (hide-top-bar), 导出所选收编至底部悬浮批量操作栏 -->

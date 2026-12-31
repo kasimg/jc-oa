@@ -84,6 +84,7 @@ web/src/layouts/MainLayout.vue
 web/src/biz/board.ts
 web/src/views/board/index.vue
 web/src/views/boardfin/index.vue
+web/src/composables/useTableColWidths.ts
 web/portal/src/session.ts
 "
 

@@ -53,6 +53,13 @@ async function renderAt(path: string): Promise<string> {
   return html
 }
 
+/** 独立挂载无路由上下文时 OaTable 默认 business 模块色；对照财务路由页正文时将表色替换为目标模块色 */
+function withTableModuleColor(html: string, mod: 'finance'): string {
+  return html
+    .replaceAll('data-module-color="business"', `data-module-color="${mod}"`)
+    .replaceAll('--tbl-mod: var(--color-mod-business);', `--tbl-mod: var(--color-mod-${mod});`)
+}
+
 /** 挂载某页后按文案依次点按钮（切页签 / 开抽屉），返回最终 HTML —— 共用组件在「非默认页签」里的单源断言用 */
 async function renderAtClicks(path: string, clickTexts: string[]): Promise<string> {
   localStorage.setItem('oa-copy.session', SESSION)
@@ -65,24 +72,39 @@ async function renderAtClicks(path: string, clickTexts: string[]): Promise<strin
   await router.isReady()
   app.mount(el)
   await flushPromises()
-  for (const t of clickTexts) {
-    let btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t))
-    if (!btn) {
-      const more = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('更多') || b.getAttribute('aria-label') === '更多操作')
-      if (more) {
-        more.click()
-        await flushPromises()
-        btn = [...document.body.querySelectorAll('button')].find((b) => b.textContent?.includes(t))
+  try {
+    for (const t of clickTexts) {
+      let btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t))
+      if (!btn) {
+        // 二级功能页签已随 useSubTabs 迁入 DualRailNav；直达非主业务分组时若分组默认折叠，先展开当前分组再点子页签
+        const groupName = String(router.currentRoute.value.meta.group ?? '')
+        if (groupName) {
+          const groupBtn = [...el.querySelectorAll<HTMLButtonElement>('[data-test="rail-group-toggle"]')]
+            .find((b) => b.getAttribute('aria-label') === groupName && b.getAttribute('aria-expanded') === 'false')
+          if (groupBtn) {
+            groupBtn.click()
+            await flushPromises()
+            btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t))
+          }
+        }
       }
+      if (!btn) {
+        const more = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('更多') || b.getAttribute('aria-label') === '更多操作')
+        if (more) {
+          more.click()
+          await flushPromises()
+          btn = [...document.body.querySelectorAll('button')].find((b) => b.textContent?.includes(t))
+        }
+      }
+      expect(btn, `未找到文案为「${t}」的按钮`).toBeTruthy()
+      btn?.click()
+      await flushPromises()
     }
-    expect(btn, `未找到文案为「${t}」的按钮`).toBeTruthy()
-    btn?.click()
-    await flushPromises()
+    return el.innerHTML
+  } finally {
+    app.unmount()
+    el.remove()
   }
-  const html = el.innerHTML
-  app.unmount()
-  el.remove()
-  return html
 }
 
 // '/dashboard' 保留在清单里: 2026-11-15 工作台退役后它是 redirect 到 /mine 的旧地址,
@@ -127,7 +149,7 @@ describe('支出分类 /exptree (F96)', () => {
     expect(html).toContain('备注映射自检') // 自检卡
   })
   it('报销列表「用途」列仍出全路径文本 (单源切换后 expNodeName 派生回归)', async () => {
-    const html = await renderAt('/reim')
+    const html = await renderAtClicks('/reim', ['全部'])
     expect(html).toContain('生产成本-管理成本 / 差旅费') // E3-5 派生自 EXP_TREE, 与旧扁平列表逐字同
     expect(html).toContain('生产成本-项目成本 / 技术服务费') // E2-2
   })
@@ -167,9 +189,11 @@ describe('成本视图单源 (F92)', () => {
   it('/cost 独立页渲染的就是 FinCostPanel 这一份视图', async () => {
     const panel = await renderNode(FinCostPanel)
     expect(panel).toContain('成本分类汇总')
-    // 正文逐字相同 —— 有人另抄一份成本视图，这里先红
+    // 正文逐字相同（仅 OaTable 在路由页内自动附加财务模块色）—— 有人另抄一份成本视图，这里先红
     // (/finanalysis 双页签壳已随 2026-10-02 菜单收口退出, 规范入口就是 /cost)
-    expect(await renderAt('/cost')).toContain(panel)
+    const costHtml = await renderAt('/cost')
+    expect(costHtml).toContain('data-module-color="finance"')
+    expect(costHtml).toContain(withTableModuleColor(panel, 'finance'))
   })
 })
 
@@ -177,8 +201,10 @@ describe('看板视图单源 (F93)', () => {
   it('/finboard 独立页渲染的就是 FinBoardPanel 这一份视图', async () => {
     const panel = await renderNode(FinBoardPanel)
     expect(panel).toContain('已开票信息')
-    // /finboard 直挂组件
-    expect(await renderAt('/finboard')).toContain(panel)
+    // /finboard 直挂组件（路由页内 OaTable 自动附加财务模块色）
+    const boardHtml = await renderAt('/finboard')
+    expect(boardHtml).toContain('data-module-color="finance"')
+    expect(boardHtml).toContain(withTableModuleColor(panel, 'finance'))
   })
 })
 
@@ -201,9 +227,10 @@ describe('客户名称映射单源 (F95)', () => {
   it('/invoices 映射抽屉与 /ar 销项发票「客户名称映射」子页签渲染的是同一份视图', async () => {
     const panel = await renderNode(CustMapPanel)
     expect(panel).toContain('PDF 全称')
-    // /invoices 页头「客户名称映射」开抽屉；/ar 先切销项发票再切映射子页签 —— 表格与弹窗同源
-    expect(await renderAtClicks('/invoices', ['客户名称映射'])).toContain(panel)
-    expect(await renderAtClicks('/ar', ['销项发票', '客户名称映射'])).toContain(panel)
+    // /invoices 页头「客户名称映射」开抽屉；/ar 先切销项发票再切映射子页签 —— 表格与弹窗同源（路由页内 OaTable 自动附加财务模块色）
+    const expected = withTableModuleColor(panel, 'finance')
+    expect(await renderAtClicks('/invoices', ['客户名称映射'])).toContain(expected)
+    expect(await renderAtClicks('/ar', ['销项发票', '客户名称映射'])).toContain(expected)
   })
 })
 

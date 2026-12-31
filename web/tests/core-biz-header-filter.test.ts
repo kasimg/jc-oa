@@ -90,6 +90,28 @@ function popover(): HTMLElement {
   return pop
 }
 
+async function pickOaDate(trigger: HTMLElement, ymd: string): Promise<void> {
+  trigger.click()
+  await tick()
+  const pop = document.body.querySelector<HTMLElement>('[data-testid="oa-date-popover"]')
+  if (!pop) throw new Error('自绘日期弹层未打开')
+  const [targetY, targetM] = ymd.split('-').map(Number)
+  const match = /(\d{4})年\s*(\d{1,2})月/.exec(pop.textContent ?? '')
+  if (!match) throw new Error(`无法解析日期弹层年月: ${pop.textContent}`)
+  const diff = (targetY! - Number(match[1])) * 12 + (targetM! - Number(match[2]))
+  const stepLabel = diff > 0 ? '下个月' : '上个月'
+  for (let i = 0; i < Math.abs(diff); i++) {
+    const stepBtn = pop.querySelector<HTMLButtonElement>(`button[aria-label="${stepLabel}"]`)
+    if (!stepBtn) throw new Error(`找不到「${stepLabel}」按钮`)
+    stepBtn.click()
+  }
+  if (diff !== 0) await tick()
+  const dayBtn = pop.querySelector<HTMLButtonElement>(`button[data-date="${ymd}"]`)
+  if (!dayBtn) throw new Error(`日期弹层中找不到 ${ymd}`)
+  dayBtn.click()
+  await tick()
+}
+
 async function checkOptionAndConfirm(colEl: HTMLElement, optionText: string): Promise<void> {
   colEl.click()
   await tick()
@@ -138,6 +160,7 @@ describe('客户列表与客户详情指标卡下钻联动', () => {
         ],
       },
     } as never)
+    login([PT['customer.tab.all']])
     resetCustomersBoot()
     await ensureCustomersBoot()
 
@@ -300,11 +323,10 @@ describe('字段 ACL 隐藏列不可筛不可排 & 历史计价服务端范围�
     expect(host.el.textContent).toContain('PRJ-OCT')
     expect(host.el.textContent).toContain('PRJ-NOV')
 
-    const dateInputs = host.el.querySelectorAll<HTMLInputElement>('input[type="date"]')
-    dateInputs[0]!.value = '2026-11-01'
-    dateInputs[0]!.dispatchEvent(new Event('input', { bubbles: true }))
-    dateInputs[0]!.dispatchEvent(new Event('change', { bubbles: true }))
-    await tick()
+    expect(host.el.querySelectorAll('input[type="date"]')).toHaveLength(0)
+    const dateCombos = host.el.querySelectorAll<HTMLElement>('[role="combobox"]')
+    expect(dateCombos).toHaveLength(2)
+    await pickOaDate(dateCombos[0]!, '2026-11-01')
 
     expect(getMock).toHaveBeenCalledWith(expect.stringContaining('from=2026-11-01'))
     expect(host.el.textContent).not.toContain('PRJ-OCT')

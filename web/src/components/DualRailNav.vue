@@ -313,7 +313,7 @@ function onDetailTabClick(tab: RailSubTab): void {
   <aside
     data-test="primary-rail"
     aria-label="主菜单"
-    class="sticky top-0 z-20 flex h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-line bg-bg py-2.5 transition-[width] duration-150"
+    class="sticky top-0 z-[var(--z-chrome)] flex h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-line bg-bg py-2.5 transition-[width] duration-150"
     :class="isCollapsed ? 'w-[56px] items-center px-1.5' : 'w-[204px] px-2'"
   >
     <!-- 品牌头 -->
