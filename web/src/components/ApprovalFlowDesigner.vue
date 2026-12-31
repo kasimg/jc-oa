@@ -12,6 +12,8 @@ import Drawer from '@/components/Drawer.vue'
 import ApprovalFormCanvas from '@/components/ApprovalFormCanvas.vue'
 import ApprovalFlowEditor from '@/components/ApprovalFlowEditor.vue'
 import ApprovalTemplateList from '@/components/ApprovalTemplateList.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -305,25 +307,28 @@ defineExpose({ openCreateFlow, listMode: computed(() => mode.value === 'list') }
       :dirty="createDirty"
       @close="createOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">模板名称<span class="text-down">*</span></label>
-          <input
-            v-model="createName"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-            placeholder="例如：合同用印审批"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="模板名称"
+            required
           >
+            <input
+              v-model="createName"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="例如：合同用印审批"
+            >
+          </OaFormField>
+          <OaFormField label="备注">
+            <OaTextarea
+              v-model="createRemark"
+              maxlength="500"
+              placeholder="用途说明（可留空）"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-          <OaTextarea
-            v-model="createRemark"
-            maxlength="500"
-            placeholder="用途说明（可留空）"
-          />
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -351,24 +356,27 @@ defineExpose({ openCreateFlow, listMode: computed(() => mode.value === 'list') }
       :dirty="renameDirty"
       @close="renameOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">模板名称<span class="text-down">*</span></label>
-          <input
-            v-model="renameName"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="模板名称"
+            required
           >
+            <input
+              v-model="renameName"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+            >
+          </OaFormField>
+          <OaFormField label="备注">
+            <OaTextarea
+              v-model="renameRemark"
+              maxlength="500"
+              placeholder="用途说明（可留空）"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-          <OaTextarea
-            v-model="renameRemark"
-            maxlength="500"
-            placeholder="用途说明（可留空）"
-          />
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

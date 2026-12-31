@@ -7,6 +7,8 @@ import { Lock, X } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { closeDepartment, type OrgDeptNode } from '@/data/org'
@@ -48,35 +50,39 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="停用部门"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <Banner tone="warn">
-        即将停用「{{ department?.name || '—' }}」
-        <template v-if="department?.childCount">
-          ，其下 {{ department.childCount }} 个直属子部门会一并停用
-        </template>
-        。
-      </Banner>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">停用日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.closeDate"
-          class="h-9 w-full text-[13px]"
-        />
+    <Banner tone="warn">
+      即将停用「{{ department?.name || '—' }}」
+      <template v-if="department?.childCount">
+        ，其下 {{ department.childCount }} 个直属子部门会一并停用
+      </template>
+      。
+    </Banner>
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="停用日期"
+          required
+        >
+          <OaDateField
+            v-model="form.closeDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="停用原因">
+          <OaTextarea
+            v-model="form.closeReason"
+            maxlength="200"
+            placeholder="可留空，最多 200 字；会随停用记录留痕"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">停用原因</label>
-        <OaTextarea
-          v-model="form.closeReason"
-          maxlength="200"
-          placeholder="可留空，最多 200 字；会随停用记录留痕"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

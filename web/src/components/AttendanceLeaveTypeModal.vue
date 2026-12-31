@@ -6,6 +6,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -106,166 +108,172 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="editRow ? '编辑假种' : '新增假种'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">假种代码<span class="text-down">*</span></label>
-          <input
-            v-model.number="form.code"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="1"
-            :max="LEAVE_CODE_MAX"
-            :disabled="!!editRow"
-            :title="editRow ? '代码是引用键，编辑不可改' : ''"
-            placeholder="1~14"
+    <div class="space-y-3">
+      <OaModalCard title="基础配置">
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="假种代码"
+              required
+            >
+              <input
+                v-model.number="form.code"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="1"
+                :max="LEAVE_CODE_MAX"
+                :disabled="!!editRow"
+                :title="editRow ? '代码是引用键，编辑不可改' : ''"
+                placeholder="1~14"
+              >
+            </OaFormField>
+            <OaFormField label="排序值">
+              <input
+                v-model.number="form.sortOrder"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                placeholder="越小越靠前，如 10"
+              >
+            </OaFormField>
+          </div>
+          <OaFormField
+            label="假种名称"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
-          <input
-            v-model.number="form.sortOrder"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            placeholder="越小越靠前，如 10"
-          >
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">假种名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="20"
-          placeholder="如：年假"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计量单位</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="unitSelectOpts"
-            :model-value="String(form.unit)"
-            @update:model-value="onUnit"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ minuteBased ? '最小申请单位（分钟）' : '最小申请单位' }}</label>
-          <input
-            v-if="minuteBased"
-            v-model.number="form.minMinutes"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0"
-            :max="LEAVE_MIN_MINUTES_MAX"
-            step="5"
-            title="下限兼步长：按小时请假时时长须为它的整数倍；0 = 不限"
-            placeholder="如 60（1 小时）"
-          >
-          <p
-            v-if="minuteBased"
-            class="mt-1 text-[11.5px] text-ink-3"
-          >
-            {{ minMinutesText }}；发起时按它的整数倍校验
-          </p>
-          <!-- 按天假种走上午/下午半天档 (V200 文件头), 分钟口径不适用 —— 只读展示, 库值不动 -->
-          <div
-            v-else
-            v-oa-tip="'按天/半天档申请（0.5 天粒度），不按分钟限制'"
-            class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
-          >
-            按半天（0.5 天）
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              placeholder="如：年假"
+            >
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="计量单位">
+              <OaSelect
+                class="w-full"
+                size="md"
+                :options="unitSelectOpts"
+                :model-value="String(form.unit)"
+                @update:model-value="onUnit"
+              />
+            </OaFormField>
+            <OaFormField
+              :label="minuteBased ? '最小申请单位（分钟）' : '最小申请单位'"
+              :hint="minuteBased ? `${minMinutesText}；发起时按它的整数倍校验` : ''"
+            >
+              <input
+                v-if="minuteBased"
+                v-model.number="form.minMinutes"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0"
+                :max="LEAVE_MIN_MINUTES_MAX"
+                step="5"
+                title="下限兼步长：按小时请假时时长须为它的整数倍；0 = 不限"
+                placeholder="如 60（1 小时）"
+              >
+              <!-- 按天假种走上午/下午半天档 (V200 文件头), 分钟口径不适用 —— 只读展示, 库值不动 -->
+              <div
+                v-else
+                v-oa-tip="'按天/半天档申请（0.5 天粒度），不按分钟限制'"
+                class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
+              >
+                按半天（0.5 天）
+              </div>
+            </OaFormField>
+          </div>
+          <div class="space-y-2 pt-0.5">
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.hasSalary"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              带薪（不计薪的假种如事假可不勾）
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.hasBalance"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              额度假种（按年度授予额度、先 grant 后请，如年假/调休假）
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.isDefault"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              默认假种（发起请假未选假种时归因到它）
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.enabled"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              启用（停用后发起请假的下拉不再出现）
+            </label>
           </div>
         </div>
-      </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.hasSalary"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        带薪（不计薪的假种如事假可不勾）
-      </label>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.hasBalance"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        额度假种（按年度授予额度、先 grant 后请，如年假/调休假）
-      </label>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.isDefault"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        默认假种（发起请假未选假种时归因到它）
-      </label>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.enabled"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        启用（停用后发起请假的下拉不再出现）
-      </label>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">必填附件名</label>
-          <input
-            v-model="ruleFields.attachLabel"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="30"
-            placeholder="留空不强制，如：医院证明"
-          >
+      </OaModalCard>
+
+      <OaModalCard title="附件与上限规则">
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="必填附件名">
+              <input
+                v-model="ruleFields.attachLabel"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="30"
+                placeholder="留空不强制，如：医院证明"
+              >
+            </OaFormField>
+            <OaFormField label="附件触发阈值（天）">
+              <input
+                v-model.number="ruleFields.attachMinDays"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0.5"
+                step="0.5"
+                title="本单折天达到阈值才必填附件；留空 = 有附件名即恒必填"
+                placeholder="如病假 1"
+              >
+            </OaFormField>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="每月上限（天）">
+              <input
+                v-model.number="ruleFields.monthlyCapDays"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0.5"
+                step="0.5"
+                title="自然月内已批+本单不得超过；留空不启用"
+                placeholder="如产检假 1"
+              >
+            </OaFormField>
+            <OaFormField label="单笔上限（天）">
+              <input
+                v-model.number="ruleFields.maxDays"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0.5"
+                step="0.5"
+                title="单笔请假天数上限；留空不启用"
+                placeholder="如丧假 6"
+              >
+            </OaFormField>
+          </div>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">附件触发阈值（天）</label>
-          <input
-            v-model.number="ruleFields.attachMinDays"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0.5"
-            step="0.5"
-            title="本单折天达到阈值才必填附件；留空 = 有附件名即恒必填"
-            placeholder="如病假 1"
-          >
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">每月上限（天）</label>
-          <input
-            v-model.number="ruleFields.monthlyCapDays"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0.5"
-            step="0.5"
-            title="自然月内已批+本单不得超过；留空不启用"
-            placeholder="如产检假 1"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">单笔上限（天）</label>
-          <input
-            v-model.number="ruleFields.maxDays"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0.5"
-            step="0.5"
-            title="单笔请假天数上限；留空不启用"
-            placeholder="如丧假 6"
-          >
-        </div>
-      </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

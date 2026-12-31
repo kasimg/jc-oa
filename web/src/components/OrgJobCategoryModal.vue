@@ -8,6 +8,8 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { categoryParentOptions, findCategory, saveJobCategory, type OrgJobCategoryForm, type OrgJobCategoryNode } from '@/data/org'
@@ -42,6 +44,7 @@ const parentSelectOpts = computed(() => [
 
 // editRow 与 parentId 一并监听: 连续两次「新增子类别」挂点不同时 editRow 恒为 null, 只监听它会留着上一次的父
 watch(() => [props.editRow, props.parentId] as const, () => {
+  formErr.value = ''
   const node = props.editRow
   if (node) {
     Object.assign(form, {
@@ -76,65 +79,64 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑岗位类别' : '新增岗位类别'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类别名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 技术类"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="类别名称"
+          required
+          :error="formErr === 'name' ? '必填' : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 技术类"
+          >
+        </OaFormField>
+        <OaFormField
+          label="类别编码"
+          required
         >
-          必填
-        </p>
+          <input
+            v-model="form.code"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="30"
+            placeholder="如 TECH"
+            :disabled="!!form.id"
+          >
+        </OaFormField>
+        <OaFormField label="上级类别">
+          <OaSelect
+            v-model="form.parentId"
+            class="w-full"
+            size="md"
+            :options="parentSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField label="描述">
+          <input
+            v-model="form.description"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="500"
+            placeholder="可留空"
+          >
+        </OaFormField>
+        <OaFormField label="排序值">
+          <input
+            v-model.number="form.sort"
+            class="inp h-9 w-full text-[13px]"
+            type="number"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类别编码<span class="text-down">*</span></label>
-        <input
-          v-model="form.code"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="30"
-          placeholder="如 TECH"
-          :disabled="!!form.id"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">上级类别</label>
-        <OaSelect
-          v-model="form.parentId"
-          class="w-full"
-          size="md"
-          :options="parentSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">描述</label>
-        <input
-          v-model="form.description"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="500"
-          placeholder="可留空"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
-        <input
-          v-model.number="form.sort"
-          class="inp h-9 w-full text-[13px]"
-          type="number"
-        >
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

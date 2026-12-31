@@ -10,6 +10,8 @@ import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import KvSection from '@/components/KvSection.vue'
 import type { KvItem } from '@/components/KvSection.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import SettleProjectLink from '@/components/SettleProjectLink.vue'
@@ -276,7 +278,7 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
 </script>
 
 <template>
-  <!-- 壳收编通用 Drawer (Z2c): 宽 960 / z-50 缺省 / 内容区自滚 (max-h-full 内滚, header·footer 定住) -->
+  <!-- 通用居中弹窗壳 (ADR 0025): size="lg" / 内容区自滚，顶底栏定住 -->
   <Drawer
     v-if="b"
     :open="true"
@@ -288,7 +290,7 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
       {{ b.supplierName || b.sup }} · {{ b.payer }} · 付款月 {{ b.payMonth }} · <b class="text-ink-2">{{ portal ? billPortalStatus(b.state) : b.state }}</b>{{ b.supplement ? ' · 补结算' : '' }}
     </template>
 
-    <div class="space-y-4">
+    <div class="space-y-3">
       <KvGrid :sections="detailSections" />
       <div
         v-if="!portal && isDiffAccountHolder(b)"
@@ -304,7 +306,7 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
         :items="specialItems"
       >
         <template #payNote>
-          <code class="mr-2 select-all rounded-[6px] bg-panel-2 px-[9px] py-1.5 text-[12.5px]">{{ billPayNoteText(b) }}</code>
+          <code class="mr-2 select-all rounded-[6px] border border-line-2 bg-page/70 px-[9px] py-1 text-[12.5px]">{{ billPayNoteText(b) }}</code>
           <button
             class="btn sm"
             @click="copyPayNote()"
@@ -328,64 +330,59 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
       </KvSection>
 
       <!-- 付款登记台账 (V319 分次付款; 主站/门户共用只读) -->
-      <div v-if="(b.payments ?? []).length">
-        <div class="text-[13.5px] font-bold text-ink">
-          付款记录（{{ (b.payments ?? []).length }}）
+      <OaModalCard
+        v-if="(b.payments ?? []).length"
+        :title="`付款记录（${(b.payments ?? []).length}）`"
+        body-class="space-y-2 p-3"
+      >
+        <div
+          v-for="(p, i) in b.payments ?? []"
+          :key="i"
+          class="flex items-center justify-between gap-2 rounded-[9px] border border-line-2 bg-bg px-3.5 py-2.5 text-[13px]"
+        >
+          <span class="text-ink">{{ p.date }} · <b
+            class="num"
+            :class="p.amount < 0 ? 'text-down' : ''"
+          >{{ money(p.amount) }}</b> 元<span
+            v-if="p.amount < 0"
+            class="badge down plain ml-1.5"
+          >红冲</span><span
+            v-else-if="p.reversed"
+            class="badge warn plain ml-1.5"
+          >已冲正</span><span
+            v-if="!portal && p.note"
+            class="ml-2 text-[12px] text-ink-3"
+          >{{ p.note }}</span></span>
+          <span class="flex shrink-0 items-center gap-2 text-[12px] text-ink-3">
+            {{ portal ? '我方' : `${p.who} · ${p.at}` }}
+            <button
+              v-if="canReverse(p)"
+              class="btn sm"
+              @click="openReverse(p)"
+            >冲正</button>
+          </span>
         </div>
-        <div class="mt-3 space-y-2">
-          <div
-            v-for="(p, i) in b.payments ?? []"
-            :key="i"
-            class="flex items-center justify-between gap-2 rounded-[10px] bg-panel-2 px-4 py-3 text-[13px]"
-          >
-            <span class="text-ink">{{ p.date }} · <b
-              class="num"
-              :class="p.amount < 0 ? 'text-down' : ''"
-            >{{ money(p.amount) }}</b> 元<span
-              v-if="p.amount < 0"
-              class="badge down plain ml-1.5"
-            >红冲</span><span
-              v-else-if="p.reversed"
-              class="badge warn plain ml-1.5"
-            >已冲正</span><span
-              v-if="!portal && p.note"
-              class="ml-2 text-[12px] text-ink-3"
-            >{{ p.note }}</span></span>
-            <span class="flex shrink-0 items-center gap-2 text-[12px] text-ink-3">
-              {{ portal ? '我方' : `${p.who} · ${p.at}` }}
-              <button
-                v-if="canReverse(p)"
-                class="btn sm"
-                @click="openReverse(p)"
-              >冲正</button>
-            </span>
-          </div>
-        </div>
-      </div>
+      </OaModalCard>
 
       <!-- 盖章件 -->
-      <div>
-        <div class="text-[13.5px] font-bold text-ink">
-          盖章件（{{ b.stampFiles.length }}）
-        </div>
+      <OaModalCard
+        :title="`盖章件（${b.stampFiles.length}）`"
+        body-class="space-y-2 p-3"
+      >
         <div
           v-if="!b.stampFiles.length"
-          class="mt-2 text-[12.5px] text-ink-3"
+          class="text-[12.5px] text-ink-3"
         >
           还没有上传盖章件
         </div>
-        <div
-          v-else
-          class="mt-3 space-y-2"
-        >
+        <template v-else>
           <div
             v-for="f in b.stampFiles"
             :key="f.id"
-            class="flex items-center justify-between rounded-[10px] bg-panel-2 px-4 py-3"
+            class="flex items-center justify-between rounded-[9px] border border-line-2 bg-bg px-3.5 py-2.5"
           >
             <span class="flex items-center gap-2 text-[13px] text-ink"><FileText class="h-[15px] w-[15px] text-ink-3" />{{ f.name }} <span class="text-[12px] text-ink-3">{{ Math.round(f.size / 1024) }} KB</span></span>
             <span class="flex shrink-0 items-center gap-1">
-              <!-- 双钮 (2026-12-22): 可预览「预览」+「下载」, 无实体件均不渲染 -->
               <a
                 v-if="previewLink(f)"
                 :href="previewLink(f)"
@@ -402,28 +399,25 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
               >下载</a>
             </span>
           </div>
-        </div>
-      </div>
+        </template>
+      </OaModalCard>
 
       <!-- 发票 -->
-      <div>
-        <div class="text-[13.5px] font-bold text-ink">
-          发票（{{ b.invFiles.length }}）
-        </div>
+      <OaModalCard
+        :title="`发票（${b.invFiles.length}）`"
+        body-class="space-y-2 p-3"
+      >
         <div
           v-if="!b.invFiles.length"
-          class="mt-2 text-[12.5px] text-ink-3"
+          class="text-[12.5px] text-ink-3"
         >
           还没有上传发票
         </div>
-        <div
-          v-else
-          class="mt-3 space-y-2"
-        >
+        <template v-else>
           <div
             v-for="f in b.invFiles"
             :key="f.id"
-            class="flex items-center justify-between rounded-[10px] bg-panel-2 px-4 py-3"
+            class="flex items-center justify-between rounded-[9px] border border-line-2 bg-bg px-3.5 py-2.5"
           >
             <span class="flex items-center gap-2 text-[13px] text-ink"><FileText class="h-[15px] w-[15px] text-ink-3" />{{ f.name }} <span class="text-[12px] text-ink-3">{{ Math.round(f.size / 1024) }} KB</span></span>
             <span class="flex shrink-0 items-center gap-1">
@@ -443,17 +437,18 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
               >下载</a>
             </span>
           </div>
-        </div>
-      </div>
+        </template>
+      </OaModalCard>
 
       <!-- 单据行 -->
-      <div>
-        <div class="text-[13.5px] font-bold text-ink">
-          单据行
-        </div>
+      <OaModalCard
+        tone="table"
+        title="单据行"
+        body-class="p-3"
+      >
         <div
           v-if="!docRows.length"
-          class="mt-2 text-[12.5px] text-ink-3"
+          class="text-[12.5px] text-ink-3"
         >
           历史单据，未关联申请明细
         </div>
@@ -462,7 +457,6 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
           v-model:page="docPage"
           v-model:page-size="docPageSize"
           :cap="false"
-          class="mt-3"
           :cols="docCols"
           :rows="docRowList"
           :row-key="(r: DocRow) => r.key"
@@ -477,8 +471,6 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
           <template #cell-bonus="{ row }">
             <span :class="row.bonus < 0 ? 'text-down' : ''">{{ row.bonus ? `${row.bonus > 0 ? '+' : ''}${money(row.bonus)}` : '—' }}</span>
           </template>
-          <!-- 合计那一格出的是**单据金额**（成单快照），不是把行再加一遍：
-                 行小计与它对不上就是数据有问题，写个自算的数反而把问题抹平 -->
           <template #foot>
             <tr class="border-t-2 border-line">
               <td
@@ -494,16 +486,17 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
             </tr>
           </template>
         </OaTable>
-      </div>
+      </OaModalCard>
 
       <!-- 关联结算申请 -->
-      <div>
-        <div class="text-[13.5px] font-bold text-ink">
-          关联结算申请（{{ linkedApplies.length }}）
-        </div>
+      <OaModalCard
+        tone="table"
+        :title="`关联结算申请（${linkedApplies.length}）`"
+        body-class="p-3"
+      >
         <div
           v-if="!linkedApplies.length"
-          class="mt-2 text-[12.5px] text-ink-3"
+          class="text-[12.5px] text-ink-3"
         >
           历史单据，未关联申请明细
         </div>
@@ -512,7 +505,6 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
           v-model:page="apPage"
           v-model:page-size="apPageSize"
           :cap="false"
-          class="mt-3"
           :cols="linkCols"
           :rows="linkedApplies"
           :row-key="(a: SettleApply) => a.id"
@@ -525,94 +517,89 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
             />
           </template>
         </OaTable>
-      </div>
+      </OaModalCard>
 
-      <!-- 材料提交历史：每轮驳回时的材料原样归档，被下一轮覆盖之后才看得出财务当时看的是哪一份 -->
-      <div v-if="!portal && roundsDesc.length">
-        <div class="text-[13.5px] font-bold text-ink">
-          材料提交历史（{{ roundsDesc.length }} 轮被驳回）
-        </div>
-        <div class="mt-3 space-y-3">
-          <div
-            v-for="r in roundsDesc"
-            :key="`${r.ver}-${r.at}`"
-            class="rounded-[10px] bg-panel-2 p-4"
-          >
-            <div class="flex items-center justify-between gap-3 text-[13px]">
-              <div>
-                <b>第 {{ r.ver }} 轮</b> · <span class="badge down plain">{{ portal ? billPortalStatus(r.result) : r.result }}</span>
-              </div>
-              <div class="text-[12px] text-ink-3">
-                {{ portal ? '我方' : r.by }} · {{ r.at }}
-              </div>
+      <!-- 材料提交历史 -->
+      <OaModalCard
+        v-if="!portal && roundsDesc.length"
+        :title="`材料提交历史（${roundsDesc.length} 轮被驳回）`"
+        body-class="space-y-2 p-3"
+      >
+        <div
+          v-for="r in roundsDesc"
+          :key="`${r.ver}-${r.at}`"
+          class="rounded-[9px] border border-line-2 bg-bg p-3"
+        >
+          <div class="flex items-center justify-between gap-3 text-[13px]">
+            <div>
+              <b>第 {{ r.ver }} 轮</b> · <span class="badge down plain">{{ portal ? billPortalStatus(r.result) : r.result }}</span>
             </div>
-            <div class="mt-1.5 text-[12.5px] text-ink-2">
-              驳回意见：{{ r.note || '—' }}
-            </div>
-            <div class="mt-2 text-[12px] text-ink-3">
-              盖章件 {{ r.stampFiles.length }} 份 · 发票 {{ r.invFiles.length }} 张
+            <div class="text-[12px] text-ink-3">
+              {{ portal ? '我方' : r.by }} · {{ r.at }}
             </div>
           </div>
+          <div class="mt-1.5 text-[12.5px] text-ink-2">
+            驳回意见：{{ r.note || '—' }}
+          </div>
+          <div class="mt-1.5 text-[12px] text-ink-3">
+            盖章件 {{ r.stampFiles.length }} 份 · 发票 {{ r.invFiles.length }} 张
+          </div>
         </div>
-      </div>
+      </OaModalCard>
 
       <!-- 付款备注留痕 -->
-      <div v-if="!portal && payNoteLogsDesc.length">
-        <div class="text-[13.5px] font-bold text-ink">
-          付款备注留痕
-        </div>
-        <div class="mt-3">
-          <div
-            v-for="(l, i) in payNoteLogsDesc"
-            :key="`${l.at}-${i}`"
-            class="relative min-h-[22px] pl-[26px]"
-            :class="i < payNoteLogsDesc.length - 1 ? 'pb-[16px]' : ''"
-          >
-            <span
-              v-if="i < payNoteLogsDesc.length - 1"
-              class="absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-line"
-            />
-            <span
-              class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 bg-panel"
-              :class="i === 0 ? 'border-accent' : 'border-up'"
-            />
-            <div class="text-[13px] font-semibold text-ink">
-              {{ l.from }} → {{ l.to }}
-            </div>
-            <div class="mt-px text-[12px] text-ink-3">
-              {{ l.who }} · {{ l.at }}
-            </div>
+      <OaModalCard
+        v-if="!portal && payNoteLogsDesc.length"
+        title="付款备注留痕"
+        body-class="p-3.5"
+      >
+        <div
+          v-for="(l, i) in payNoteLogsDesc"
+          :key="`${l.at}-${i}`"
+          class="relative min-h-[22px] pl-[26px]"
+          :class="i < payNoteLogsDesc.length - 1 ? 'pb-[14px]' : ''"
+        >
+          <span
+            v-if="i < payNoteLogsDesc.length - 1"
+            class="absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-line"
+          />
+          <span
+            class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 bg-bg"
+            :class="i === 0 ? 'border-accent' : 'border-up'"
+          />
+          <div class="text-[13px] font-semibold text-ink">
+            {{ l.from }} → {{ l.to }}
+          </div>
+          <div class="mt-px text-[12px] text-ink-3">
+            {{ l.who }} · {{ l.at }}
           </div>
         </div>
-      </div>
+      </OaModalCard>
 
       <!-- 操作留痕 -->
-      <div>
-        <div class="text-[13.5px] font-bold text-ink">
-          操作留痕
-        </div>
+      <OaModalCard
+        title="操作留痕"
+        body-class="p-3.5"
+      >
         <div
           v-if="!shownLogs.length"
-          class="mt-2 text-[12.5px] text-ink-3"
+          class="text-[12.5px] text-ink-3"
         >
           暂无记录
         </div>
-        <div
-          v-else
-          class="mt-3"
-        >
+        <template v-else>
           <div
             v-for="(l, i) in shownLogs"
             :key="`${l.at}-${i}`"
             class="relative min-h-[22px] pl-[26px]"
-            :class="i < shownLogs.length - 1 ? 'pb-[16px]' : ''"
+            :class="i < shownLogs.length - 1 ? 'pb-[14px]' : ''"
           >
             <span
               v-if="i < shownLogs.length - 1"
               class="absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-line"
             />
             <span
-              class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 bg-panel"
+              class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 bg-bg"
               :class="i === 0 ? 'border-accent' : 'border-up'"
             />
             <div class="text-[13px] font-semibold text-ink">
@@ -624,14 +611,14 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
               {{ l.who }} · {{ l.at }}
             </div>
           </div>
-        </div>
-      </div>
+        </template>
+      </OaModalCard>
 
       <!-- 流程节点统一放在抽屉最下方 -->
-      <div>
-        <div class="mb-3 text-[13.5px] font-bold text-ink">
-          {{ portal ? '结算进度' : '结算单申请节点' }}
-        </div>
+      <OaModalCard
+        :title="portal ? '结算进度' : '结算单申请节点'"
+        body-class="p-3.5"
+      >
         <ApprovalFlow :flow="flow" />
         <div
           v-if="showRejectWarn"
@@ -656,10 +643,10 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
           <span v-if="portal">{{ billPortalHint(b) }}</span>
           <span v-else>付款失败，财务可重新发起付款。</span>
         </div>
-        <div class="mt-3 text-[12px] leading-[1.7] text-ink-3">
+        <div class="mt-2.5 text-[12px] leading-[1.7] text-ink-3">
           当前版本 v{{ b.ver || 1 }}
         </div>
-      </div>
+      </OaModalCard>
     </div>
 
     <template #footer>
@@ -706,27 +693,24 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
     @close="closeReverse()"
   >
     <template v-if="reverseTarget">
-      <div class="text-[12.5px] text-ink-3">
-        {{ b?.id }} · {{ reverseTarget.date }} · {{ money(reverseTarget.amount) }} 元
-      </div>
-      <div class="mt-3 flex items-start gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2">
-        <span>原登记行保留不动，追加一笔等额负数红冲行，已付合计相应回减。</span>
-      </div>
-      <div class="mt-4">
-        <div class="mb-1 text-[13px] font-semibold text-ink">
-          冲正原因 <span class="text-down">*</span>
+      <OaModalCard body-class="space-y-3 p-3.5">
+        <div class="text-[12.5px] text-ink-3">
+          {{ b?.id }} · {{ reverseTarget.date }} · {{ money(reverseTarget.amount) }} 元
         </div>
-        <OaTextarea
-          v-model="reverseNote"
-          placeholder="如：银行退汇；财务登记金额/日期记错"
-        />
-        <div
-          v-if="reverseErr"
-          class="mt-2 text-[12.5px] font-semibold text-down"
+        <div class="flex items-start gap-2.5 rounded-[9px] border border-accent/25 bg-gradient-to-r from-accent/[0.055] to-up/[0.03] px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-ink-2">
+          <span>原登记行保留不动，追加一笔等额负数红冲行，已付合计相应回减。</span>
+        </div>
+        <OaFormField
+          label="冲正原因"
+          required
+          :error="reverseErr"
         >
-          {{ reverseErr }}
-        </div>
-      </div>
+          <OaTextarea
+            v-model="reverseNote"
+            placeholder="如：银行退汇；财务登记金额/日期记错"
+          />
+        </OaFormField>
+      </OaModalCard>
     </template>
     <template #footer>
       <div class="flex justify-end gap-2">
@@ -744,6 +728,12 @@ const linkCols = computed<OaCol<SettleApply>[]>(() => [
           确定
         </button>
       </div>
+    </template>
+    <template
+      v-if="reverseErr"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ reverseErr }}</span>
     </template>
   </Drawer>
 </template>

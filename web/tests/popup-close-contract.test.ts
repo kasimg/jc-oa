@@ -101,7 +101,7 @@ describe('弹层关闭契约 (2026-11-12 PayrollSiPanel 死钮教训)', () => {
   })
 })
 
-describe('高密居中弹窗零回潮守卫 (ADR 0023)', () => {
+describe('高密居中弹窗零回潮守卫 (ADR 0025 · 预设 1 · 清透白卡)', () => {
   const PORTAL_FILES = collectVue(join(WEB, 'portal/src')).map((p) => ({
     path: relative(WEB, p).split(sep).join('/'),
     src: readFileSync(p, 'utf8'),
@@ -113,14 +113,55 @@ describe('高密居中弹窗零回潮守卫 (ADR 0023)', () => {
     expect(all.filter((f) => re.test(f.src)).map((f) => f.path)).toEqual([])
   })
 
-  it('② 主站与门户全站零残留冗余 max-h-full overflow-y-auto 双层内滚容器', () => {
+  it('② 主站与门户零残留旧凭证栅格与旧 OaFieldGroup 组件/样式', () => {
+    const all = [...FILES, ...PORTAL_FILES]
+    const re = /OaVoucherGrid|OaVoucherCell|OaVoucherSection|oa-vgrid|OaFieldGroup/
+    expect(all.filter((f) => re.test(f.src)).map((f) => f.path)).toEqual([])
+  })
+
+  it('③ 主站与门户全站零残留冗余 max-h-full overflow-y-auto 双层内滚容器', () => {
     const all = [...FILES, ...PORTAL_FILES]
     const doubleScrollRe = /max-h-full[^>]*overflow-y-auto|overflow-y-auto[^>]*max-h-full/
     const hits = all.filter((f) => doubleScrollRe.test(f.src)).map((f) => f.path)
     expect(hits).toEqual([])
   })
 
-  it('③ ConfirmBox 维持 role="alertdialog"，MenuSearch 维持独立专职壳', () => {
+  it('④ 居中弹窗表单统一接入共享卡片原语 (OaModalCard / SettleModalCard)，禁漏网散装表单', () => {
+    const SHELLS = new Set(['src/components/Drawer.vue', 'src/components/SettleWideModal.vue', 'src/components/ConfirmBox.vue'])
+    const formPopups = FILES.filter((f) => {
+      if (!/(Modal|Drawer)\.vue$/.test(f.path) || SHELLS.has(f.path)) return false
+      if (openTags(f.src, 'Drawer').length === 0 && openTags(f.src, 'SettleWideModal').length === 0) return false
+      return /<OaFormField\b|<form\b/.test(f.src)
+    })
+    expect(formPopups.length, '表单弹窗枚举为空 = 解析器坏了').toBeGreaterThan(100)
+    const missing = formPopups
+      .filter((f) => openTags(f.src, 'OaModalCard').length === 0 && openTags(f.src, 'SettleModalCard').length === 0)
+      .map((f) => f.path)
+    expect(missing).toEqual([])
+  })
+
+  it('⑤ sm/md 居中弹窗底栏 #footer 禁内联文本输入框', () => {
+    const bad: string[] = []
+    for (const f of FILES) {
+      if (!/(Modal|Drawer)\.vue$/.test(f.path)) continue
+      const drawers = openTags(f.src, 'Drawer')
+      if (!drawers.length) continue
+      const isSmallOrMedium = drawers.some((t) => {
+        const sz = attrText(t.tag, 'size')
+        return sz === null || sz === 'sm' || sz === 'md'
+      })
+      if (!isSmallOrMedium) continue
+      const footers = f.src.match(/<template\s+#footer[\s\S]*?<\/template>/g) ?? []
+      for (const block of footers) {
+        if (/<input\b(?![^>]*type="(?:checkbox|radio|hidden|file)")/i.test(block)) {
+          bad.push(f.path)
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('⑥ ConfirmBox 维持 role="alertdialog"，MenuSearch 维持独立专职壳', () => {
     const confirmSrc = readFileSync(join(WEB, 'src/components/ConfirmBox.vue'), 'utf8')
     const menuSrc = readFileSync(join(WEB, 'src/components/MenuSearch.vue'), 'utf8')
     expect(confirmSrc).toContain('role="alertdialog"')
@@ -129,16 +170,17 @@ describe('高密居中弹窗零回潮守卫 (ADR 0023)', () => {
     expect(menuSrc).toContain('fixed inset-0')
   })
 
-  it('④ 供应商门户 3 处自绘弹窗对齐高密居中弹窗视觉规范', () => {
+  it('⑦ 供应商门户 3 处自绘弹窗对齐预设 1 · 清透白卡视觉契约', () => {
     const billGenSrc = readFileSync(join(WEB, 'portal/src/views/settle/BillGenModal.vue'), 'utf8')
     const settleIdxSrc = readFileSync(join(WEB, 'portal/src/views/settle/index.vue'), 'utf8')
     for (const [name, src] of [['BillGenModal.vue', billGenSrc], ['settle/index.vue', settleIdxSrc]] as const) {
       expect(src, `${name} 应使用圆角 rounded-[10px]`).toContain('rounded-[10px]')
       expect(src, `${name} 应使用松墨柔环阴影`).toContain('shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]')
-      expect(src, `${name} 应使用 40px 顶栏`).toContain('h-[40px]')
-      expect(src, `${name} 应使用 44px 底栏`).toContain('h-[44px]')
-      expect(src, `${name} 应使用 14px 横向内距`).toContain('px-[14px]')
-      expect(src, `${name} 应使用 12px 纵向内距`).toContain('py-[12px]')
+      expect(src, `${name} 应使用 40px 浅灰顶栏`).toContain('h-[40px]')
+      expect(src, `${name} 应使用 bg-page/70 浅灰顶底栏`).toContain('bg-page/70')
+      expect(src, `${name} 应使用 min-h-[44px] 浅灰底栏`).toContain('min-h-[44px]')
+      expect(src, `${name} 应使用细灰框白卡`).toContain('border-line-2 bg-bg')
+      expect(src, `${name} 应使用无框关闭钮 aria-label="关闭"`).toContain('aria-label="关闭"')
       expect(src, `${name} 应使用 13.5px 标题`).toContain('text-[13.5px] font-bold text-ink')
       expect(src, `${name} 不得保留旧大阴影`).not.toContain('shadow-[0_18px_50px_rgba(0,0,0,.22)]')
       expect(src, `${name} 不得保留旧 p-7 内距`).not.toContain('rounded-lg bg-panel p-7')
@@ -150,13 +192,14 @@ describe('高密居中弹窗零回潮守卫 (ADR 0023)', () => {
     expect(billGenSrc).toContain('aria-modal="true"')
   })
 
-  it('⑤ 样式与规则文档同步更新为「高密居中弹窗」与「凭证栅格」', () => {
+  it('⑧ 样式与规则文档同步更新至 ADR 0025「预设 1 · 清透白卡」且零残留旧口径', () => {
     const tokensDoc = readFileSync(join(WEB, '../docs/样式tokens.md'), 'utf8')
     const redlineDoc = readFileSync(join(WEB, '.agents/rules/红线总纲.md'), 'utf8')
     for (const [name, doc] of [['docs/样式tokens.md', tokensDoc], ['web/.agents/rules/红线总纲.md', redlineDoc]] as const) {
       expect(doc, `${name} 不得残留「右侧抽屉」`).not.toContain('右侧抽屉')
-      expect(doc, `${name} 应注明「高密居中弹窗」`).toContain('高密居中弹窗')
-      expect(doc, `${name} 应注明「凭证栅格」`).toContain('凭证栅格')
+      expect(doc, `${name} 不得残留「凭证栅格」`).not.toContain('凭证栅格')
+      expect(doc, `${name} 应注明 ADR 0025`).toContain('ADR 0025')
+      expect(doc, `${name} 应注明「预设 1 · 清透白卡」`).toContain('预设 1 · 清透白卡')
     }
   })
 })

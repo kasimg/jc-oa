@@ -10,6 +10,8 @@ import Drawer from '@/components/Drawer.vue'
 import ApprovalFlow from '@/components/ApprovalFlow.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaActiveFilterBar from '@/components/OaActiveFilterBar.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -388,25 +390,30 @@ async function runReqAct(): Promise<void> {
     :busy="reqBusy"
     @close="reqAct = null"
   >
-    <div class="mt-1 rounded-[10px] bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2">
-      驳回后主档保持不变。
-    </div>
-    <div class="mt-4 text-[12.5px] font-semibold text-ink-2">
-      驳回原因 <span class="text-down">*</span>
-    </div>
-    <OaTextarea
-      v-model="reqReason"
-      class="mt-1.5"
-      maxlength="500"
-      placeholder="如：营业执照已过期，请补一季度新的材料"
-      @input="reqErr = ''"
-    />
-    <div
-      v-if="reqErr"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ reqErr }}
-    </div>
+    <OaModalCard>
+      <div class="rounded-[10px] bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2">
+        驳回后主档保持不变。
+      </div>
+      <OaFormField
+        class="mt-4"
+        label="驳回原因"
+        required
+        :error="reqErr"
+      >
+        <OaTextarea
+          v-model="reqReason"
+          maxlength="500"
+          placeholder="如：营业执照已过期，请补一季度新的材料"
+          @input="reqErr = ''"
+        />
+      </OaFormField>
+    </OaModalCard>
+    <template #footer-hint>
+      <span
+        v-if="reqErr"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ reqErr }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

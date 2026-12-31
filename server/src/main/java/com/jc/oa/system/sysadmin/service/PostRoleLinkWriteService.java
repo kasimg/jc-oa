@@ -128,6 +128,7 @@ public class PostRoleLinkWriteService {
      * 花名册编辑便捷口 (键未传/清岗位/同值 = 零动作, 真换岗才联动): 调用方一行接入,
      * 判定收门面 — 编辑服务文件贴 Checkstyle 300 行上限。
      */
+    @Transactional
     public void syncIfPostMoved(Long userId, long employeeId, Long oldPostId, Long newPostId,
             String source) {
         if (newPostId != null && !newPostId.equals(oldPostId)) {

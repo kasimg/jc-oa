@@ -58,9 +58,9 @@ describe('详情未配价提示条两态 (project/index.vue)', () => {
     expect(page).toContain("openSettle('')")
   })
 
-  it('两态按钮接线 = drawerOpen = true (跳页签 gotoPricing 已退役, 不许回潮)', () => {
+  it('两态按钮接线 = openMaintain(\'pricing\') (跳页签 gotoPricing 已退役, 不许回潮)', () => {
     expect(page).not.toContain('gotoPricing')
-    expect(page.match(/drawerOpen = true/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(page.match(/openMaintain\('pricing'\)/g)?.length).toBeGreaterThanOrEqual(3)
   })
 
   it('提示条位置 = 内容区顶部、位于总览面板之前', () => {
@@ -88,11 +88,14 @@ describe('勾环节不连带生成计价行 (环节闸定案 5)', () => {
     expect(modal).not.toContain('form.pricing')
   })
 
-  it('块内「增加计价行」可用且块内至少留一条 (删除钮仅在 >1 行): 新建弹窗与维护抽屉同判据', () => {
+  it('块内「增加计价行」可用且块内至少留一条 (删除钮仅在 >1 行): 共享工作区 ProjPricingWorkspace', () => {
+    const ws = read('src/components/ProjPricingWorkspace.vue')
+    expect(ws).toContain("@click=\"emit('addRow', b)\"")
+    expect(ws).toContain('v-if="b.rows.length > 1')
     for (const f of ['src/components/ProjNewModal.vue', 'src/components/ProjEditDrawer.vue']) {
       const src = read(f)
-      expect(src, f).toContain('@click="addRow(b)"')
-      expect(src, f).toContain('v-if="b.rows.length > 1')
+      expect(src, f).toContain('@add-row="addRow"')
+      expect(src, f).toContain('@del-row="delRow"')
     }
   })
 })

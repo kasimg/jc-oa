@@ -5,6 +5,8 @@
 import { shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { setAttendanceDayAdjust } from '@/data/attendanceMatrix'
 import { submitWithToast } from '@/stores/toast'
@@ -53,30 +55,32 @@ function cancel(): void {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`调整考勤状态 — ${employeeName} ${date}`"
     :dirty="isDirty"
     :busy="busy"
     @close="cancel"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">调整为</label>
-        <div class="text-[13px] text-ink">
-          {{ valueText }}
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">调整理由<span class="text-down">*</span></label>
-        <input
-          v-model="reason"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="如：入职当日录入延迟，全天在岗"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField label="调整为">
+          <div class="text-[13px] font-medium text-ink">
+            {{ valueText }}
+          </div>
+        </OaFormField>
+        <OaFormField
+          label="调整理由"
+          required
+          hint="调整留痕并自动重算该日；请假类不在调整值域内（涉假期余额变动随审批单生效）。"
         >
+          <input
+            v-model="reason"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="如：入职当日录入延迟，全天在岗"
+          >
+        </OaFormField>
       </div>
-      <p class="text-[11.5px] text-ink-3">
-        调整留痕并自动重算该日；请假类不在调整值域内（涉假期余额变动随审批单生效）。
-      </p>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

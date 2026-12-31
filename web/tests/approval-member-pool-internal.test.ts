@@ -29,6 +29,7 @@ const ok = <T,>(data: T): { code: string, message: string, data: T } => ({ code:
 /** 候选两枚: 内部员工张三 + 供应商账号供应商甲 */
 const CANDIDATES = [
   { id: '1', username: 'zhang', displayName: '张三', enabled: true, role: '', roleName: '', type: 'internal', supplierId: null },
+  { id: '3', username: 'zhang2', displayName: '张三', enabled: true, role: '', roleName: '', type: 'internal', supplierId: null },
   { id: '2', username: 'sup', displayName: '供应商甲', enabled: true, role: '', roleName: '', type: 'supplier', supplierId: 'S-001' },
 ]
 
@@ -155,12 +156,16 @@ describe('流程设计器选人框剔除供应商账号', () => {
 })
 
 describe('老配置已选供应商: 保留显示, 只禁新增', () => {
-  it('已选供应商 chip 仍显姓名, 点确定原样保存; 候选里灰显禁用', async () => {
+  it('已选供应商 chip 仍显姓名 (不带账号编号), 点确定原样保存; 候选保留 #id 区分且灰显禁用', async () => {
     const { saved } = await mountDrawer(leaf({ userIds: ['2', '1'] }))
-    expect((host.textContent ?? '').replace(/\s+/g, '')).toContain('供应商甲#2')
+    const chipTexts = [...host.querySelectorAll<HTMLElement>('.ppk-chip')]
+      .map((c) => (c.textContent ?? '').replace(/\s+/g, ''))
+    expect(chipTexts).toEqual(['供应商甲×', '张三×'])
+    expect((host.textContent ?? '').replace(/\s+/g, '')).not.toContain('#2')
     await openMemberPanel()
     const supOpt = [...host.querySelectorAll<HTMLElement>('.oa-opt')]
       .find((o) => (o.textContent ?? '').includes('供应商甲'))
+    expect((supOpt?.textContent ?? '').trim()).toBe('供应商甲 #2')
     // 已选供应商保留在候选里但禁用 (灰显不可点), 内部员工正常可选
     expect(supOpt?.getAttribute('aria-disabled')).toBe('true')
     expect(supOpt?.getAttribute('aria-selected')).toBe('true')
@@ -171,17 +176,51 @@ describe('老配置已选供应商: 保留显示, 只禁新增', () => {
     expect(saved[0]?.userIds).toEqual(['2', '1'])
   })
 
-  it('发起申请节点已选供应商: 显示姓名, 点 × 移除后保存为空', async () => {
+  it('发起申请节点已选供应商: 只显姓名, 点 × 移除后保存为空', async () => {
     const node: FlowNodeInput = {
       ...newInitiatorNode(), initiatorKind: INITIATOR_KINDS.members, values: ['2'],
     }
     const { saved } = await mountDrawer(node)
-    expect((host.textContent ?? '').replace(/\s+/g, '')).toContain('供应商甲#2')
+    const chipTexts = [...host.querySelectorAll<HTMLElement>('.ppk-chip')]
+      .map((c) => (c.textContent ?? '').replace(/\s+/g, ''))
+    expect(chipTexts).toEqual(['供应商甲×'])
+    expect((host.textContent ?? '').replace(/\s+/g, '')).not.toContain('#2')
     // 点 chip 上的 × 移除供应商
     host.querySelector<HTMLButtonElement>('.ppk .x-tag')?.click()
     await nextTick()
     buttonByText('确定')?.click()
     await nextTick()
     expect((saved[0] as FlowNodeInput | undefined)?.values).toEqual([])
+  })
+
+  it('审批指定成员: 默认单行、同名按 ID 独立查看详情与候选区分, 切多行后提交顺序不变', async () => {
+    const { saved } = await mountDrawer(leaf({ userIds: ['3', '1'] }))
+    expect([...host.querySelectorAll<HTMLElement>('.ppk-chip')]
+      .map((c) => (c.textContent ?? '').replace(/\s+/g, ''))).toEqual(['张三×', '张三×'])
+    const names = host.querySelectorAll<HTMLElement>('.ppk-name')
+    names[0]?.dispatchEvent(new MouseEvent('mouseenter'))
+    await new Promise((r) => setTimeout(r, 140))
+    expect(document.querySelector('.oa-tip')?.textContent).toContain('张三')
+    expect(document.querySelector('.oa-tip')?.textContent).toContain('账号 zhang2')
+    expect(document.querySelector('.oa-tip')?.textContent).not.toContain('账号 zhang ·')
+    names[0]?.dispatchEvent(new MouseEvent('mouseleave'))
+    names[1]?.dispatchEvent(new MouseEvent('mouseenter'))
+    await new Promise((r) => setTimeout(r, 140))
+    expect(document.querySelector('.oa-tip')?.textContent).toContain('账号 zhang ·')
+    expect(document.querySelector('.oa-tip')?.textContent).not.toContain('zhang2')
+    names[1]?.dispatchEvent(new MouseEvent('mouseleave'))
+    await openMemberPanel()
+    const opts = [...host.querySelectorAll<HTMLElement>('.oa-opt')].map((o) => (o.textContent ?? '').trim())
+    expect(opts).toContain('张三 #1')
+    expect(opts).toContain('张三 #3')
+    const modeBtns = (): HTMLButtonElement[] =>
+      [...host.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+    expect(modeBtns()[0]?.getAttribute('aria-checked')).toBe('true')
+    modeBtns()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(modeBtns()[1]?.getAttribute('aria-checked')).toBe('true')
+    buttonByText('确定')?.click()
+    await nextTick()
+    expect(saved[0]?.userIds).toEqual(['3', '1'])
   })
 })

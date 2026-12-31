@@ -9,6 +9,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -18,6 +20,7 @@ import {
 } from '@/data/leave'
 import { attendanceAdjustActionOpts as actionSelectOpts } from '@/data/filters/attendance'
 import { ATT_EMPLOYEES, loadAttendanceEmployees, onDuty } from '@/data/attendance'
+import { attendancePersonOption } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 import { numOrNull, todayText } from '@/utils/format'
 
@@ -25,6 +28,7 @@ const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const busy = ref(false)
+const attempted = ref(false)
 const form = reactive<BalanceAdjustBatchInput>({
   employeeIds: [],
   leaveType: 0,
@@ -38,10 +42,11 @@ const { isDirty } = useFormDirty(form, open)
 // 员工选择挂 MultiSelect 多选 (2026-12-25 改动: 多选员工批量调整);
 // 候选只列在职 (2026-11-05 刀, 与分配弹窗同口径)
 const employeeOptions = computed(() =>
-  ATT_EMPLOYEES.filter((e) => onDuty(e.workStatus)).map((e) => ({ v: e.id, t: e.name })))
+  ATT_EMPLOYEES.filter((e) => onDuty(e.workStatus)).map(attendancePersonOption))
 const typeOptions = computed(() => balanceLeaveTypeOptions())
 const clearing = computed(() => form.action === ADJUST_ACTIONS.clear)
 const setting = computed(() => form.action === ADJUST_ACTIONS.set)
+const remarkError = computed(() => (attempted.value && !form.remark.trim() ? '请填写调整原因' : ''))
 
 // 下拉换装 OaSelect (2026-11-05 全仓统一刀): 假种/动作数字 code String 入 / numOrNull 出桥接
 // (❌ 清空落 null, 不冒充码值 0), 词面照原 option, 无空值槽 (缺省即首项/发放); 动作选项在 data/filters
@@ -51,6 +56,7 @@ function onAction(v: string): void { form.action = numOrNull(v) }
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  attempted.value = false
   // 字典缺位时补拉一次 (静默: 失败落 5 年假 / 6 调休假兜底码表, 不打断调整动作);
   // 员工台账打开即重拉 (别处办完入职切来调整, 候选即时见新; 失败静默, 旧名单仍在)
   if (!ATT_LEAVE_TYPES.length) void loadLeaveTypes().catch(() => {})
@@ -67,12 +73,11 @@ watch(open, (isOpen) => {
 
 async function save(): Promise<void> {
   if (busy.value) return
+  attempted.value = true
+  if (remarkError.value) return
   busy.value = true
   const okMsg = `已为 ${form.employeeIds.length} 名员工调整假期余额`
-  if (await submitWithToast(() => {
-    if (!form.remark.trim()) throw new Error('请填写调整原因')
-    return adjustLeaveBalances({ ...form })
-  }, okMsg)) {
+  if (await submitWithToast(() => adjustLeaveBalances({ ...form }), okMsg)) {
     emit('saved')
     open.value = false
   }
@@ -84,78 +89,92 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="手动调整余额"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-        <MultiSelect
-          v-model="form.employeeIds"
-          class="w-full"
-          placeholder="搜索员工，可多选"
-          empty-text="在册员工台账还没拉到"
-          :options="employeeOptions"
-        />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">假期类型<span class="text-down">*</span></label>
-          <OaSelect
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="员工"
+          required
+        >
+          <MultiSelect
+            v-model="form.employeeIds"
             class="w-full"
-            size="md"
-            :options="leaveTypeSelectOpts"
-            :model-value="String(form.leaveType ?? '')"
-            @update:model-value="onLeaveType"
+            placeholder="搜索员工，可多选"
+            empty-text="在册员工台账还没拉到"
+            :options="employeeOptions"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">年度<span class="text-down">*</span></label>
-          <input
-            v-model="form.statYear"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            placeholder="如 2026"
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="假期类型"
+            required
           >
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="leaveTypeSelectOpts"
+              :model-value="String(form.leaveType ?? '')"
+              @update:model-value="onLeaveType"
+            />
+          </OaFormField>
+          <OaFormField
+            label="年度"
+            required
+          >
+            <input
+              v-model="form.statYear"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              placeholder="如 2026"
+            >
+          </OaFormField>
         </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">动作<span class="text-down">*</span></label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="actionSelectOpts"
-            :model-value="String(form.action ?? '')"
-            @update:model-value="onAction"
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="动作"
+            required
+          >
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="actionSelectOpts"
+              :model-value="String(form.action ?? '')"
+              @update:model-value="onAction"
+            />
+          </OaFormField>
+          <OaFormField
+            :label="setting ? '目标余额（天）' : '天数'"
+            :required="!clearing"
+          >
+            <input
+              v-model.number="form.days"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              min="0.5"
+              step="0.5"
+              :disabled="clearing"
+              :title="setting ? '目标−现余额自动折发放/扣减' : ''"
+            >
+          </OaFormField>
+        </div>
+        <OaFormField
+          label="调整原因"
+          required
+          :error="remarkError"
+        >
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="200"
+            placeholder="必填，写清调整缘由（如社保权益单核算），最多 200 字"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            {{ setting ? '目标余额（天）' : '天数' }}<template v-if="!clearing"><span class="text-down">*</span></template>
-          </label>
-          <input
-            v-model.number="form.days"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0.5"
-            step="0.5"
-            :disabled="clearing"
-            :title="setting ? '目标−现余额自动折发放/扣减' : ''"
-          >
-        </div>
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">调整原因<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="200"
-          placeholder="必填，写清调整缘由（如社保权益单核算），最多 200 字"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -172,6 +191,12 @@ async function save(): Promise<void> {
           <Check class="h-3.5 w-3.5" /> {{ busy ? '保存中…' : '确认调整' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="remarkError"
+      #footer-hint
+    >
+      <span class="text-down">{{ remarkError }}</span>
     </template>
   </Drawer>
 </template>

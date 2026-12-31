@@ -239,6 +239,31 @@ public interface SettleProjectRefMapper {
         """)
     List<CustComboRef> customerCombos(Long pid);
 
+    /** 客户计价行历史投影 (含软删, 供结算汇总还原来源归属, 不因删改/停用丢失历史来源; 禁写) */
+    record CustPricingSourceRef(Long id, Long customerStageId, String dataType, String unit,
+            String queue, String remark, Integer sortNo, boolean deleted) {
+    }
+
+    @Select("""
+        select id, customer_stage_id as customerStageId, data_type as dataType, unit,
+        queue, remark, sort_no as sortNo, deleted
+        from prj_customer_pricing
+        where project_id = #{pid}
+        order by sort_no, id
+        """)
+    List<CustPricingSourceRef> customerPricingSources(Long pid);
+
+    /** 执行计价明细来源映射 (含软删, 供历史结算行按 combination_row_id 反查归属客户计价行; 禁写) */
+    record ExecDetailSourceRef(Long cid, Long customerPricingId) {
+    }
+
+    @Select("""
+        select id as cid, customer_pricing_id as customerPricingId
+        from prj_pricing
+        where project_id = #{pid} and supplier_id is null
+        """)
+    List<ExecDetailSourceRef> execDetailSources(Long pid);
+
     /** 客户环节字典投影 (id/name/stages JSONB ::text; 禁写) */
     record CustStageRef(Long csid, String name, String stages) {
     }
@@ -246,4 +271,8 @@ public interface SettleProjectRefMapper {
     /** 客户环节字典全量行 (项目 customer_stage_ids 引用的 id 取自本表; 量级小一次装载) */
     @Select("select id as csid, name, stages::text as stages from prj_customer_stage where deleted = false")
     List<CustStageRef> customerStages();
+
+    /** 客户环节字典全量行 (含软删, 供历史来源归属显示名称; 禁写) */
+    @Select("select id as csid, name, stages::text as stages from prj_customer_stage")
+    List<CustStageRef> customerStagesAll();
 }

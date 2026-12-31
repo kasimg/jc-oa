@@ -6,6 +6,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaDateField from '@/components/OaDateField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { DAILY_ALL, dailyAllCombos, fillStages } from '@/biz/daily'
@@ -72,105 +74,109 @@ async function save(): Promise<void> {
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="text-[12.5px] text-ink-3">
-      {{ project?.name }}
-    </div>
-
-    <div
-      v-if="!project?.parties.length"
-      class="mt-6 text-[13px] text-ink-3"
+    <template
+      v-if="project?.name"
+      #subtitle
     >
-      这个项目还没有供应商。
-    </div>
-    <template v-else>
-      <div class="mt-6 grid grid-cols-2 gap-5">
-        <div>
-          <div class="text-[12.5px] font-semibold text-ink-2">
-            日期 <span class="text-down">*</span>
-          </div>
-          <OaDateField
-            v-model="state.date"
-            :max="today"
-            class="mt-1.5 h-10 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <div class="text-[12.5px] font-semibold text-ink-2">
-            合格率 %
-          </div>
-          <input
-            v-model="state.quality"
-            class="inp mt-1.5 h-10 w-full text-[13px]"
-          >
-        </div>
-      </div>
-      <div class="mt-5">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          备注
-        </div>
-        <input
-          v-model="state.remark"
-          class="inp mt-1.5 h-10 w-full text-[13px]"
-        >
-      </div>
+      {{ project.name }}
+    </template>
 
+    <OaModalCard v-if="!project?.parties.length">
+      <div class="text-[13px] text-ink-3">
+        这个项目还没有供应商。
+      </div>
+    </OaModalCard>
+    <div
+      v-else
+      class="space-y-2.5"
+    >
       <div
         v-if="dfExist"
-        class="mt-5 rounded-[9px] border border-accent/25 bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
+        class="rounded-[9px] border border-accent/25 bg-accent-soft px-4 py-2.5 text-[12.5px] leading-[1.6] text-ink-2"
       >
         这一天已经有一条日报，下面带出的是原值（含备注），<b>保存即覆盖</b>。
       </div>
 
-      <div
-        v-if="!combos.length"
-        class="mt-5 rounded-[9px] border border-line bg-panel-2/60 px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
-      >
-        本项目的供应商都还没有计价明细，配好之前填不了产量。
-      </div>
-      <template v-else>
-        <div class="mt-5 grid grid-cols-[1fr_120px_120px_180px] gap-3 border-b border-line pb-2 text-[12.5px] text-ink-3">
-          <span>数据类型</span>
-          <span>计价单位</span>
-          <span>验收环节</span>
-          <span class="text-right">当日产量</span>
-        </div>
-        <div
-          v-for="(i, n) in combos"
-          :key="n"
-          class="mt-3 grid grid-cols-[1fr_120px_120px_180px] items-center gap-3 text-[13px]"
-        >
-          <span class="text-ink">{{ i.type }}</span>
-          <span class="text-ink-2">{{ i.unit }}</span>
-          <span class="text-ink-2">{{ i.stage || '—' }}</span>
-          <input
-            v-model="state.qtys[n]"
-            class="inp h-9 w-full text-right text-[13px]"
-            placeholder="0"
+      <OaModalCard title="基础信息">
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="日期"
+            required
           >
-        </div>
-
-        <div v-if="stages.length">
-          <div class="mt-6 text-[13.5px] font-bold text-ink">
-            投产人力（按验收环节）
-          </div>
-          <div class="mt-3 flex flex-wrap gap-x-8 gap-y-3">
-            <div
-              v-for="s in stages"
-              :key="s"
+            <OaDateField
+              v-model="state.date"
+              :max="today"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="合格率 %">
+            <input
+              v-model="state.quality"
+              class="inp h-9 w-full text-[13px]"
             >
-              <div class="text-[12.5px] text-ink-2">
-                {{ s }}
-              </div>
-              <input
-                v-model="state.heads[s]"
-                class="inp mt-1.5 h-9 iw-s text-[13px]"
-                placeholder="0"
-              >
-            </div>
-          </div>
+          </OaFormField>
+          <OaFormField
+            label="备注"
+            span="full"
+          >
+            <input
+              v-model="state.remark"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
         </div>
-      </template>
-    </template>
+      </OaModalCard>
+
+      <OaModalCard title="产量明细">
+        <div
+          v-if="!combos.length"
+          class="rounded-[9px] border border-line bg-page/55 px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
+        >
+          本项目的供应商都还没有计价明细，配好之前填不了产量。
+        </div>
+        <template v-else>
+          <div class="grid grid-cols-[1fr_120px_120px_180px] gap-3 border-b border-line pb-2 text-[12px] font-semibold text-ink-3">
+            <span>数据类型</span>
+            <span>计价单位</span>
+            <span>验收环节</span>
+            <span class="text-right">当日产量</span>
+          </div>
+          <div
+            v-for="(i, n) in combos"
+            :key="n"
+            class="mt-2.5 grid grid-cols-[1fr_120px_120px_180px] items-center gap-3 text-[13px]"
+          >
+            <span class="text-ink">{{ i.type }}</span>
+            <span class="text-ink-2">{{ i.unit }}</span>
+            <span class="text-ink-2">{{ i.stage || '—' }}</span>
+            <input
+              v-model="state.qtys[n]"
+              class="inp h-9 w-full text-right text-[13px]"
+              placeholder="0"
+            >
+          </div>
+        </template>
+      </OaModalCard>
+
+      <OaModalCard
+        v-if="stages.length"
+        title="投产人力（按验收环节）"
+      >
+        <div class="flex flex-wrap gap-x-6 gap-y-3">
+          <OaFormField
+            v-for="s in stages"
+            :key="s"
+            :label="s"
+          >
+            <input
+              v-model="state.heads[s]"
+              class="inp h-9 iw-s text-[13px]"
+              placeholder="0"
+            >
+          </OaFormField>
+        </div>
+      </OaModalCard>
+    </div>
 
     <template #footer>
       <div class="flex justify-end gap-2">

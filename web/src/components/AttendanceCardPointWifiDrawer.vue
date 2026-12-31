@@ -5,6 +5,7 @@
 import { ref, shallowRef, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
@@ -92,28 +93,29 @@ function onUnlinkedAct(r: AttendanceCardWifiRow, k: string): void {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`打卡 WiFi · ${point?.name ?? ''}`"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
+    <div class="space-y-3">
       <p class="text-[12px] text-ink-3">
         此处只调整 WiFi 挂接关系，不新建 / 删除 WiFi。
       </p>
 
       <!-- 已挂该点 -->
-      <section>
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          已挂该点 WiFi（{{ linked.length }}）
-        </div>
+      <OaModalCard
+        :title="`已挂该点 WiFi（${linked.length}）`"
+        tone="table"
+      >
         <p
           v-if="loading"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           加载中…
         </p>
         <p
           v-else-if="!linked.length"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           该点暂无挂接 WiFi
         </p>
@@ -127,16 +129,16 @@ function onUnlinkedAct(r: AttendanceCardWifiRow, k: string): void {
           :row-key="(r: AttendanceCardWifiRow) => r.id"
           @act="onLinkedAct"
         />
-      </section>
+      </OaModalCard>
 
       <!-- 未挂点 (可挂接) -->
-      <section>
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          未挂点 WiFi（可挂到该点，{{ unlinked.length }}）
-        </div>
+      <OaModalCard
+        :title="`未挂点 WiFi（可挂到该点，${unlinked.length}）`"
+        tone="table"
+      >
         <p
           v-if="!loading && !unlinked.length"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           暂无未挂点 WiFi
         </p>
@@ -150,7 +152,7 @@ function onUnlinkedAct(r: AttendanceCardWifiRow, k: string): void {
           :row-key="(r: AttendanceCardWifiRow) => r.id"
           @act="onUnlinkedAct"
         />
-      </section>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end">

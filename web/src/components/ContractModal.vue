@@ -9,6 +9,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Plus, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
@@ -195,100 +197,104 @@ function toAmt(v: string): string {
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="pt-4">
-      <div class="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合同编号<span class="text-down">*</span></label>
-          <input
-            v-model="form.no"
-            class="inp h-9 w-full text-[13px]"
+    <div class="space-y-2.5">
+      <OaModalCard title="基础信息">
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="合同编号"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合同名称<span class="text-down">*</span></label>
-          <input
-            v-model="form.name"
-            class="inp h-9 w-full text-[13px]"
+            <input
+              v-model="form.no"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
+          <OaFormField
+            label="合同名称"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">客户<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.customer"
-            class="w-full"
-            size="md"
-            :disabled="!!lockCustomerId"
-            :options="custOptions"
-            placeholder="请选择"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类型<span class="text-down">*</span></label>
-          <!-- 类型固定档关搜索, 词面照 CONTRACT_KINDS 原序 -->
-          <OaSelect
-            v-model="form.kind"
-            class="w-full"
-            size="md"
-            :options="kindOpts"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合同额（元）<span class="text-down">*</span></label>
-          <input
-            :value="form.amount"
-            type="number"
-            class="inp h-9 w-full text-[13px]"
-            @change="onAmountChange"
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
+          <OaFormField
+            label="客户"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">税率（%）</label>
-          <input
-            v-model="form.taxRate"
-            type="number"
-            min="0"
-            max="100"
-            class="inp h-9 w-full text-[13px]"
+            <OaSelect
+              v-model="form.customer"
+              class="w-full"
+              size="md"
+              :disabled="!!lockCustomerId"
+              :options="custOptions"
+              placeholder="请选择"
+            />
+          </OaFormField>
+          <OaFormField
+            label="类型"
+            required
           >
+            <!-- 类型固定档关搜索, 词面照 CONTRACT_KINDS 原序 -->
+            <OaSelect
+              v-model="form.kind"
+              class="w-full"
+              size="md"
+              :options="kindOpts"
+            />
+          </OaFormField>
+          <OaFormField
+            label="合同额（元）"
+            required
+          >
+            <input
+              :value="form.amount"
+              type="number"
+              class="inp h-9 w-full text-[13px]"
+              @change="onAmountChange"
+            >
+          </OaFormField>
+          <OaFormField label="税率（%）">
+            <input
+              v-model="form.taxRate"
+              type="number"
+              min="0"
+              max="100"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
+          <OaFormField label="签约日">
+            <OaDateField
+              v-model="form.signedOn"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="履约起">
+            <OaDateField
+              v-model="form.from"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="履约止">
+            <OaDateField
+              v-model="form.to"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="商务负责人">
+            <!-- 负责人候选来自通讯录 (keep 兜历史值), 开搜索; 词面照原 select 纯名字 -->
+            <OaSelect
+              v-model="form.owner"
+              class="w-full"
+              size="md"
+              :options="ownerOptions"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">签约日</label>
-          <OaDateField
-            v-model="form.signedOn"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">履约起</label>
-          <OaDateField
-            v-model="form.from"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">履约止</label>
-          <OaDateField
-            v-model="form.to"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">商务负责人</label>
-          <!-- 负责人候选来自通讯录 (keep 兜历史值), 开搜索; 词面照原 select 纯名字 -->
-          <OaSelect
-            v-model="form.owner"
-            class="w-full"
-            size="md"
-            :options="ownerOptions"
-          />
-        </div>
-      </div>
+      </OaModalCard>
 
-      <div class="mt-6">
-        <div class="text-[13px] font-bold text-ink">
-          收款节点
-        </div>
-        <div class="mt-3 space-y-2">
+      <OaModalCard title="收款节点">
+        <div class="space-y-2">
           <div
             v-for="(t, i) in form.terms"
             :key="i"
@@ -349,37 +355,31 @@ function toAmt(v: string): string {
             节点合计 <b class="text-ink">{{ money(termSum) }}</b> 元{{ pctText(termSum) }}，与合同额<b class="text-down">差 {{ money(termDiff) }} 元{{ pctText(termDiff) }}</b>
           </template>
         </div>
-      </div>
+      </OaModalCard>
 
-      <div class="mt-6">
-        <div class="text-[13px] font-bold text-ink">
-          挂项目
+      <OaModalCard title="挂项目与附件">
+        <div class="space-y-3">
+          <OaFormField label="挂项目">
+            <MultiSelect
+              v-model="form.projectIds"
+              class="w-full"
+              :options="projPickOpts"
+              placeholder="打字搜索项目"
+              :empty-text="form.customer ? '这个客户名下还没有项目' : '尚未选择客户'"
+            />
+          </OaFormField>
+          <AttachPicker
+            v-model="form.files"
+            :api-on="CUSTOMERS_API_ON"
+            biz="contract"
+            :limit="10"
+            label="电子合同"
+          />
+          <OaFormField label="备注">
+            <OaTextarea v-model="form.note" />
+          </OaFormField>
         </div>
-        <MultiSelect
-          v-model="form.projectIds"
-          class="mt-2 w-full"
-          :options="projPickOpts"
-          placeholder="打字搜索项目"
-          :empty-text="form.customer ? '这个客户名下还没有项目' : '尚未选择客户'"
-        />
-      </div>
-
-      <div class="mt-6">
-        <AttachPicker
-          v-model="form.files"
-          :api-on="CUSTOMERS_API_ON"
-          biz="contract"
-          :limit="10"
-          label="电子合同"
-        />
-      </div>
-
-      <div class="mt-6">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.note"
-        />
-      </div>
+      </OaModalCard>
     </div>
 
     <template #footer>

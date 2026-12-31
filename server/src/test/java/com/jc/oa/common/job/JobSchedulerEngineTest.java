@@ -5,10 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.common.job.dto.OpLogCleanupParams;
+import com.jc.oa.common.job.entity.SysJobEntity;
+import com.jc.oa.common.job.mapper.SysJobMapper;
+import com.jc.oa.common.job.service.JobHandlerRegistry;
 import com.jc.oa.common.job.service.JobQueryService;
+import com.jc.oa.common.job.service.JobRunWriteService;
+import com.jc.oa.common.job.service.JobSchedulerEngine;
+import jakarta.annotation.PreDestroy;
+import java.lang.reflect.Method;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.support.CronExpression;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 定时任务引擎纯函数面单测 (2026-11-14 定时任务刀, 口径锚点 §3.1)。
@@ -50,5 +62,58 @@ class JobSchedulerEngineTest {
     void noParamsDeserializes() {
         JobHandler.NoParams params = OaJsonb.readOrNull("{}", JobHandler.NoParams.class);
         assertThat(params).isNotNull();
+    }
+
+    @Test
+    @DisplayName("JobSchedulerEngine 提供 @PreDestroy 优雅停机钩子, 等待在途任务收尾")
+    void shutdownWaitsForInFlightTask() throws Exception {
+        Method shutdown = JobSchedulerEngine.class.getDeclaredMethod("shutdown");
+        assertThat(shutdown.isAnnotationPresent(PreDestroy.class)).isTrue();
+
+        SysJobMapper jobMapper = mock(SysJobMapper.class);
+        JobHandlerRegistry registry = mock(JobHandlerRegistry.class);
+        JobRunWriteService runWriteService = mock(JobRunWriteService.class);
+
+        SysJobEntity job = new SysJobEntity();
+        job.setId(42L);
+        job.setJobKey("slow-test-job");
+        job.setParams("{}");
+        when(jobMapper.selectById(42L)).thenReturn(job);
+
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean finished = new AtomicBoolean(false);
+        org.mockito.Mockito.doReturn(slowHandler(started, finished)).when(registry).findOrNull("slow-test-job");
+
+        JobSchedulerEngine engine = new JobSchedulerEngine(jobMapper, registry, runWriteService);
+        engine.triggerManually(42L);
+        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        engine.shutdown();
+        assertThat(finished.get()).isTrue();
+    }
+
+    private static JobHandler<JobHandler.NoParams> slowHandler(CountDownLatch started, AtomicBoolean finished) {
+        return new JobHandler<JobHandler.NoParams>() {
+            @Override
+            public String key() {
+                return "slow-test-job";
+            }
+
+            @Override
+            public Class<JobHandler.NoParams> paramsType() {
+                return JobHandler.NoParams.class;
+            }
+
+            @Override
+            public void execute(JobHandler.NoParams params) {
+                started.countDown();
+                try {
+                    Thread.sleep(150L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                finished.set(true);
+            }
+        };
     }
 }

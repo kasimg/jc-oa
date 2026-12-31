@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Upload, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   downloadOrgErrorExcel, runOrgImport, uploadOrgImport, type OrgImportResult,
@@ -74,6 +76,7 @@ async function downloadErrors(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     :title="`导入${label}`"
     :dirty="isDirty"
     :busy="busy"
@@ -82,91 +85,97 @@ async function downloadErrors(): Promise<void> {
     <template #subtitle>
       只收 .xlsx / .xls，单个文件不超过 10MB。
     </template>
-    <div class="mt-4 space-y-4">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">选择文件<span class="text-down">*</span></label>
-        <div class="flex flex-wrap items-center gap-2">
-          <input
-            ref="input"
-            class="hidden"
-            type="file"
-            accept=".xlsx,.xls"
-            @change="pick"
-          >
-          <button
-            class="btn sm"
-            type="button"
-            @click="input?.click()"
-          >
-            选择 xlsx 文件
-          </button>
-          <span class="text-[12.5px] text-ink-2">{{ file?.name || '未选择文件' }}</span>
-          <button
-            v-if="file"
-            class="btn xs"
-            type="button"
-            @click="clearFile"
-          >
-            重选
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">导入方式<span class="text-down">*</span></label>
-        <div class="flex gap-2">
-          <label
-            class="flex flex-1 cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]"
-            :class="mode === 'add' ? 'border-accent bg-accent-soft' : 'border-line'"
-          >
-            <input
-              v-model="mode"
-              class="mt-0.5 h-4 w-4 accent-accent"
-              type="radio"
-              value="add"
-            >
-            <span>
-              <span class="block font-semibold text-ink">新增</span>
-            </span>
-          </label>
-          <label
-            class="flex flex-1 cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]"
-            :class="mode === 'update' ? 'border-accent bg-accent-soft' : 'border-line'"
-          >
-            <input
-              v-model="mode"
-              class="mt-0.5 h-4 w-4 accent-accent"
-              type="radio"
-              value="update"
-            >
-            <span>
-              <span class="block font-semibold text-ink">更新</span>
-            </span>
-          </label>
-        </div>
-      </div>
-
-      <div
-        v-if="result"
-        class="rounded-[10px] border px-3.5 py-3 text-[12.5px] leading-[1.8]"
-        :class="result.errorCount ? 'border-warn/40 bg-warn-soft text-warn' : 'border-line bg-panel-2/60 text-ink-2'"
-      >
-        <div>成功 {{ result.success }} 行，失败 {{ result.errorCount }} 行。</div>
-        <div
-          v-if="result.errorCount"
-          class="mt-1 flex items-center gap-2"
+    <OaModalCard title="导入配置">
+      <div class="space-y-3">
+        <OaFormField
+          label="选择文件"
+          required
         >
-          <span>失败原因逐行列在错误明细里：</span>
-          <button
-            class="btn xs"
-            type="button"
-            @click="downloadErrors"
-          >
-            下载错误明细
-          </button>
-        </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              ref="input"
+              class="hidden"
+              type="file"
+              accept=".xlsx,.xls"
+              @change="pick"
+            >
+            <button
+              class="btn sm"
+              type="button"
+              @click="input?.click()"
+            >
+              选择 xlsx 文件
+            </button>
+            <span class="text-[12.5px] text-ink-2">{{ file?.name || '未选择文件' }}</span>
+            <button
+              v-if="file"
+              class="btn xs"
+              type="button"
+              @click="clearFile"
+            >
+              重选
+            </button>
+          </div>
+        </OaFormField>
+
+        <OaFormField
+          label="导入方式"
+          required
+        >
+          <div class="flex gap-2">
+            <label
+              class="flex flex-1 cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]"
+              :class="mode === 'add' ? 'border-accent bg-accent-soft' : 'border-line'"
+            >
+              <input
+                v-model="mode"
+                class="mt-0.5 h-4 w-4 accent-accent"
+                type="radio"
+                value="add"
+              >
+              <span>
+                <span class="block font-semibold text-ink">新增</span>
+              </span>
+            </label>
+            <label
+              class="flex flex-1 cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]"
+              :class="mode === 'update' ? 'border-accent bg-accent-soft' : 'border-line'"
+            >
+              <input
+                v-model="mode"
+                class="mt-0.5 h-4 w-4 accent-accent"
+                type="radio"
+                value="update"
+              >
+              <span>
+                <span class="block font-semibold text-ink">更新</span>
+              </span>
+            </label>
+          </div>
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-if="result"
+      :tone="result.errorCount ? 'section' : 'accent'"
+      :body-class="result.errorCount ? 'px-3.5 py-2.5 rounded-[10px] bg-warn-soft text-[12.5px] leading-[1.8] text-warn' : 'px-3.5 py-2.5 text-[12.5px] leading-[1.8] text-ink-2'"
+    >
+      <div>成功 {{ result.success }} 行，失败 {{ result.errorCount }} 行。</div>
+      <div
+        v-if="result.errorCount"
+        class="mt-1 flex items-center gap-2"
+      >
+        <span>失败原因逐行列在错误明细里：</span>
+        <button
+          class="btn xs"
+          type="button"
+          @click="downloadErrors"
+        >
+          下载错误明细
+        </button>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

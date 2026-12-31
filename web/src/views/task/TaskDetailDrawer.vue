@@ -7,6 +7,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Pencil, Save, Undo2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import TaskFormFields from './TaskFormFields.vue'
@@ -120,6 +122,7 @@ async function doRetract(batch: boolean): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="personal"
     :title="row ? row.title : '任务详情'"
     :dirty="isDirty"
     :busy="busy"
@@ -129,19 +132,18 @@ async function doRetract(batch: boolean): Promise<void> {
       <span v-if="row">发起人 {{ row.initiatorName || '—' }} · 创建于 {{ row.createdAt || '—' }}</span>
     </template>
 
-    <div
-      v-if="!row"
-      class="py-6 text-center text-[12.5px] text-ink-3"
-    >
-      这条任务已不在当前列表里，可能刚被撤回或整批刷新过。
-    </div>
+    <OaModalCard v-if="!row">
+      <div class="py-6 text-center text-[12.5px] text-ink-3">
+        这条任务已不在当前列表里，可能刚被撤回或整批刷新过。
+      </div>
+    </OaModalCard>
 
     <div
       v-else
-      class="mt-3 space-y-4"
+      class="space-y-2.5"
     >
       <!-- 状态带: 持久态 + 紧急度 + 临期/逾期现算标 -->
-      <div class="flex flex-wrap items-center gap-1.5">
+      <OaModalCard body-class="flex flex-wrap items-center gap-1.5">
         <span
           class="badge"
           :class="statusBadge(row.status)"
@@ -163,10 +165,14 @@ async function doRetract(batch: boolean): Promise<void> {
           v-if="batchText(row)"
           class="tag-chip"
         >{{ batchText(row) }}</span>
-      </div>
+      </OaModalCard>
 
       <!-- 编辑态: 就地换表单 (发起人视角, 目标人不可改) -->
-      <template v-if="mode === 'edit'">
+      <OaModalCard
+        v-if="mode === 'edit'"
+        title="编辑任务"
+        body-class="space-y-3.5"
+      >
         <TaskFormFields
           v-model:title="draft.title"
           v-model:description="draft.description"
@@ -174,62 +180,64 @@ async function doRetract(batch: boolean): Promise<void> {
           v-model:due-at="draft.dueAt"
           v-model:reminders="draft.reminders"
         />
-      </template>
+      </OaModalCard>
 
       <!-- 只读态: 说明 + 关键信息 + 提醒 + 终态留痕 -->
       <template v-else>
-        <p
-          v-if="row.description"
-          class="whitespace-pre-wrap text-[13px] leading-[1.8] text-ink-2"
+        <OaModalCard
+          title="任务详情"
+          body-class="space-y-3"
         >
-          {{ row.description }}
-        </p>
+          <p
+            v-if="row.description"
+            class="whitespace-pre-wrap text-[13px] leading-[1.8] text-ink-2"
+          >
+            {{ row.description }}
+          </p>
 
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 rounded-[10px] border border-line px-4 py-3 text-[12.5px]">
-          <div>
-            <dt class="text-ink-3">
-              目标人
-            </dt>
-            <dd class="mt-0.5 text-ink">
-              {{ row.assigneeName || '—' }}<span
-                v-if="row.assigneeDept"
-                class="ml-1 text-ink-3"
-              >· {{ row.assigneeDept }}</span>
-            </dd>
-          </div>
-          <div>
-            <dt class="text-ink-3">
-              期望完成时间
-            </dt>
-            <dd class="mt-0.5 text-ink">
-              {{ row.dueAt || '未设置' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-ink-3">
-              发起人
-            </dt>
-            <dd class="mt-0.5 text-ink">
-              {{ row.initiatorName || '—' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-ink-3">
-              批内进度
-            </dt>
-            <dd class="mt-0.5 text-ink">
-              {{ batchText(row) || '单人任务' }}
-            </dd>
-          </div>
-        </dl>
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+            <div>
+              <dt class="text-ink-3">
+                目标人
+              </dt>
+              <dd class="mt-0.5 text-ink">
+                {{ row.assigneeName || '—' }}<span
+                  v-if="row.assigneeDept"
+                  class="ml-1 text-ink-3"
+                >· {{ row.assigneeDept }}</span>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-ink-3">
+                期望完成时间
+              </dt>
+              <dd class="mt-0.5 text-ink">
+                {{ row.dueAt || '未设置' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-ink-3">
+                发起人
+              </dt>
+              <dd class="mt-0.5 text-ink">
+                {{ row.initiatorName || '—' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-ink-3">
+                批内进度
+              </dt>
+              <dd class="mt-0.5 text-ink">
+                {{ batchText(row) || '单人任务' }}
+              </dd>
+            </div>
+          </dl>
+        </OaModalCard>
 
-        <div>
-          <div class="text-[12.5px] font-semibold text-ink">
-            提醒计划
-          </div>
+        <OaModalCard title="提醒计划">
           <div
             v-if="row.reminders.length"
-            class="mt-1.5 flex flex-wrap gap-1.5"
+            class="flex flex-wrap gap-1.5"
           >
             <span
               v-for="(rm, i) in row.reminders"
@@ -245,15 +253,16 @@ async function doRetract(batch: boolean): Promise<void> {
           </div>
           <p
             v-else
-            class="mt-1 text-[12.5px] text-ink-3"
+            class="text-[12.5px] text-ink-3"
           >
             没有待触发的提醒
           </p>
-        </div>
+        </OaModalCard>
 
-        <div
+        <OaModalCard
           v-if="row.completedAt"
-          class="rounded-[10px] border border-line px-4 py-3 text-[12.5px] leading-[1.7]"
+          tone="accent"
+          body-class="text-[12.5px] leading-[1.7]"
         >
           <div class="font-semibold text-ink">
             完成于 {{ row.completedAt }}
@@ -270,11 +279,12 @@ async function doRetract(batch: boolean): Promise<void> {
           >
             没有填完成备注。
           </p>
-        </div>
+        </OaModalCard>
 
-        <div
+        <OaModalCard
           v-if="row.retractedAt"
-          class="rounded-[10px] border border-line px-4 py-3 text-[12.5px] leading-[1.7]"
+          tone="accent"
+          body-class="text-[12.5px] leading-[1.7]"
         >
           <div class="font-semibold text-ink">
             撤回于 {{ row.retractedAt }}
@@ -291,19 +301,24 @@ async function doRetract(batch: boolean): Promise<void> {
           >
             没有填撤回原因。
           </p>
-        </div>
+        </OaModalCard>
 
         <!-- 完成区 (目标人视角) -->
-        <div
+        <OaModalCard
           v-if="canComplete"
-          class="space-y-2 rounded-[10px] border border-line px-4 py-3"
+          title="完成任务"
+          body-class="space-y-2.5"
         >
-          <label class="block text-[12.5px] font-semibold text-ink">完成备注（选填，完成后不可改）</label>
-          <OaTextarea
-            v-model="note"
-            maxlength="500"
-            placeholder="补一句完成情况，发起人会收到完成通知"
-          />
+          <OaFormField
+            label="完成备注（选填，完成后不可改）"
+            span="full"
+          >
+            <OaTextarea
+              v-model="note"
+              maxlength="500"
+              placeholder="补一句完成情况，发起人会收到完成通知"
+            />
+          </OaFormField>
           <div class="flex justify-end">
             <button
               class="btn primary sm"
@@ -313,20 +328,25 @@ async function doRetract(batch: boolean): Promise<void> {
               标记完成
             </button>
           </div>
-        </div>
+        </OaModalCard>
 
         <!-- 管理区 (发起人视角) -->
-        <div
+        <OaModalCard
           v-if="canManage"
-          class="space-y-2 rounded-[10px] border border-line px-4 py-3"
+          title="任务管理"
+          body-class="space-y-2.5"
         >
-          <label class="block text-[12.5px] font-semibold text-ink">撤回原因（选填）</label>
-          <input
-            v-model="reason"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="200"
-            placeholder="比如：发错人了、事情已经取消"
+          <OaFormField
+            label="撤回原因（选填）"
+            span="full"
           >
+            <input
+              v-model="reason"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="200"
+              placeholder="比如：发错人了、事情已经取消"
+            >
+          </OaFormField>
           <div class="flex flex-wrap justify-end gap-2">
             <button
               class="btn sm"
@@ -351,7 +371,7 @@ async function doRetract(batch: boolean): Promise<void> {
               撤回任务
             </button>
           </div>
-        </div>
+        </OaModalCard>
       </template>
     </div>
 

@@ -5,6 +5,8 @@ import { computed, reactive, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -26,6 +28,7 @@ const form = reactive({
   transferAmount: '',
   picked: [] as string[],
 })
+const fErr = reactive({ customer: '', issue: '' })
 const { isDirty } = useFormDirty(() => ({
   customer: form.customer,
   receivedOn: form.receivedOn,
@@ -64,9 +67,17 @@ const {
   err, saving, run: doSubmit, reset,
 } = useDialogForm({
   validate: () => {
-    if (!form.customer) return '请选择客户'
+    fErr.customer = ''
+    fErr.issue = ''
+    if (!form.customer) {
+      fErr.customer = '请选择客户'
+      return '请选择客户'
+    }
     const issue = receiptBatchIssue(pickedRows.value, form.receivedOn, form.transferAmount)
-    if (issue) { toast(issue, 'err'); return issue }
+    if (issue) {
+      fErr.issue = issue
+      return issue
+    }
     return ''
   },
   act: () => arConfirmPayBatch([...form.picked], form.receivedOn, String(form.transferAmount).trim()),
@@ -83,6 +94,8 @@ useResetOnOpen(open, () => {
   form.receivedOn = ''
   form.transferAmount = ''
   form.picked = []
+  fErr.customer = ''
+  fErr.issue = ''
   reset()
 })
 
@@ -96,68 +109,92 @@ watch(open, (o) => {
   <Drawer
     :open="open"
     title="批量确认收款"
+    module="finance"
     :dirty="isDirty"
     :busy="saving"
     @close="open = false"
   >
-    <div class="mt-4 text-[12.5px] leading-[1.7] text-ink-3">
-      同一客户一次转账付清多张待收应收单（可跨项目）：一次登记实际到账日，选中各单合计须与本笔转账金额一致；各单按自己的项目独立归集，转账总额不重复计入回款。
-    </div>
-    <div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          客户<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          :model-value="form.customer"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="customerOptions"
-          placeholder="（请选择）"
-          @update:model-value="onCustomer"
-        />
+    <OaModalCard tone="accent">
+      <div class="px-3.5 py-2 text-[12px] leading-[1.6] text-ink-2">
+        同一客户一次转账付清多张待收应收单（可跨项目）：一次登记实际到账日，选中各单合计须与本笔转账金额一致；各单按自己的项目独立归集，转账总额不重复计入回款。
       </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          实际到账日<span class="text-down">*</span>
-        </div>
-        <OaDateField
-          v-model="form.receivedOn"
-          class="mt-1.5 h-9 w-full text-[13px]"
-          aria-label="实际到账日"
-        />
-      </div>
-    </div>
+    </OaModalCard>
 
-    <div class="mt-4">
-      <div class="flex items-center justify-between gap-3">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          待收应收单（已选 {{ pickedRows.length }} 笔）
-        </div>
-        <div class="font-mono text-[12.5px] font-semibold text-ink">
-          已选合计 ¥{{ pickedTotal }}
-        </div>
+    <OaModalCard
+      title="收款信息"
+      :error-count="fErr.customer ? 1 : 0"
+    >
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField
+          label="客户"
+          required
+          :error="fErr.customer"
+        >
+          <OaSelect
+            :model-value="form.customer"
+            class="w-full"
+            size="md"
+            :options="customerOptions"
+            placeholder="（请选择）"
+            @update:model-value="onCustomer"
+          />
+        </OaFormField>
+        <OaFormField
+          label="实际到账日"
+          required
+        >
+          <OaDateField
+            v-model="form.receivedOn"
+            class="h-9 w-full text-[13px]"
+            aria-label="实际到账日"
+          />
+        </OaFormField>
+        <OaFormField
+          label="本笔转账金额（元）"
+          required
+          span="full"
+          :error="fErr.issue"
+        >
+          <input
+            v-model="form.transferAmount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            class="inp h-9 w-full text-[13px]"
+            aria-label="本笔转账金额"
+          >
+        </OaFormField>
       </div>
+    </OaModalCard>
+
+    <OaModalCard
+      :title="`待收应收单（已选 ${pickedRows.length} 笔）`"
+    >
+      <template #header-extra>
+        <span class="font-mono text-[12px] font-semibold text-ink">
+          已选合计 ¥{{ pickedTotal }}
+        </span>
+      </template>
       <div
         v-if="!form.customer"
-        class="mt-2 rounded-[8px] border border-line bg-canvas px-3 py-2 text-[12.5px] text-ink-3"
+        class="rounded-[8px] border border-line bg-page/60 px-3 py-2 text-[12.5px] text-ink-3"
       >
         尚未选择客户。
       </div>
       <div
         v-else-if="!rowsOfCustomer.length"
-        class="mt-2 rounded-[8px] border border-line bg-canvas px-3 py-2 text-[12.5px] text-ink-3"
+        class="rounded-[8px] border border-line bg-page/60 px-3 py-2 text-[12.5px] text-ink-3"
       >
         该客户当前没有待收应收单。
       </div>
       <div
         v-else
-        class="mt-2 space-y-2"
+        class="space-y-2"
       >
         <label
           v-for="r in rowsOfCustomer"
           :key="r.id"
-          class="flex cursor-pointer items-center justify-between gap-3 rounded-[9px] border border-line bg-panel px-3 py-2.5"
+          class="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-line bg-bg px-3 py-2.5 transition-colors hover:border-line-2 hover:bg-page/40"
         >
           <span class="flex items-center gap-2.5">
             <input
@@ -174,28 +211,8 @@ watch(open, (o) => {
           <span class="font-mono text-[12.5px] font-semibold text-ink">{{ money(r.amount) }}</span>
         </label>
       </div>
-    </div>
+    </OaModalCard>
 
-    <div class="mt-4">
-      <div class="text-[12.5px] font-semibold text-ink-2">
-        本笔转账金额（元）<span class="text-down">*</span>
-      </div>
-      <input
-        v-model="form.transferAmount"
-        type="number"
-        min="0.01"
-        step="0.01"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
-        aria-label="本笔转账金额"
-      >
-    </div>
-
-    <div
-      v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ err }}
-    </div>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -212,6 +229,12 @@ watch(open, (o) => {
           <Check class="h-3.5 w-3.5" /> 确认批量收款
         </button>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-down">{{ err }}</span>
     </template>
   </Drawer>
 </template>

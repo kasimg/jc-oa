@@ -11,6 +11,8 @@ import ApprovalChainPreview from '@/components/ApprovalChainPreview.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -247,15 +249,17 @@ async function submit(): Promise<void> {
       提交固化全部审批字段快照，终审通过幂等入账且整单审批字段冻结不可改；驳回或撤销不入账。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <ApprovalChainPreview
-        v-if="flowPreview"
-        :preview="flowPreview"
-      />
+    <ApprovalChainPreview
+      v-if="flowPreview"
+      :preview="flowPreview"
+    />
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属基地<span class="text-down">*</span></label>
+    <OaModalCard title="申请信息">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="所属基地"
+          required
+        >
           <OaSelect
             v-model="form.baseId"
             class="w-full"
@@ -263,9 +267,11 @@ async function submit(): Promise<void> {
             placeholder="请选择基地"
             :options="baseOptions"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">支出分类<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="支出分类"
+          required
+        >
           <OaSelect
             v-model="form.categoryName"
             class="w-full"
@@ -273,12 +279,14 @@ async function submit(): Promise<void> {
             placeholder="请选择启用分类"
             :options="categoryOptions"
           />
-        </div>
+        </OaFormField>
       </div>
 
-      <div class="grid grid-cols-3 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">费用金额（元）<span class="text-down">*</span></label>
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <OaFormField
+          label="费用金额（元）"
+          required
+        >
           <input
             v-model="form.amount"
             class="inp h-9 w-full text-[13px]"
@@ -287,16 +295,17 @@ async function submit(): Promise<void> {
             min="0.01"
             placeholder="0.00"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发生日期<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="发生日期"
+          required
+        >
           <OaDateField
             v-model="form.occurredOn"
             class="h-9 w-full text-[13px]"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">费用归属月（yyyy-MM）</label>
+        </OaFormField>
+        <OaFormField label="费用归属月（yyyy-MM）">
           <input
             :value="form.attributionMonth"
             class="inp h-9 w-full text-[13px]"
@@ -304,86 +313,104 @@ async function submit(): Promise<void> {
             placeholder="默认取发生月"
             @input="onMonthInput"
           >
-        </div>
+        </OaFormField>
       </div>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">事由<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="form.reason"
-          maxlength="500"
-          placeholder="请填写支出事由"
-        />
+      <div class="mt-3">
+        <OaFormField
+          label="事由"
+          required
+        >
+          <OaTextarea
+            v-model="form.reason"
+            maxlength="500"
+            placeholder="请填写支出事由"
+          />
+        </OaFormField>
       </div>
+    </OaModalCard>
 
-      <div class="grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-panel-2/40 p-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">付款主体<span class="text-down">*</span></label>
+    <OaModalCard title="付款与收款账户">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="付款主体"
+          required
+        >
           <input
             v-model="form.payerEntity"
             class="inp h-9 w-full text-[13px]"
             maxlength="120"
             placeholder="例如：镇江嘉创"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">期望付款日</label>
+        </OaFormField>
+        <OaFormField label="期望付款日">
           <OaDateField
             v-model="form.expectedPayDate"
             class="h-9 w-full text-[13px]"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">收款方<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="收款方"
+          required
+        >
           <input
             v-model="form.payeeName"
             class="inp h-9 w-full text-[13px]"
             maxlength="120"
             placeholder="收款单位或个人名称"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">收款银行<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="收款银行"
+          required
+        >
           <input
             v-model="form.payeeBank"
             class="inp h-9 w-full text-[13px]"
             maxlength="120"
             placeholder="开户行"
           >
-        </div>
-        <div class="col-span-2">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">收款账号<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="收款账号"
+          required
+          span="full"
+        >
           <input
             v-model="form.payeeAccount"
             class="inp h-9 w-full text-[13px]"
             maxlength="120"
             placeholder="收款银行账号"
           >
-        </div>
+        </OaFormField>
       </div>
+    </OaModalCard>
 
-      <AttachPicker
-        v-model="attachments"
-        :api-on="APPROVAL_API_ON"
-        biz="approval"
-        :limit="appParam('approval.attachMaxFiles')"
-        label="附件（可空）"
-      />
+    <OaModalCard title="凭证与审批链">
+      <div class="space-y-3">
+        <AttachPicker
+          v-model="attachments"
+          :api-on="APPROVAL_API_ON"
+          biz="approval"
+          :limit="appParam('approval.attachMaxFiles')"
+          label="附件（可空）"
+        />
 
-      <ApprovalChainPickFields
-        v-model:chain="chain"
-        v-model:cc="ccList"
-        v-model:picks="singlePicks"
-        :single-nodes="singleNodes"
-        :show-cc="showCcPicker"
-        :manual-chain="manualChain"
-        :chain-note="chainNote"
-        :cc-max="CC_MAX"
-        :chain-max="appParam('approval.chainMaxSize')"
-        :cc-allowed="flowDefRow?.ccUserIds ?? null"
-        :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
-      />
-    </div>
+        <ApprovalChainPickFields
+          v-model:chain="chain"
+          v-model:cc="ccList"
+          v-model:picks="singlePicks"
+          :single-nodes="singleNodes"
+          :show-cc="showCcPicker"
+          :manual-chain="manualChain"
+          :chain-note="chainNote"
+          :cc-max="CC_MAX"
+          :chain-max="appParam('approval.chainMaxSize')"
+          :cc-allowed="flowDefRow?.ccUserIds ?? null"
+          :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
+        />
+      </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

@@ -7,6 +7,8 @@ import { ref, shallowRef, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -120,27 +122,29 @@ async function remove(row: AttendanceSpecialDayRow): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`特殊日期 · ${group?.name ?? ''}`"
     :dirty="isDirty"
     :busy="saveBusy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
+    <div class="space-y-3">
       <!-- 新增/编辑表单 -->
-      <section class="rounded-[10px] border border-line p-3">
-        <div class="mb-2 text-[12.5px] font-semibold text-ink">
-          {{ form.id ? '编辑特殊日期' : '新增特殊日期' }}
-        </div>
+      <OaModalCard :title="form.id ? '编辑特殊日期' : '新增特殊日期'">
         <div class="flex flex-wrap items-end gap-2">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">日期<span class="text-down">*</span></label>
+          <OaFormField
+            label="日期"
+            required
+          >
             <OaDateField
               v-model="form.specialDate"
               class="h-9 iw-m text-[13px]"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类型<span class="text-down">*</span></label>
+          </OaFormField>
+          <OaFormField
+            label="类型"
+            required
+          >
             <OaSelect
               class="iw-s"
               size="md"
@@ -148,7 +152,7 @@ async function remove(row: AttendanceSpecialDayRow): Promise<void> {
               :model-value="String(form.dayType)"
               @update:model-value="onDayType"
             />
-          </div>
+          </OaFormField>
           <button
             class="btn primary sm"
             :disabled="saveBusy || !form.specialDate"
@@ -164,22 +168,22 @@ async function remove(row: AttendanceSpecialDayRow): Promise<void> {
             取消编辑
           </button>
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 台账 -->
-      <section>
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          已设特殊日期（{{ rows.length }}）
-        </div>
+      <OaModalCard
+        :title="`已设特殊日期（${rows.length}）`"
+        tone="table"
+      >
         <p
           v-if="loading"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           加载中…
         </p>
         <p
           v-else-if="!rows.length"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           本组暂无特殊日期；上面选日期后「添加」
         </p>
@@ -193,7 +197,7 @@ async function remove(row: AttendanceSpecialDayRow): Promise<void> {
           :row-key="(r: AttendanceSpecialDayRow) => r.id"
           @act="onSpAct"
         />
-      </section>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end">

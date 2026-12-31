@@ -195,10 +195,11 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <!-- 壳收编通用 Drawer (Z2e): 宽 830 / z-50 缺省 / 树区上方固定块 (工具行+警示横幅) 与树区同装 h-full flex 列, 树区 flex-1 内滚 header·footer 定住 / 中段 border-t 随壳 px-8 内缩 32px (Z2a 吸收口径) -->
+  <!-- 通用居中弹窗壳 (ADR 0025): size="md" / 树区上方固定块 (工具行+警示横幅) 与树区同装 h-full flex 列，树区 flex-1 内滚顶底栏定住 -->
   <Drawer
     v-if="open && role"
     :open="true"
+    module="system"
     :title="`权限配置：${role.name}`"
     size="md"
     :dirty="isDirty"

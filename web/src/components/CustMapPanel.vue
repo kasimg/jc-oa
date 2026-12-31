@@ -4,6 +4,8 @@
 import { computed, ref, shallowRef } from 'vue'
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -25,6 +27,7 @@ const mapOpen = ref(false)
 const mapIdx = ref(-1) // -1 = 新增
 const mpPdf = ref('')
 const mpCust = ref('')
+const fErr = ref({ pdf: '', cust: '' })
 const { isDirty } = useFormDirty(() => ({ pdf: mpPdf.value, cust: mpCust.value }), mapOpen)
 /** 关联客户选项 (通用单选下拉 OaSelect): 空值槽 = （请选择）, 标签照原 select 词面 客户名（客户id） */
 const custOptions = computed(() => [
@@ -34,10 +37,10 @@ const custOptions = computed(() => [
 const {
   err: mpErr, saving: mpSaving, run: doMap, reset: mpReset,
 } = useDialogForm({
-  // 必填前置: 行内红字保留 + toast err; toast 出口落 useDialogForm 入参 (T4 口径, 照 ArSettleFileModal 先例)
   validate: () => {
-    if (!mpPdf.value.trim()) { toast('PDF 全称必填', 'err'); return 'PDF 全称必填' }
-    if (!mpCust.value) { toast('请选择关联客户', 'err'); return '请选择关联客户' }
+    fErr.value = { pdf: '', cust: '' }
+    if (!mpPdf.value.trim()) { fErr.value.pdf = 'PDF 全称必填'; return 'PDF 全称必填' }
+    if (!mpCust.value) { fErr.value.cust = '请选择关联客户'; return '请选择关联客户' }
     return ''
   },
   act: async () => {
@@ -58,6 +61,7 @@ function openMap(idx: number): void {
   const row = idx >= 0 ? CUST_MAP[idx] : undefined
   mpPdf.value = row?.pdf ?? ''
   mpCust.value = row?.cust ?? (CUSTOMERS[0]?.id ?? '')
+  fErr.value = { pdf: '', cust: '' }
   mpReset()
   mapOpen.value = true
 }
@@ -95,44 +99,45 @@ function onMapAct(m: CustMapRow, k: string): void {
       @act="onMapAct"
     />
 
-    <!-- 新增 / 编辑映射: 迁通用 Drawer (DR1 侧边栏化第二批) -->
+    <!-- 新增 / 编辑映射: 预设1无头细框白卡 -->
     <Drawer
       :open="mapOpen"
       size="sm"
       :title="mapIdx < 0 ? '新增映射' : '编辑映射'"
+      module="finance"
       :dirty="isDirty"
       :busy="mpSaving"
       @close="mapOpen = false"
     >
-      <div class="mt-4">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          PDF 全称<span class="text-down">*</span>
+      <OaModalCard>
+        <div class="space-y-3">
+          <OaFormField
+            label="PDF 全称"
+            required
+            :error="fErr.pdf"
+          >
+            <input
+              v-model="mpPdf"
+              class="inp h-9 w-full text-[13px]"
+              :readonly="mapIdx >= 0"
+              placeholder="如 北京某某科技有限公司"
+            >
+          </OaFormField>
+          <OaFormField
+            label="关联客户"
+            required
+            :error="fErr.cust"
+          >
+            <OaSelect
+              v-model="mpCust"
+              class="w-full"
+              size="md"
+              :options="custOptions"
+              placeholder="（请选择）"
+            />
+          </OaFormField>
         </div>
-        <input
-          v-model="mpPdf"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :readonly="mapIdx >= 0"
-          placeholder="如 北京某某科技有限公司"
-        >
-      </div>
-      <div class="mt-4">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          关联客户<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="mpCust"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="custOptions"
-          placeholder="（请选择）"
-        />
-      </div>
-      <div
-        v-if="mpErr"
-        class="mt-2 text-[12.5px] font-semibold text-down"
-      >
-        {{ mpErr }}
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -149,6 +154,12 @@ function onMapAct(m: CustMapRow, k: string): void {
             {{ mapIdx < 0 ? '新增' : '保存' }}
           </button>
         </div>
+      </template>
+      <template
+        v-if="mpErr"
+        #footer-hint
+      >
+        <span class="text-down">{{ mpErr }}</span>
       </template>
     </Drawer>
   </div>

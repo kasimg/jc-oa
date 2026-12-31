@@ -13,6 +13,8 @@ import type { KpiStripItem } from '@/components/KpiStrip.vue'
 import PaneRow from '@/components/PaneRow.vue'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -571,22 +573,22 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     <Drawer
       v-model:open="leaderOpen"
       size="sm"
+      module="hr"
       title="设置公司负责人"
       :dirty="leaderDirty"
       :busy="leaderBusy"
       @close="leaderOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">公司负责人</label>
+      <OaModalCard>
+        <OaFormField label="公司负责人">
           <OaSelect
             v-model="leaderEmpId"
             class="w-full"
             size="md"
             :options="leaderSelectOptions"
           />
-        </div>
-      </div>
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -610,22 +612,25 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     <Drawer
       v-model:open="agencyOpen"
       size="sm"
+      module="hr"
       title="新建管理机构"
       :dirty="agencyDirty"
       :busy="agencyBusy"
       @close="agencyOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">机构名称<span class="text-down">*</span></label>
+      <OaModalCard>
+        <OaFormField
+          label="机构名称"
+          required
+        >
           <input
             v-model="agencyName"
             class="inp h-9 w-full text-[13px]"
             maxlength="50"
             placeholder="如 董事会"
           >
-        </div>
-      </div>
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

@@ -32,6 +32,8 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -235,7 +237,7 @@ public class SettlePayService {
                 .set(SettleBillEntity::getPayNoteLogs, OaJsonb.write(items)));
     }
 
-    /** 挂申请补「付款」节点 (ok·财务; 按 node 去重, 照 mock markPaid) */
+    /** 挂申请补「付款」节点 (ok·财务; 按 node 去重, 照 mock markPaid; 批查消除 N+1) */
     private void appendPaySteps(Long billId, String note) {
         List<Long> applyIds = billApplyMapper.selectList(Wrappers.<SettleBillApplyEntity>lambdaQuery()
                         .eq(SettleBillApplyEntity::getBillId, billId))
@@ -243,20 +245,18 @@ public class SettlePayService {
         if (applyIds.isEmpty()) {
             return;
         }
+        Set<Long> paidApplyIds = stepMapper.selectList(Wrappers.<SettleApplyStepEntity>lambdaQuery()
+                        .in(SettleApplyStepEntity::getApplyId, applyIds)
+                        .eq(SettleApplyStepEntity::getNode, SettleConstants.NODE_PAY))
+                .stream().map(SettleApplyStepEntity::getApplyId)
+                .collect(Collectors.toSet());
         for (SettleApplyEntity apply : applyMapper.selectBatchIds(applyIds)) {
-            if (hasPayStep(apply.getId())) {
+            if (paidApplyIds.contains(apply.getId())) {
                 continue;
             }
             stepMapper.insert(factory.step(apply.getId(), apply.getVersion(), SettleConstants.NODE_PAY, 2,
                     SettleSession.currentName(), note));
         }
-    }
-
-    /** 付款节点去重 (mock: !a.steps.some(s => s.node === '付款')) */
-    private boolean hasPayStep(long applyId) {
-        return stepMapper.selectList(Wrappers.<SettleApplyStepEntity>lambdaQuery()
-                        .eq(SettleApplyStepEntity::getApplyId, applyId))
-                .stream().anyMatch(s -> SettleConstants.NODE_PAY.equals(s.getNode()));
     }
 
 }

@@ -53,6 +53,7 @@ watch(() => [open.value, props.pool?.id] as const, ([isOpen]) => {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`人才库详情 · ${detail?.pool.candidateName || pool?.candidateName || ''}`"
     @close="open = false"
   >

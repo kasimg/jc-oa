@@ -7,6 +7,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -93,6 +95,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑合同' : '登记合同'"
     :dirty="isDirty"
     :busy="busy"
@@ -101,73 +104,77 @@ async function save(): Promise<void> {
     <template #subtitle>
       已解除为终态，再编辑会被服务端拒绝。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeSelectOptions"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合同编号<span class="text-down">*</span></label>
-        <input
-          v-model="form.contractNo"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 HT-2026-0001"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="员工"
+          required
         >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合同类型</label>
           <OaSelect
+            v-model="form.employeeId"
             class="w-full"
             size="md"
-            :options="contractTypeSelectOpts"
-            :model-value="String(form.contractType)"
-            @update:model-value="onContractType"
+            :options="employeeSelectOptions"
           />
+        </OaFormField>
+        <OaFormField
+          label="合同编号"
+          required
+        >
+          <input
+            v-model="form.contractNo"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 HT-2026-0001"
+          >
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField label="合同类型">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="contractTypeSelectOpts"
+              :model-value="String(form.contractType)"
+              @update:model-value="onContractType"
+            />
+          </OaFormField>
+          <OaFormField label="期限类型">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="termTypeSelectOpts"
+              :model-value="String(form.termType)"
+              @update:model-value="onTermType"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">期限类型</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="termTypeSelectOpts"
-            :model-value="String(form.termType)"
-            @update:model-value="onTermType"
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="起始日"
+            required
+          >
+            <OaDateField
+              v-model="form.startDate"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="到期日">
+            <OaDateField
+              v-model="form.endDate"
+              class="h-9 w-full text-[13px]"
+              :disabled="form.termType === TERM_TYPES.open"
+            />
+          </OaFormField>
+        </div>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="200"
+            placeholder="可留空"
           />
-        </div>
+        </OaFormField>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">起始日<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.startDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">到期日</label>
-          <OaDateField
-            v-model="form.endDate"
-            class="h-9 w-full text-[13px]"
-            :disabled="form.termType === TERM_TYPES.open"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="200"
-          placeholder="可留空"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

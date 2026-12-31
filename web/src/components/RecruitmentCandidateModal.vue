@@ -9,6 +9,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -98,73 +100,81 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑候选人' : '候选人建档'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">姓名<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="候选人姓名"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="姓名"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">手机号<span class="text-down">*</span></label>
-        <input
-          v-model="form.mobile"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="20"
-          placeholder="11 位手机号"
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="候选人姓名"
+          >
+        </OaFormField>
+        <OaFormField
+          label="手机号"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">意向职位<span class="text-down">*</span></label>
-        <input
-          v-model="form.intentPosition"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 实施工程师"
+          <input
+            v-model="form.mobile"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="20"
+            placeholder="11 位手机号"
+          >
+        </OaFormField>
+        <OaFormField
+          label="意向职位"
+          required
         >
+          <input
+            v-model="form.intentPosition"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 实施工程师"
+          >
+        </OaFormField>
+        <OaFormField label="挂靠招聘职位">
+          <OaSelect
+            v-model="form.positionId"
+            class="w-full"
+            size="md"
+            :options="positionSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="投递渠道"
+          required
+        >
+          <OaSelect
+            v-model="form.channelId"
+            class="w-full"
+            size="md"
+            :options="channelSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField label="投递日期">
+          <OaDateField
+            v-model="form.applyDate"
+            class="h-9 iw-m text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            placeholder="来源沟通要点等（可空）"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">挂靠招聘职位</label>
-        <OaSelect
-          v-model="form.positionId"
-          class="w-full"
-          size="md"
-          :options="positionSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">投递渠道<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.channelId"
-          class="w-full"
-          size="md"
-          :options="channelSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">投递日期</label>
-        <OaDateField
-          v-model="form.applyDate"
-          class="h-9 iw-m text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="来源沟通要点等（可空）"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -456,6 +456,41 @@ body {
     padding: 3px 6px 7px;
     border-bottom: 1px solid var(--color-line);
   }
+  /* 多选面板显示方式行 (2026-12-31 多选显示统一刀): 与全选/清空操作行分开, 同样住弹层单源 */
+  .oa-pop-mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    padding: 3px 6px 7px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .oa-mode-label {
+    font-size: 12px;
+    color: var(--color-ink-3);
+  }
+  .oa-mode-seg {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .oa-mode-btn {
+    padding: 2px 7px;
+    border: 1px solid var(--color-line-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-ink-2);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .oa-mode-btn.on {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 600;
+  }
   .oa-bar-count {
     font-size: 12px;
     color: var(--color-ink-3);
@@ -646,239 +681,6 @@ body {
     display: block;
   }
   .tab-row-acts:not(:has(> .ph-acts > .ph-tab-acts:not(:empty))):not(:has(> .ph-acts > .ph-page-acts:not(:empty))) {
-    display: none;
-  }
-
-  /* ── 凭证栅格表单体系 (ADR 0023): 浅灰左标签列 + 右控件列共享 1px 细线 ──
-     容器不设 overflow:hidden，保证内部 OaSelect/MultiSelect 的 .oa-pop 弹层不被裁切。 */
-  .oa-vgrid {
-    display: grid;
-    width: 100%;
-    border-top: 1px solid var(--color-line-2);
-    border-left: 1px solid var(--color-line-2);
-    border-radius: 7px;
-    background: var(--color-bg);
-  }
-  .oa-vgrid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .oa-vgrid-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .oa-vsec {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: 26px;
-    padding: 0 10px;
-    border-right: 1px solid var(--color-line-2);
-    border-bottom: 1px solid var(--color-line-2);
-    background: var(--color-page);
-  }
-  .oa-vsec-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-ink);
-    white-space: nowrap;
-  }
-  .oa-vsec-bar {
-    flex: none;
-    width: 2.5px;
-    height: 12px;
-    border-radius: 1px;
-    background: var(--color-accent);
-  }
-  .oa-vsec-desc {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11.5px;
-    color: var(--color-ink-3);
-  }
-  .oa-vcell {
-    display: flex;
-    min-width: 0;
-    min-height: 33px;
-    border-right: 1px solid var(--color-line-2);
-    border-bottom: 1px solid var(--color-line-2);
-    background: var(--color-bg);
-  }
-  .oa-vcell-span-2 {
-    grid-column: span 2 / span 2;
-  }
-  .oa-vcell-span-3 {
-    grid-column: span 3 / span 3;
-  }
-  .oa-vcell-span-full {
-    grid-column: 1 / -1;
-  }
-  .oa-vcell-lbl {
-    flex: 0 0 var(--oa-vgrid-lw, 90px);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 8px;
-    border-right: 1px solid var(--color-line);
-    background: var(--color-page);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--color-ink-2);
-    text-align: right;
-    white-space: nowrap;
-  }
-  .oa-vcell.is-multi .oa-vcell-lbl {
-    align-items: flex-start;
-    padding-top: 8px;
-  }
-  .oa-vcell-req {
-    margin-left: 2px;
-    color: var(--color-down);
-  }
-  .oa-vcell-ctl {
-    position: relative;
-    flex: 1 1 0%;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-  }
-  .oa-vcell-ctl:focus-within {
-    z-index: 2;
-    box-shadow: inset 0 0 0 1.5px var(--color-accent);
-  }
-  .oa-vcell.is-error .oa-vcell-ctl {
-    z-index: 2;
-    background: var(--color-down-soft);
-    box-shadow: inset 0 0 0 1.5px var(--color-down);
-  }
-  .oa-vcell.is-readonly .oa-vcell-ctl {
-    background: var(--color-page);
-    color: var(--color-ink-2);
-    box-shadow: none;
-  }
-  .oa-vcell.is-disabled .oa-vcell-ctl {
-    background: var(--color-panel-2);
-    color: var(--color-ink-3);
-    cursor: not-allowed;
-    box-shadow: none;
-  }
-  .oa-vcell-body {
-    flex: 1 1 0%;
-    min-width: 0;
-    min-height: 32px;
-    display: flex;
-    align-items: center;
-  }
-  .oa-vcell.is-multi .oa-vcell-body {
-    align-items: stretch;
-  }
-  .oa-vcell.is-mono .oa-vcell-body .inp {
-    font-family: var(--font-mono);
-  }
-  .oa-vcell-err {
-    flex: none;
-    max-width: 48%;
-    margin-right: 6px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--color-down);
-    color: var(--color-on-accent);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* 凭证栅格无框嵌入态: 仅在 .oa-vgrid 上下文生效, 列表筛选栏独立使用 100% 零影响 */
-  .oa-vgrid .inp {
-    height: 32px;
-    min-height: 32px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    padding: 0 9px;
-    font-size: 12.5px;
-    box-shadow: none;
-  }
-  .oa-vgrid .inp:hover,
-  .oa-vgrid .inp:focus {
-    border: 0;
-    box-shadow: none;
-    outline: none;
-  }
-  .oa-vgrid .inp:disabled {
-    border: 0;
-    background: transparent;
-  }
-  .oa-vgrid textarea.inp {
-    height: auto;
-    min-height: 58px;
-    padding: 6px 9px;
-  }
-  .oa-vgrid .oas {
-    width: 100%;
-    min-height: 32px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    padding: 0 8px 0 9px;
-    box-shadow: none;
-  }
-  .oa-vgrid .oas.on {
-    border: 0;
-    box-shadow: none;
-  }
-  .oa-vgrid .oas.dis {
-    background: transparent;
-  }
-  .oa-vgrid .ppk {
-    width: 100%;
-    min-height: 32px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .oa-vgrid .ppk-one {
-    height: 32px;
-  }
-  .oa-vgrid .ppk.on {
-    border: 0;
-    box-shadow: none;
-  }
-  .oa-vgrid .ppk.dis {
-    background: transparent;
-  }
-  .oa-vgrid .oanf {
-    height: 32px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .oa-vgrid .oanf:hover:not(.dis):not(.ro),
-  .oa-vgrid .oanf:focus-within:not(.dis):not(.ro) {
-    border: 0;
-    box-shadow: none;
-  }
-  .oa-vgrid .oa-seg {
-    margin: 0 6px;
-  }
-  .oa-vgrid .oa-sw {
-    padding: 0 9px;
-  }
-  .oa-vgrid .attach-picker {
-    width: 100%;
-    padding: 5px 9px;
-  }
-  .oa-vgrid .attach-picker > label {
     display: none;
   }
 }

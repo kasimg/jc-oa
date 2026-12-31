@@ -10,6 +10,7 @@ import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   ATT_EMPLOYEES, fetchAttendanceGroupDetail, bindAttendanceMembers, loadAttendanceEmployees,
@@ -18,6 +19,7 @@ import {
 } from '@/data/attendance'
 import { AttendanceDetachUnsettledError } from '@/data/attendanceDetach'
 import { ORG_DEPT_TREE, ensureOrgBoot, type OrgDeptNode } from '@/data/org'
+import { attendancePersonOption } from '@/biz/people'
 import { reqSeq } from '@/utils/reqSeq'
 import { submitWithToast, toast } from '@/stores/toast'
 
@@ -71,7 +73,7 @@ watch(() => [open.value, props.group?.id] as const, ([isOpen]) => {
 const pickerOptions = computed(() => {
   const bound = new Set(members.value.map((m) => m.employeeId))
   return ATT_EMPLOYEES.filter((e) => onDuty(e.workStatus) && !bound.has(e.id))
-    .map((e) => ({ v: e.id, t: e.name }))
+    .map(attendancePersonOption)
 })
 
 // ──── 按部门圈选 (含子部门递归; 全角空格缩进表达层级) ────
@@ -196,15 +198,15 @@ async function unbind(employeeId: string): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`管理成员 · ${group?.name ?? ''}`"
     :dirty="isDirty"
     :busy="bindBusy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
+    <div class="space-y-3">
       <!-- 按部门圈选: 勾选即并入下方选人列表 (含子部门; 跨部门重复员工只计一次) -->
-      <section class="rounded-[10px] border border-line p-3">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">按部门圈选（含子部门）</label>
+      <OaModalCard title="按部门圈选（含子部门）">
         <MultiSelect
           v-model="deptPicked"
           class="w-full"
@@ -218,18 +220,17 @@ async function unbind(employeeId: string): Promise<void> {
         >
           已圈选 {{ mergeable.length }} 人（不含本组已有），自动并入下方选人列表
         </p>
-      </section>
+      </OaModalCard>
 
       <!-- 挂组: 选人 + 提交 -->
-      <section class="rounded-[10px] border border-line p-3">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">挂入新成员</label>
+      <OaModalCard title="挂入新成员">
         <MultiSelect
           v-model="picked"
           class="w-full"
           :options="pickerOptions"
           empty-text="没有可挂的员工（可能都已在本组）"
         />
-        <div class="mt-2 flex justify-end">
+        <div class="mt-2.5 flex justify-end">
           <button
             class="btn primary sm"
             :disabled="bindBusy || !picked.length"
@@ -238,29 +239,29 @@ async function unbind(employeeId: string): Promise<void> {
             {{ bindBusy ? '挂组中…' : '挂入本组' }}
           </button>
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 现有成员列表 -->
-      <section>
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          在册成员（{{ members.length }}）
-        </div>
+      <OaModalCard
+        :title="`在册成员（${members.length}）`"
+        tone="table"
+      >
         <p
           v-if="loading"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           加载中…
         </p>
         <p
           v-else-if="!members.length"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          class="px-4 py-6 text-center text-[12.5px] text-ink-3"
         >
           本组暂无成员；上面选人后「挂入本组」
         </p>
         <!-- 超长子列表局部内滚 (抽屉内滚刀): 成员几十人时不限高把上方挂组操作区推出一屏 -->
         <ul
           v-else
-          class="max-h-[260px] divide-y divide-line overflow-y-auto"
+          class="max-h-[260px] divide-y divide-line overflow-y-auto px-3"
         >
           <li
             v-for="m in members"
@@ -277,7 +278,7 @@ async function unbind(employeeId: string): Promise<void> {
             </button>
           </li>
         </ul>
-      </section>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end">

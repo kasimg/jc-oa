@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import com.jc.oa.common.config.OaProps;
+import com.jc.oa.common.security.ActorUtils;
+import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -52,10 +54,14 @@ public class FileStore {
 
     private final Path root;
     private final FileProps fileProps;
+    private final Set<String> extraAllowedExts;
+    private final FileUploadOwnerWriter ownerWriter;
 
-    public FileStore(OaProps props, FileProps fileProps) {
+    public FileStore(OaProps props, FileProps fileProps, FileUploadOwnerWriter ownerWriter) {
         this.root = Paths.get(props.uploadDir()).toAbsolutePath().normalize();
         this.fileProps = fileProps;
+        this.extraAllowedExts = fileProps.normalizedExtraAllowedExts();
+        this.ownerWriter = ownerWriter;
     }
 
     /** 落盘一条附件, 返回入库相对路径与展示名 */
@@ -67,25 +73,7 @@ public class FileStore {
             throw FileErrorCode.EMPTY.of();
         }
         String original = baseName(file.getOriginalFilename());
-        // 乙4: 供应商材料域设扩展名白名单 (清洗后 ext 比对, 与前端 uploadFile 同一份名单);
-        // 其余五域不设限照旧。无扩展名 = 白名单外, 同拒。
-        if (FileConstants.BIZ_SUPPLIER.equals(biz)
-                && !FileConstants.SUPPLIER_UPLOAD_EXTS.contains(cleanExt(original))) {
-            throw FileErrorCode.TYPE_NOT_ALLOWED.of();
-        }
-        // V142 人事材料附件: 图片/pdf/office 文档, 单文件 ≤ 上限 (企微人事口径; oa.upload.* 可调)
-        if (FileConstants.BIZ_PERSONNEL.equals(biz)) {
-            if (!FileConstants.PERSONNEL_UPLOAD_EXTS.contains(cleanExt(original))) {
-                throw FileErrorCode.PERSONNEL_TYPE_NOT_ALLOWED.of();
-            }
-            if (file.getSize() > fileProps.personnelMaxFileMb() * 1024L * 1024L) {
-                throw FileErrorCode.TOO_LARGE.of();
-            }
-        }
-        // V173 App 打卡照片: 单文件 ≤ 上限 (扩展名已在打卡端点按 CHK-1004 精判, 此处只兜体积)
-        if (FileConstants.BIZ_CHECKIN.equals(biz) && file.getSize() > fileProps.checkinMaxFileMb() * 1024L * 1024L) {
-            throw FileErrorCode.TOO_LARGE.of();
-        }
+        validateUpload(biz, file, original);
         String rel = biz + FileConstants.SEP_PATH + OaTime.today().format(OaTime.YYYYMM) + FileConstants.SEP_PATH
                 + UUID.randomUUID().toString().replace(FileConstants.SEP_DASH, EMPTY).substring(0, 12)
                 + FileConstants.UNSAFE_SUB + safeName(original) + safeExt(original);
@@ -96,8 +84,52 @@ public class FileStore {
         } catch (IOException e) {
             throw FileErrorCode.WRITE_FAILED.of();
         }
+        Long uploaderId = ActorUtils.idOrNull();
+        if (uploaderId != null) {
+            try {
+                ownerWriter.record(rel, biz, uploaderId);
+            } catch (RuntimeException | Error e) {
+                try {
+                    Files.deleteIfExists(target);
+                } catch (IOException cleanupEx) {
+                    log.warn(FileConstants.LOG_DELETE_FAILED, rel, cleanupEx);
+                }
+                throw e;
+            }
+        }
         String type = file.getContentType() == null ? EMPTY : file.getContentType();
         return new Stored(rel, original, file.getSize(), type);
+    }
+
+    private void validateUpload(String biz, MultipartFile file, String original) {
+        String ext = cleanExt(original);
+        // 乙4: 供应商材料域设窄扩展名白名单 (清洗后 ext 比对, 无扩展名同拒)
+        if (FileConstants.BIZ_SUPPLIER.equals(biz)) {
+            if (!FileConstants.SUPPLIER_UPLOAD_EXTS.contains(ext)) {
+                throw FileErrorCode.TYPE_NOT_ALLOWED.of();
+            }
+        } else if (FileConstants.BIZ_PERSONNEL.equals(biz)) {
+            // V142 人事材料附件: 图片/pdf/office 文档, 单文件 ≤ 上限 (oa.upload.* 可调)
+            if (!FileConstants.PERSONNEL_UPLOAD_EXTS.contains(ext)) {
+                throw FileErrorCode.PERSONNEL_TYPE_NOT_ALLOWED.of();
+            }
+            if (file.getSize() > fileProps.personnelMaxFileMb() * 1024L * 1024L) {
+                throw FileErrorCode.TOO_LARGE.of();
+            }
+        } else if (FileConstants.BIZ_CHECKIN.equals(biz)) {
+            // V173 App 打卡照片: 单文件 ≤ 上限 (扩展名已在打卡端点按 CHK-1004 精判, 此处只兜体积)
+            if (file.getSize() > fileProps.checkinMaxFileMb() * 1024L * 1024L) {
+                throw FileErrorCode.TOO_LARGE.of();
+            }
+        } else {
+            // ADR 0023 其余 9 域: 无扩展名拒 + 高危可执行/脚本黑名单硬拒 (优先于白名单) + 可配置宽白名单
+            if (ext.isEmpty()
+                    || FileConstants.DENIED_UPLOAD_EXTS.contains(ext)
+                    || (!FileConstants.DEFAULT_ALLOWED_UPLOAD_EXTS.contains(ext)
+                            && !extraAllowedExts.contains(ext))) {
+                throw FileErrorCode.TYPE_NOT_ALLOWED.of();
+            }
+        }
     }
 
     /** 派生件落盘 (打卡缩略图等): 调用方给的是 store 生成形状的路径 (同 REL_PATH 复核, 结构上防越根),

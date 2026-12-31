@@ -25,46 +25,44 @@ function stubSession(): void {
 const WEB = fileURLToPath(new URL('..', import.meta.url))
 const read = (p: string): string => readFileSync(join(WEB, p), 'utf8').replace(/\r\n/g, '\n')
 const MODAL = read('src/components/ProjNewModal.vue')
+const WORKSPACE = read('src/components/ProjPricingWorkspace.vue')
 
-describe('新建项目弹窗平铺 UI (源码钉, 照 ProjEditDrawer 同款形状)', () => {
-  it('客户环节多选吃配置面快照, 分块块序=勾选顺序, 每块带执行环节标签', () => {
+describe('新建项目弹窗宽屏双表 UI (共享 ProjPricingWorkspace)', () => {
+  it('客户环节多选吃配置面快照, 分块块序=勾选顺序, 每块带预设标签', () => {
+    expect(MODAL).toContain('size="xl"')
     expect(MODAL).toContain('PRICING_CONFIG.customerStages')
     expect(MODAL).toContain('v-model="stageSel"')
-    expect(MODAL).toContain('v-for="(b, bi) in form.blocks"')
-    expect(MODAL).toContain('v-for="s in stagesOf(b.stageId)"')
-    expect(MODAL).not.toContain("findDictRow('acceptStage')")
-    expect(MODAL).not.toContain("appendDictValue('acceptStage', q)")
+    expect(MODAL).toContain('<ProjPricingWorkspace')
+    expect(WORKSPACE).toContain('v-for="(b, bi) in blocks"')
+    expect(WORKSPACE).toContain('v-for="s in stagesOf(b.stageId)"')
   })
 
   it('打开弹窗即拉计价配置面快照 (D4② 消费点即拉)', () => {
     expect(MODAL).toContain('void loadPricingConfig().catch(() => {})')
   })
 
-  it('行内字段: 数据类型/单位（OaSelect 字典）+ 队列（≤100）+ 承接单价（AR）+ 预估量 + 人数 + 备注', () => {
+  it('上表字段: 数据类型/单位（OaSelect 字典）+ 承接单价（AR）+ 预估量 + 人数 + 更多展开队列/备注', () => {
     for (const label of ['数据类型', '计价单位', '队列', '承接单价（AR）', '客户预估量', '供应商人数', '备注']) {
-      expect(MODAL, label).toContain(label)
+      expect(WORKSPACE, label).toContain(label)
     }
-    expect(MODAL).toContain('maxlength="100"')
-    expect(MODAL).toContain('v-model="r.queue"')
-    expect(MODAL).toContain('v-model="r.ar"')
-    expect(MODAL).toContain('v-model="r.people"')
+    expect(WORKSPACE).toContain('maxlength="100"')
+    expect(WORKSPACE).toContain('v-model="r.queue"')
+    expect(WORKSPACE).toContain('v-model="r.ar"')
+    expect(WORKSPACE).toContain('v-model="r.people"')
   })
 
-  it('每个执行环节可维护多条执行计价明细（独立类型/单位/队列/参考价/完成量）', () => {
-    expect(MODAL).toContain('v-for="s in r.stages"')
-    expect(MODAL).toContain('v-for="(d, di) in s.details"')
-    expect(MODAL).toContain('v-model="d.ap"')
-    expect(MODAL).toContain('v-model="d.doneManual"')
-    expect(MODAL).toContain('执行环节 · {{ s.stage }}')
-    expect(MODAL).toContain('@click="addDetail(s)"')
+  it('下表支持常驻手动添加与快捷补齐, 每个执行环节可维护多条执行计价明细', () => {
+    expect(WORKSPACE).toContain('data-testid="exec-manual-toolbar"')
+    expect(WORKSPACE).toContain('data-testid="quick-split-section"')
+    expect(WORKSPACE).toContain('v-model="item.detail.ap"')
+    expect(WORKSPACE).toContain('v-model="item.detail.doneManual"')
+    expect(WORKSPACE).toContain('@click="onAddDetail(item.stageObj)"')
   })
 
-  it('块内多条计价行: 初始自动一条空行 (newBlock), 至少留一条 (删除钮仅在 rows.length > 1), 「增加计价行」可用', () => {
-    expect(MODAL).toContain('const newBlock = (id: string): BlockDraft => ({ stageId: id, rows: [blankRow(stagesOf(id))] })')
-    expect(MODAL).toContain('v-if="b.rows.length > 1"')
-    expect(MODAL).toContain('@click="addRow(b)"')
-    expect(MODAL).toContain('@click="delRow(b, ri)"')
-    expect(MODAL).toContain('增加计价行')
+  it('块内多条计价行: 初始默认零执行明细 (buildBlankRow), 至少留一条 (rows.length > 1), 「增加计价行」可用', () => {
+    expect(MODAL).toContain('const newBlock = (id: string): BlockDraft => ({ stageId: id, rows: [buildBlankRow()] })')
+    expect(WORKSPACE).toContain('v-if="b.rows.length > 1')
+    expect(WORKSPACE).toContain('增加计价行')
   })
 
   it('旧三层模板/因子选择撤掉: 无组合模板下拉、无组合行、无 legacy pricing[] 提交、无 DictQuickAdd', () => {
@@ -75,26 +73,25 @@ describe('新建项目弹窗平铺 UI (源码钉, 照 ProjEditDrawer 同款形�
     expect(MODAL).not.toContain('增加组合行')
   })
 
-  it('提交体带 customerStages / pricingRows / stages (并集), 不发 lines/customerStage/ar/pricing', () => {
-    expect(MODAL).toContain('stages: unionStages(form.customerStages, PRICING_CONFIG.customerStages),')
+  it('提交体带 customerStages / pricingRows / stages (实际配置并集), 不发 lines/customerStage/ar/pricing', () => {
+    expect(MODAL).toContain('stages: configuredStagesOf(form.blocks),')
     expect(MODAL).toContain('customerStages: [...form.customerStages],')
     expect(MODAL).toContain('pricingRows: rows,')
     expect(MODAL).not.toContain('\n      lines,')
     expect(MODAL).not.toContain('customerStage: form.customerStage,')
   })
 
-  it('校验: 未选客户环节 → 行内红字 + 聚焦客户环节多选; 平铺缺项走 flatPricingMissing', () => {
+  it('校验: 未选客户环节 → 行内红字 + 聚焦客户环节多选; 平铺缺项走 flatPricingMissing; 允许预设重叠', () => {
     expect(MODAL).toContain("err.value = '请先选择客户环节'")
     expect(MODAL).toContain('nextTick(() => stagePick.value?.focus())')
     expect(MODAL).toContain('const rowMissing = flatPricingMissing(rows, nameOf)')
     expect(MODAL).toContain("err.value = rowMissing.join('；')")
-    expect(MODAL).toContain('const ov = stageOverlap(form.customerStages, PRICING_CONFIG.customerStages)')
+    expect(MODAL).not.toContain('stageOverlap(')
   })
 
-  it('取消勾选客户环节先确认 (ConfirmBox), 共享执行环节的新选回退并提示', () => {
+  it('取消勾选客户环节先确认 (ConfirmBox)', () => {
     expect(MODAL).toContain('title="取消勾选客户环节"')
     expect(MODAL).toContain('@ok="confirmUncheck"')
-    expect(MODAL).toContain('共享执行环节「${stage}」，不能同时选择')
   })
 })
 

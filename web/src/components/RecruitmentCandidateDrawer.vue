@@ -94,6 +94,7 @@ watch(() => [open.value, props.candidate?.id] as const, ([isOpen]) => {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`候选人详情 · ${detail?.name ?? candidate?.name ?? ''}`"
     @close="open = false"
   >

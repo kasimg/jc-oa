@@ -5,6 +5,8 @@
 import { computed, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { savePositionRole, type OrgPositionRow } from '@/data/org'
@@ -57,38 +59,38 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="岗位对应角色"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位</label>
-        <input
-          class="inp h-9 w-full text-[13px]"
-          :value="row ? `${row.name}（${row.jobTitleNumber || '无编号'}）` : '—'"
-          disabled
-        >
+    <OaModalCard>
+      <div class="space-y-4">
+        <OaFormField label="岗位">
+          <input
+            class="inp h-9 w-full text-[13px]"
+            :value="row ? `${row.name}（${row.jobTitleNumber || '无编号'}）` : '—'"
+            disabled
+          >
+        </OaFormField>
+        <OaFormField label="当前对应角色">
+          <input
+            class="inp h-9 w-full text-[13px]"
+            :value="currentLabel"
+            disabled
+          >
+        </OaFormField>
+        <OaFormField label="设为角色">
+          <OaSelect
+            v-model="roleKey"
+            class="w-full"
+            size="md"
+            :options="roleSelectOpts"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">当前对应角色</label>
-        <input
-          class="inp h-9 w-full text-[13px]"
-          :value="currentLabel"
-          disabled
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">设为角色</label>
-        <OaSelect
-          v-model="roleKey"
-          class="w-full"
-          size="md"
-          :options="roleSelectOpts"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

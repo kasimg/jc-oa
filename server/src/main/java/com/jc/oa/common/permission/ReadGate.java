@@ -41,10 +41,9 @@ public class ReadGate {
      */
     public <T> T page(String readKey, Object rows, RoleView role,
             BiFunction<Object, Map<String, List<String>>, T> shell) {
-        // ④ 连带判据与聚合 narrow 口径一致: 恒取全量 projects 行集算可见项目集 (懒判是 B2+ 的优化, 不抢)
-        Set<String> visibleProjects = role == null ? Set.of()
-                : ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), role.base());
-        Object narrowed = narrower.narrowOne(readKey, rows, role, visibleProjects);
+        // ④ 连带判据懒算: 仅在目标读键确实需要项目可见集裁行时才装载全量 projects 行集
+        Object narrowed = narrower.narrowOne(readKey, rows, role,
+                () -> ScopeRules.visibleProjectIds(projectRows.projectRows(), role.nickname(), role.base()));
         return shell.apply(narrowed, narrower.hiddenColumns(Set.of(fieldAclKeyOf(readKey)), role));
     }
 

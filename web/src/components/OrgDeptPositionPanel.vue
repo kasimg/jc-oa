@@ -6,6 +6,8 @@ import { Unlock, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import OrgPositionModal from '@/components/OrgPositionModal.vue'
 import OrgPositionMergeModal from '@/components/OrgPositionMergeModal.vue'
@@ -363,20 +365,30 @@ async function confirmEnable(): Promise<void> {
       v-if="enableRow"
       :open="true"
       size="sm"
+      module="hr"
       title="启用岗位"
       :dirty="enableDirty"
       :busy="enableBusy"
       @close="enableRow = null"
     >
-      <p class="mt-1 text-[13px] leading-[1.8] text-ink-2">
-        启用时岗位名称须与停用前一致。
-      </p>
-      <input
-        v-model="enableName"
-        class="inp mt-4 h-9 w-full text-[13px]"
-        maxlength="100"
-        placeholder="岗位名称"
-      >
+      <OaModalCard>
+        <div class="space-y-3">
+          <p class="text-[12.5px] leading-[1.7] text-ink-2">
+            启用时岗位名称须与停用前一致。
+          </p>
+          <OaFormField
+            label="岗位名称"
+            required
+          >
+            <input
+              v-model="enableName"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="岗位名称"
+            >
+          </OaFormField>
+        </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

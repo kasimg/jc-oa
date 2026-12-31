@@ -1,6 +1,8 @@
 package com.jc.oa.baseoperating.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.baseoperating.BaseOperatingConstants;
+import com.jc.oa.baseoperating.BaseOperatingErrorCode;
 import com.jc.oa.baseoperating.dto.BaseExpenseDetailView;
 import com.jc.oa.baseoperating.dto.BaseExpenseFilingCreateRequest;
 import com.jc.oa.baseoperating.dto.BaseExpenseFilingUpdateRequest;
@@ -63,7 +65,7 @@ public class BaseExpenseWriteService {
 
     @Transactional
     public BaseExpenseDetailView updateFiling(BaseExpenseFilingUpdateRequest req) {
-        BaseOperatingExpenseEntity entity = validator.requireExpense(req.id());
+        BaseOperatingExpenseEntity entity = validator.requireExpenseForUpdate(req.id());
         accessScopeService.requireBaseAccess(entity.getBaseId());
         validator.requireFilingEditable(entity);
 
@@ -83,7 +85,13 @@ public class BaseExpenseWriteService {
         if (req.attachments() != null) {
             entity.setAttachments(BaseOperatingExpenseMapping.attachmentsJson(req.attachments()));
         }
-        expenseMapper.updateById(entity);
+        int updated = expenseMapper.update(entity,
+                Wrappers.<BaseOperatingExpenseEntity>lambdaUpdate()
+                        .eq(BaseOperatingExpenseEntity::getId, entity.getId())
+                        .eq(BaseOperatingExpenseEntity::getVoided, Boolean.FALSE));
+        if (updated != 1) {
+            throw BaseOperatingErrorCode.EXPENSE_ALREADY_VOIDED.of();
+        }
 
         String afterJson = BaseOperatingExpenseMapping.snapshotJson(entity);
         String editReason = OaTexts.hasText(req.editReason())
@@ -95,7 +103,7 @@ public class BaseExpenseWriteService {
 
     @Transactional
     public BaseExpenseDetailView voidFiling(BaseExpenseFilingVoidRequest req) {
-        BaseOperatingExpenseEntity entity = validator.requireExpense(req.id());
+        BaseOperatingExpenseEntity entity = validator.requireExpenseForUpdate(req.id());
         accessScopeService.requireBaseAccess(entity.getBaseId());
         String voidReason = validator.requireFilingVoidable(entity, req.reason());
 
@@ -109,7 +117,13 @@ public class BaseExpenseWriteService {
         entity.setVoidedBy(actorId);
         entity.setVoidedByName(actorName);
         entity.setVoidedAt(now);
-        expenseMapper.updateById(entity);
+        int updated = expenseMapper.update(entity,
+                Wrappers.<BaseOperatingExpenseEntity>lambdaUpdate()
+                        .eq(BaseOperatingExpenseEntity::getId, entity.getId())
+                        .eq(BaseOperatingExpenseEntity::getVoided, Boolean.FALSE));
+        if (updated != 1) {
+            throw BaseOperatingErrorCode.EXPENSE_ALREADY_VOIDED.of();
+        }
 
         String afterJson = BaseOperatingExpenseMapping.snapshotJson(entity);
         logMapper.insert(factory.log(entity.getId(), BaseOperatingConstants.EXPENSE_ACTION_VOID,

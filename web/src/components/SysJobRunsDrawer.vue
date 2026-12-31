@@ -52,6 +52,7 @@ watch(() => [open.value, props.job?.id] as const, () => {
   <Drawer
     :open="open"
     size="md"
+    module="system"
     :title="job ? `执行历史 · ${job.name}` : '执行历史'"
     @close="open = false"
   >
@@ -59,7 +60,7 @@ watch(() => [open.value, props.job?.id] as const, () => {
       最近 100 条，按开始时间倒序。
     </template>
 
-    <div class="mt-4">
+    <div>
       <div
         v-if="loading"
         class="mb-2 text-[12.5px] text-ink-3"

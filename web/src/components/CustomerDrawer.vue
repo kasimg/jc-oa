@@ -10,7 +10,8 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { getActivePinia } from 'pinia'
 import { Check, Plus, Trash2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
-import OaFieldGroup from '@/components/OaFieldGroup.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -23,7 +24,7 @@ import { PT } from '@/permPoints'
 import { custBizOptions, custBizOwners } from '@/biz/people'
 import { dictLabels } from '@/biz/dict'
 import { isAcctNo, isInvoiceTel, isUscc } from '@/biz/validators'
-import { submitWithToast, toast } from '@/stores/toast'
+import { submitWithToast } from '@/stores/toast'
 
 const props = defineProps<{ open: boolean; customer: Customer | null }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -65,6 +66,30 @@ const form = reactive<Form>({
 })
 const { isDirty } = useFormDirty(form, () => props.open)
 const fieldErr = ref('')
+const contactErr = ref('')
+const invoiceErr = ref('')
+const secBasicOpen = ref(true)
+const secContactOpen = ref(true)
+const secInvoiceOpen = ref(true)
+const footerErr = computed(() => {
+  if (fieldErr.value === 'req') {
+    if (!form.name.trim()) return '请填写客户名称'
+    if (!form.code.trim()) return '请填写客户代号'
+  }
+  if (fieldErr.value === 'biz' && !form.bizOwners.length) return '请选择商务负责人'
+  if (contactErr.value) return contactErr.value
+  if (invoiceErr.value) return invoiceErr.value
+  return ''
+})
+const basicErrCount = computed(() => {
+  let n = 0
+  if (fieldErr.value === 'req' && !form.name.trim()) n += 1
+  if (fieldErr.value === 'req' && !form.code.trim()) n += 1
+  if (fieldErr.value === 'biz' && !form.bizOwners.length) n += 1
+  return n
+})
+const contactErrCount = computed(() => (contactErr.value ? 1 : 0))
+const invoiceErrCount = computed(() => (invoiceErr.value ? 1 : 0))
 const nameInp = ref<HTMLInputElement | null>(null)
 const codeInp = ref<HTMLInputElement | null>(null)
 const bizPick = shallowRef<InstanceType<typeof MultiSelect> | null>(null)
@@ -77,6 +102,11 @@ watch(() => [props.open, props.customer] as const, () => {
   // bizOpts 池 2026-11-07 起吃 PERSON_ACCOUNTS (personSource 无模块自挂, 打开即拉兜水; 单飞幂等)
   void ensurePersonBoot().catch(() => {})
   fieldErr.value = ''
+  contactErr.value = ''
+  invoiceErr.value = ''
+  secBasicOpen.value = true
+  secContactOpen.value = true
+  secInvoiceOpen.value = true
   const c = props.customer
   const contacts = c && c.contacts.length
     ? c.contacts.map((x) => ({ ...x, uid: nextUid() }))
@@ -138,9 +168,12 @@ async function save(): Promise<void> {
   if (saving.value) return
   const name = form.name.trim()
   const code = form.code.trim()
-  // 必填落字段旁红字 (显示在缺的那几个字段下), 聚焦第一个; 成组与写失败走全局 toast
+  contactErr.value = ''
+  invoiceErr.value = ''
+  // 必填落字段旁红字 + 折叠卡头红标 + 底栏 #footer-hint + 自动展开聚焦首错 (不重复弹 toast)
   fieldErr.value = !name || !code ? 'req' : (!form.bizOwners.length ? 'biz' : '')
   if (fieldErr.value) {
+    secBasicOpen.value = true
     nextTick(() => {
       if (fieldErr.value === 'biz') bizPick.value?.focus()
       else if (!name) nameInp.value?.focus()
@@ -151,7 +184,8 @@ async function save(): Promise<void> {
   // 对接人: trim 后同名即拦 (后端部分唯一索引兜底, 这里先给人话); 空白行忽略
   const contactNames = form.contacts.map((r) => r.name.trim()).filter(Boolean)
   if (new Set(contactNames).size !== contactNames.length) {
-    toast('对接人不能重名', 'err')
+    contactErr.value = '对接人不能重名'
+    secContactOpen.value = true
     return
   }
   const touchedIncomplete = form.invoices.some((inv) => {
@@ -160,7 +194,8 @@ async function save(): Promise<void> {
     return filled(inv) && (!inv.title.trim() || !inv.taxNo.trim())
   })
   if (touchedIncomplete) {
-    toast('开票信息可留空，填了就要「发票抬头 + 纳税人识别号」齐全', 'err')
+    invoiceErr.value = '开票信息可留空，填了就要「发票抬头 + 纳税人识别号」齐全'
+    secInvoiceOpen.value = true
     return
   }
   // 格式闸 (CUS-0012 前置): 同改动行口径, 文案与后端兜底闸逐字同源
@@ -173,7 +208,8 @@ async function save(): Promise<void> {
       || (inv.tel.trim() !== '' && !isInvoiceTel(inv.tel.trim()))
   })
   if (touchedBadFormat) {
-    toast('开票信息格式不对：税号须为 18 位统一社会信用代码，银行账号须为 9-25 位数字，开票电话须为 5-20 位数字或横线', 'err')
+    invoiceErr.value = '开票信息格式不对：税号须为 18 位统一社会信用代码，银行账号须为 9-25 位数字，开票电话须为 5-20 位数字或横线'
+    secInvoiceOpen.value = true
     return
   }
   saving.value = true
@@ -206,227 +242,253 @@ async function save(): Promise<void> {
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="space-y-5">
-      <OaFieldGroup legend="基础信息">
-        <div>
-          <label class="lbl">客户名称 <span class="text-down">*</span></label>
-          <input
-            ref="nameInp"
-            v-model="form.name"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            placeholder="工商全称，系统内唯一"
+    <div class="space-y-2.5">
+      <OaModalCard
+        v-model:expanded="secBasicOpen"
+        title="基础信息"
+        desc="必填项已标 *"
+        :error-count="basicErrCount"
+      >
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="客户名称"
+            required
+            :error="fieldErr === 'req' && !form.name.trim() ? '必填' : ''"
           >
-          <p
-            v-if="fieldErr === 'req' && !form.name.trim()"
-            class="mt-1 text-[12px] text-down"
-          >
-            必填
-          </p>
-        </div>
-        <div>
-          <label class="lbl">客户代号 <span class="text-down">*</span></label>
-          <input
-            ref="codeInp"
-            v-model="form.code"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            placeholder="如 K1、星辰"
-          >
-          <p
-            v-if="fieldErr === 'req' && !form.code.trim()"
-            class="mt-1 text-[12px] text-down"
-          >
-            必填
-          </p>
-        </div>
-        <div>
-          <label class="lbl">客户简称</label>
-          <input
-            v-model="form.short"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            :placeholder="shortPh"
-          >
-        </div>
-        <div class="col-span-2">
-          <label class="lbl">行业</label>
-          <MultiSelect
-            v-model="form.industries"
-            :options="industryOpts"
-            class="mt-1.5 w-full"
-            placeholder="打字搜索行业，可多选"
-            :quick-add="industryQuickAdd"
-          />
-        </div>
-        <div v-if="customer">
-          <label class="lbl">状态 <span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.status"
-            class="mt-1.5 w-full"
-            size="md"
-            :options="statusOpts"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="lbl">商务负责人 <span
-            class="text-down"
-          >*</span></label>
-          <MultiSelect
-            ref="bizPick"
-            v-model="form.bizOwners"
-            :options="bizOpts"
-            class="mt-1.5 w-full"
-            placeholder="打字搜索商务负责人"
-            empty-text="没有可选的启用账号 —— 候选是绑定且启用的在册真人"
-          />
-          <p
-            v-if="fieldErr === 'biz' && !form.bizOwners.length"
-            class="mt-1 text-[12px] text-down"
-          >
-            必填
-          </p>
-        </div>
-        <div class="col-span-2">
-          <label class="lbl">备注</label>
-          <OaTextarea
-            v-model="form.note"
-            class="mt-1.5"
-          />
-        </div>
-      </OaFieldGroup>
-
-      <OaFieldGroup legend="对接人（可留空）">
-        <div
-          v-for="(ct, n) in form.contacts"
-          :key="ct.uid"
-          class="col-span-2 flex items-end gap-3"
-        >
-          <div class="flex-1">
-            <label class="lbl">姓名</label>
             <input
-              v-model="ct.name"
-              class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-              placeholder="只记姓名"
+              ref="nameInp"
+              v-model="form.name"
+              class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+              placeholder="工商全称，系统内唯一"
             >
-          </div>
-          <button
-            v-if="form.contacts.length > 1"
-            class="flex h-9 cursor-pointer items-center gap-1 text-[12px] text-ink-3 hover:text-down"
-            @click="form.contacts.splice(n, 1)"
+          </OaFormField>
+          <OaFormField
+            label="客户代号"
+            required
+            :error="fieldErr === 'req' && !form.code.trim() ? '必填' : ''"
           >
-            <Trash2 class="h-[13px] w-[13px]" /> 删除
-          </button>
-        </div>
-        <div class="col-span-2">
-          <button
-            class="btn"
-            @click="form.contacts.push(blankContact())"
+            <input
+              ref="codeInp"
+              v-model="form.code"
+              class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+              placeholder="如 K1、星辰"
+            >
+          </OaFormField>
+          <OaFormField label="客户简称">
+            <input
+              v-model="form.short"
+              class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+              :placeholder="shortPh"
+            >
+          </OaFormField>
+          <OaFormField
+            v-if="customer"
+            label="状态"
+            required
           >
-            <Plus class="h-[14px] w-[14px]" /> 再加一位对接人
-          </button>
+            <OaSelect
+              v-model="form.status"
+              class="w-full"
+              size="md"
+              :options="statusOpts"
+            />
+          </OaFormField>
+          <OaFormField
+            label="行业"
+            span="full"
+          >
+            <MultiSelect
+              v-model="form.industries"
+              :options="industryOpts"
+              class="w-full"
+              placeholder="打字搜索行业，可多选"
+              :quick-add="industryQuickAdd"
+            />
+          </OaFormField>
+          <OaFormField
+            label="商务负责人"
+            required
+            span="full"
+            :error="fieldErr === 'biz' && !form.bizOwners.length ? '必填' : ''"
+          >
+            <MultiSelect
+              ref="bizPick"
+              v-model="form.bizOwners"
+              :options="bizOpts"
+              class="w-full"
+              placeholder="打字搜索商务负责人"
+              empty-text="没有可选的启用账号 —— 候选是绑定且启用的在册真人"
+            />
+          </OaFormField>
+          <OaFormField
+            label="备注"
+            span="full"
+          >
+            <OaTextarea v-model="form.note" />
+          </OaFormField>
         </div>
-      </OaFieldGroup>
+      </OaModalCard>
 
-      <OaFieldGroup legend="开票信息（1 对多，可留空）">
-        <div
-          v-for="(inv, n) in form.invoices"
-          :key="inv.uid"
-          class="col-span-2 rounded-[9px] bg-panel-2 p-4"
-        >
-          <div class="mb-3 flex items-center justify-between">
-            <span class="text-[13px] font-bold text-ink">开票信息 {{ n + 1 }}</span>
+      <OaModalCard
+        v-model:expanded="secContactOpen"
+        title="对接人（可留空）"
+        :error-count="contactErrCount"
+      >
+        <div class="space-y-3">
+          <div
+            v-for="(ct, n) in form.contacts"
+            :key="ct.uid"
+            class="flex items-end gap-3"
+          >
+            <OaFormField
+              label="姓名"
+              class="flex-1"
+            >
+              <input
+                v-model="ct.name"
+                class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+                placeholder="只记姓名"
+              >
+            </OaFormField>
             <button
-              v-if="form.invoices.length > 1"
-              class="flex cursor-pointer items-center gap-1 text-[12px] text-ink-3 hover:text-down"
-              @click="form.invoices.splice(n, 1)"
+              v-if="form.contacts.length > 1"
+              class="flex h-9 cursor-pointer items-center gap-1 text-[12px] text-ink-3 hover:text-down"
+              @click="form.contacts.splice(n, 1)"
             >
               <Trash2 class="h-[13px] w-[13px]" /> 删除
             </button>
           </div>
-          <div class="grid grid-cols-2 gap-x-5 gap-y-3.5">
-            <div>
-              <label class="lbl">发票抬头</label>
-              <input
-                v-model="inv.title"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-                placeholder="与营业执照一致"
-              >
-            </div>
-            <div>
-              <label class="lbl">纳税人识别号</label>
-              <input
-                v-model="inv.taxNo"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-                placeholder="18 位统一社会信用代码"
-              >
-            </div>
-            <div>
-              <label class="lbl">开票电话</label>
-              <input
-                v-model="inv.tel"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-                placeholder="5-20 位数字"
-              >
-            </div>
-            <div>
-              <label class="lbl">开户行</label>
-              <input
-                v-model="inv.bank"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-              >
-            </div>
-            <div>
-              <label class="lbl">银行账号</label>
-              <input
-                v-model="inv.acct"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-                placeholder="9-25 位数字"
-              >
-            </div>
-            <div>
-              <label class="lbl">开票地址</label>
-              <input
-                v-model="inv.addr"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-              >
-            </div>
-            <div class="col-span-2">
-              <label class="lbl">邮寄地址</label>
-              <input
-                v-model="inv.mail"
-                class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
-                placeholder="纸质发票寄送地址"
-              >
-            </div>
+          <p
+            v-if="contactErr"
+            class="oa-field-error text-[11px] font-medium text-down"
+          >
+            {{ contactErr }}
+          </p>
+          <div>
+            <button
+              class="btn"
+              @click="form.contacts.push(blankContact())"
+            >
+              <Plus class="h-[14px] w-[14px]" /> 再加一位对接人
+            </button>
           </div>
         </div>
-        <div class="col-span-2">
-          <button
-            class="btn"
-            @click="form.invoices.push(blankInvoice())"
+      </OaModalCard>
+
+      <OaModalCard
+        v-model:expanded="secInvoiceOpen"
+        title="开票信息（1 对多，可留空）"
+        :error-count="invoiceErrCount"
+      >
+        <div class="space-y-3">
+          <div
+            v-for="(inv, n) in form.invoices"
+            :key="inv.uid"
+            class="rounded-[9px] border border-line bg-page/55 p-3.5"
           >
-            <Plus class="h-[14px] w-[14px]" /> 再加一条开票信息
-          </button>
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-[12.5px] font-bold text-ink">开票信息 {{ n + 1 }}</span>
+              <button
+                v-if="form.invoices.length > 1"
+                class="flex cursor-pointer items-center gap-1 text-[12px] text-ink-3 hover:text-down"
+                @click="form.invoices.splice(n, 1)"
+              >
+                <Trash2 class="h-[13px] w-[13px]" /> 删除
+              </button>
+            </div>
+            <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+              <OaFormField label="发票抬头">
+                <input
+                  v-model="inv.title"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                  placeholder="与营业执照一致"
+                >
+              </OaFormField>
+              <OaFormField label="纳税人识别号">
+                <input
+                  v-model="inv.taxNo"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                  placeholder="18 位统一社会信用代码"
+                >
+              </OaFormField>
+              <OaFormField label="开票电话">
+                <input
+                  v-model="inv.tel"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                  placeholder="5-20 位数字"
+                >
+              </OaFormField>
+              <OaFormField label="开户行">
+                <input
+                  v-model="inv.bank"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                >
+              </OaFormField>
+              <OaFormField label="银行账号">
+                <input
+                  v-model="inv.acct"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                  placeholder="9-25 位数字"
+                >
+              </OaFormField>
+              <OaFormField label="开票地址">
+                <input
+                  v-model="inv.addr"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                >
+              </OaFormField>
+              <OaFormField
+                label="邮寄地址"
+                span="full"
+              >
+                <input
+                  v-model="inv.mail"
+                  class="inp h-9 w-full rounded-[9px] bg-panel px-3 text-[13px]"
+                  placeholder="纸质发票寄送地址"
+                >
+              </OaFormField>
+            </div>
+          </div>
+          <p
+            v-if="invoiceErr"
+            class="oa-field-error text-[11px] font-medium text-down"
+          >
+            {{ invoiceErr }}
+          </p>
+          <div>
+            <button
+              class="btn"
+              @click="form.invoices.push(blankInvoice())"
+            >
+              <Plus class="h-[14px] w-[14px]" /> 再加一条开票信息
+            </button>
+          </div>
         </div>
-      </OaFieldGroup>
+      </OaModalCard>
     </div>
 
     <template #footer>
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <button
-            class="btn"
-            @click="emit('close')"
-          >
-            <X class="h-[14px] w-[14px]" /> 取消
-          </button>
-          <button
-            class="btn primary disabled:opacity-60"
-            :disabled="saving"
-            @click="save"
-          >
-            <Check class="h-[15px] w-[15px]" /> {{ saving ? '保存中…' : '保存' }}
-          </button>
-        </div>
+      <div class="flex items-center justify-end gap-2">
+        <button
+          class="btn"
+          @click="emit('close')"
+        >
+          <X class="h-[14px] w-[14px]" /> 取消
+        </button>
+        <button
+          class="btn primary disabled:opacity-60"
+          :disabled="saving"
+          @click="save"
+        >
+          <Check class="h-[15px] w-[15px]" /> {{ saving ? '保存中…' : '保存' }}
+        </button>
       </div>
+    </template>
+    <template
+      v-if="footerErr"
+      #footer-hint
+    >
+      <span class="font-medium text-down">{{ footerErr }}</span>
     </template>
   </Drawer>
 </template>

@@ -7,6 +7,8 @@ import { parseDec } from '@/biz/decimal'
 import AttachPicker from '@/components/AttachPicker.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -153,30 +155,37 @@ async function submit(): Promise<void> {
       已付费用仅做备案直录，金额单列，不计入需付款审批额、累计净实付或财务 AP。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属基地</label>
-        <input
-          class="inp h-9 w-full bg-panel-2/60 text-[13px] text-ink-2"
-          :value="baseName"
-          disabled
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="所属基地"
+          span="full"
         >
-      </div>
+          <input
+            class="inp h-9 w-full bg-panel-2/60 text-[13px] text-ink-2"
+            :value="baseName"
+            disabled
+          >
+        </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">支出分类<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.categoryId"
-          class="w-full"
-          size="md"
-          placeholder="请选择支出分类"
-          :options="categoryOptions"
-        />
-      </div>
+        <OaFormField
+          label="支出分类"
+          required
+          span="full"
+        >
+          <OaSelect
+            v-model="form.categoryId"
+            class="w-full"
+            size="md"
+            placeholder="请选择支出分类"
+            :options="categoryOptions"
+          />
+        </OaFormField>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">金额（元）<span class="text-down">*</span></label>
+        <OaFormField
+          label="金额（元）"
+          required
+        >
           <input
             v-model="form.amount"
             class="inp h-9 w-full text-[13px]"
@@ -185,54 +194,66 @@ async function submit(): Promise<void> {
             min="0.01"
             placeholder="0.00"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发生日期<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="发生日期"
+          required
+        >
           <OaDateField
             v-model="form.occurredOn"
             class="h-9 w-full text-[13px]"
           />
+        </OaFormField>
+
+        <OaFormField
+          label="费用归属月（yyyy-MM）"
+          span="full"
+        >
+          <input
+            :value="form.attributionMonth"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="7"
+            placeholder="留空默认取发生日期所在月份"
+            @input="onMonthInput"
+          >
+        </OaFormField>
+
+        <OaFormField
+          label="事由"
+          required
+          span="full"
+        >
+          <OaTextarea
+            v-model="form.reason"
+            maxlength="500"
+            placeholder="请填写已付费用事由"
+          />
+        </OaFormField>
+
+        <OaFormField
+          v-if="isEdit"
+          label="修改原因（记入留痕）"
+          span="full"
+        >
+          <input
+            v-model="form.editReason"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="255"
+            placeholder="选填修改原因，留空沿用事由"
+          >
+        </OaFormField>
+
+        <div class="col-span-full">
+          <AttachPicker
+            v-model="attachments"
+            :api-on="apiOn"
+            biz="approval"
+            :limit="10"
+            label="凭证附件（可空，至多 10 个）"
+          />
         </div>
       </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">费用归属月（yyyy-MM）</label>
-        <input
-          :value="form.attributionMonth"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="7"
-          placeholder="留空默认取发生日期所在月份"
-          @input="onMonthInput"
-        >
-      </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">事由<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="form.reason"
-          maxlength="500"
-          placeholder="请填写已付费用事由"
-        />
-      </div>
-
-      <div v-if="isEdit">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">修改原因（记入留痕）</label>
-        <input
-          v-model="form.editReason"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="255"
-          placeholder="选填修改原因，留空沿用事由"
-        >
-      </div>
-
-      <AttachPicker
-        v-model="attachments"
-        :api-on="apiOn"
-        biz="approval"
-        :limit="10"
-        label="凭证附件（可空，至多 10 个）"
-      />
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

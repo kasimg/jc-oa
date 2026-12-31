@@ -118,6 +118,6 @@ export function projectNeedsCustomerUnlinkConfirm(
 export function customerContactOptions(
   contacts: readonly { id: string; name: string }[] | null,
   fallback: readonly { id: string; name: string }[] | undefined,
-): { v: string; t: string }[] {
-  return (contacts ?? fallback ?? []).map((c) => ({ v: c.id, t: c.name }))
+): { v: string; t: string; name: string; detail: string }[] {
+  return (contacts ?? fallback ?? []).map((c) => ({ v: c.id, t: c.name, name: c.name, detail: c.name }))
 }

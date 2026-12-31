@@ -163,7 +163,7 @@ describe('ProjEditDrawer 遮罩/× 判脏', () => {
     inp2.value = '点×要确认'
     inp2.dispatchEvent(new Event('input'))
     await settle()
-    const closeBtn = m2.el.querySelector<HTMLButtonElement>('button.icon-btn')
+    const closeBtn = m2.el.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')
     if (!closeBtn) throw new Error('× 钮未渲染')
     closeBtn.click()
     await settle()

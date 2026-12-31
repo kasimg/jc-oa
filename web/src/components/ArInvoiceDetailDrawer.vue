@@ -117,6 +117,7 @@ function startLink(): void {
     v-model:open="open"
     :title="inv ? `发票详情 · ${inv.no}` : '发票详情'"
     size="md"
+    module="finance"
   >
     <div
       v-if="inv"

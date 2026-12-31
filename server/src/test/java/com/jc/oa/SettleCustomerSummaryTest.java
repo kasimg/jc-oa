@@ -56,7 +56,7 @@ class SettleCustomerSummaryTest extends SettleCustomerTestSupport {
         List<Map<String, Object>> groups = (List<Map<String, Object>>) rowsOf(getAs(biz, BIZ_URL)).get("groups");
         Map<String, Object> stage = groupStages(groups, 0).get(0);
         assertThat(stage.keySet()).containsExactly("stage", "supplierAmount", "customerAmount", "diff",
-                "supplierLines", "customerLines", "pendingAmount");
+                "supplierLines", "customerLines", "pendingAmount", "sourceId", "sourceLabel");
         assertThat(stage).containsEntry("stage", "标注").containsEntry("supplierAmount", "7.00")
                 .containsEntry("customerAmount", "20.00").containsEntry("diff", "13.00")
                 .containsEntry("pendingAmount", "11.50");
@@ -232,7 +232,7 @@ class SettleCustomerSummaryTest extends SettleCustomerTestSupport {
             assertThat(pmStages).hasSameSizeAs(bizStages);
             for (int j = 0; j < pmStages.size(); j++) {
                 assertThat(pmStages.get(j).keySet()).containsExactly("stage", "supplierAmount",
-                        "supplierLines", "pendingAmount");
+                        "supplierLines", "pendingAmount", "sourceId", "sourceLabel");
                 assertThat(pmStages.get(j).get("stage")).isEqualTo(bizStages.get(j).get("stage"));
                 assertThat(pmStages.get(j).get("supplierAmount")).isEqualTo(bizStages.get(j).get("supplierAmount"));
                 assertThat(pmStages.get(j).get("supplierLines")).isEqualTo(bizStages.get(j).get("supplierLines"));

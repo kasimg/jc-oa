@@ -9,6 +9,8 @@ import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
@@ -377,22 +379,25 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     <Drawer
       v-model:open="areaModalOpen"
       size="sm"
+      module="hr"
       :title="areaEdit ? '工作区域改名' : '新增工作区域'"
       :dirty="areaDirty"
       :busy="areaBusy"
       @close="areaModalOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">区域名称<span class="text-down">*</span></label>
+      <OaModalCard>
+        <OaFormField
+          label="区域名称"
+          required
+        >
           <input
             v-model="areaName"
             class="inp h-9 w-full text-[13px]"
             maxlength="50"
             placeholder="如 华东区"
           >
-        </div>
-      </div>
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -416,60 +421,67 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     <Drawer
       v-model:open="placeModalOpen"
       size="sm"
+      module="hr"
       :title="placeEdit ? '编辑工作地点' : '新增工作地点'"
       :dirty="placeDirty"
       :busy="placeBusy"
       @close="placeModalOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">地点名称<span class="text-down">*</span></label>
-          <input
-            v-model="placeForm.name"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-            placeholder="如 北京总部"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="地点名称"
+            required
           >
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">省份<span class="text-down">*</span></label>
-            <OaSelect
-              v-model="placeForm.provinceId"
-              class="w-full"
-              size="md"
-              :options="provinceOpts"
-              @update:model-value="onProvinceChange"
-            />
+            <input
+              v-model="placeForm.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="如 北京总部"
+            >
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="省份"
+              required
+            >
+              <OaSelect
+                v-model="placeForm.provinceId"
+                class="w-full"
+                size="md"
+                :options="provinceOpts"
+                @update:model-value="onProvinceChange"
+              />
+            </OaFormField>
+            <OaFormField label="城市">
+              <OaSelect
+                v-model="placeForm.cityId"
+                class="w-full"
+                size="md"
+                :options="cityOpts"
+              />
+            </OaFormField>
           </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">城市</label>
-            <OaSelect
-              v-model="placeForm.cityId"
-              class="w-full"
-              size="md"
-              :options="cityOpts"
-            />
-          </div>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">详细地址<span class="text-down">*</span></label>
-          <input
-            v-model="placeForm.address"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="200"
-            placeholder="如 朝阳区望京街 10 号"
+          <OaFormField
+            label="详细地址"
+            required
           >
+            <input
+              v-model="placeForm.address"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="200"
+              placeholder="如 朝阳区望京街 10 号"
+            >
+          </OaFormField>
+          <OaFormField label="排序值">
+            <input
+              v-model.number="placeForm.sort"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+            >
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
-          <input
-            v-model.number="placeForm.sort"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-          >
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -493,24 +505,25 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
     <Drawer
       v-model:open="historyOpen"
       size="sm"
+      module="hr"
       :title="`${historyArea?.name ?? ''} · 变更记录`"
       @close="historyOpen = false"
     >
       <p
         v-if="historyBusy"
-        class="mt-4 text-center text-[12.5px] text-ink-3"
+        class="text-center text-[12.5px] text-ink-3"
       >
         加载中…
       </p>
       <p
         v-else-if="!ORG_WORK_AREA_HISTORY.length"
-        class="mt-4 rounded-[10px] border border-dashed border-line px-4 py-8 text-center text-[12.5px] text-ink-3"
+        class="rounded-[10px] border border-dashed border-line px-4 py-8 text-center text-[12.5px] text-ink-3"
       >
         暂无变更记录
       </p>
       <ul
         v-else
-        class="mt-4 space-y-2.5"
+        class="space-y-2.5"
       >
         <li
           v-for="row in ORG_WORK_AREA_HISTORY"

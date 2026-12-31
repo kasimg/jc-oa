@@ -8,6 +8,8 @@ import { RefreshCw, RotateCcw, CheckCheck } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
@@ -363,12 +365,16 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       v-if="tip"
       :open="true"
       size="sm"
+      module="personal"
       :title="`${tip.row.employeeName} · ${tip.kind === 'late' ? '迟交' : '漏交'}`"
       :dirty="tipDirty"
       :busy="busy"
       @close="tip = null"
     >
-      <div class="space-y-1 text-[12.5px] text-ink-2">
+      <OaModalCard
+        tone="accent"
+        body-class="space-y-1 px-3.5 py-2.5 text-[12.5px] text-ink-2"
+      >
         <div>
           <span class="text-ink-3">日期：</span>
           <span v-if="tipDates.length === 0">无</span>
@@ -384,86 +390,88 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
           系统 {{ tipSystem }} 次 + 人事调整 {{ tipAdjust > 0 ? '+' : '' }}{{ tipAdjust }} = 结算 {{ tipSettled }} 次，
           扣 <span class="font-semibold text-ink">{{ tipAmount }} 元</span>
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="canAdjust && editable"
-        class="mt-3 border-t border-line pt-2"
+        title="微调（加减几次，最少 0）"
       >
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          微调（加减几次，最少 0）
-        </div>
-        <div class="flex items-center gap-2">
-          <label class="flex items-center gap-1 text-[12px] text-ink-3">
-            迟交
-            <input
-              v-if="tip.kind === 'late'"
-              v-model.number="adjLate"
-              class="inp w-16 text-right"
-              type="number"
-              step="1"
-            >
-            <span v-else>—</span>
-          </label>
-          <label class="flex items-center gap-1 text-[12px] text-ink-3">
-            漏交
-            <input
-              v-if="tip.kind === 'miss'"
-              v-model.number="adjMiss"
-              class="inp w-16 text-right"
-              type="number"
-              step="1"
-            >
-            <span v-else>—</span>
-          </label>
-        </div>
-        <input
-          v-model="adjReason"
-          class="inp mt-2 w-full"
-          placeholder="原因（必填）"
-          maxlength="500"
-        >
-        <div class="mt-2 flex justify-end gap-2">
-          <button
-            class="btn xs"
-            type="button"
-            @click="tip = null"
+        <div class="space-y-3">
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5 text-[12px] text-ink-3">
+              迟交
+              <input
+                v-if="tip.kind === 'late'"
+                v-model.number="adjLate"
+                class="inp w-16 text-right"
+                type="number"
+                step="1"
+              >
+              <span v-else>—</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-[12px] text-ink-3">
+              漏交
+              <input
+                v-if="tip.kind === 'miss'"
+                v-model.number="adjMiss"
+                class="inp w-16 text-right"
+                type="number"
+                step="1"
+              >
+              <span v-else>—</span>
+            </label>
+          </div>
+          <OaFormField
+            label="原因"
+            required
           >
-            取消
-          </button>
-          <button
-            class="btn xs blue"
-            type="button"
-            :disabled="busy"
-            @click="saveAdjust"
-          >
-            保存微调
-          </button>
+            <input
+              v-model="adjReason"
+              class="inp h-9 w-full text-[13px]"
+              placeholder="原因（必填）"
+              maxlength="500"
+            >
+          </OaFormField>
+          <div class="flex justify-end gap-2">
+            <button
+              class="btn xs"
+              type="button"
+              @click="tip = null"
+            >
+              取消
+            </button>
+            <button
+              class="btn xs blue"
+              type="button"
+              :disabled="busy"
+              @click="saveAdjust"
+            >
+              保存微调
+            </button>
+          </div>
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
-        v-if="tip.row.adjusts.length > 0"
-        class="mt-2 border-t border-line pt-2"
-      >
-        <div class="mb-1 text-[12px] font-semibold text-ink-3">
-          历次调整
+      <OaModalCard title="历次调整">
+        <div
+          v-if="tip.row.adjusts.length > 0"
+          class="space-y-1 text-[12px] text-ink-3"
+        >
+          <div
+            v-for="(a, i) in tip.row.adjusts"
+            :key="`${a.at}-${i}`"
+          >
+            {{ a.at }} · 迟交 {{ a.lateDelta > 0 ? '+' : '' }}{{ a.lateDelta }} / 漏交
+            {{ a.missDelta > 0 ? '+' : '' }}{{ a.missDelta }} · {{ a.reason }}
+          </div>
         </div>
         <div
-          v-for="(a, i) in tip.row.adjusts"
-          :key="`${a.at}-${i}`"
+          v-else
           class="text-[12px] text-ink-3"
         >
-          {{ a.at }} · 迟交 {{ a.lateDelta > 0 ? '+' : '' }}{{ a.lateDelta }} / 漏交
-          {{ a.missDelta > 0 ? '+' : '' }}{{ a.missDelta }} · {{ a.reason }}
+          无历次调整
         </div>
-      </div>
-      <div
-        v-else
-        class="mt-2 border-t border-line pt-2 text-[12px] text-ink-3"
-      >
-        无历次调整
-      </div>
+      </OaModalCard>
     </Drawer>
 
     <ConfirmBox

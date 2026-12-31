@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 工单 05 · ApprovalApplyModal 凭证栅格迁移行为测试
+// 工单 03 · ApprovalApplyModal ADR 0025 预设 1（人事紫顶栏 + 共享分组卡/短单无头卡 + 零凭证栅格 + 报错分工）行为测试
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/api/http', () => ({
@@ -13,6 +13,7 @@ import ApprovalApplyModal from '@/components/ApprovalApplyModal.vue'
 import { get, post } from '@/api/http'
 import { APPROVAL_CUSTOM_TYPES, APPROVAL_FLOW_DEFS } from '@/data/approval'
 import { DICT_ROWS } from '@/data/system'
+import { clearToasts, toasts } from '@/stores/toast'
 
 const getMock = vi.mocked(get)
 const postMock = vi.mocked(post)
@@ -57,6 +58,11 @@ function mountModal(): { state: { open: boolean } } {
   return { state }
 }
 
+function getCardByTitle(title: string): HTMLElement | undefined {
+  return [...host.querySelectorAll<HTMLElement>('section[data-card-tone="section"]')]
+    .find((c) => c.querySelector('[role="button"]')?.textContent?.includes(title))
+}
+
 async function pickTypeByName(name: string): Promise<void> {
   host.querySelector('.oas')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
@@ -69,6 +75,7 @@ async function pickTypeByName(name: string): Promise<void> {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  clearToasts()
   getMock.mockReset()
   postMock.mockReset()
   Object.keys(APPROVAL_CUSTOM_TYPES).forEach((k) => delete APPROVAL_CUSTOM_TYPES[k])
@@ -101,17 +108,26 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () => {
-  it('主体表单迁入凭证栅格并按语义分段; 动态明细另起独立子标题区块', async () => {
+describe('ApprovalApplyModal · ADR 0025 预设 1 行为测试', () => {
+  it('人事紫顶栏 + 彻底脱离凭证栅格 + 共享分组卡依次轮取有序色盘 + 保留自定义控件交互', async () => {
     const { state } = mountModal()
     state.open = true
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
 
-    expect(host.querySelector('.oa-vgrid')).not.toBeNull()
-    const secs = [...host.querySelectorAll('.oa-vsec-title')].map((el) => el.textContent?.trim())
-    expect(secs).toContain('单据信息')
-    expect(secs).toContain('审批流程')
+    const panel = host.querySelector<HTMLElement>('[role="dialog"] .sd-print-surface')!
+    expect(panel.getAttribute('data-module-color')).toBe('hr')
+
+    // 彻底脱离凭证栅格三组件
+    expect(host.querySelector('.oa-vgrid')).toBeNull()
+    expect(host.querySelector('.oa-vcell')).toBeNull()
+    expect(host.querySelector('.oa-vsec')).toBeNull()
+
+    const cards = [...host.querySelectorAll<HTMLElement>('section[data-card-tone="section"]')]
+    expect(cards.length).toBe(2)
+    expect(cards.map((c) => c.getAttribute('data-palette-key'))).toEqual(['hr', 'system'])
+    expect(getCardByTitle('单据信息')).toBeTruthy()
+    expect(getCardByTitle('审批流程')).toBeTruthy()
 
     await pickTypeByName(REIM_CUSTOM_ROW.name)
     await vi.advanceTimersByTimeAsync(50)
@@ -129,18 +145,12 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
     await nextTick()
     expect(segBtns[1]!.getAttribute('aria-checked')).toBe('true')
 
-    // 附件控件: 位于 multiline OaVoucherCell 内的紧凑文件条
-    const attachCell = [...host.querySelectorAll('.oa-vcell')]
-      .find((c) => c.querySelector('.attach-picker'))
-    expect(attachCell).toBeTruthy()
-    expect(attachCell!.classList.contains('is-multi')).toBe(true)
-
-    // 动态明细行: 独立子标题区块
-    const secsAfter = [...host.querySelectorAll('.oa-vsec-title')].map((el) => el.textContent?.trim())
-    expect(secsAfter).toContain('报销明细')
+    // 附件控件与动态明细行保留
+    expect(host.querySelector('.attach-picker')).not.toBeNull()
+    expect(host.textContent).toContain('报销明细')
   })
 
-  it('校验失败在单元格内展示红框与紧凑报错胶囊; 保留输入; 二次打开重置', async () => {
+  it('校验失败: 字段下方红字 + 收起卡头红标 + 自动展开首错 + 底栏摘要 + 不弹 toast + 二次打开重置', async () => {
     const { state } = mountModal()
     state.open = true
     await nextTick()
@@ -155,7 +165,13 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
     numInp.dispatchEvent(new Event('input'))
     await nextTick()
 
-    // 空提交 (缺费用类别/发生日期/发票附件/审批人)
+    // 手动收起「单据信息」分组，提交后应自动展开并聚焦
+    const baseCard = getCardByTitle('单据信息')!
+    const baseHeader = baseCard.querySelector<HTMLElement>('[role="button"]')!
+    baseHeader.click()
+    await nextTick()
+    expect(baseHeader.getAttribute('aria-expanded')).toBe('false')
+
     const submitBtn = host.querySelector<HTMLButtonElement>('button.primary')!
     submitBtn.click()
     await nextTick()
@@ -163,19 +179,24 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
 
     expect(state.open).toBe(true)
     expect(postMock).not.toHaveBeenCalled()
-    // 报错胶囊展示在单元格内
-    const errCells = host.querySelectorAll('.oa-vcell.is-error')
-    expect(errCells.length).toBeGreaterThanOrEqual(2)
-    expect(host.querySelectorAll('.oa-vcell-err[role="alert"]').length).toBeGreaterThanOrEqual(2)
+    expect(toasts.length).toBe(0)
+    // 首错分组自动展开
+    expect(baseHeader.getAttribute('aria-expanded')).toBe('true')
+    // 字段下方红字与 data-error
+    const errFields = host.querySelectorAll('[data-error="true"]')
+    expect(errFields.length).toBeGreaterThanOrEqual(2)
+    expect(host.querySelectorAll('.oa-field-error').length).toBeGreaterThanOrEqual(2)
+    // 底栏 #footer-hint 首错摘要
+    expect(host.textContent).toContain('必填')
     // 已填金额保留
     expect(host.querySelector<HTMLInputElement>('.oanf-inp')!.value).toBe('350.5')
 
-    // 点选分段器后清除对应格内报错
+    // 点选分段器后清除对应字段报错
     host.querySelectorAll<HTMLButtonElement>('button.oa-seg-btn')[0]!.click()
     await nextTick()
-    const catCell = [...host.querySelectorAll('.oa-vcell')]
+    const catField = [...host.querySelectorAll('.min-w-0')]
       .find((c) => c.querySelector('.oa-seg'))!
-    expect(catCell.classList.contains('is-error')).toBe(false)
+    expect(catField.getAttribute('data-error')).toBeNull()
 
     // 关闭后二次打开: 表单重置、报错清零
     state.open = false
@@ -183,11 +204,11 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
     state.open = true
     await nextTick()
     await vi.advanceTimersByTimeAsync(50)
-    expect(host.querySelectorAll('.oa-vcell.is-error').length).toBe(0)
+    expect(host.querySelectorAll('[data-error="true"]').length).toBe(0)
     expect(host.querySelector<HTMLInputElement>('.oanf-inp')).toBeNull()
   })
 
-  it('审批链已由流程配置自动决定时, 必填格校验失败仍展示报错胶囊且不发起创建请求', async () => {
+  it('短单（无流程选人区）自动使用无头细灰框白卡，校验失败仍标注字段红字且不弹 toast', async () => {
     const AUTO_TYPE = {
       ...REIM_CUSTOM_ROW,
       id: '21',
@@ -210,7 +231,10 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
         return Promise.resolve(ok({ rows: [PRESET_ROW, AUTO_TYPE], hiddenColumns: {} }))
       }
       if (path.startsWith('/approval/flowdef')) {
-        return Promise.resolve(ok({ rows: [AUTO_FLOW], hiddenColumns: {} }))
+        if (path.includes('2011')) {
+          return Promise.resolve(ok({ rows: { def: AUTO_FLOW }, hiddenColumns: {} }))
+        }
+        return Promise.resolve(ok({ rows: null, hiddenColumns: {} }))
       }
       return Promise.resolve(ok({ rows: [], hiddenColumns: {} }))
     })
@@ -222,7 +246,13 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
     await pickTypeByName(AUTO_TYPE.name)
     await vi.advanceTimersByTimeAsync(50)
 
-    // 仅填金额, 缺必填的费用类别和发生日期 (且无须手选审批链/无必传附件)
+    // 短单仅 1 张无头细框白卡
+    const cards = [...host.querySelectorAll<HTMLElement>('section[data-card-tone="section"]')]
+    expect(cards.length).toBe(1)
+    expect(cards[0]!.getAttribute('data-palette-key')).toBeNull()
+    expect(cards[0]!.querySelector('[role="button"][aria-expanded]')).toBeNull()
+
+    // 仅填金额, 缺必填的费用类别和发生日期
     const numInp = host.querySelector<HTMLInputElement>('.oanf-inp')!
     numInp.value = '88'
     numInp.dispatchEvent(new Event('input'))
@@ -235,8 +265,9 @@ describe('ApprovalApplyModal · 凭证栅格与差异化控件 (工单 05)', () 
 
     expect(state.open).toBe(true)
     expect(postMock).not.toHaveBeenCalled()
-    expect(host.querySelectorAll('.oa-vcell.is-error').length).toBe(2)
-    expect(host.querySelectorAll('.oa-vcell-err[role="alert"]').length).toBe(2)
+    expect(toasts.length).toBe(0)
+    expect(host.querySelectorAll('[data-error="true"]').length).toBe(2)
+    expect(host.querySelectorAll('.oa-field-error').length).toBe(2)
     expect(host.querySelector<HTMLInputElement>('.oanf-inp')!.value).toBe('88')
   })
 })

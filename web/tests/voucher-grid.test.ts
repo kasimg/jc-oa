@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
-// 工单 03 · 凭证栅格容器、差异化控件扩展与 BankManualModal 标杆行为测试
+// 工单 03 · 差异化控件与 BankManualModal ADR 0025 预设 1 行为测试
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import OaVoucherGrid from '@/components/OaVoucherGrid.vue'
-import OaVoucherCell from '@/components/OaVoucherCell.vue'
-import OaVoucherSection from '@/components/OaVoucherSection.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaNumberField from '@/components/OaNumberField.vue'
 import OaSwitch from '@/components/OaSwitch.vue'
 import BankManualModal from '@/components/BankManualModal.vue'
 import { BANK_ACCOUNTS, BANK_FLOWS, FLOW_DIRS } from '@/data/banks'
+import { clearToasts, toasts } from '@/stores/toast'
 
 vi.hoisted(() => vi.stubEnv('VITE_API_DOMAINS', 'mock'))
 
@@ -35,63 +33,12 @@ function mountWithPinia(render: () => ReturnType<typeof h>): { host: HTMLElement
 }
 
 beforeEach(() => {
+  clearToasts()
   setActivePinia(createPinia())
 })
 
 afterEach(() => {
   document.body.innerHTML = ''
-})
-
-describe('OaVoucherGrid / OaVoucherCell / OaVoucherSection', () => {
-  it('支持 cols="2" 与 cols="3" 切换并渲染标签/必填/报错胶囊/子标题行', () => {
-    const m = mountComp(() => h(OaVoucherGrid, { cols: '3' }, {
-      default: () => [
-        h(OaVoucherSection, { title: '立项与客户', desc: '基础信息' }),
-        h(OaVoucherCell, { label: '金额', required: true, error: '必须大于 0' }, {
-          default: () => h('input', { class: 'inp' }),
-        }),
-        h(OaVoucherCell, { label: '只读项', readonly: true }, {
-          default: () => h('span', '只读值'),
-        }),
-        h(OaVoucherCell, { label: '禁用项', disabled: true, span: 2 }, {
-          default: () => h('input', { class: 'inp', disabled: true }),
-        }),
-        h(OaVoucherCell, { label: '备注', multiline: true, span: 'full' }, {
-          default: () => h('textarea', { class: 'inp' }),
-        }),
-      ],
-    }))
-
-    const grid = m.host.querySelector('.oa-vgrid')!
-    expect(grid.classList.contains('oa-vgrid-3')).toBe(true)
-
-    const sec = m.host.querySelector('.oa-vsec')!
-    expect(sec.textContent).toContain('立项与客户')
-    expect(sec.textContent).toContain('基础信息')
-
-    const cells = m.host.querySelectorAll('.oa-vcell')
-    expect(cells.length).toBe(4)
-
-    expect(cells[0]!.classList.contains('is-error')).toBe(true)
-    expect(cells[0]!.querySelector('.oa-vcell-req')?.textContent).toBe('*')
-    expect(cells[0]!.querySelector('.oa-vcell-err')?.textContent).toBe('必须大于 0')
-
-    expect(cells[1]!.classList.contains('is-readonly')).toBe(true)
-    expect(cells[2]!.classList.contains('is-disabled')).toBe(true)
-    expect(cells[2]!.classList.contains('oa-vcell-span-2')).toBe(true)
-    expect(cells[3]!.classList.contains('is-multi')).toBe(true)
-    expect(cells[3]!.classList.contains('oa-vcell-span-full')).toBe(true)
-
-    m.unmount()
-  })
-
-  it('缺省 cols 为 2 列', () => {
-    const m = mountComp(() => h(OaVoucherGrid, null, {
-      default: () => h(OaVoucherCell, { label: '字段' }, { default: () => h('span', '值') }),
-    }))
-    expect(m.host.querySelector('.oa-vgrid')!.classList.contains('oa-vgrid-2')).toBe(true)
-    m.unmount()
-  })
 })
 
 describe('OaChoiceField segmented 分段器', () => {
@@ -135,7 +82,7 @@ describe('OaChoiceField segmented 分段器', () => {
   })
 })
 
-describe('OaSelect 尾部语义图标与非凭证栅格零退化', () => {
+describe('OaSelect 尾部语义图标', () => {
   it('默认 chevron; 展开时仅 chevron 翻转, search/tree/user 不翻转', async () => {
     const icons = ['chevron', 'search', 'tree', 'user'] as const
     for (const ic of icons) {
@@ -144,7 +91,6 @@ describe('OaSelect 尾部语义图标与非凭证栅格零退化', () => {
         icon: ic,
       }))
       const shell = m.host.querySelector('.oas')!
-      expect(shell.closest('.oa-vgrid')).toBeNull()
       expect(shell.classList.contains('oas-w')).toBe(true)
       const inp = m.host.querySelector<HTMLInputElement>('.oas-inp')!
       inp.dispatchEvent(new FocusEvent('focus'))
@@ -183,7 +129,7 @@ describe('OaNumberField 金额/数值与步进', () => {
     expect(num.value).toBe(12)
     inc!.click()
     await nextTick()
-    expect(num.value).toBe(12) // clamped to max
+    expect(num.value).toBe(12)
 
     dec!.click()
     await nextTick()
@@ -229,8 +175,40 @@ describe('OaSwitch 行内开关', () => {
   })
 })
 
-describe('BankManualModal 凭证栅格标杆闭环', () => {
-  it('渲染凭证栅格 + 分段器 + 金额前后缀; 空提交显红框报错胶囊; 合法提交关窗; 二次打开重置', async () => {
+describe('BankManualModal ADR 0025 预设 1 行为测试', () => {
+  it('财务琥珀顶栏 + sm 宽 + 无头细框白卡 + 零凭证栅格 + 6 字段上方标签', async () => {
+    const open = ref(true)
+    const m = mountWithPinia(() => h(BankManualModal, {
+      open: open.value,
+      'onUpdate:open': (v: boolean) => { open.value = v },
+    }))
+    await nextTick()
+
+    const dlg = m.host.querySelector<HTMLElement>('[role="dialog"] .sd-print-surface')!
+    expect(dlg.getAttribute('data-module-color')).toBe('finance')
+    expect(dlg.style.width).toBe('560px')
+
+    // 彻底脱离凭证栅格
+    expect(m.host.querySelector('.oa-vgrid')).toBeNull()
+    expect(m.host.querySelector('.oa-vcell')).toBeNull()
+
+    // 无头细灰框白卡 (不渲染冗余卡头)
+    const card = m.host.querySelector<HTMLElement>('section[data-card-tone="section"]')!
+    expect(card).not.toBeNull()
+    expect(card.getAttribute('data-palette-key')).toBeNull()
+    expect(card.querySelector('[role="button"][aria-expanded]')).toBeNull()
+
+    // 6 字段 + 分段器 + 金额前后缀
+    const labels = [...card.querySelectorAll('label')].map((l) => l.textContent?.replace('*', '').trim())
+    expect(labels).toEqual(['交易日期', '收支方向', '金额', '对公账户', '对方户名', '摘要'])
+    expect(m.host.querySelector('.oa-seg')).not.toBeNull()
+    expect(m.host.querySelector('.oanf-pre')?.textContent).toBe('¥')
+    expect(m.host.querySelector('.oanf-suf')?.textContent).toBe('元')
+
+    m.unmount()
+  })
+
+  it('前端校验失败: 字段下方红字 + 底栏首错摘要 + 不重复弹 toast; 合法提交走 submitWithToast; 二次打开重置 + 判脏', async () => {
     const open = ref(true)
     const initLen = BANK_FLOWS.length
     const firstAcc = BANK_ACCOUNTS[0]!.name
@@ -240,20 +218,21 @@ describe('BankManualModal 凭证栅格标杆闭环', () => {
     }))
 
     await nextTick()
-    // 凭证栅格与差异化控件到位
-    expect(m.host.querySelector('.oa-vgrid')).not.toBeNull()
-    expect(m.host.querySelector('.oa-seg')).not.toBeNull()
-    expect(m.host.querySelector('.oanf-pre')?.textContent).toBe('¥')
-    expect(m.host.querySelector('.oanf-suf')?.textContent).toBe('元')
-
-    // 空提交触发格内报错胶囊，不关窗、不落库
     const submitBtn = [...m.host.querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => b.textContent?.includes('录入这笔'))!
     submitBtn.click()
     await nextTick()
+
     expect(open.value).toBe(true)
     expect(BANK_FLOWS.length).toBe(initLen)
-    expect(m.host.querySelectorAll('.oa-vcell.is-error').length).toBeGreaterThanOrEqual(3)
+    // 前端校验失败不弹重复 toast
+    expect(toasts.length).toBe(0)
+    // 字段下方红字 + data-error
+    const errFields = m.host.querySelectorAll('[data-error="true"]')
+    expect(errFields.length).toBeGreaterThanOrEqual(3)
+    expect(m.host.querySelectorAll('.oa-field-error').length).toBeGreaterThanOrEqual(3)
+    // 底栏 #footer-hint 首错摘要
+    expect(m.host.textContent).toContain('金额：须大于 0')
 
     // 切换收支方向分段器到「收入」
     const segBtns = m.host.querySelectorAll<HTMLButtonElement>('button.oa-seg-btn')
@@ -277,7 +256,7 @@ describe('BankManualModal 凭证栅格标杆闭环', () => {
     await nextTick()
 
     // 填写对方户名与摘要
-    const textInps = [...m.host.querySelectorAll<HTMLInputElement>('.oa-vcell .inp')]
+    const textInps = [...m.host.querySelectorAll<HTMLInputElement>('section[data-card-tone="section"] input.inp')]
     const payerInp = textInps.find((i) => i.placeholder.includes('对方户名'))!
     const summaryInp = textInps.find((i) => i.placeholder.includes('摘要'))!
     payerInp.value = '测试客户甲'
@@ -286,30 +265,30 @@ describe('BankManualModal 凭证栅格标杆闭环', () => {
     summaryInp.dispatchEvent(new Event('input'))
     await nextTick()
 
-    // 提交成功 → 落库 + 关窗 (等待 Drawer 完全卸载, 避免同 tick false→true 被 watcher 合并)
+    // 提交成功 → 落库 + 关窗 + toast
     submitBtn.click()
     await nextTick()
     await nextTick()
     await nextTick()
     expect(open.value).toBe(false)
-    expect(m.host.querySelector('.oa-vgrid')).toBeNull()
     expect(BANK_FLOWS.length).toBe(initLen + 1)
     expect(BANK_FLOWS[0]!.dir).toBe(FLOW_DIRS.income)
     expect(BANK_FLOWS[0]!.amount).toBe(1234.56)
     expect(BANK_FLOWS[0]!.payer).toBe('测试客户甲')
     expect(BANK_FLOWS[0]!.summary).toBe('工单03回款测试')
     expect(BANK_FLOWS[0]!.account).toBe(firstAcc)
+    expect(toasts.some((t) => t.msg === '流水已录入')).toBe(true)
 
-    // 二次打开 → 重置初值、清报错胶囊
+    // 二次打开 → 重置初值、清报错
     open.value = true
     await nextTick()
     await nextTick()
-    expect(m.host.querySelectorAll('.oa-vcell.is-error').length).toBe(0)
+    expect(m.host.querySelectorAll('[data-error="true"]').length).toBe(0)
     expect(m.host.querySelector<HTMLInputElement>('.oanf-inp')!.value).toBe('0')
     expect(m.host.querySelectorAll<HTMLButtonElement>('button.oa-seg-btn')[0]!.getAttribute('aria-checked')).toBe('true')
 
     // dirty 判脏闭环: 改动对方户名后按 Esc 触发放弃修改确认框
-    const payerAfterReset = [...m.host.querySelectorAll<HTMLInputElement>('.oa-vcell .inp')]
+    const payerAfterReset = [...m.host.querySelectorAll<HTMLInputElement>('section[data-card-tone="section"] input.inp')]
       .find((i) => i.placeholder.includes('对方户名'))!
     payerAfterReset.value = '未保存内容'
     payerAfterReset.dispatchEvent(new Event('input'))
@@ -319,7 +298,6 @@ describe('BankManualModal 凭证栅格标杆闭环', () => {
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
     expect(open.value).toBe(true)
 
-    // 恢复测试污染的台账
     BANK_FLOWS.shift()
     m.unmount()
   })

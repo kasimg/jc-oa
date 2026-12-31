@@ -14,6 +14,8 @@ import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { Plus, RefreshCw, Send, Trash2, X } from 'lucide-vue-next'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -514,51 +516,57 @@ const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => {
     <Drawer
       :open="detailOpen"
       size="lg"
+      module="finance"
       :title="detail ? `工资条批 · ${detail.name}` : '工资条批'"
       @close="detailOpen = false"
     >
       <div
         v-if="detailLoading"
-        class="mt-4 text-[12.5px] text-ink-3"
+        class="text-[12.5px] text-ink-3"
       >
         正在读取批详情…
       </div>
-      <template v-else-if="detail">
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">
-          <span>
-            状态：
+      <div
+        v-else-if="detail"
+        class="space-y-3"
+      >
+        <OaModalCard tone="accent">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">
+            <span>
+              状态：
+              <span
+                class="badge"
+                :class="detail.status === SLIP_BATCH_STATUSES.sent ? 'up' : 'mute'"
+              >{{ detail.statusText }}</span>
+            </span>
+            <span>总数 <b class="text-ink">{{ slipTotalCount }}</b></span>
+            <span class="badge up">已确认 <b>{{ detail.statistics.confirmedCount }}</b></span>
+            <span class="badge down">有异议 <b>{{ detail.statistics.disputedCount }}</b></span>
+            <span class="badge warn">未确认 <b>{{ detail.statistics.unconfirmedCount }}</b></span>
+            <span>实发合计 <b class="text-ink">{{ money(detail.statistics.netTotal) }}</b> 元</span>
             <span
-              class="badge"
-              :class="detail.status === SLIP_BATCH_STATUSES.sent ? 'up' : 'mute'"
-            >{{ detail.statusText }}</span>
-          </span>
-          <span>总数 <b class="text-ink">{{ slipTotalCount }}</b></span>
-          <span class="badge up">已确认 <b>{{ detail.statistics.confirmedCount }}</b></span>
-          <span class="badge down">有异议 <b>{{ detail.statistics.disputedCount }}</b></span>
-          <span class="badge warn">未确认 <b>{{ detail.statistics.unconfirmedCount }}</b></span>
-          <span>实发合计 <b class="text-ink">{{ money(detail.statistics.netTotal) }}</b> 元</span>
-          <span
-            v-if="detail.sentAt"
-          >发送时间 {{ detail.sentAt }}</span>
-        </div>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            v-if="detail.status === SLIP_BATCH_STATUSES.draft"
-            class="btn primary h-8"
-            @click="sendBatch"
-          >
-            <Send class="h-3.5 w-3.5" />
-            发送工资条（站内信）
-          </button>
-          <button
-            v-if="detail.status === SLIP_BATCH_STATUSES.draft"
-            class="btn ghost h-8 text-down"
-            @click="deleteId = detail.id"
-          >
-            <Trash2 class="h-3.5 w-3.5" /> 删除批
-          </button>
-        </div>
-        <div class="mt-3 flex items-center gap-2">
+              v-if="detail.sentAt"
+            >发送时间 {{ detail.sentAt }}</span>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              v-if="detail.status === SLIP_BATCH_STATUSES.draft"
+              class="btn primary h-8"
+              @click="sendBatch"
+            >
+              <Send class="h-3.5 w-3.5" />
+              发送工资条（站内信）
+            </button>
+            <button
+              v-if="detail.status === SLIP_BATCH_STATUSES.draft"
+              class="btn ghost h-8 text-down"
+              @click="deleteId = detail.id"
+            >
+              <Trash2 class="h-3.5 w-3.5" /> 删除批
+            </button>
+          </div>
+        </OaModalCard>
+        <div class="flex items-center gap-2">
           <span class="text-[12.5px] font-semibold text-ink-2">确认状态</span>
           <OaSelect
             v-model="slipStatus"
@@ -568,60 +576,67 @@ const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => {
             placeholder="全部确认状态"
           />
         </div>
-        <OaTable
-          v-model:page="slipPage"
-          v-model:page-size="slipPageSize"
-          :cap="false"
-          class="mt-3"
-          :cols="slipCols"
-          :rows="slipRows"
-          :row-key="(s: SlipRow) => s.id"
-          :empty-text="slipEmptyText"
-        />
-      </template>
+        <OaModalCard tone="table">
+          <OaTable
+            v-model:page="slipPage"
+            v-model:page-size="slipPageSize"
+            :cap="false"
+            :cols="slipCols"
+            :rows="slipRows"
+            :row-key="(s: SlipRow) => s.id"
+            :empty-text="slipEmptyText"
+          />
+        </OaModalCard>
+      </div>
     </Drawer>
 
     <!-- ──── 建批抽屉 ──── -->
     <Drawer
       :open="createOpen"
       size="sm"
+      module="finance"
       title="创建工资条批"
       :dirty="createDirty"
       :busy="createBusy"
       @close="createOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">统计年<span class="text-down">*</span></label>
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="统计年"
+              required
+            >
+              <input
+                v-model.number="createForm.statYear"
+                type="number"
+                min="1970"
+                max="2100"
+                class="inp h-9 w-full text-[13px]"
+              >
+            </OaFormField>
+            <OaFormField
+              label="统计月"
+              required
+            >
+              <input
+                v-model.number="createForm.statMonth"
+                type="number"
+                min="1"
+                max="12"
+                class="inp h-9 w-full text-[13px]"
+              >
+            </OaFormField>
+          </div>
+          <OaFormField label="备注">
             <input
-              v-model.number="createForm.statYear"
-              type="number"
-              min="1970"
-              max="2100"
+              v-model="createForm.remark"
+              maxlength="200"
               class="inp h-9 w-full text-[13px]"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">统计月<span class="text-down">*</span></label>
-            <input
-              v-model.number="createForm.statMonth"
-              type="number"
-              min="1"
-              max="12"
-              class="inp h-9 w-full text-[13px]"
-            >
-          </div>
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-          <input
-            v-model="createForm.remark"
-            maxlength="200"
-            class="inp h-9 w-full text-[13px]"
-          >
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

@@ -3,6 +3,8 @@
 // Drawer 壳 + busy 守卫 + useResetOnOpen + submitWithToast 唯一写反馈; 查库/业务校验只在后端。
 import { shallowRef } from 'vue'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -59,28 +61,26 @@ async function submit(): Promise<void> {
     <template #subtitle>
       提交后生成审批单，由商务总监审核；审核期间该{{ kindLabel }}及子表全部锁定，通过后执行逻辑删除
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div class="rounded-[8px] border border-line/70 bg-panel-2 px-3 py-2 text-[12.5px] text-ink-2">
-        删除对象：<span class="font-semibold text-ink">{{ targetName || targetId }}</span>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">删除原因<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="reason"
-          maxlength="500"
-          class="w-full"
-          placeholder="请填写删除原因（必填，将记录在删除留痕中）"
-          @update:model-value="reasonErr = ''"
-        />
-        <p
-          v-if="reasonErr"
-          class="mt-1 text-[12px] text-down"
-          role="alert"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <div class="rounded-[8px] border border-line/70 bg-page/55 px-3 py-2 text-[12.5px] text-ink-2">
+          删除对象：<span class="font-semibold text-ink">{{ targetName || targetId }}</span>
+        </div>
+        <OaFormField
+          label="删除原因"
+          required
+          :error="reasonErr"
         >
-          {{ reasonErr }}
-        </p>
+          <OaTextarea
+            v-model="reason"
+            maxlength="500"
+            class="w-full"
+            placeholder="请填写删除原因（必填，将记录在删除留痕中）"
+            @update:model-value="reasonErr = ''"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -98,6 +98,15 @@ async function submit(): Promise<void> {
           {{ busy ? '提交中…' : '提交申请' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="reasonErr"
+      #footer-hint
+    >
+      <span
+        class="font-medium text-down"
+        role="alert"
+      >{{ reasonErr }}</span>
     </template>
   </Drawer>
 </template>

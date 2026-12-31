@@ -80,6 +80,8 @@ public class ProjectQueryService {
                 Wrappers.<PrjPricingEntity>lambdaQuery().orderByAsc(PrjPricingEntity::getId));
         List<DailyReportEntity> daily = dailyMapper.selectList(Wrappers.<DailyReportEntity>lambdaQuery()
                 .orderByDesc(DailyReportEntity::getReportDate).orderByDesc(DailyReportEntity::getId));
+        Map<Long, List<PrjPricingEntity>> pricingByProject = groupPricing(pricing);
+        Map<Long, List<DailyReportEntity>> dailyByProject = groupDaily(daily);
         Map<Long, String> stageNames = stageNames();
         Set<Long> pending = pendingProjectIds();
         List<Long> ids = projects.stream().map(PrjProjectEntity::getId).toList();
@@ -88,12 +90,33 @@ public class ProjectQueryService {
         List<ProjectRowView> out = new ArrayList<>(projects.size());
         for (int i = 0; i < projects.size(); i++) {
             PrjProjectEntity p = projects.get(i);
-            List<DailyReportEntity> projectDaily = filterDaily(daily, p.getId());
-            out.add(assemble(p, filterPricing(pricing, p.getId()), projectDaily,
+            List<DailyReportEntity> projectDaily = dailyByProject.getOrDefault(p.getId(), List.of());
+            List<PrjPricingEntity> projectPricing = pricingByProject.getOrDefault(p.getId(), List.of());
+            out.add(assemble(p, projectPricing, projectDaily,
                     List.of(), List.of(), nicks, custs, contactNames, stageNames,
                     pending.contains(p.getId()), locks.get(i), ProjectCustomerUnlinkResult.none()));
         }
         return out;
+    }
+
+    private static Map<Long, List<PrjPricingEntity>> groupPricing(List<PrjPricingEntity> pricing) {
+        Map<Long, List<PrjPricingEntity>> map = new LinkedHashMap<>();
+        for (PrjPricingEntity row : pricing) {
+            if (row.getProjectId() != null) {
+                map.computeIfAbsent(row.getProjectId(), k -> new ArrayList<>()).add(row);
+            }
+        }
+        return map;
+    }
+
+    private static Map<Long, List<DailyReportEntity>> groupDaily(List<DailyReportEntity> daily) {
+        Map<Long, List<DailyReportEntity>> map = new LinkedHashMap<>();
+        for (DailyReportEntity row : daily) {
+            if (row.getProjectId() != null) {
+                map.computeIfAbsent(row.getProjectId(), k -> new ArrayList<>()).add(row);
+            }
+        }
+        return map;
     }
 
     public ProjectRowView rowOf(long id) {
@@ -164,14 +187,6 @@ public class ProjectQueryService {
 
     private static List<Long> reportIds(List<DailyReportEntity> daily) {
         return daily.stream().map(DailyReportEntity::getId).toList();
-    }
-
-    private static List<PrjPricingEntity> filterPricing(List<PrjPricingEntity> all, Long projectId) {
-        return all.stream().filter(r -> projectId.equals(r.getProjectId())).toList();
-    }
-
-    private static List<DailyReportEntity> filterDaily(List<DailyReportEntity> all, Long projectId) {
-        return all.stream().filter(d -> projectId.equals(d.getProjectId())).toList();
     }
 
     private Map<Long, String> stageNames() {

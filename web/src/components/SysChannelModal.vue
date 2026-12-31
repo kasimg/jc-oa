@@ -5,6 +5,8 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { CHANNEL_TYPES, createChannel } from '@/data/system'
@@ -38,10 +40,9 @@ watch(() => props.open, (o) => {
 async function save(): Promise<void> {
   if (saving.value) return
   err.value = ''
-  // 必填前置: 行内红字保留 + 一句 toast err + 聚焦首错 (T2 样板; 数据层「渠道名称必填」兜底同文)
+  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
   if (!form.name.trim()) {
     err.value = '请填写：渠道名称'
-    toast(err.value, 'err')
     nextTick(() => nameInp.value?.focus())
     return
   }
@@ -68,55 +69,65 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="system"
     title="新增推送渠道"
     :dirty="isDirty"
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="mt-5 grid grid-cols-2 gap-4">
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">渠道名称 <span class="text-down">*</span></label>
+    <OaModalCard body-class="grid grid-cols-2 gap-4">
+      <OaFormField
+        label="渠道名称"
+        required
+        :error="err === '请填写：渠道名称' ? err : ''"
+      >
         <input
           ref="nameInp"
           v-model="form.name"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          class="inp h-9 w-full text-[13px]"
           placeholder="如 钉钉"
         >
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">类型 <span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        label="类型"
+        required
+      >
         <OaSelect
           v-model="form.type"
           class="w-full"
           size="md"
           :options="typeSelectOpts"
         />
-      </div>
-    </div>
-    <div class="mt-4">
-      <label class="text-[12.5px] font-semibold text-ink-2">用途说明</label>
-      <input
-        v-model="form.note"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
-        placeholder="如 验收/结算通知"
+      </OaFormField>
+      <OaFormField
+        label="用途说明"
+        span="full"
       >
-    </div>
-    <div class="mt-4">
-      <label class="text-[12.5px] font-semibold text-ink-2">初始状态</label>
-      <OaSelect
-        class="iw-m"
-        size="md"
-        :options="enabledSelectOpts"
-        :model-value="String(form.enabled)"
-        @update:model-value="onEnabled"
-      />
-    </div>
-    <div
+        <input
+          v-model="form.note"
+          class="inp h-9 w-full text-[13px]"
+          placeholder="如 验收/结算通知"
+        >
+      </OaFormField>
+      <OaFormField
+        label="初始状态"
+        span="full"
+      >
+        <OaSelect
+          class="iw-m"
+          size="md"
+          :options="enabledSelectOpts"
+          :model-value="String(form.enabled)"
+          @update:model-value="onEnabled"
+        />
+      </OaFormField>
+    </OaModalCard>
+    <template
       v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
+      #footer-hint
     >
-      {{ err }}
-    </div>
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

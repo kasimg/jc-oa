@@ -100,10 +100,10 @@ describe('CT4 消费点挂载扫描钉 (统一组件覆盖已知缺口)', () => 
   it.each([
     ['src/components/ProjNewModal.vue'],
     ['src/components/ProjEditDrawer.vue'],
-  ])('%s (V297 三层): 验收环节不再手选 —— 由所选客户环节的执行环节集带出, acceptStage 快速新增入口随之退役', (p) => {
+  ])('%s: 客户环节吃配置面, 执行环节字典供手动添加预设外工序, 无 acceptStage 快速新增入口', (p) => {
     const s = read(p)
     expect(s).toContain('PRICING_CONFIG.customerStages')
-    expect(s).not.toContain("findDictRow('acceptStage')")
+    expect(s).toContain("findDictRow('acceptStage')")
     expect(s).not.toContain("appendDictValue('acceptStage', q)")
     expect(s).not.toContain('toggleStage(q)')
     expect(s).not.toContain('PROJ_STAGE_OPTIONS')
@@ -144,8 +144,8 @@ describe('T3 挂载扫描钉: 全仓挂点 = 白名单 (2026-12-15 V297 三层�
     expect(mounts.sort()).toEqual([...WHITELIST].sort())
   })
   it('行锁降级: 资产编辑态 cat 锁定 = 只读降级无入口 (org 已解编辑锁, 切片3 后端同口径); 维护抽屉组合行有量即因子只读 (PRJ-0044)', () => {
-    expect(read('src/components/ProjEditDetailCard.vue')).toContain('d.keyLocked === true')
-    expect(read('src/components/ProjEditDrawer.vue')).toContain('const rowKeyLocked')
+    expect(read('src/components/ProjPricingWorkspace.vue')).toContain('item.detail.keyLocked === true')
+    expect(read('src/components/ProjPricingWorkspace.vue')).toContain('const rowKeyLocked')
     // org 编辑态已解锁 (V306 部门改引组织树 + 切片3 后端编辑分支收 org), 仅 cat 保留 :disabled 锁定
     expect(read('src/components/AssetFormModal.vue')).toContain(':disabled="!!editId"')
   })

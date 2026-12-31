@@ -7,9 +7,19 @@ import java.util.Set;
  */
 public final class AuditConstants {
 
-    /** 敏感键片段 (键名小写含之即掩码, covers password/passwd/pwd) */
+    /** 敏感键片段 (键名小写含之即掩码, 覆盖凭据族与 password/passwd/pwd) */
     public static final String MASK_KEY_PASSWORD = "password";
     public static final String MASK_KEY_PWD = "pwd";
+    public static final Set<String> MASK_QUERY_SUBSTRINGS = Set.of(
+            "password", "pwd", "token", "secret", "apikey", "api_key",
+            "accesskey", "access_key", "authorization");
+    public static final Set<String> MASK_BODY_SUBSTRINGS = Set.of(
+            "password", "pwd", "token", "secret", "apikey", "api_key",
+            "accesskey", "access_key", "authorization",
+            "idcard", "id_card", "identityno",
+            "bankaccount", "bank_account", "bankcard", "bank_card");
+    public static final Set<String> MASK_BODY_EXACT_KEYS = Set.of(
+            "idno", "id_no", "cardno", "card_no", "accountno", "account_no");
 
     /** 掩码占位 */
     public static final String MASK_MARKER = "***";

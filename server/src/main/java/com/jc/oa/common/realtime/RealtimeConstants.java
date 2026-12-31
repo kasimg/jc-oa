@@ -12,6 +12,8 @@ public final class RealtimeConstants {
     public static final long HEARTBEAT_INTERVAL_MS = 25000L;
     /** SseEmitter 超时 = 0 (容器语义 = 不超时, 连到断线/登出为止) */
     public static final long STREAM_TIMEOUT_MS = 0L;
+    /** 单用户并发 SSE 连接默认上限 (超出时按 FIFO 关闭并移除最早连接) */
+    public static final int DEFAULT_MAX_CONNECTIONS_PER_USER = 8;
     /** 扫描线程名 (排障定位) */
     public static final String THREAD_NAME = "realtime-scan";
 
@@ -38,6 +40,7 @@ public final class RealtimeConstants {
 
     /** 运行期日志 */
     public static final String WARN_SEND_FAIL = "实时事件发送失败, 摘除连接: {}";
+    public static final String WARN_EVICT_OLDEST = "实时事件单用户连接超限 ({}), 关闭最早连接: userId={}";
     public static final String WARN_PULSE_FAIL = "实时扫描源执行失败: {}";
     public static final String WARN_ROUND_FAIL = "实时扫描轮次异常, 下一轮继续: {}";
 

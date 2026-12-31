@@ -14,6 +14,8 @@ import { Crosshair, Plus, Upload } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -477,6 +479,7 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
     <Drawer
       v-if="woFlow"
       :open="true"
+      module="finance"
       title="核销这笔流水"
       size="lg"
       :dirty="woDirty"
@@ -485,55 +488,66 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
       <template #subtitle>
         {{ woFlow.date }} · {{ woFlow.payer }} · {{ money(woFlow.amount) }} · {{ woFlow.summary }}
       </template>
-      <div class="mt-4 space-y-2">
-        <div
-          v-for="c in woCandidates"
-          :key="c.kind + c.docId"
-          class="rounded-lg bg-panel-2 px-4 py-3"
+      <div class="space-y-3">
+        <OaModalCard
+          title="匹配候选"
+          :palette-index="0"
         >
-          <div class="flex items-center justify-between">
-            <span class="badge info">{{ c.kind }}</span>
-            <button
-              class="btn sm primary"
-              @click="doWriteOff(c)"
+          <div class="space-y-2">
+            <div
+              v-for="c in woCandidates"
+              :key="c.kind + c.docId"
+              class="rounded-lg bg-panel-2 px-4 py-3"
             >
-              确认核销
-            </button>
+              <div class="flex items-center justify-between">
+                <span class="badge info">{{ c.kind }}</span>
+                <button
+                  class="btn sm primary"
+                  @click="doWriteOff(c)"
+                >
+                  确认核销
+                </button>
+              </div>
+              <div class="mt-2 text-[12.5px] font-semibold text-ink">
+                {{ c.docId }} · {{ c.target }} · {{ money(c.amount) }}
+              </div>
+              <div class="mt-0.5 text-[11.5px] text-ink-3">
+                {{ c.basis }}{{ c.proj ? ` · 归属 ${projName(c.proj)}` : '' }}
+              </div>
+            </div>
+            <div
+              v-if="!woCandidates.length"
+              class="rounded-lg bg-panel-2 px-4 py-6 text-center"
+            >
+              <div class="text-[13px] font-semibold text-ink">
+                没有匹配候选
+              </div>
+            </div>
           </div>
-          <div class="mt-2 text-[12.5px] font-semibold text-ink">
-            {{ c.docId }} · {{ c.target }} · {{ money(c.amount) }}
-          </div>
-          <div class="mt-0.5 text-[11.5px] text-ink-3">
-            {{ c.basis }}{{ c.proj ? ` · 归属 ${projName(c.proj)}` : '' }}
-          </div>
-        </div>
-        <div
-          v-if="!woCandidates.length"
-          class="rounded-lg bg-panel-2 px-4 py-6 text-center"
+        </OaModalCard>
+        <OaModalCard
+          title="都不挂 —— 无单据核销（强制表态）"
+          :palette-index="1"
         >
-          <div class="text-[13px] font-semibold text-ink">
-            没有匹配候选
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="手工指定项目">
+              <OaSelect
+                v-model="woProj"
+                class="w-full"
+                size="md"
+                :options="woProjOptions"
+                placeholder="（不指定 · 归非项目支出）"
+              />
+            </OaFormField>
+            <OaFormField label="处理备注">
+              <input
+                v-model="woNote"
+                class="inp h-9 w-full text-[12.5px]"
+                placeholder="处理备注，如：与供应商电话核对，本笔为月末批"
+              >
+            </OaFormField>
           </div>
-        </div>
-        <div class="rounded-lg border border-line px-4 py-3">
-          <div class="text-[13px] font-semibold text-ink">
-            都不挂 —— 无单据核销（强制表态）
-          </div>
-          <div class="mt-2.5 grid grid-cols-2 gap-2.5">
-            <OaSelect
-              v-model="woProj"
-              class="w-full"
-              size="md"
-              :options="woProjOptions"
-              placeholder="手工指定项目：（不指定 · 归非项目支出）"
-            />
-            <input
-              v-model="woNote"
-              class="inp h-9 text-[12.5px]"
-              placeholder="处理备注，如：与供应商电话核对，本笔为月末批"
-            >
-          </div>
-          <div class="mt-2.5 flex justify-end">
+          <div class="mt-3 flex justify-end">
             <button
               class="btn sm"
               @click="doWriteOffNoDoc"
@@ -541,7 +555,7 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
               确认无单据核销
             </button>
           </div>
-        </div>
+        </OaModalCard>
       </div>
     </Drawer>
 

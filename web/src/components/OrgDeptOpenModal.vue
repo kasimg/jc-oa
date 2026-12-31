@@ -5,6 +5,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RotateCcw, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { openDepartment, type ClosedDeptRow } from '@/data/org'
 import { submitWithToast } from '@/stores/toast'
@@ -51,31 +53,38 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="还原部门"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织名称</label>
-        <input
-          :value="row?.name ?? ''"
-          class="inp h-9 w-full text-[13px]"
-          readonly
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField label="组织名称">
+          <input
+            :value="row?.name ?? ''"
+            class="inp h-9 w-full text-[13px]"
+            readonly
+          >
+        </OaFormField>
+        <OaFormField
+          label="启用日期"
+          required
         >
+          <OaDateField
+            v-model="form.openDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">启用日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.openDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div class="rounded-[10px] border border-line px-3.5 py-3 text-[12.5px] leading-[1.7] text-ink-2">
-        {{ closeSummary }}
-      </div>
-    </div>
+    </OaModalCard>
+    <OaModalCard
+      tone="accent"
+      body-class="px-3.5 py-2.5 text-[12px] leading-[1.7] text-ink-2"
+    >
+      {{ closeSummary }}
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

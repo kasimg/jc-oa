@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 /**
@@ -77,6 +78,15 @@ public class BootstrapNarrower {
      * @return 窄化后的行值; null = 整键不发 (不可读 / DROP 键 / self 白名单外 / 供应商身份链断), role==null 同 null
      */
     public Object narrowOne(String key, Object rows, RoleView role, Set<String> visibleProjects) {
+        return narrowOne(key, rows, role, () -> visibleProjects);
+    }
+
+    /**
+     * 单键窄化懒算重载: 仅在目标读键属于 {@code projectScopeKeys} 且角色需按项目可见集裁行时才调用
+     * {@code visibleProjectsSupplier}, 其余路径 (SCOPE_ALL / 无身份 / supplier / 主键 / DROP / all / serverFiltered)
+     * 完全短路, 不触发全量项目装载。
+     */
+    public Object narrowOne(String key, Object rows, RoleView role, Supplier<Set<String>> visibleProjectsSupplier) {
         if (role == null) {
             return null;
         }
@@ -93,13 +103,12 @@ public class BootstrapNarrower {
             return OaTexts.hasText(role.sid()) ? ScopeRules.selfNarrowed(key, rows, role.sid()) : null;
         }
         // serverFiltered 的键在 scopeNarrowed 内自然跳过 ③④ (该域已在自己域内做完)
-        return scopeNarrowed(key, rows, rule, role, visibleProjects);
+        return scopeNarrowed(key, rows, rule, role, visibleProjectsSupplier);
     }
 
     /** ③④: mine 行谓词; 返回 null = 整键不发 (DROP 键)。serverFiltered 与 all 角色在调用侧跳过 */
-    @SuppressWarnings("unchecked")
     private Object scopeNarrowed(String key, Object value, ReadRule rule, RoleView role,
-            Set<String> visibleProjects) {
+            Supplier<Set<String>> visibleProjectsSupplier) {
         if (!PermissionPolicy.SCOPE_MINE.equals(rule.scope())
                 || PermissionPolicy.SCOPE_ALL.equals(role.scope())) {
             return value;
@@ -113,6 +122,7 @@ public class BootstrapNarrower {
             return ScopeRules.filterRowsAny(value, row -> ScopeRules.projectMineAny(row, role.nickname(), role.base()));
         }
         if (policy.projectScopeKeys().contains(key)) {
+            Set<String> visibleProjects = visibleProjectsSupplier.get();
             // FA2 面 2 起 receivables/invoices 行为记录形直出: proj 双轨取值 (Map 行照旧键查;
             // 无 proj 自报的记录行恒不命中, 与旧 Map 链对无 proj 行同判 —— contracts 即此形)
             return ScopeRules.filterRowsAny(value, row -> ScopeRules.deriveInScopeAny(row, visibleProjects));

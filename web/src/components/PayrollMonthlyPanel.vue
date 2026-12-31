@@ -17,6 +17,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -534,6 +536,7 @@ function onMonthlyAct(row: MonthlyRow, key: string): void {
     <Drawer
       :open="unlockOpen"
       size="sm"
+      module="finance"
       title="取消确认"
       :dirty="unlockDirty"
       :busy="unlockBusy"
@@ -542,38 +545,37 @@ function onMonthlyAct(row: MonthlyRow, key: string): void {
       <template #subtitle>
         将把「{{ selectedGroupName() }}」本期全部已锁定计薪单退回「待计算」；解锁后须重算再确认。
       </template>
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            理由<span
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="理由"
+            :required="slipSent"
+          >
+            <OaTextarea
+              v-model="unlockForm.reason"
+              maxlength="200"
+              :placeholder="slipSent ? '如：工资条金额需更正，已与员工沟通后撤回' : '可不填'"
+            />
+          </OaFormField>
+          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+            <input
+              v-model="unlockForm.notifyAck"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            已在内部群通知相关员工<span
               v-if="slipSent"
               class="text-down"
             >*</span>
           </label>
-          <OaTextarea
-            v-model="unlockForm.reason"
-            maxlength="200"
-            :placeholder="slipSent ? '如：工资条金额需更正，已与员工沟通后撤回' : '可不填'"
-          />
-        </div>
-        <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-          <input
-            v-model="unlockForm.notifyAck"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-          >
-          已在内部群通知相关员工<span
+          <p
             v-if="slipSent"
-            class="text-down"
-          >*</span>
-        </label>
-        <p
-          v-if="slipSent"
-          class="text-[11.5px] text-ink-3"
-        >
-          当月工资条已发送给本组员工：取消确认须填写理由并勾选已通知，提交后相关员工会收到站内信与 App 推送。
-        </p>
-      </div>
+            class="text-[11.5px] text-ink-3"
+          >
+            当月工资条已发送给本组员工：取消确认须填写理由并勾选已通知，提交后相关员工会收到站内信与 App 推送。
+          </p>
+        </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

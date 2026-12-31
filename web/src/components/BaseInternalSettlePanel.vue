@@ -7,6 +7,8 @@ import { Plus } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
@@ -295,36 +297,41 @@ defineExpose<BaseInternalSettleHandle>({ reload, openCustomPicker })
       :dirty="pickerDirty"
       @close="pickerOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div v-if="!projectCode">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">项目</label>
-          <OaSelect
-            v-model="pickerForm.projectCode"
-            class="w-full"
-            size="md"
-            placeholder="选择已挂载本基地的项目"
-            :options="pickerOptions.projects.map((p) => ({ v: p.code, t: `${p.name}（${p.code}）` }))"
-          />
-        </div>
-        <div v-if="!baseId">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">执行基地</label>
-          <OaSelect
-            v-model="pickerForm.baseId"
-            class="w-full"
-            size="md"
-            placeholder="选择已挂载本项目的基地"
-            :options="pickerOptions.bases.map((b) => ({ v: b.id, t: `${b.baseName}（${b.code}）` }))"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">归属自然月</label>
-          <input
-            v-model="pickerForm.ym"
-            type="month"
-            class="inp h-9 w-full text-[13px] tabular-nums"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            v-if="!projectCode"
+            label="项目"
           >
+            <OaSelect
+              v-model="pickerForm.projectCode"
+              class="w-full"
+              size="md"
+              placeholder="选择已挂载本基地的项目"
+              :options="pickerOptions.projects.map((p) => ({ v: p.code, t: `${p.name}（${p.code}）` }))"
+            />
+          </OaFormField>
+          <OaFormField
+            v-if="!baseId"
+            label="执行基地"
+          >
+            <OaSelect
+              v-model="pickerForm.baseId"
+              class="w-full"
+              size="md"
+              placeholder="选择已挂载本项目的基地"
+              :options="pickerOptions.bases.map((b) => ({ v: b.id, t: `${b.baseName}（${b.code}）` }))"
+            />
+          </OaFormField>
+          <OaFormField label="归属自然月">
+            <input
+              v-model="pickerForm.ym"
+              type="month"
+              class="inp h-9 w-full text-[13px] tabular-nums"
+            >
+          </OaFormField>
         </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

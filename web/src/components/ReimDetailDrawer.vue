@@ -134,6 +134,7 @@ function download(f: ReimInvFile): void {
   <Drawer
     :open="true"
     size="sm"
+    module="finance"
     :title="`报销单 ${row.id}`"
     @close="emit('close')"
   >

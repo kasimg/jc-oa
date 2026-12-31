@@ -6,6 +6,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { removeContracts, terminateContracts, type ContractRow } from '@/data/personnelContract'
@@ -55,6 +57,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="title"
     :dirty="isDirty"
     :busy="busy"
@@ -63,23 +66,26 @@ async function save(): Promise<void> {
     <template #subtitle>
       将为 {{ payload }} 记录{{ action }}日期与原因；状态改为「已{{ action }}」。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ action }}日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.date"
-          class="h-9 w-full text-[13px]"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          :label="`${action}日期`"
+          required
+        >
+          <OaDateField
+            v-model="form.date"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField :label="`${action}原因`">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            placeholder="选填，会写进合同的结束原因"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ action }}原因</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="选填，会写进合同的结束原因"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

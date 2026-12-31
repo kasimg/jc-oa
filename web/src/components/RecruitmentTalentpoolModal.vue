@@ -7,6 +7,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -140,92 +142,95 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="isEdit ? '整新人才库信息' : '候选人入池'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">候选人<span class="text-down">*</span></label>
-        <!-- 整新不换人 (池位 = 沉淀位); 入池态可选/直填 -->
-        <input
-          v-if="editRow"
-          class="inp h-9 w-full text-[13px]"
-          :value="`${editRow.candidateName}（${editRow.mobile || '—'}）编辑不换人，换人须出池重入`"
-          disabled
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="候选人"
+          required
         >
-        <template v-else>
-          <OaSelect
-            v-if="!manualId"
-            v-model="candidateSelectValue"
-            class="w-full"
-            size="md"
-            :options="candidateSelectOptions"
-          />
+          <!-- 整新不换人 (池位 = 沉淀位); 入池态可选/直填 -->
           <input
-            v-else
-            v-model="manualCandidateId"
+            v-if="editRow"
             class="inp h-9 w-full text-[13px]"
-            maxlength="20"
-            placeholder="候选人 id（数字）"
+            :value="`${editRow.candidateName}（${editRow.mobile || '—'}）编辑不换人，换人须出池重入`"
+            disabled
           >
-          <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
+          <template v-else>
+            <OaSelect
+              v-if="!manualId"
+              v-model="candidateSelectValue"
+              class="w-full"
+              size="md"
+              :options="candidateSelectOptions"
+            />
             <input
-              v-model="manualId"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
+              v-else
+              v-model="manualCandidateId"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              placeholder="候选人 id（数字）"
             >
-            直接填候选人 id
-          </label>
-        </template>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">标签</label>
-        <div
-          v-if="tags.length"
-          class="mb-2 flex flex-wrap gap-1.5"
-        >
-          <span
-            v-for="t in tags"
-            :key="t"
-            class="tag-chip"
+            <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
+              <input
+                v-model="manualId"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              直接填候选人 id
+            </label>
+          </template>
+        </OaFormField>
+        <OaFormField label="标签">
+          <div
+            v-if="tags.length"
+            class="mb-2 flex flex-wrap gap-1.5"
           >
-            {{ t }}
+            <span
+              v-for="t in tags"
+              :key="t"
+              class="tag-chip"
+            >
+              {{ t }}
+              <button
+                class="text-ink-3 hover:text-down"
+                :title="`移除标签「${t}」`"
+                @click="removeTag(t)"
+              >
+                <X class="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+          <div class="flex gap-2">
+            <input
+              v-model="tagDraft"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              placeholder="输入标签后回车添加（每项 ≤20 字，最多 50 项）"
+              @keyup.enter.prevent="addTagDraft"
+            >
             <button
-              class="text-ink-3 hover:text-down"
-              :title="`移除标签「${t}」`"
-              @click="removeTag(t)"
+              class="btn sm shrink-0"
+              @click="addTagDraft"
             >
-              <X class="h-3 w-3" />
+              添加
             </button>
-          </span>
-        </div>
-        <div class="flex gap-2">
-          <input
-            v-model="tagDraft"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="20"
-            placeholder="输入标签后回车添加（每项 ≤20 字，最多 50 项）"
-            @keyup.enter.prevent="addTagDraft"
-          >
-          <button
-            class="btn sm shrink-0"
-            @click="addTagDraft"
-          >
-            添加
-          </button>
-        </div>
+          </div>
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            :placeholder="isEdit ? '池内整新说明（留空 = 清空备注）' : '入池原因，如下次可捞的岗位方向（可空）'"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          :placeholder="isEdit ? '池内整新说明（留空 = 清空备注）' : '入池原因，如下次可捞的岗位方向（可空）'"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -4,6 +4,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { ORG_JOB_CHANNELS, ORG_JOB_GROUPS, bulkAddJobLevels } from '@/data/org'
@@ -77,15 +79,18 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="按职等批量建级"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属通道<span class="text-down">*</span></label>
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="所属通道"
+          required
+        >
           <OaSelect
             v-model="form.channelId"
             class="w-full"
@@ -94,9 +99,8 @@ async function save(): Promise<void> {
             placeholder="请选择通道"
             @update:model-value="onChannelChange"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属分组</label>
+        </OaFormField>
+        <OaFormField label="所属分组">
           <OaSelect
             v-model="form.groupId"
             class="w-full"
@@ -104,40 +108,43 @@ async function save(): Promise<void> {
             :disabled="!form.channelId || !groupOptions.length"
             :options="groupSelectOpts"
           />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职等（1~100）<span class="text-down">*</span></label>
-        <input
-          v-model="form.gradeText"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="如 1,2,3,4"
+        </OaFormField>
+        <OaFormField
+          label="职等（1~100）"
+          required
+          span="full"
         >
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            class="btn xs"
-            type="button"
-            @click="fillRange(1, 6)"
+          <input
+            v-model="form.gradeText"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="如 1,2,3,4"
           >
-            1~6
-          </button>
-          <button
-            class="btn xs"
-            type="button"
-            @click="fillRange(1, 10)"
-          >
-            1~10
-          </button>
-          <button
-            class="btn xs"
-            type="button"
-            @click="fillRange(11, 20)"
-          >
-            11~20
-          </button>
-        </div>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <button
+              class="btn xs"
+              type="button"
+              @click="fillRange(1, 6)"
+            >
+              1~6
+            </button>
+            <button
+              class="btn xs"
+              type="button"
+              @click="fillRange(1, 10)"
+            >
+              1~10
+            </button>
+            <button
+              class="btn xs"
+              type="button"
+              @click="fillRange(11, 20)"
+            >
+              11~20
+            </button>
+          </div>
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

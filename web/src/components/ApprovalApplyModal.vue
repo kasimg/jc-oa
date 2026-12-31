@@ -10,7 +10,7 @@
 // 发起人 = 当前会话, 后端自取, 表单不传; 日期语义/链上用户存在性拒因 (APR-1003~1005/1011) 全吃后端原句。
 // 抄送/审批链手选候选吃 PERSON_ACCOUNTS 在册真人 (2026-11-07 人员入口统一刀, 值仍 sys_user id); 链路预览人名反查仍借 /api/approval/candidates 全启用账号池 (流程节点成员域, 保留口径), 读失败显旧名单+提示。
 // 重提模式 (V162): 传入驳回单行即按旧单预填, formType 锁定, 提交走 /approval/form/resubmit (新单指回旧单)。
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ApprovalAssetFields from '@/components/ApprovalAssetFields.vue'
@@ -28,10 +28,9 @@ import ApprovalCtrlArea from '@/components/ApprovalCtrlArea.vue'
 import ApprovalLeaveFields from '@/components/ApprovalLeaveFields.vue'
 import ApprovalLeaveQualFields from '@/components/ApprovalLeaveQualFields.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import OaVoucherGrid from '@/components/OaVoucherGrid.vue'
-import OaVoucherCell from '@/components/OaVoucherCell.vue'
-import OaVoucherSection from '@/components/OaVoucherSection.vue'
 import ApprovalBackfillFields from '@/components/ApprovalBackfillFields.vue'
 import ApprovalResignFields from '@/components/ApprovalResignFields.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -174,6 +173,33 @@ const errors = reactive({
   cc: '',
 })
 const ctrlErrors = reactive<Record<string, string>>({})
+const firstErrorMsg = shallowRef('')
+const secBaseOpen = shallowRef(true)
+const secFlowOpen = shallowRef(true)
+const secBaseErrCount = computed(() => (
+  (errors.formType ? 1 : 0)
+  + (errors.startDate ? 1 : 0)
+  + (errors.endDate ? 1 : 0)
+  + (errors.reason ? 1 : 0)
+  + (errors.attach ? 1 : 0)
+  + Object.keys(ctrlErrors).length
+))
+const secFlowErrCount = computed(() => (errors.chain ? 1 : 0) + (errors.cc ? 1 : 0))
+function syncFirstError(): void {
+  if (errors.formType) firstErrorMsg.value = `审批类型：${errors.formType}`
+  else if (errors.startDate) firstErrorMsg.value = `开始日期：${errors.startDate}`
+  else if (errors.endDate) firstErrorMsg.value = `结束日期：${errors.endDate}`
+  else if (Object.keys(ctrlErrors).length > 0) {
+    const firstKey = Object.keys(ctrlErrors)[0]!
+    const label = customMeta.value[firstKey]?.name || firstKey
+    firstErrorMsg.value = `${label}：${ctrlErrors[firstKey]}`
+  }
+  else if (errors.reason) firstErrorMsg.value = `申请事由：${errors.reason}`
+  else if (errors.attach) firstErrorMsg.value = `附件：${errors.attach}`
+  else if (errors.chain) firstErrorMsg.value = '审批人至少需选一名'
+  else if (errors.cc) firstErrorMsg.value = '抄送人至少需选一名'
+  else firstErrorMsg.value = ''
+}
 function clearErrors(): void {
   errors.formType = ''
   errors.startDate = ''
@@ -183,9 +209,11 @@ function clearErrors(): void {
   errors.chain = ''
   errors.cc = ''
   Object.keys(ctrlErrors).forEach((k) => delete ctrlErrors[k])
+  firstErrorMsg.value = ''
 }
 function onCtrlChange(key: string, value: string): void {
   delete ctrlErrors[key]
+  syncFirstError()
   // v5 金额控件并入控件区: 金额值落单据顶层 amount 列 (不进 ctrlValues / ext.ctrls)
   if (ctrlTypeId(key) === CUSTOM_CONTROL_AMOUNT) {
     form.amount = value
@@ -247,6 +275,7 @@ const manualChain = computed(() => !flowPreview.value || flowPreview.value.needs
  *  追加选填 2026-11-16 刀); 重提预填了自选抄送仍放行编辑。手选区提示词单源 data 层 */
 const showCcPicker = computed(() => !!flowPreview.value?.needsCcChoice || !!flowPreview.value?.maybeCcChoice
   || !!flowPreview.value?.needsAppend || !!flowPreview.value?.maybeAppend || ccList.value.length > 0)
+const hasFlowSection = computed(() => Boolean(singleNodes.value.length || showCcPicker.value || manualChain.value))
 const chainNote = computed(() => chainHintText(flowPreview.value, !chain.value.length))
 // 单人节点选定 (下标 = flowdef singleNodes 序; 渲染在 ApprovalChainPickFields, 提交体在此拼)
 const singlePicks = reactive<Record<number, string>>({})
@@ -306,6 +335,8 @@ function prefillFrom(row: ApprovalRow): void {
 watch(open, (v) => {
   if (!v) return
   clearErrors()
+  secBaseOpen.value = true
+  secFlowOpen.value = true
   resetSinglePicks()
   backfill.applicantUserId = ''
   backfill.applyTime = ''
@@ -406,35 +437,44 @@ async function submit(): Promise<void> {
   }
   if (errors.formType || errors.startDate || errors.endDate || errors.reason || errors.attach
     || Object.keys(ctrlErrors).length > 0) {
+    secBaseOpen.value = true
+    syncFirstError()
+    await nextTick()
+    return
+  }
+  const backfillOn = canBackfill.value && !!backfill.applicantUserId
+  if (backfillOn && !backfill.applyTime) {
+    firstErrorMsg.value = '补录须填写原发起时间'
+    secBaseOpen.value = true
+    return
+  }
+  if ((!flowPreview.value || flowPreview.value.needsChoice || flowPreview.value.maybeChoice)
+    && !chain.value.length) {
+    errors.chain = '必选'
+    secFlowOpen.value = true
+    syncFirstError()
+    return
+  }
+  if (flowPreview.value?.needsCcChoice && !ccList.value.length) {
+    errors.cc = '必选'
+    secFlowOpen.value = true
+    syncFirstError()
+    return
+  }
+  if (attachCtrlMeta.value?.required && !attachList.value.length) {
+    errors.attach = '必传'
+    secBaseOpen.value = true
+    firstErrorMsg.value = `请上传「${attachCtrlMeta.value.name || '附件'}」`
+    return
+  }
+  if (singleNodes.value.some((_, i) => !singlePicks[i])) {
+    secFlowOpen.value = true
+    firstErrorMsg.value = '该审批流程有「单人」审批节点，请先为每个单人节点选定一名审批人'
     return
   }
   busy.value = true
   const row = props.resubmitRow
-  const backfillOn = canBackfill.value && !!backfill.applicantUserId
-  // payload 组装 (含 buildExt 的必填 throw) 必须落在 act 闭包内由门面兜住:
-  // 门外抛 = unhandled rejection, busy 永久 true 弹窗锁死 (照 PersonnelEmployeeModal.save 先例)
   const act = async (): Promise<void> => {
-    if (backfillOn && !backfill.applyTime) throw new Error('补录须填写原发起时间')
-    // 自选链/自选抄送前端硬拦 (2026-11-05 刀): 词面与后端 APR-1072 单源同义;
-    // allowAppend 追加是选填, 不入硬拦 (2026-11-16 刀)
-    if ((!flowPreview.value || flowPreview.value.needsChoice || flowPreview.value.maybeChoice)
-      && !chain.value.length) {
-      errors.chain = '必选'
-      throw new Error('该审批流程要求申请人自选审批人，请先在下方选人入链')
-    }
-    if (flowPreview.value?.needsCcChoice && !ccList.value.length) {
-      errors.cc = '必选'
-      throw new Error('该审批流程要求申请人自选抄送人，请先添加抄送人')
-    }
-    // 必传附件前置拦 (后端 ATTACH_INVALID 同句, 但等提交完再报红条让人白填一遍)
-    if (attachCtrlMeta.value?.required && !attachList.value.length) {
-      errors.attach = '必传'
-      throw new Error(`请上传「${attachCtrlMeta.value.name || '附件'}」`)
-    }
-    // 单人节点必选前置拦 (刀①: 每个待选节点须选一人; 范围外/未选后端 APR-1138 兜底)
-    if (singleNodes.value.some((_, i) => !singlePicks[i])) {
-      throw new Error('该审批流程有「单人」审批节点，请先为每个单人节点选定一名审批人')
-    }
     const payload = {
       formType: form.formType,
       approverIds: [...chain.value],
@@ -476,6 +516,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     :size="hasLines ? 'md' : 'sm'"
+    module="hr"
     :title="isResubmit ? '重新提交审批' : '发起审批'"
     :dirty="isDirty"
     :busy="busy"
@@ -486,265 +527,246 @@ async function submit(): Promise<void> {
         任一级驳回即终局。
       </template>
     </template>
-    <OaVoucherGrid cols="2">
-      <OaVoucherSection
-        title="单据信息"
-        desc="选择审批类型并填写基础字段"
-      />
-      <OaVoucherCell
-        label="审批类型"
-        required
-        span="2"
-        :error="errors.formType"
-      >
-        <!-- 换装 OaSelect: optgroup 摊平为词面前缀; formType 无可发起型折 null 时显占位 (原 select 同显空白) -->
-        <OaSelect
-          :model-value="String(form.formType ?? '')"
-          class="w-full"
-          icon="search"
-          :disabled="isResubmit"
-          :options="formTypeSelectOpts"
-          @update:model-value="onFormType"
-        />
-      </OaVoucherCell>
 
-      <!-- 管理员历史补录 (企微导入试点 D4): 两项都填 = 按原申请人/原时间补录, 留空 = 正常发起 -->
-      <div
-        v-if="canBackfill"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalBackfillFields
-          v-model:applicant="backfill.applicantUserId"
-          v-model:apply-time="backfill.applyTime"
-        />
-      </div>
-
-      <!-- 链路预览 (解耦刀: 模板配齐时回显「谁审批 → 抄给谁」, 配了就看得见) -->
-      <div
-        v-if="flowPreview"
-        class="col-span-full border-r border-b border-line-2 bg-page px-2.5 py-2"
-      >
-        <ApprovalChainPreview :preview="flowPreview" />
-      </div>
-
-      <!-- 控件区位置随模板 controlsFirst (控件排序刀): true = 通用控件区在业务字段组之前 -->
-      <ApprovalCtrlArea
-        v-if="ctrlAreaOn && controlsFirst"
-        :controls="customControls"
-        :meta="customMeta"
-        :values="ctrlValuesForArea"
-        :voucher="true"
-        :errors="ctrlErrors"
-        @change="onCtrlChange"
-      />
-
-      <!-- 离职本人发起四栏 (刀⑤ D29; 巨文件闸拆 ApprovalResignFields): 部门只读带出 +
-           离职日期必填 + 离职原因选填(≤200) + 离职备注必填; 员工/类型/原因类别服务器定本人与主动型 -->
-      <div
-        v-if="isResign"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalResignFields
-          v-model:start-date="form.startDate"
-          v-model:reason-desc="resignReasonDesc"
-          v-model:remark="resignRemark"
-          :dept-name="resignDeptName"
-          :dept-loading="resignDeptLoading"
-        />
-      </div>
-
-      <!-- 补卡: 日期/班次/时间三字段 (开始日期随补卡日期带出; 刀5 表单改版) -->
-      <div
-        v-if="isPatchCard"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalPatchCardFields
-          :form="form"
-          @update:over="patchBlocked = $event"
-        />
-      </div>
-      <div
-        v-else-if="form.formType === SHIFT_SWAP_FORM_TYPE"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalShiftSwapFields :form="form" />
-      </div>
-      <!-- 其余型: 起止日期 (止日必填二分照类型字典; 自定义/请假/时间三段式三型/离职不出 —— 起止收进各自子组件或单栏) -->
-      <template v-else-if="showStdDates">
-        <OaVoucherCell
-          label="开始日期"
+    <OaModalCard
+      v-model:expanded="secBaseOpen"
+      :title="hasFlowSection ? '单据信息' : ''"
+      :desc="hasFlowSection ? '选择审批类型并填写基础字段' : ''"
+      :error-count="secBaseErrCount"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="审批类型"
           required
-          :error="errors.startDate"
+          span="full"
+          :error="errors.formType"
         >
-          <OaDateField
-            v-model="form.startDate"
-            class="inp w-full"
-            @update:model-value="errors.startDate = ''"
+          <OaSelect
+            :model-value="String(form.formType ?? '')"
+            class="w-full"
+            icon="search"
+            :disabled="isResubmit"
+            :options="formTypeSelectOpts"
+            @update:model-value="onFormType"
           />
-        </OaVoucherCell>
-        <OaVoucherCell
-          label="结束日期"
-          :required="endRequired"
-          :error="errors.endDate"
-        >
-          <OaDateField
-            v-model="form.endDate"
-            class="inp w-full"
-            @update:model-value="errors.endDate = ''"
-          />
-        </OaVoucherCell>
-      </template>
+        </OaFormField>
 
-      <!-- 资产四型 (V168): 资产选择 + 各型业务字段 (通过后监听器自动落资产流转; 刀D4 字段族抽 ApprovalAssetFields; 领用型不出 — 明细走动态控件区 lines) -->
-      <div
-        v-if="isAsset && !isAssetIssue"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalAssetFields
-          :form="form"
-          :load-failed="assetLoadFailed"
-        />
-      </div>
-
-      <div
-        v-if="isLeave"
-        class="col-span-full space-y-2.5 border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <!-- 假期类型区 (小时制刀拆 ApprovalLeaveFields: 起止 range 一行 + 事假隐藏半天档改日期+时:分自动算时长, 年假/调休带余额提示) -->
-        <ApprovalLeaveFields
-          v-model:leave-type="form.leaveType"
-          v-model:start-slot="form.startSlot"
-          v-model:end-slot="form.endSlot"
-          v-model:leave-hours="form.leaveHours"
-          v-model:start-date="form.startDate"
-          v-model:end-date="form.endDate"
-          v-model:start-time="form.startTime"
-          v-model:end-time="form.endTime"
-          @update:over="balanceOver = $event"
-        />
-        <!-- 配给刀③: 假种资格字段 (按假种显隐; 刀D4 巨文件闸拆 ApprovalLeaveQualFields) -->
-        <ApprovalLeaveQualFields
-          v-model:marriage-date="form.marriageDate"
-          v-model:re-married="form.reMarried"
-          v-model:maternity-kind="form.maternityKind"
-          v-model:babies="form.babies"
-          v-model:relative-type="form.relativeType"
-          v-model:death-date="form.deathDate"
-          :leave-type="form.leaveType ?? 0"
-        />
-      </div>
-
-      <!-- 出差/公出: 开始时间/结束时间 (日期+时刻, 必填) + 只读外出时长 (巨文件闸拆 ApprovalTripOutingFields) -->
-      <div
-        v-if="isTripOrOuting"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalTripOutingFields
-          :form="form"
-          @update:over="attendanceTimeOver = $event"
-        />
-      </div>
-      <!-- 加班: 开始时间/结束时间 (日期+时刻, 必填) + 只读加班时长 + 跨天「加班限当天」拦提交 -->
-      <div
-        v-if="form.formType === OVERTIME_FORM_TYPE"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalOvertimeFields
-          :form="form"
-          @update:over="attendanceTimeOver = $event"
-        />
-      </div>
-      <!-- 销假: 原单号 (v5 拆件 ApprovalCancelLeaveFields: 名字/必填/提示随模板) -->
-      <div
-        v-if="isCancelLeave"
-        class="col-span-full border-r border-b border-line-2 bg-bg px-2.5 py-2"
-      >
-        <ApprovalCancelLeaveFields v-model="form.originFormId" />
-      </div>
-
-      <!-- 控件区 (刀3: 按启用清单渲染, hint=placeholder 必填出星, 说明文字灰底); 位置随 controlsFirst;
-           v5: 自定义型金额控件并入此区 (值仍落单据顶层 amount 列) -->
-      <ApprovalCtrlArea
-        v-if="ctrlAreaOn && !controlsFirst"
-        :controls="customControls"
-        :meta="customMeta"
-        :values="ctrlValuesForArea"
-        :voucher="true"
-        :errors="ctrlErrors"
-        @change="onCtrlChange"
-      />
-
-      <!-- 申请事由 (2026-11-12: 自定义型不出, 需要就在模板里加「多行输入」控件) -->
-      <OaVoucherCell
-        v-if="!customNoPreset"
-        label="申请事由"
-        required
-        span="2"
-        multiline
-        :error="errors.reason"
-      >
-        <OaTextarea
-          v-model="form.reason"
-          maxlength="500"
-          placeholder="例如：probe 冒烟请假两天"
-          @update:model-value="errors.reason = ''"
-        />
-      </OaVoucherCell>
-
-      <!-- 附件 (段 B 控件驱动 2026-11-16: 一律模板配了 attach 控件才出; 内置型不再恒出, 无组件默认必带) -->
-      <OaVoucherCell
-        v-if="attachCtrlOn"
-        :label="attachCtrlMeta?.name || '附件'"
-        :required="!!attachCtrlMeta?.required"
-        span="2"
-        multiline
-        :error="errors.attach"
-      >
-        <AttachPicker
-          v-model="attachList"
-          :api-on="APPROVAL_API_ON"
-          biz="approval"
-          :limit="attachMaxFiles"
-          :label="attachLabel"
-          @update:model-value="errors.attach = ''"
-        />
-      </OaVoucherCell>
-
-      <template v-if="singleNodes.length || showCcPicker || manualChain">
-        <OaVoucherSection
-          title="审批流程"
-          desc="选定审批人与抄送范围"
-        />
-        <!-- 选人区块 (刀① 抽出 ApprovalChainPickFields): 单人节点选人 + 自选抄送 + 手选审批链 -->
         <div
-          class="col-span-full space-y-2.5 border-r border-b border-line-2 px-2.5 py-2"
-          :class="errors.chain || errors.cc ? 'bg-down-soft' : 'bg-bg'"
+          v-if="canBackfill"
+          class="col-span-full rounded-[8px] border border-line bg-bg p-2.5"
         >
-          <ApprovalChainPickFields
-            v-model:chain="chain"
-            v-model:cc="ccList"
-            v-model:picks="singlePicks"
-            :single-nodes="singleNodes"
-            :show-cc="showCcPicker"
-            :manual-chain="manualChain"
-            :chain-note="chainNote"
-            :cc-max="CC_MAX"
-            :chain-max="appParam('approval.chainMaxSize')"
-            :cc-allowed="flowDefRow?.ccUserIds ?? null"
-            :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
-            @update:chain="errors.chain = ''"
-            @update:cc="errors.cc = ''"
+          <ApprovalBackfillFields
+            v-model:applicant="backfill.applicantUserId"
+            v-model:apply-time="backfill.applyTime"
           />
-          <p
-            v-if="errors.chain || errors.cc"
-            class="text-[11.5px] font-medium text-down"
-            role="alert"
-          >
-            {{ errors.chain ? '审批人至少需选一名' : '抄送人至少需选一名' }}
-          </p>
         </div>
-      </template>
-    </OaVoucherGrid>
+
+        <div
+          v-if="flowPreview"
+          class="col-span-full rounded-[8px] border border-line bg-page/60 p-2.5"
+        >
+          <ApprovalChainPreview :preview="flowPreview" />
+        </div>
+
+        <ApprovalCtrlArea
+          v-if="ctrlAreaOn && controlsFirst"
+          :controls="customControls"
+          :meta="customMeta"
+          :values="ctrlValuesForArea"
+          :errors="ctrlErrors"
+          @change="onCtrlChange"
+        />
+
+        <div
+          v-if="isResign"
+          class="col-span-full"
+        >
+          <ApprovalResignFields
+            v-model:start-date="form.startDate"
+            v-model:reason-desc="resignReasonDesc"
+            v-model:remark="resignRemark"
+            :dept-name="resignDeptName"
+            :dept-loading="resignDeptLoading"
+          />
+        </div>
+
+        <div
+          v-if="isPatchCard"
+          class="col-span-full"
+        >
+          <ApprovalPatchCardFields
+            :form="form"
+            @update:over="patchBlocked = $event"
+          />
+        </div>
+        <div
+          v-else-if="form.formType === SHIFT_SWAP_FORM_TYPE"
+          class="col-span-full"
+        >
+          <ApprovalShiftSwapFields :form="form" />
+        </div>
+        <template v-else-if="showStdDates">
+          <OaFormField
+            label="开始日期"
+            required
+            :error="errors.startDate"
+          >
+            <OaDateField
+              v-model="form.startDate"
+              class="w-full"
+              @update:model-value="errors.startDate = ''; syncFirstError()"
+            />
+          </OaFormField>
+          <OaFormField
+            label="结束日期"
+            :required="endRequired"
+            :error="errors.endDate"
+          >
+            <OaDateField
+              v-model="form.endDate"
+              class="w-full"
+              @update:model-value="errors.endDate = ''; syncFirstError()"
+            />
+          </OaFormField>
+        </template>
+
+        <div
+          v-if="isAsset && !isAssetIssue"
+          class="col-span-full"
+        >
+          <ApprovalAssetFields
+            :form="form"
+            :load-failed="assetLoadFailed"
+          />
+        </div>
+
+        <div
+          v-if="isLeave"
+          class="col-span-full space-y-2.5"
+        >
+          <ApprovalLeaveFields
+            v-model:leave-type="form.leaveType"
+            v-model:start-slot="form.startSlot"
+            v-model:end-slot="form.endSlot"
+            v-model:leave-hours="form.leaveHours"
+            v-model:start-date="form.startDate"
+            v-model:end-date="form.endDate"
+            v-model:start-time="form.startTime"
+            v-model:end-time="form.endTime"
+            @update:over="balanceOver = $event"
+          />
+          <ApprovalLeaveQualFields
+            v-model:marriage-date="form.marriageDate"
+            v-model:re-married="form.reMarried"
+            v-model:maternity-kind="form.maternityKind"
+            v-model:babies="form.babies"
+            v-model:relative-type="form.relativeType"
+            v-model:death-date="form.deathDate"
+            :leave-type="form.leaveType ?? 0"
+          />
+        </div>
+
+        <div
+          v-if="isTripOrOuting"
+          class="col-span-full"
+        >
+          <ApprovalTripOutingFields
+            :form="form"
+            @update:over="attendanceTimeOver = $event"
+          />
+        </div>
+        <div
+          v-if="form.formType === OVERTIME_FORM_TYPE"
+          class="col-span-full"
+        >
+          <ApprovalOvertimeFields
+            :form="form"
+            @update:over="attendanceTimeOver = $event"
+          />
+        </div>
+        <div
+          v-if="isCancelLeave"
+          class="col-span-full"
+        >
+          <ApprovalCancelLeaveFields v-model="form.originFormId" />
+        </div>
+
+        <ApprovalCtrlArea
+          v-if="ctrlAreaOn && !controlsFirst"
+          :controls="customControls"
+          :meta="customMeta"
+          :values="ctrlValuesForArea"
+          :errors="ctrlErrors"
+          @change="onCtrlChange"
+        />
+
+        <OaFormField
+          v-if="!customNoPreset"
+          label="申请事由"
+          required
+          span="full"
+          :error="errors.reason"
+        >
+          <OaTextarea
+            v-model="form.reason"
+            maxlength="500"
+            placeholder="例如：probe 冒烟请假两天"
+            @update:model-value="errors.reason = ''; syncFirstError()"
+          />
+        </OaFormField>
+
+        <OaFormField
+          v-if="attachCtrlOn"
+          :label="attachCtrlMeta?.name || '附件'"
+          :required="!!attachCtrlMeta?.required"
+          span="full"
+          :error="errors.attach"
+        >
+          <AttachPicker
+            v-model="attachList"
+            :api-on="APPROVAL_API_ON"
+            biz="approval"
+            :limit="attachMaxFiles"
+            :label="attachLabel"
+            @update:model-value="errors.attach = ''; syncFirstError()"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-if="hasFlowSection"
+      v-model:expanded="secFlowOpen"
+      title="审批流程"
+      desc="选定审批人与抄送范围"
+      :error-count="secFlowErrCount"
+    >
+      <div class="space-y-2.5">
+        <ApprovalChainPickFields
+          v-model:chain="chain"
+          v-model:cc="ccList"
+          v-model:picks="singlePicks"
+          :single-nodes="singleNodes"
+          :show-cc="showCcPicker"
+          :manual-chain="manualChain"
+          :chain-note="chainNote"
+          :cc-max="CC_MAX"
+          :chain-max="appParam('approval.chainMaxSize')"
+          :cc-allowed="flowDefRow?.ccUserIds ?? null"
+          :approver-allowed="intersectAllowed(flowDefRow?.approverUserIds ?? null, flowDefRow?.choiceUserIds ?? null)"
+          @update:chain="errors.chain = ''; syncFirstError()"
+          @update:cc="errors.cc = ''; syncFirstError()"
+        />
+        <p
+          v-if="errors.chain || errors.cc"
+          class="oa-field-error text-[11.5px] font-medium text-down"
+          role="alert"
+        >
+          {{ errors.chain ? '审批人至少需选一名' : '抄送人至少需选一名' }}
+        </p>
+      </div>
+    </OaModalCard>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -763,6 +785,15 @@ async function submit(): Promise<void> {
           <Send class="h-3.5 w-3.5" /> {{ busy ? '提交中…' : '提交审批单' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="firstErrorMsg"
+      #footer-hint
+    >
+      <span
+        class="text-down"
+        role="alert"
+      >{{ firstErrorMsg }}</span>
     </template>
   </Drawer>
 </template>

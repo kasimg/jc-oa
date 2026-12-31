@@ -5,6 +5,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { SAL_EMPLOYEES } from '@/data/payroll'
@@ -55,57 +57,61 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="finance"
     :title="form.id ? '编辑离职结算' : '登记离职结算'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeOpts"
-          :disabled="!!form.id"
-        />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">薪资结算日<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.settlementDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职日期</label>
-          <OaDateField
-            v-model="form.leaveDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">应结总额（元）</label>
-        <input
-          v-model.number="form.totalAmount"
-          type="number"
-          min="0"
-          step="100"
-          class="inp h-9 w-full text-[13px]"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="员工"
+          required
         >
+          <OaSelect
+            v-model="form.employeeId"
+            class="w-full"
+            size="md"
+            :options="employeeOpts"
+            :disabled="!!form.id"
+          />
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="薪资结算日"
+            required
+          >
+            <OaDateField
+              v-model="form.settlementDate"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="离职日期">
+            <OaDateField
+              v-model="form.leaveDate"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+        </div>
+        <OaFormField label="应结总额（元）">
+          <input
+            v-model.number="form.totalAmount"
+            type="number"
+            min="0"
+            step="100"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="备注">
+          <input
+            v-model="form.remark"
+            maxlength="200"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <input
-          v-model="form.remark"
-          maxlength="200"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

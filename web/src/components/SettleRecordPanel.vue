@@ -18,6 +18,8 @@ import SettleDetailModal from '@/components/SettleDetailModal.vue'
 import SettleProjectLink from '@/components/SettleProjectLink.vue'
 import SettleApplyDeleteModal from '@/components/SettleApplyDeleteModal.vue'
 import SettleRecordBanner from '@/components/SettleRecordBanner.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useSettleBatchOps } from '@/composables/useSettleBatchOps'
@@ -671,34 +673,48 @@ defineExpose({ openDetail })
     :busy="saving"
     @close="rejectId = ''"
   >
-    <div class="mt-1 text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ rejectTarget.id }} · {{ rejectTarget.supplierName || rejectTarget.sup }}
+    </template>
+
+    <div class="space-y-3">
+      <OaModalCard
+        tone="accent"
+        body-class="px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
+      >
+        受影响供应商：{{ rejectRows.map((r) => r.supplierName || supName(r.sup)).join('、') }}
+      </OaModalCard>
+
+      <div class="rounded-[8px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2">
+        <template v-if="rejectTarget.state === APPLY_STATES.done">
+          这张申请会从「已结算」退回给发起人，改完要<b class="text-ink">重新走一遍</b>全部审批节点。
+        </template>
+        <template v-else>
+          <b class="text-ink">驳回一律回到发起人（PM）</b>，不退回上一节点。
+        </template>
+      </div>
+
+      <OaModalCard>
+        <OaFormField
+          label="意见"
+          required
+          :error="rejectMsg"
+        >
+          <OaTextarea
+            v-model="rejectNote"
+            :placeholder="rejectTarget.state === APPLY_STATES.done ? '如：数量与客户口径不一致' : '如：付款方式改为月末全付'"
+          />
+        </OaFormField>
+      </OaModalCard>
     </div>
-    <div class="mt-2 rounded-[10px] bg-panel-2 px-4 py-2.5 text-[12.5px] leading-[1.7] text-ink-2">
-      受影响供应商：{{ rejectRows.map((r) => r.supplierName || supName(r.sup)).join('、') }}
-    </div>
-    <div class="mt-4 rounded-[10px] bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2">
-      <template v-if="rejectTarget.state === APPLY_STATES.done">
-        这张申请会从「已结算」退回给发起人，改完要<b class="text-ink">重新走一遍</b>全部审批节点。
-      </template>
-      <template v-else>
-        <b class="text-ink">驳回一律回到发起人（PM）</b>，不退回上一节点。
-      </template>
-    </div>
-    <div class="mt-4 text-[12.5px] font-semibold text-ink-2">
-      意见 <span class="text-down">*</span>
-    </div>
-    <OaTextarea
-      v-model="rejectNote"
-      class="mt-1.5"
-      :placeholder="rejectTarget.state === APPLY_STATES.done ? '如：数量与客户口径不一致' : '如：付款方式改为月末全付'"
-    />
-    <div
+
+    <template
       v-if="rejectMsg"
-      class="mt-2 text-[12.5px] font-semibold text-down"
+      #footer-hint
     >
-      {{ rejectMsg }}
-    </div>
+      <span class="font-semibold text-down">{{ rejectMsg }}</span>
+    </template>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

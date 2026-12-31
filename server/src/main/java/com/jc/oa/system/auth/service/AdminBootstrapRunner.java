@@ -46,7 +46,8 @@ public class AdminBootstrapRunner implements ApplicationRunner {
             return;
         }
         String configured = oaProps.adminInitPassword();
-        String rawPassword = configured.isBlank() ? randomPassword() : configured;
+        boolean generated = configured.isBlank();
+        String rawPassword = generated ? randomPassword() : configured;
         if (!AuthService.PASSWORD_RULE.matcher(rawPassword).matches()) {
             throw new IllegalStateException(SystemConstants.ERR_ADMIN_PWD_WEAK);
         }
@@ -59,7 +60,11 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         admin.setMustChangePassword(true);
         sysUserMapper.insert(admin);
         bindAdminRole();
-        log.warn(SystemConstants.LOG_ADMIN_CREATED, rawPassword);
+        if (generated) {
+            log.warn(SystemConstants.LOG_ADMIN_CREATED, rawPassword);
+        } else {
+            log.info(SystemConstants.LOG_ADMIN_CREATED_CONFIGURED);
+        }
     }
 
     /** 管理员关联预置管理员角色 (V4 种子; 幂等自愈, 兼容种子晚于账号落地的库) */

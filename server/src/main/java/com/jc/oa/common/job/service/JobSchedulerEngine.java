@@ -9,12 +9,14 @@ import com.jc.oa.common.job.JobErrorCode;
 import com.jc.oa.common.job.JobHandler;
 import com.jc.oa.common.job.entity.SysJobEntity;
 import com.jc.oa.common.job.mapper.SysJobMapper;
+import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -54,6 +56,22 @@ public class JobSchedulerEngine {
         this.jobMapper = jobMapper;
         this.registry = registry;
         this.runWriteService = runWriteService;
+    }
+
+    /** 容器停机优雅关闭调度线程池 (限时等待在途任务收尾, 超时强制中断) */
+    @PreDestroy
+    public void shutdown() {
+        pool.shutdown();
+        try {
+            if (!pool.awaitTermination(JobConstants.SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                log.warn(JobConstants.LOG_SHUTDOWN_TIMEOUT, JobConstants.SHUTDOWN_WAIT_SECONDS);
+                pool.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            log.warn(JobConstants.LOG_SHUTDOWN_INTERRUPTED, e.getMessage());
+            Thread.currentThread().interrupt();
+            pool.shutdownNow();
+        }
     }
 
     /** 每分钟第 0 秒扫一轮 (唯一调度入口; 单行异常不掐整轮, 下一分钟继续) */

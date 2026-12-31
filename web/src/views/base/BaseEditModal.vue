@@ -8,6 +8,8 @@ import { computed, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { baseDeptOptions, saveBase, type BaseRow, type BaseSaveInput } from '@/data/base'
@@ -77,34 +79,39 @@ async function save(): Promise<void> {
     <template #subtitle>
       编码自动生成, 新建基地默认启用; 挂接组织决定成员候选范围
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">基地名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 肇庆基地"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="基地名称"
+          required
         >
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 肇庆基地"
+          >
+        </OaFormField>
+        <OaFormField
+          label="挂接组织"
+          required
+        >
+          <OaSelect
+            v-model="form.deptId"
+            class="w-full"
+            size="md"
+            placeholder="选分公司/子公司/分支机构"
+            :options="deptOpts"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">挂接组织<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.deptId"
-          class="w-full"
-          size="md"
-          placeholder="选分公司/子公司/分支机构"
-          :options="deptOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

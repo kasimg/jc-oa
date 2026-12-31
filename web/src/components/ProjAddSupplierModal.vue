@@ -7,6 +7,7 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { comboApText, pricingItemsOf, type PricingItem } from '@/biz/pricing'
@@ -163,125 +164,130 @@ async function add(): Promise<void> {
     :busy="saving"
     @close="emit('close')"
   >
-    <!-- 候选名称模糊搜索: 只过滤清单, 已勾选的计价明细区照旧留在下方 -->
-    <OaSearch
-      v-model="keyword"
-      :size="36"
-      clearable
-      placeholder="按供应商名称搜索"
-    />
+    <div class="space-y-4">
+      <OaModalCard title="选择供应商">
+        <!-- 候选名称模糊搜索: 只过滤清单, 已勾选的计价明细区照旧留在下方 -->
+        <OaSearch
+          v-model="keyword"
+          :size="36"
+          clearable
+          placeholder="按供应商名称搜索"
+        />
 
-    <!-- 候选清单超长时局部内滚 (抽屉内滚刀): 不限高会把下方计价明细推出一屏 -->
-    <div class="mt-2 max-h-[260px] divide-y divide-line overflow-y-auto border-b border-line">
-      <label
-        v-for="c in shownCandidates"
-        :key="c.id"
-        class="flex cursor-pointer items-center justify-between py-[13px] text-[13.5px] font-semibold text-ink"
-      >
-        <span class="flex items-center gap-3">
-          <input
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-            :checked="state.sel.includes(c.id)"
-            @change="toggle(c.id)"
+        <!-- 候选清单超长时局部内滚 (抽屉内滚刀): 不限高会把下方计价明细推出一屏 -->
+        <div class="mt-2 max-h-[260px] divide-y divide-line overflow-y-auto border-b border-line">
+          <label
+            v-for="c in shownCandidates"
+            :key="c.id"
+            class="flex cursor-pointer items-center justify-between py-[13px] text-[13.5px] font-semibold text-ink"
           >
-          {{ c.name }}
-        </span>
-        <span class="text-[12px] font-normal text-ink-3">{{ c.match ? `匹配 ${c.match} 标签` : '无匹配标签' }}</span>
-      </label>
-      <div
-        v-if="!candidates.length"
-        class="py-5 text-center text-[12.5px] text-ink-3"
-      >
-        没有可邀请的供应商（启用、材料未过期且未挂本项目）
-      </div>
-      <div
-        v-else-if="!shownCandidates.length"
-        class="py-5 text-center text-[12.5px] text-ink-3"
-      >
-        没有名称包含「{{ keyword.trim() }}」的供应商
-      </div>
-    </div>
-
-    <!-- 每家一张项目执行价格条目勾选表 (勾选后才出; 提交按供应商顺序逐家挂入) -->
-    <div
-      v-for="b in blocks"
-      :key="b.supId"
-      class="supplier-block"
-    >
-      <div class="mt-5 flex items-center gap-2 text-[13.5px] font-bold text-ink">
-        {{ b.name }} · 计价明细
-        <span class="badge plain">已选 {{ b.picked }} 条</span>
-      </div>
-      <div
-        v-if="!b.groups.length"
-        class="mt-3 rounded-[9px] border border-line px-4 py-5 text-center text-[12.5px] text-ink-3"
-      >
-        这个项目还没有计价配置，没有可勾选的执行价格条目
-      </div>
-      <template v-else>
-        <div class="mt-2 grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px] gap-2 border-b border-line pb-2 text-[12.5px] text-ink-3">
-          <span>勾选</span>
-          <span>执行环节</span>
-          <span>数据类型</span>
-          <span>单位</span>
-          <span>队列</span>
-          <span>备注</span>
-          <span class="text-right">执行价（项目）</span>
-          <span>本次执行价（AP）</span>
-        </div>
-        <div
-          v-for="g in b.groups"
-          :key="g.key"
-        >
-          <div class="mt-3 text-[12.5px] font-semibold text-ink-2">
-            {{ g.name }}
+            <span class="flex items-center gap-3">
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+                :checked="state.sel.includes(c.id)"
+                @change="toggle(c.id)"
+              >
+              {{ c.name }}
+            </span>
+            <span class="text-[12px] font-normal text-ink-3">{{ c.match ? `匹配 ${c.match} 标签` : '无匹配标签' }}</span>
+          </label>
+          <div
+            v-if="!candidates.length"
+            class="py-5 text-center text-[12.5px] text-ink-3"
+          >
+            没有可邀请的供应商（启用、材料未过期且未挂本项目）
           </div>
           <div
-            v-for="x in g.rows"
-            :key="x.row.key"
-            class="pricing-row mt-3 grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px] items-center gap-2"
+            v-else-if="!shownCandidates.length"
+            class="py-5 text-center text-[12.5px] text-ink-3"
           >
-            <input
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :checked="x.draft.checked"
-              @change="toggleRow(b.supId, x.row.key)"
-            >
-            <span
-              class="min-w-0 break-words text-[13px] text-ink"
-              :title="x.row.stage || undefined"
-            >{{ x.row.stage || '—' }}</span>
-            <span
-              class="min-w-0 break-words text-[13px] text-ink"
-              :title="x.row.type || undefined"
-            >{{ x.row.type || '—' }}</span>
-            <span class="text-[13px] text-ink">{{ x.row.unit || '—' }}</span>
-            <span
-              class="min-w-0 break-words text-[13px] text-ink"
-              :title="x.row.queue || undefined"
-            >{{ x.row.queue || '—' }}</span>
-            <span
-              class="min-w-0 truncate text-[13px] text-ink"
-              :title="x.row.remark || undefined"
-            >{{ x.row.remark || '—' }}</span>
-            <span class="text-right text-[13px] font-semibold text-ink">{{ comboApText(x.row.ap) }}</span>
-            <input
-              v-model="x.draft.ap"
-              class="inp h-9 w-full text-[13px]"
-              placeholder="留空=价未定"
-            >
+            没有名称包含「{{ keyword.trim() }}」的供应商
           </div>
         </div>
-      </template>
+      </OaModalCard>
+
+      <!-- 每家一张项目执行价格条目勾选表 (勾选后才出; 提交按供应商顺序逐家挂入) -->
+      <OaModalCard
+        v-for="b in blocks"
+        :key="b.supId"
+        class="supplier-block"
+        tone="table"
+        :title="`${b.name} · 计价明细`"
+      >
+        <template #header-extra>
+          <span class="text-[12px] font-normal text-ink-3">已选 {{ b.picked }} 条</span>
+        </template>
+        <div
+          v-if="!b.groups.length"
+          class="rounded-[9px] border border-line px-4 py-5 text-center text-[12.5px] text-ink-3"
+        >
+          这个项目还没有计价配置，没有可勾选的执行价格条目
+        </div>
+        <template v-else>
+          <div class="grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px] gap-2 border-b border-line pb-2 text-[12.5px] text-ink-3">
+            <span>勾选</span>
+            <span>执行环节</span>
+            <span>数据类型</span>
+            <span>单位</span>
+            <span>队列</span>
+            <span>备注</span>
+            <span class="text-right">执行价（项目）</span>
+            <span>本次执行价（AP）</span>
+          </div>
+          <div
+            v-for="g in b.groups"
+            :key="g.key"
+          >
+            <div class="mt-3 text-[12.5px] font-semibold text-ink-2">
+              {{ g.name }}
+            </div>
+            <div
+              v-for="x in g.rows"
+              :key="x.row.key"
+              class="pricing-row mt-3 grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px] items-center gap-2"
+            >
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+                :checked="x.draft.checked"
+                @change="toggleRow(b.supId, x.row.key)"
+              >
+              <span
+                class="min-w-0 break-words text-[13px] text-ink"
+                :title="x.row.stage || undefined"
+              >{{ x.row.stage || '—' }}</span>
+              <span
+                class="min-w-0 break-words text-[13px] text-ink"
+                :title="x.row.type || undefined"
+              >{{ x.row.type || '—' }}</span>
+              <span class="text-[13px] text-ink">{{ x.row.unit || '—' }}</span>
+              <span
+                class="min-w-0 break-words text-[13px] text-ink"
+                :title="x.row.queue || undefined"
+              >{{ x.row.queue || '—' }}</span>
+              <span
+                class="min-w-0 truncate text-[13px] text-ink"
+                :title="x.row.remark || undefined"
+              >{{ x.row.remark || '—' }}</span>
+              <span class="text-right text-[13px] font-semibold text-ink">{{ comboApText(x.row.ap) }}</span>
+              <input
+                v-model="x.draft.ap"
+                class="inp h-9 w-full text-[13px]"
+                placeholder="留空=价未定"
+              >
+            </div>
+          </div>
+        </template>
+      </OaModalCard>
     </div>
 
-    <div
-      v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ err }}
-    </div>
+    <template #footer-hint>
+      <span
+        v-if="err"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ err }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

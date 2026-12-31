@@ -130,7 +130,7 @@ describe('Drawer 统一高密居中弹窗契约', () => {
     await settle()
     expect(m.el.textContent).not.toContain('放弃未保存的修改？')
 
-    m.el.querySelector<HTMLButtonElement>('button.icon-btn')!.click()
+    m.el.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click()
     await settle()
     expect(m.el.textContent).toContain('放弃未保存的修改？')
     btnByText(m.el, '放弃并关闭').click()
@@ -147,7 +147,7 @@ describe('Drawer 统一高密居中弹窗契约', () => {
     }, { default: () => h('div', '正文') }))
     await settle()
     backdropOf(b.el).click()
-    b.el.querySelector<HTMLButtonElement>('button.icon-btn')!.click()
+    b.el.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click()
     await settle()
     expect(b.el.textContent).toContain('提交中弹窗')
     expect(busyClosed).toHaveLength(0)
@@ -262,7 +262,7 @@ describe('ProjDailyModal 填写/补填居中弹窗', () => {
     expect(cancelBtn.disabled).toBe(true)
     cancelBtn.click()
     backdropOf(m.el).click()
-    m.el.querySelector<HTMLButtonElement>('button.icon-btn')!.click()
+    m.el.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click()
     await settle()
     expect(closed).toHaveLength(0)
 

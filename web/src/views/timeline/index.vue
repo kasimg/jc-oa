@@ -288,6 +288,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       :open="true"
       :title="detail.kindText || detail.kind || '业务留痕详情'"
       size="md"
+      module="finance"
       @close="detail = null"
     >
       <template #subtitle>

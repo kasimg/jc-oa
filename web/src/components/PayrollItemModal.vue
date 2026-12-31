@@ -13,6 +13,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, Trash2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import {
   FIXED_VALUE_MODE_OPTIONS, FIXED_VALUE_MODES, ITEM_CATEGORIES, SAL_GROUP_OPTIONS, SAL_ITEMS,
@@ -208,352 +210,385 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="finance"
     :title="form.id ? '编辑工资项目' : '新建工资项目'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">项目名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 岗位津贴"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计算类型<span class="text-down">*</span></label>
-        <div
-          v-if="kindLocked"
-          class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
-        >
-          {{ kind.label }}（系统项目，类型不能改）
-        </div>
-        <OaSelect
-          v-else
-          class="w-full"
-          size="md"
-          :options="kindOpts"
-          :model-value="String(form.valueKind ?? '')"
-          @update:model-value="onKind"
-        />
-        <p class="mt-1 text-[11.5px] text-ink-3">
-          {{ kind.hint }}
-        </p>
-      </div>
-      <div
-        v-if="kind.config === 'dayWageBase'"
+    <div class="space-y-3">
+      <OaModalCard
+        title="基础信息与计算类型"
+        :palette-index="0"
       >
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">日工资基数项<span class="text-down">*</span></label>
-        <OaChoiceField
-          v-model="form.dayWageBaseItemIds"
-          type="check"
-          layout="grid-2"
-          :options="bindableCheckOpts"
-        />
-      </div>
-      <div
-        v-if="kind.config === 'statSources'"
-      >
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">源项目<span class="text-down">*</span></label>
-        <OaChoiceField
-          v-model="form.statSourceItemIds"
-          type="check"
-          layout="grid-2"
-          :options="statSourceOpts"
-        />
-        <p class="mt-1 text-[11.5px] text-ink-3">
-          求和这些项目在本月的值；本列只展示，不进应发/计税/实发/企业成本
-        </p>
-      </div>
-      <div
-        v-if="kind.config === 'fullAttendance'"
-      >
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">全勤奖项<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.fullAttendanceItemId"
-          class="w-full"
-          size="md"
-          :options="fullAttendanceOpts"
-        />
-      </div>
-      <!-- v7 参数数值段 (B 刀配置下沉 R4: 参数随项目走, 空 = 引擎缺省 0.4 / 50 / 30) -->
-      <div v-if="form.valueKind === 6">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">病假比例（0~1，空则按 0.4）</label>
-        <input
-          v-model="form.sickPercent"
-          type="number"
-          min="0"
-          max="1"
-          step="0.05"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div v-if="form.valueKind === 4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工龄系数（元/年，空则按 50）</label>
-        <input
-          v-model="form.seniorityPerYear"
-          type="number"
-          min="0"
-          step="1"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div v-if="form.valueKind === 8">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">加班时薪（元/小时，空则按 30）</label>
-        <input
-          v-model="form.otHourlyWage"
-          type="number"
-          min="0"
-          step="0.01"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <!-- 比例×基数段 (1a 刀 V248): 基数项目 + 比例 + 按组覆写 (组 = 总部/各基地, 覆写优先于默认) -->
-      <template v-if="kind.config === 'rateBase'">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">基数项目<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.rateBaseItemId"
-            class="w-full"
-            size="md"
-            :options="rateBaseOpts"
-          />
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            基数取该项目在薪资档案里的值（定薪/调薪逐人填），空或 0 视为未参保
-          </p>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">比例<span class="text-down">*</span></label>
-          <input
-            v-model="form.rate"
-            type="number"
-            min="0"
-            max="1"
-            step="0.0001"
-            class="inp h-9 w-full text-[13px]"
-            placeholder="如养老个人 8% 填 0.08"
+        <div class="space-y-3.5">
+          <OaFormField
+            label="项目名称"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">按薪资组覆写（可选）</label>
-          <div
-            v-for="g in form.groupRates"
-            :key="g.groupId"
-            class="mb-1.5 flex items-center gap-2"
-          >
-            <span class="w-28 shrink-0 truncate text-[12.5px] text-ink">{{ groupNameOf(g.groupId) }}</span>
             <input
-              v-model="g.rate"
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="50"
+              placeholder="如 岗位津贴"
+            >
+          </OaFormField>
+          <OaFormField
+            label="计算类型"
+            required
+            :hint="kind.hint"
+          >
+            <div
+              v-if="kindLocked"
+              class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
+            >
+              {{ kind.label }}（系统项目，类型不能改）
+            </div>
+            <OaSelect
+              v-else
+              class="w-full"
+              size="md"
+              :options="kindOpts"
+              :model-value="String(form.valueKind ?? '')"
+              @update:model-value="onKind"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard
+        v-if="kind.config === 'dayWageBase' || kind.config === 'statSources' || kind.config === 'fullAttendance' || form.valueKind === 6 || form.valueKind === 4 || form.valueKind === 8 || kind.config === 'rateBase' || kind.config === 'hourWageBase' || kind.config === 'overQty' || form.valueKind === 1"
+        title="计算规则与参数"
+        :palette-index="1"
+      >
+        <div class="space-y-3.5">
+          <OaFormField
+            v-if="kind.config === 'dayWageBase'"
+            label="日工资基数项"
+            required
+          >
+            <OaChoiceField
+              v-model="form.dayWageBaseItemIds"
+              type="check"
+              layout="grid-2"
+              :options="bindableCheckOpts"
+            />
+          </OaFormField>
+          <OaFormField
+            v-if="kind.config === 'statSources'"
+            label="源项目"
+            required
+            hint="求和这些项目在本月的值；本列只展示，不进应发/计税/实发/企业成本"
+          >
+            <OaChoiceField
+              v-model="form.statSourceItemIds"
+              type="check"
+              layout="grid-2"
+              :options="statSourceOpts"
+            />
+          </OaFormField>
+          <OaFormField
+            v-if="kind.config === 'fullAttendance'"
+            label="全勤奖项"
+            required
+          >
+            <OaSelect
+              v-model="form.fullAttendanceItemId"
+              class="w-full"
+              size="md"
+              :options="fullAttendanceOpts"
+            />
+          </OaFormField>
+          <!-- v7 参数数值段 (B 刀配置下沉 R4: 参数随项目走, 空 = 引擎缺省 0.4 / 50 / 30) -->
+          <OaFormField
+            v-if="form.valueKind === 6"
+            label="病假比例（0~1，空则按 0.4）"
+          >
+            <input
+              v-model="form.sickPercent"
               type="number"
               min="0"
               max="1"
-              step="0.0001"
-              class="inp h-8 flex-1 text-[12.5px]"
-              :placeholder="`空则用默认 ${form.rate === '' ? '—' : form.rate}`"
+              step="0.05"
+              class="inp h-9 w-full text-[13px]"
             >
-            <button
-              class="btn ghost h-8 px-2 text-[12px]"
-              @click="removeGroupRate(g.groupId)"
+          </OaFormField>
+          <OaFormField
+            v-if="form.valueKind === 4"
+            label="工龄系数（元/年，空则按 50）"
+          >
+            <input
+              v-model="form.seniorityPerYear"
+              type="number"
+              min="0"
+              step="1"
+              class="inp h-9 w-full text-[13px]"
             >
-              <Trash2 class="h-3.5 w-3.5" /> 删
-            </button>
-          </div>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="addableGroupOpts"
-            model-value=""
-            @update:model-value="onAddGroupRate"
-          />
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            未覆写的薪资组按上方比例计
-          </p>
-        </div>
-      </template>
-      <!-- 计时工资段 (1c 刀 V250): 绑时薪项目, 逐人时薪住薪资档案 -->
-      <div v-if="kind.config === 'hourWageBase'">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">时薪项目<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.hourWageBaseItemId"
-          class="w-full"
-          size="md"
-          :options="hourWageOpts"
-        />
-        <p class="mt-1 text-[11.5px] text-ink-3">
-          金额 = 该项目在档案里的逐人时薪 × 月计薪工时（组自定义天数 × 8 小时）
-        </p>
-      </div>
-      <!-- 项目绑定价段 (D 刀 V234): kind 9 必配「绑定项目 + 单位单价表」; kind 1 可选「按项目带出」。
-           单位行随绑定项目计价配置自动带出, 换项目按单位重建、已填值保留 -->
-      <div v-if="kind.config === 'overQty'">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">绑定项目<span class="text-down">*</span></label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="[{ v: '', t: '请选择约定项目' }, ...projectOpts]"
-          :model-value="form.projectCode"
-          @update:model-value="onProject"
-        />
-        <template v-if="form.projectCode">
-          <label class="mt-3 mb-1.5 block text-[12.5px] font-semibold text-ink">单位单价<span class="text-down">*</span></label>
-          <div class="space-y-2">
-            <div
-              v-for="u in form.unitPrices"
-              :key="u.unit"
-              class="flex items-center gap-2"
+          </OaFormField>
+          <OaFormField
+            v-if="form.valueKind === 8"
+            label="加班时薪（元/小时，空则按 30）"
+          >
+            <input
+              v-model="form.otHourlyWage"
+              type="number"
+              min="0"
+              step="0.01"
+              class="inp h-9 w-full text-[13px]"
             >
-              <span class="w-16 shrink-0 text-[13px] text-ink">{{ u.unit }}</span>
+          </OaFormField>
+          <!-- 比例×基数段 (1a 刀 V248): 基数项目 + 比例 + 按组覆写 (组 = 总部/各基地, 覆写优先于默认) -->
+          <template v-if="kind.config === 'rateBase'">
+            <OaFormField
+              label="基数项目"
+              required
+              hint="基数取该项目在薪资档案里的值（定薪/调薪逐人填），空或 0 视为未参保"
+            >
+              <OaSelect
+                v-model="form.rateBaseItemId"
+                class="w-full"
+                size="md"
+                :options="rateBaseOpts"
+              />
+            </OaFormField>
+            <OaFormField
+              label="比例"
+              required
+            >
               <input
-                v-model="u.price"
+                v-model="form.rate"
                 type="number"
                 min="0"
-                step="0.01"
-                class="inp h-9 iw-s text-[13px]"
-                placeholder="元/单位"
+                max="1"
+                step="0.0001"
+                class="inp h-9 w-full text-[13px]"
+                placeholder="如养老个人 8% 填 0.08"
               >
-              <span class="text-[11.5px] text-ink-3">元 / {{ u.unit }}</span>
-            </div>
-            <p
-              v-if="!form.unitPrices.length"
-              class="text-[11.5px] text-ink-3"
+            </OaFormField>
+            <OaFormField
+              label="按薪资组覆写（可选）"
+              hint="未覆写的薪资组按上方比例计"
             >
-              该项目计价配置还没有单位；单位清单取自项目计价配置，维护好计价配置后这里出单位行
-            </p>
-          </div>
-        </template>
-      </div>
-      <div v-if="form.valueKind === 1">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">按项目带出（可选）</label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="prjFixedOpts"
-          :model-value="form.projectCode"
-          @update:model-value="onProject"
-        />
-        <template v-if="form.projectCode">
-          <div class="mt-2 space-y-2">
-            <div
-              v-for="u in form.unitFixed"
-              :key="u.unit"
-              class="flex items-center gap-2"
+              <div
+                v-for="g in form.groupRates"
+                :key="g.groupId"
+                class="mb-1.5 flex items-center gap-2"
+              >
+                <span class="w-28 shrink-0 truncate text-[12.5px] text-ink">{{ groupNameOf(g.groupId) }}</span>
+                <input
+                  v-model="g.rate"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.0001"
+                  class="inp h-8 flex-1 text-[12.5px]"
+                  :placeholder="`空则用默认 ${form.rate === '' ? '—' : form.rate}`"
+                >
+                <button
+                  class="btn ghost h-8 px-2 text-[12px]"
+                  @click="removeGroupRate(g.groupId)"
+                >
+                  <Trash2 class="h-3.5 w-3.5" /> 删
+                </button>
+              </div>
+              <OaSelect
+                class="w-full"
+                size="md"
+                :options="addableGroupOpts"
+                model-value=""
+                @update:model-value="onAddGroupRate"
+              />
+            </OaFormField>
+          </template>
+          <!-- 计时工资段 (1c 刀 V250): 绑时薪项目, 逐人时薪住薪资档案 -->
+          <OaFormField
+            v-if="kind.config === 'hourWageBase'"
+            label="时薪项目"
+            required
+            hint="金额 = 该项目在档案里的逐人时薪 × 月计薪工时（组自定义天数 × 8 小时）"
+          >
+            <OaSelect
+              v-model="form.hourWageBaseItemId"
+              class="w-full"
+              size="md"
+              :options="hourWageOpts"
+            />
+          </OaFormField>
+          <!-- 项目绑定价段 (D 刀 V234): kind 9 必配「绑定项目 + 单位单价表」; kind 1 可选「按项目带出」。 -->
+          <OaFormField
+            v-if="kind.config === 'overQty'"
+            label="绑定项目"
+            required
+          >
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="[{ v: '', t: '请选择约定项目' }, ...projectOpts]"
+              :model-value="form.projectCode"
+              @update:model-value="onProject"
+            />
+            <template v-if="form.projectCode">
+              <label class="mt-3 mb-1.5 block text-[12.5px] font-semibold text-ink">单位单价<span class="text-down">*</span></label>
+              <div class="space-y-2">
+                <div
+                  v-for="u in form.unitPrices"
+                  :key="u.unit"
+                  class="flex items-center gap-2"
+                >
+                  <span class="w-16 shrink-0 text-[13px] text-ink">{{ u.unit }}</span>
+                  <input
+                    v-model="u.price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="inp h-9 iw-s text-[13px]"
+                    placeholder="元/单位"
+                  >
+                  <span class="text-[11.5px] text-ink-3">元 / {{ u.unit }}</span>
+                </div>
+                <p
+                  v-if="!form.unitPrices.length"
+                  class="text-[11.5px] text-ink-3"
+                >
+                  该项目计价配置还没有单位；单位清单取自项目计价配置，维护好计价配置后这里出单位行
+                </p>
+              </div>
+            </template>
+          </OaFormField>
+          <OaFormField
+            v-if="form.valueKind === 1"
+            label="按项目带出（可选）"
+          >
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="prjFixedOpts"
+              :model-value="form.projectCode"
+              @update:model-value="onProject"
+            />
+            <template v-if="form.projectCode">
+              <div class="mt-2 space-y-2">
+                <div
+                  v-for="u in form.unitFixed"
+                  :key="u.unit"
+                  class="flex items-center gap-2"
+                >
+                  <span class="w-16 shrink-0 text-[13px] text-ink">{{ u.unit }}</span>
+                  <input
+                    v-model="u.amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="inp h-9 iw-s text-[13px]"
+                    placeholder="元/月"
+                  >
+                  <span class="text-[11.5px] text-ink-3">元 / 月</span>
+                </div>
+                <p class="text-[11.5px] text-ink-3">
+                  生成月度单时按组员当月主做单位的固定值带出；员工办过定薪以定薪优先，不在册记 0。
+                </p>
+              </div>
+            </template>
+          </OaFormField>
+          <!-- 固定值归类 (V281/方案 D13) -->
+          <OaFormField
+            v-if="form.valueKind === 1"
+            label="固定值归类"
+            :hint="prjFixedConfigured ? '配了按项目带出，只能归基准值' : ''"
+          >
+            <OaChoiceField
+              type="radio"
+              layout="row"
+              name="payroll-item-fixed-mode"
+              :options="fixedModeOpts"
+              :disabled="prjFixedConfigured"
+              :model-value="String(form.fixedValueMode)"
+              @update:model-value="onFixedMode"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard
+        title="归类与计算属性"
+        :palette-index="2"
+      >
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="项目类别"
+              required
             >
-              <span class="w-16 shrink-0 text-[13px] text-ink">{{ u.unit }}</span>
+              <div
+                v-if="kind.lockedCategory !== null"
+                class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
+              >
+                {{ kind.lockedCategory === ITEM_CATEGORIES.gross ? '应发' : '扣项' }}（由计算类型定）
+              </div>
+              <OaSelect
+                v-else
+                class="w-full"
+                size="md"
+                :options="categoryOpts"
+                :model-value="String(form.category ?? '')"
+                @update:model-value="onCategory"
+              />
+            </OaFormField>
+            <OaFormField label="排序（0~9999）">
               <input
-                v-model="u.amount"
+                v-model.number="form.sortOrder"
+                class="inp h-9 w-full text-[13px]"
                 type="number"
                 min="0"
-                step="0.01"
-                class="inp h-9 iw-s text-[13px]"
-                placeholder="元/月"
+                max="9999"
               >
-              <span class="text-[11.5px] text-ink-3">元 / 月</span>
+            </OaFormField>
+          </div>
+          <OaFormField
+            label="计算属性"
+            :hint="form.valueKind === 13 ? '统计列不进任何合计口径' : ''"
+          >
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <input
+                  v-model="form.includeGross"
+                  type="checkbox"
+                  class="h-4 w-4 accent-accent"
+                  :disabled="form.valueKind === 13"
+                >
+                参与应发合计
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <input
+                  v-model="form.taxable"
+                  type="checkbox"
+                  class="h-4 w-4 accent-accent"
+                  :disabled="form.valueKind === 13"
+                >
+                计入计税
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <input
+                  v-model="form.includeNet"
+                  type="checkbox"
+                  class="h-4 w-4 accent-accent"
+                  :disabled="form.valueKind === 13"
+                >
+                参与实发合计
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <input
+                  v-model="form.includeCost"
+                  type="checkbox"
+                  class="h-4 w-4 accent-accent"
+                  :disabled="form.valueKind === 13"
+                >
+                参与企业成本
+              </label>
             </div>
-            <p class="text-[11.5px] text-ink-3">
-              生成月度单时按组员当月主做单位的固定值带出；员工办过定薪以定薪优先，不在册记 0。
-            </p>
-          </div>
-        </template>
-      </div>
-      <!-- 固定值归类 (V281/方案 D13): 仅固定值类型出; 基准值 = 逐人进薪资档案表格/月度单锁格,
-           每月手填 = 月度单直接填/重算不动; 带「按项目带出」配置的只能归基准值 (D39 后端 SAL-1123 双闸) -->
-      <div v-if="form.valueKind === 1">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">固定值归类</label>
-        <OaChoiceField
-          type="radio"
-          layout="row"
-          name="payroll-item-fixed-mode"
-          :options="fixedModeOpts"
-          :disabled="prjFixedConfigured"
-          :model-value="String(form.fixedValueMode)"
-          @update:model-value="onFixedMode"
-        />
-        <p
-          v-if="prjFixedConfigured"
-          class="mt-1 text-[11.5px] text-ink-3"
-        >
-          配了按项目带出，只能归基准值
-        </p>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">项目类别<span class="text-down">*</span></label>
-          <div
-            v-if="kind.lockedCategory !== null"
-            class="inp flex h-9 w-full items-center text-[13px] text-ink-2"
-          >
-            {{ kind.lockedCategory === ITEM_CATEGORIES.gross ? '应发' : '扣项' }}（由计算类型定）
-          </div>
-          <OaSelect
-            v-else
-            class="w-full"
-            size="md"
-            :options="categoryOpts"
-            :model-value="String(form.category ?? '')"
-            @update:model-value="onCategory"
-          />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序（0~9999）</label>
-          <input
-            v-model.number="form.sortOrder"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0"
-            max="9999"
-          >
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计算属性</label>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-            <input
-              v-model="form.includeGross"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :disabled="form.valueKind === 13"
-            >
-            参与应发合计
-          </label>
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-            <input
-              v-model="form.taxable"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :disabled="form.valueKind === 13"
-            >
-            计入计税
-          </label>
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-            <input
-              v-model="form.includeNet"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :disabled="form.valueKind === 13"
-            >
-            参与实发合计
-          </label>
-          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-            <input
-              v-model="form.includeCost"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :disabled="form.valueKind === 13"
-            >
-            参与企业成本
-          </label>
-        </div>
-        <p
-          v-if="form.valueKind === 13"
-          class="mt-1 text-[11.5px] text-ink-3"
-        >
-          统计列不进任何合计口径
-        </p>
-      </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

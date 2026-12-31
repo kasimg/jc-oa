@@ -6,6 +6,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { renewContracts, type ContractRow } from '@/data/personnelContract'
 import { submitWithToast } from '@/stores/toast'
@@ -50,6 +52,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="续签合同"
     :dirty="isDirty"
     :busy="busy"
@@ -58,32 +61,35 @@ async function save(): Promise<void> {
     <template #subtitle>
       将为 {{ summary }} 生成新合同。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">续签结束日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.endDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">签订日期</label>
-        <OaDateField
-          v-model="form.signDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <label class="flex items-start gap-2 rounded-[10px] border border-line px-3 py-2.5">
-        <input
-          v-model="form.keepContinue"
-          type="checkbox"
-          class="mt-0.5 h-4 w-4 accent-accent"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="续签结束日期"
+          required
         >
-        <span class="text-[12.5px] leading-[1.7] text-ink-2">
-          接续原合同：新合同从原合同结束日次日起算；原合同无结束日（长期）时回退为签订日
-        </span>
-      </label>
-    </div>
+          <OaDateField
+            v-model="form.endDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="签订日期">
+          <OaDateField
+            v-model="form.signDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <label class="flex items-start gap-2 rounded-[10px] border border-line px-3 py-2.5">
+          <input
+            v-model="form.keepContinue"
+            type="checkbox"
+            class="mt-0.5 h-4 w-4 accent-accent"
+          >
+          <span class="text-[12.5px] leading-[1.7] text-ink-2">
+            接续原合同：新合同从原合同结束日次日起算；原合同无结束日（长期）时回退为签订日
+          </span>
+        </label>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

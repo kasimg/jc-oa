@@ -8,7 +8,9 @@ import { CalendarClock, Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaInfoBar from '@/components/OaInfoBar.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { appParam } from '@/data/appParams'
@@ -17,6 +19,7 @@ import {
   submitWorkReport, windowStateBadgeClass, type WorkReportAttach,
 } from '@/data/report'
 import { loadPersonCandidates, PERSON_ACCOUNTS } from '@/data/personSource'
+import { accountPersonOption } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 
 const emit = defineEmits<{ submitted: [] }>()
@@ -70,7 +73,7 @@ watch([() => REPORT_CONTEXT.receiverCfg, () => PERSON_ACCOUNTS.length], () => {
   refill(() => { receivers.value = ids })
 }, { immediate: true })
 
-const options = computed(() => PERSON_ACCOUNTS.map((r) => ({ v: r.userId, t: r.nickname })))
+const options = computed(() => PERSON_ACCOUNTS.map(accountPersonOption))
 const receiverNames = computed(() =>
   receivers.value.map((id) => PERSON_ACCOUNTS.find((r) => r.userId === id)?.nickname || id))
 
@@ -121,71 +124,80 @@ const deadlineLine = computed(() => {
     :open="open"
     title="填报工作汇报"
     size="md"
+    module="personal"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="space-y-4">
-      <OaInfoBar>
-        <CalendarClock class="h-4 w-4 text-accent" />
-        <span class="text-[13px] text-ink-2">当前填写</span>
-        <span class="text-[13px] font-semibold text-ink">{{ windowLine }}</span>
-        <span
-          v-if="deadlineLine"
-          :class="windowStateBadgeClass(REPORT_CONTEXT.windowState)"
-        >{{ deadlineLine }}</span>
-        <template #right>
-          汇报给 {{ receiverNames.length ? receiverNames.join('、') : '（未选择）' }}
-        </template>
-      </OaInfoBar>
+    <OaInfoBar>
+      <CalendarClock class="h-4 w-4 text-accent" />
+      <span class="text-[13px] text-ink-2">当前填写</span>
+      <span class="text-[13px] font-semibold text-ink">{{ windowLine }}</span>
+      <span
+        v-if="deadlineLine"
+        :class="windowStateBadgeClass(REPORT_CONTEXT.windowState)"
+      >{{ deadlineLine }}</span>
+      <template #right>
+        汇报给 {{ receiverNames.length ? receiverNames.join('、') : '（未选择）' }}
+      </template>
+    </OaInfoBar>
 
-      <OaInfoBar v-if="REPORT_CONTEXT.receiverCfgStale">
-        <span class="text-[12.5px] text-ink-2">默认汇报对象已失效并已移除，请重新选择</span>
-      </OaInfoBar>
+    <OaInfoBar v-if="REPORT_CONTEXT.receiverCfgStale">
+      <span class="text-[12.5px] text-ink-2">默认汇报对象已失效并已移除，请重新选择</span>
+    </OaInfoBar>
 
-      <OaInfoBar v-if="mockBlocked">
-        <span class="text-[12.5px] text-ink-3">工作汇报未开启真实接口轨，无法提交</span>
-      </OaInfoBar>
+    <OaInfoBar v-if="mockBlocked">
+      <span class="text-[12.5px] text-ink-3">工作汇报未开启真实接口轨，无法提交</span>
+    </OaInfoBar>
 
-      <section class="card card-pad space-y-5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink"><span class="text-down">*</span> 今日工作</label>
+    <OaModalCard title="汇报内容与附件">
+      <div class="space-y-3.5">
+        <OaFormField
+          label="今日工作"
+          required
+        >
           <OaTextarea
             v-model="today"
             placeholder="今天做了什么（必填）"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">明日计划</label>
+        </OaFormField>
+        <OaFormField label="明日计划">
           <OaTextarea
             v-model="plan"
             placeholder="明天打算做什么（可空）"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">其他事项</label>
+        </OaFormField>
+        <OaFormField label="其他事项">
           <OaTextarea
             v-model="others"
             placeholder="需要协调 / 求助的事项（可空）"
           />
-        </div>
+        </OaFormField>
         <AttachPicker
           v-model="attaches"
           :api-on="REPORT_API_ON"
           biz="report"
           :limit="appParam('report.maxAttachments')"
         />
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink"><span class="text-down">*</span> 汇报给（可多选，提交后记住这份名单）</label>
-          <MultiSelect
-            v-model="receivers"
-            class="w-full"
-            :options="options"
-            placeholder="打字搜索同事，可多选"
-          />
-        </div>
-      </section>
-    </div>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      title="汇报对象"
+      desc="提交后记住这份名单"
+    >
+      <OaFormField
+        label="汇报给"
+        required
+      >
+        <MultiSelect
+          v-model="receivers"
+          class="w-full"
+          :options="options"
+          placeholder="打字搜索同事，可多选"
+        />
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

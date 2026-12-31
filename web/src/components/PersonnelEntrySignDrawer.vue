@@ -15,6 +15,7 @@ const fieldCount = computed(() => ENTRY_SIGN_BLOCKS.reduce((n, b) => n + b.items
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     title="入职登记表字段"
     @close="open = false"
   >

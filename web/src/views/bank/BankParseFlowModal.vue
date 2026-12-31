@@ -24,6 +24,7 @@ async function exclude(flowId: string): Promise<void> {
     :open="true"
     title="支出流水解析流程"
     size="lg"
+    module="finance"
     @close="emit('close')"
   >
     <template #subtitle>

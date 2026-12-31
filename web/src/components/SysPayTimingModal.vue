@@ -4,6 +4,8 @@
 import { nextTick, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { PAY_TIMING, savePayTiming } from '@/data/system'
 import { toast } from '@/stores/toast'
@@ -25,10 +27,9 @@ watch(() => props.open, (o) => {
 
 async function save(): Promise<void> {
   err.value = ''
-  // 必填前置: 行内红字保留 + 一句 toast err + 聚焦 (T2 样板; 1~31 整数判定仍在数据层 settleParamsNext 单源)
+  // 必填前置: 字段下方红字 + #footer-hint + 聚焦 (1~31 整数判定仍在数据层 settleParamsNext 单源)
   if (String(day.value).trim() === '') {
     err.value = '请填写：期望完成日'
-    toast(err.value, 'err')
     nextTick(() => dayInp.value?.focus())
     return
   }
@@ -48,26 +49,26 @@ async function save(): Promise<void> {
     :open="open"
     size="sm"
     title="维护付款时机参数"
+    module="finance"
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="mt-5">
-      <label class="text-[12.5px] font-semibold text-ink-2">期望完成日 <span class="text-down">*</span></label>
-      <input
-        ref="dayInp"
-        v-model="day"
-        type="number"
-        min="1"
-        max="31"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
+    <OaModalCard>
+      <OaFormField
+        label="期望完成日"
+        required
+        :error="err"
       >
-    </div>
-    <div
-      v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ err }}
-    </div>
+        <input
+          ref="dayInp"
+          v-model="day"
+          type="number"
+          min="1"
+          max="31"
+          class="inp h-9 w-full text-[13px]"
+        >
+      </OaFormField>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">
@@ -84,6 +85,12 @@ async function save(): Promise<void> {
           <Check class="h-3.5 w-3.5" /> 确定
         </button>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-down">{{ err }}</span>
     </template>
   </Drawer>
 </template>

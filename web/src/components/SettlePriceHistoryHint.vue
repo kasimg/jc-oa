@@ -3,6 +3,7 @@
 // 展示原报价/当前承接单价/实际客户结算单价与各次调整前后价、经办人、时间、原因; 缺失旧价显「未知」.
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { SETTLE_CUSTOMER_APPROVAL_Z } from '@/biz/settleCustomer'
 import type { SettleCustomerLine } from '@/data/settleCustomer'
@@ -86,28 +87,33 @@ const records = computed(() => ordered.value.map((row, i) => ({
       <template #subtitle>
         {{ line.customerStageName || '—' }} · {{ line.type }} · {{ line.unit }}
       </template>
-      <div class="mt-4 grid grid-cols-3 gap-2 rounded border border-line bg-panel-2 px-3 py-2 text-[12.5px] text-ink-2">
-        <div>原报价：<b class="text-ink">{{ originalText }}</b></div>
-        <div>当前承接单价：<b class="text-ink">{{ currentText }}</b></div>
-        <div>实际客户结算单价：<b class="text-ink">{{ settleText }}</b></div>
-      </div>
-      <div class="mt-4 text-[12.5px] font-semibold text-ink-2">
-        调价记录（{{ records.length }} 次）
-      </div>
-      <ul class="mt-2 space-y-2">
-        <li
-          v-for="r in records"
-          :key="r.key"
-          class="rounded border border-line px-3 py-2 text-[12.5px] text-ink-2"
+      <div class="space-y-3">
+        <OaModalCard
+          tone="accent"
+          body-class="grid grid-cols-3 gap-2 px-3.5 py-2.5 text-[12.5px] text-ink-2"
         >
-          <div class="font-semibold text-ink">
-            第 {{ r.seq }} 次调整：原价：{{ r.before }} → 新价：{{ r.after }}
-          </div>
-          <div class="mt-1">
-            经办人：{{ r.operator }} · 时间：{{ r.at }} · 原因：{{ r.reason }}
-          </div>
-        </li>
-      </ul>
+          <div>原报价：<b class="text-ink">{{ originalText }}</b></div>
+          <div>当前承接单价：<b class="text-ink">{{ currentText }}</b></div>
+          <div>实际客户结算单价：<b class="text-ink">{{ settleText }}</b></div>
+        </OaModalCard>
+
+        <OaModalCard :title="`调价记录（${records.length} 次）`">
+          <ul class="space-y-2">
+            <li
+              v-for="r in records"
+              :key="r.key"
+              class="rounded-[8px] border border-line-2 bg-bg px-3 py-2 text-[12.5px] text-ink-2"
+            >
+              <div class="font-semibold text-ink">
+                第 {{ r.seq }} 次调整：原价：{{ r.before }} → 新价：{{ r.after }}
+              </div>
+              <div class="mt-1">
+                经办人：{{ r.operator }} · 时间：{{ r.at }} · 原因：{{ r.reason }}
+              </div>
+            </li>
+          </ul>
+        </OaModalCard>
+      </div>
     </Drawer>
   </template>
 </template>

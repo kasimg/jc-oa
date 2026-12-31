@@ -5,6 +5,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { supName } from '@/data/settles'
@@ -86,62 +88,61 @@ async function send(): Promise<void> {
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ project?.name }} · {{ sup ? supName(sup) : '' }}
-    </div>
+    </template>
 
-    <div class="mt-4 divide-y divide-line rounded-[9px] border border-line">
-      <div class="flex items-center justify-between px-4 py-[9px] text-[13px]">
-        <span class="text-ink-3">供应商</span>
-        <span class="font-semibold text-ink">{{ supName(sup) }}</span>
+    <OaModalCard>
+      <div class="divide-y divide-line rounded-[9px] border border-line">
+        <div class="flex items-center justify-between px-4 py-[9px] text-[13px]">
+          <span class="text-ink-3">供应商</span>
+          <span class="font-semibold text-ink">{{ supName(sup) }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-6 px-4 py-[9px] text-[13px]">
+          <span class="shrink-0 text-ink-3">接收人</span>
+          <span class="text-right text-ink">{{ urgeNames.length ? urgeNames.join('、') : '该供应商没维护主 / 备对接人，按规则退回它的全部账号' }}</span>
+        </div>
+        <div class="flex items-center justify-between px-4 py-[9px] text-[13px]">
+          <span class="text-ink-3">触达账号</span>
+          <span class="font-semibold text-ink">{{ urgeUsers.length ? `${urgeUsers.length} 个` : '没有可用账号' }}</span>
+        </div>
       </div>
-      <div class="flex items-center justify-between gap-6 px-4 py-[9px] text-[13px]">
-        <span class="shrink-0 text-ink-3">接收人</span>
-        <span class="text-right text-ink">{{ urgeNames.length ? urgeNames.join('、') : '该供应商没维护主 / 备对接人，按规则退回它的全部账号' }}</span>
-      </div>
-      <div class="flex items-center justify-between px-4 py-[9px] text-[13px]">
-        <span class="text-ink-3">触达账号</span>
-        <span class="font-semibold text-ink">{{ urgeUsers.length ? `${urgeUsers.length} 个` : '没有可用账号' }}</span>
-      </div>
-    </div>
 
-    <div class="mt-4">
-      <div class="text-[12.5px] font-semibold text-ink-2">
-        标题 <span class="text-down">*</span>
+      <div class="mt-4 space-y-4">
+        <OaFormField
+          label="标题"
+          required
+          :error="err === 'req' && !f.title.trim() ? '标题必填' : ''"
+        >
+          <input
+            ref="titleInp"
+            v-model="f.title"
+            class="inp h-10 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="内容"
+          required
+          :error="err === 'req' && !f.body.trim() ? '内容必填' : ''"
+        >
+          <OaTextarea v-model="f.body" />
+        </OaFormField>
       </div>
-      <input
-        ref="titleInp"
-        v-model="f.title"
-        class="inp mt-1.5 h-10 w-full text-[13px]"
+
+      <div
+        v-if="last"
+        class="mt-3 text-[12px] text-ink-3"
       >
-      <p
-        v-if="err === 'req' && !f.title.trim()"
-        class="mt-1 text-[12px] text-down"
-      >
-        标题必填
-      </p>
-    </div>
-    <div class="mt-4">
-      <div class="text-[12.5px] font-semibold text-ink-2">
-        内容 <span class="text-down">*</span>
+        上次催办：{{ last.at }} · {{ last.by }} · {{ last.title }}
       </div>
-      <OaTextarea
-        v-model="f.body"
-        class="mt-1.5"
-      />
-      <p
-        v-if="err === 'req' && !f.body.trim()"
-        class="mt-1 text-[12px] text-down"
-      >
-        内容必填
-      </p>
-    </div>
-    <div
-      v-if="last"
-      class="mt-3 text-[12px] text-ink-3"
-    >
-      上次催办：{{ last.at }} · {{ last.by }} · {{ last.title }}
-    </div>
+    </OaModalCard>
+
+    <template #footer-hint>
+      <span
+        v-if="err === 'req' && (!f.title.trim() || !f.body.trim())"
+        class="text-[12.5px] font-semibold text-down"
+      >请填写必填项</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

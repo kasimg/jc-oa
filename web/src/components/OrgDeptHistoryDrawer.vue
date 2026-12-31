@@ -47,10 +47,17 @@ function timeText(ms: number | null): string {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     title="变更记录"
     @close="open = false"
   >
-    <div class="mt-4">
+    <template
+      v-if="departmentName"
+      #subtitle
+    >
+      {{ departmentName }}
+    </template>
+    <div class="space-y-2.5">
       <div
         v-if="loadError"
         class="mb-3 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] text-down"

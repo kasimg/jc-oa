@@ -16,6 +16,8 @@ import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import Drawer from '@/components/Drawer.vue'
 import DictQuickAdd from '@/components/DictQuickAdd.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { CO_ACCOUNTS, coAcctDeleteBlock, coAcctRemove, coAcctSave, coAcctStats } from '@/data/coaccts'
 import type { CoAcct, CoAcctDraft, CoAcctRef } from '@/data/coaccts'
@@ -258,74 +260,84 @@ useFilterRail(computed<FilterRailConfig | null>(() => {
     <Drawer
       v-if="drawer"
       :open="drawer"
+      module="finance"
       :title="isNew ? '新增公司账户' : '编辑公司账户'"
       size="sm"
       :dirty="isDirty"
       @close="close"
     >
-      <div>
-        <div class="mt-4 grid grid-cols-2 gap-4">
-          <div>
-            <label class="text-[12.5px] font-semibold text-ink-2">公司主体 <span class="text-down">*</span></label>
-            <OaSelect
-              v-model="form.payer"
-              class="mt-1.5 w-full"
-              size="md"
-              :options="PAYER_OPTIONS"
-              placeholder="请选择"
-            />
-          </div>
-          <div>
-            <label class="text-[12.5px] font-semibold text-ink-2">开户银行 <span class="text-down">*</span></label>
-            <OaSelect
-              v-model="form.bank"
-              class="mt-1.5 w-full"
-              size="md"
-              :options="BANK_OPTIONS"
-              placeholder="请选择"
-            />
-            <DictQuickAdd
-              code="bankList"
-              @added="form.bank = $event"
-            />
-          </div>
-          <div class="col-span-2">
-            <label class="text-[12.5px] font-semibold text-ink-2">银行账号 <span class="text-down">*</span></label>
-            <input
-              v-model="form.acctNo"
-              class="inp mt-1.5 h-9 w-full text-[13px]"
+      <div class="space-y-3">
+        <OaModalCard>
+          <div class="grid grid-cols-2 gap-3.5">
+            <OaFormField
+              label="公司主体"
+              required
             >
+              <OaSelect
+                v-model="form.payer"
+                class="w-full"
+                size="md"
+                :options="PAYER_OPTIONS"
+                placeholder="请选择"
+              />
+            </OaFormField>
+            <OaFormField
+              label="开户银行"
+              required
+            >
+              <OaSelect
+                v-model="form.bank"
+                class="w-full"
+                size="md"
+                :options="BANK_OPTIONS"
+                placeholder="请选择"
+              />
+              <DictQuickAdd
+                code="bankList"
+                @added="form.bank = $event"
+              />
+            </OaFormField>
+            <OaFormField
+              label="银行账号"
+              required
+              :span="2"
+            >
+              <input
+                v-model="form.acctNo"
+                class="inp h-9 w-full text-[13px]"
+              >
+            </OaFormField>
+            <OaFormField
+              label="账户类型"
+              required
+            >
+              <OaSelect
+                v-model="form.kind"
+                class="w-full"
+                size="md"
+                :options="KIND_OPTIONS"
+              />
+              <DictQuickAdd
+                code="acctKind"
+                @added="form.kind = $event"
+              />
+            </OaFormField>
           </div>
-          <div>
-            <label class="text-[12.5px] font-semibold text-ink-2">账户类型 <span class="text-down">*</span></label>
-            <OaSelect
-              v-model="form.kind"
-              class="mt-1.5 w-full"
-              size="md"
-              :options="KIND_OPTIONS"
-            />
-            <DictQuickAdd
-              code="acctKind"
-              @added="form.kind = $event"
-            />
-          </div>
-        </div>
-        <div
+        </OaModalCard>
+        <OaModalCard
           v-if="editingLogs.length"
-          class="mt-6 border-t border-line pt-4"
+          title="变更记录"
+          :palette-index="1"
         >
-          <div class="text-[15px] font-bold text-ink">
-            变更记录
-          </div>
           <div
             v-for="(l, i) in editingLogs"
             :key="i"
-            class="mt-2.5 text-[12.5px] leading-[1.7] text-ink-2"
+            class="mt-2 first:mt-0 text-[12.5px] leading-[1.7] text-ink-2"
           >
             <span class="text-ink-3">{{ l.at }} {{ l.who }}</span>
             {{ l.field }}：{{ l.from || '（空）' }} → {{ l.to }}
           </div>
-        </div>
+        </OaModalCard>
       </div>
 
       <template #footer>

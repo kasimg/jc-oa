@@ -5,6 +5,8 @@
 import { reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   saveAttendanceCardPoint, type AttendanceCardPointForm, type AttendanceCardPointRow,
@@ -57,60 +59,73 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑打卡地点' : '新建打卡地点'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">地点名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 嘉创大厦 A 座前台"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="地点名称"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">详细地址<span class="text-down">*</span></label>
-        <input
-          v-model="form.addressName"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="200"
-          placeholder="如 北京市朝阳区望京街 10 号院 3 层"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">有效范围（米）<span class="text-down">*</span></label>
-        <input
-          v-model.number="form.cardRangeM"
-          class="inp h-9 w-full text-[13px]"
-          type="number"
-          min="1"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">经度<span class="text-down">*</span></label>
           <input
-            v-model="form.longitude"
+            v-model="form.name"
             class="inp h-9 w-full text-[13px]"
-            maxlength="12"
-            placeholder="如 116.397428"
+            maxlength="100"
+            placeholder="如 嘉创大厦 A 座前台"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">纬度<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="详细地址"
+          required
+        >
           <input
-            v-model="form.latitude"
+            v-model="form.addressName"
             class="inp h-9 w-full text-[13px]"
-            maxlength="12"
-            placeholder="如 39.909230"
+            maxlength="200"
+            placeholder="如 北京市朝阳区望京街 10 号院 3 层"
           >
+        </OaFormField>
+        <OaFormField
+          label="有效范围（米）"
+          required
+        >
+          <input
+            v-model.number="form.cardRangeM"
+            class="inp h-9 w-full text-[13px]"
+            type="number"
+            min="1"
+          >
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="经度"
+            required
+          >
+            <input
+              v-model="form.longitude"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="12"
+              placeholder="如 116.397428"
+            >
+          </OaFormField>
+          <OaFormField
+            label="纬度"
+            required
+          >
+            <input
+              v-model="form.latitude"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="12"
+              placeholder="如 39.909230"
+            >
+          </OaFormField>
         </div>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

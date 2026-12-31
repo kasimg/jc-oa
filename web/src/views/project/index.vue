@@ -15,6 +15,8 @@ import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActi
 import { buildProjectDetailSubTabs, type ProjectDetailTabKey } from '@/views/project/projectDetailTabs'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import Banner from '@/components/Banner.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -204,8 +206,13 @@ async function confirmTerminate(): Promise<void> {
   }
 }
 
-// —— 维护基础信息抽屉 ——
+// —— 维护基础信息 / 计价配置弹窗 ——
 const drawerOpen = ref(false)
+const drawerFocus = ref<'basic' | 'pricing'>('basic')
+function openMaintain(focus: 'basic' | 'pricing'): void {
+  drawerFocus.value = focus
+  drawerOpen.value = true
+}
 function onSaved(): void {
   drawerOpen.value = false
   tick.value += 1
@@ -377,7 +384,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
     items.push({ id: 'proj-settle-apply', label: '发起结算申请', icon: Plus, pinned: true, primary: items.length === 0 || t === 'settle', disabled: delPending.value, onClick: () => openSettle('') })
   }
   if (auth.hasPoint(PT['project.price'])) {
-    items.push({ id: 'proj-maintain-pricing', label: '维护计价配置', icon: Pencil, pinned: true, primary: t === 'pricing', disabled: delPending.value, onClick: () => { drawerOpen.value = true } })
+    items.push({ id: 'proj-maintain-pricing', label: '维护计价配置', icon: Pencil, pinned: true, primary: t === 'pricing', disabled: delPending.value, onClick: () => openMaintain('pricing') })
     items.push({ id: 'proj-supplier-pricing', label: '供应商计价明细', icon: List, pinned: true, disabled: delPending.value, onClick: () => openSupplierPricing('') })
   }
   if (next.value && canAdvance.value) {
@@ -387,7 +394,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
     items.push({ id: 'proj-recycle', label: '回到执行中', icon: RotateCcw, primary: items.length === 0, disabled: delPending.value, onClick: () => { recycleOpen.value = true } })
   }
   if (canMaintain.value) {
-    items.push({ id: 'proj-maintain', label: '维护基础信息', icon: Pencil, secondary: true, disabled: delPending.value, onClick: () => { drawerOpen.value = true } })
+    items.push({ id: 'proj-maintain', label: '维护基础信息', icon: Pencil, secondary: true, disabled: delPending.value, onClick: () => openMaintain('basic') })
   }
   if (next.value && canTerminate.value) {
     items.push({ id: 'proj-terminate', label: '终止项目', icon: X, secondary: true, disabled: delPending.value, onClick: () => { terminateOpen.value = true } })
@@ -423,7 +430,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
           <button
             class="btn xs"
             type="button"
-            @click="drawerOpen = true"
+            @click="openMaintain('pricing')"
           >
             去勾选环节
           </button>
@@ -438,7 +445,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
           <button
             class="btn xs"
             type="button"
-            @click="drawerOpen = true"
+            @click="openMaintain('pricing')"
           >
             去补录
           </button>
@@ -494,7 +501,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
         v-else-if="tab === 'pricing'"
         ref="pricingTabRef"
         :project="p"
-        @maintain="drawerOpen = true"
+        @maintain="openMaintain('pricing')"
         @saved="tick++"
       />
 
@@ -606,23 +613,28 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       :busy="termBusy"
       @close="terminateOpen = false"
     >
-      <div class="mt-1 space-y-2 text-[13px] leading-[1.7] text-ink-2">
-        <p>项目将被标记为「已终止」，不可再推进。</p>
-      </div>
-      <div class="mt-4">
-        <label class="text-[12.5px] font-semibold text-ink-2">终止原因 <span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="termReason"
-          class="mt-1.5"
-          placeholder="后续对账、结算都要靠它解释这个项目为什么停在这儿"
-        />
-        <div
-          v-if="termErr"
-          class="mt-1.5 text-[12.5px] font-semibold text-down"
-        >
-          {{ termErr }}
+      <OaModalCard>
+        <div class="space-y-2 text-[13px] leading-[1.7] text-ink-2">
+          <p>项目将被标记为「已终止」，不可再推进。</p>
         </div>
-      </div>
+        <OaFormField
+          class="mt-4"
+          label="终止原因"
+          required
+          :error="termErr"
+        >
+          <OaTextarea
+            v-model="termReason"
+            placeholder="后续对账、结算都要靠它解释这个项目为什么停在这儿"
+          />
+        </OaFormField>
+      </OaModalCard>
+      <template #footer-hint>
+        <span
+          v-if="termErr"
+          class="text-[12.5px] font-semibold text-down"
+        >{{ termErr }}</span>
+      </template>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -645,6 +657,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
     <ProjActionModals
       :project="p"
       :drawer-open="drawerOpen"
+      :drawer-focus="drawerFocus"
       :add-sup-open="addSupOpen"
       :supplier-pricing-open="supplierPricingOpen"
       :supplier-pricing-focus-sup="supplierPricingFocusSup"

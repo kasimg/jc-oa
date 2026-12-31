@@ -81,7 +81,7 @@ public class ProjectFlatPricingGateTest extends ProjectPersonnelFixture {
     }
 
     @Test
-    void customerStageMayOverlapButProjectCannotSelectBoth() {
+    void customerStageMayOverlapAndProjectCanSelectBoth() {
         String s1 = "查重" + sfx;
         String csA = saveStage("查重客户A" + sfx, List.of(s1));
         String dupDict = post("/api/pricingConfig/customerStageSave", Map.of(
@@ -90,9 +90,9 @@ public class ProjectFlatPricingGateTest extends ProjectPersonnelFixture {
         String overlapId = jdbc.queryForObject("select id::text from prj_customer_stage "
                 + "where name = ? and deleted = false", String.class, "字典重叠客户环节" + sfx);
         String overlap = createFlat("环节重叠项目" + sfx, List.of(csA, overlapId), List.of());
-        assertThat(read(overlap, "$.code", String.class)).isEqualTo("PRJ-0063");
-        assertThat(read(overlap, "$.message", String.class))
-                .isEqualTo("执行环节「" + s1 + "」已属于客户环节「查重客户A" + sfx + "」");
+        assertThat(read(overlap, "$.code", String.class)).as(overlap).isEqualTo("OK");
+        assertThat(list(overlap, "$.data.customerStageIds")).containsExactly(csA, overlapId);
+        assertThat(list(overlap, "$.data.stages")).isEmpty();
     }
 
     @Test

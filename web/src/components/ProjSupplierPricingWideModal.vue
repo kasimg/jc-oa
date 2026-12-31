@@ -230,9 +230,9 @@ async function save(): Promise<void> {
     <template #crumb>
       <div
         v-if="project"
-        class="flex min-w-0 items-center gap-2 text-[13.5px]"
+        class="flex min-w-0 items-center gap-2 text-[12px]"
       >
-        <span class="truncate font-bold text-ink">{{ project.name }}</span>
+        <span class="truncate text-[12.5px] font-bold text-ink">{{ project.name }}</span>
         <span class="text-ink-3">/</span>
         <span class="shrink-0 font-semibold text-ink-2">供应商计价明细</span>
         <span class="badge plain shrink-0">共 {{ state.groups.length }} 家供应商</span>
@@ -242,7 +242,7 @@ async function save(): Promise<void> {
     <div
       v-if="project && !state.groups.length"
       data-test="sup-pricing-empty"
-      class="flex flex-col items-center justify-center rounded-[10px] border border-line bg-bg px-6 py-14 text-center"
+      class="flex flex-col items-center justify-center rounded-[10px] border border-line-2 bg-bg px-6 py-14 text-center"
     >
       <div class="text-[13.5px] font-semibold text-ink">
         当前项目尚未挂载供应商
@@ -254,12 +254,13 @@ async function save(): Promise<void> {
 
     <div
       v-else-if="project"
-      class="space-y-4"
+      class="space-y-3"
     >
       <ProjSupplierPricingSection
-        v-for="group in state.groups"
+        v-for="(group, gi) in state.groups"
         :key="group.supId"
         :group="group"
+        :palette-index="gi"
         :needs-reason="supplierGroupNeedsReason(group, partyOf(project, group.supId))"
         :pricing-logs="logsOf(group.supName)"
         :saving="saving"
@@ -272,42 +273,41 @@ async function save(): Promise<void> {
     </div>
 
     <template #footer>
-      <div class="flex w-full items-center justify-between gap-3">
-        <div class="min-w-0 truncate text-[12.5px]">
-          <span
-            v-if="globalErr"
-            data-test="sup-pricing-global-error"
-            class="font-semibold text-down"
-          >{{ globalErr }}</span>
-          <span
-            v-else-if="dirtyCount > 0"
-            class="text-ink-2"
-          >已修改 {{ dirtyCount }} 家供应商</span>
-          <span
-            v-else
-            class="text-ink-3"
-          >已有价格区间的条目由生效区间决定当前价，修改区间不影响其他区间</span>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            class="btn"
-            :disabled="saving"
-            @click="emit('close')"
-          >
-            <X class="h-3.5 w-3.5" /> 取消
-          </button>
-          <button
-            type="button"
-            data-test="sup-pricing-save"
-            class="btn primary"
-            :disabled="saving || !state.groups.length"
-            @click="save"
-          >
-            <Save class="h-3.5 w-3.5" /> {{ saving ? '保存中…' : '保存' }}
-          </button>
-        </div>
+      <div class="flex w-full items-center justify-end gap-2">
+        <button
+          type="button"
+          class="btn"
+          :disabled="saving"
+          @click="emit('close')"
+        >
+          <X class="h-3.5 w-3.5" /> 取消
+        </button>
+        <button
+          type="button"
+          data-test="sup-pricing-save"
+          class="btn primary"
+          :disabled="saving || !state.groups.length"
+          @click="save"
+        >
+          <Save class="h-3.5 w-3.5" /> {{ saving ? '保存中…' : '保存' }}
+        </button>
       </div>
+    </template>
+
+    <template #footer-hint>
+      <span
+        v-if="globalErr"
+        data-test="sup-pricing-global-error"
+        class="font-semibold text-down"
+      >{{ globalErr }}</span>
+      <span
+        v-else-if="dirtyCount > 0"
+        class="text-ink-2"
+      >已修改 {{ dirtyCount }} 家供应商</span>
+      <span
+        v-else
+        class="text-ink-3"
+      >已有价格区间的条目由生效区间决定当前价，修改区间不影响其他区间</span>
     </template>
 
     <template #extra>

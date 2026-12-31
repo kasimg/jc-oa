@@ -10,13 +10,15 @@
 // 手打的名字后面要拿去对人（数据权限按显示名相等判），错一个字就对不上。
 // 筛选口径 src/biz/selectSearch.ts（照 SRC/web/src/components/MultiSelect.vue:1-92）。
 // 2026-11-25 刀④ 列表式勾选: 行首方框, 已选留候选原位, 点一下勾/再点取消, 筛选不排已选.
-import { computed, nextTick, ref, shallowRef, useAttrs } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useAttrs, watch } from 'vue'
 import { Check, ChevronDown, X } from 'lucide-vue-next'
 import { filterOptions } from '@/biz/selectSearch'
 import { useFlipUp } from '@/composables/useFlipUp'
 
 const props = withDefaults(defineProps<{
-  options?: (string | { v: string, t: string, disabled?: boolean })[]
+  /** 选项: t = 下拉候选显示文本 (保留区分同名人员的信息); name = 已选标签名 (人员只放姓名);
+   *  detail = 悬停姓名/「+N」详情 (人员放部门/角色/账号等, 缺省等同 name 或 t) */
+  options?: (string | { v: string, t: string, disabled?: boolean, name?: string, detail?: string })[]
   placeholder?: string
   disabled?: boolean
   /** 没有候选时面板里那句话 —— 说清楚为什么空，比「无匹配项」有用 */
@@ -24,11 +26,9 @@ const props = withDefaults(defineProps<{
   /** 形态② quickAdd: 面板底部「+ 新增「<当前输入>」」项; act 由调用方注入 (写字典/权限/回执归它,
    *  组件只管入口与忙态)。成功后清空输入并留面板, 调用方负责把新值加进 options 或直接 pick。 */
   quickAdd?: { text?: string, act: (q: string) => Promise<void> }
-  /** 单行档: 定高一行, 只露首标签 +「+N」(N = 已选数 - 1), 悬停 oa-tip 看全量。默认单行
-   *  (2026-11-16 翻默认: 折行撑高会把表单行/抽屉顶得跳, 全站统一单行, 「一眼看全」由悬停兜底);
-   *  要折行全显 = 显式 `:single-line="false"`。高度只有一档 36px, 与 OaSelect md / 搜索框 h-9
-   *  同高 (2026-11-06 筛选条等高刀: 原 sm=32px 档随筛选条统一 36px 退役, 单行与否从尺寸档解耦成本开关)
-   *  2026-11-18 刀2: 单行原「整块 chips 溢出省略号」改「首标签(≤120px 省略)+N」, 计数看得见 */
+  /** 默认显示方式: 单行 = 按实际宽度尽量多显, 余数收「+N」, 定高 36px; 多行 = 全部换行显示。
+   *  下拉面板顶部可逐框切换并保留本次选择 (2026-12-31 多选显示统一刀: 默认单行, 仅非年假
+   *  假期方案「分配员工」默认多行)。 */
   singleLine?: boolean
 }>(), {
   options: () => [],
@@ -41,8 +41,32 @@ const props = withDefaults(defineProps<{
 
 const picked = defineModel<string[]>({ default: () => [] })
 
-const opts = computed(() => props.options.map((o) => (typeof o === 'string' ? { v: o, t: o } : o)))
-const labelOf = (v: string): string => opts.value.find((o) => o.v === v)?.t || v
+const opts = computed(() => props.options.map((o) => {
+  if (typeof o === 'string') return { v: o, t: o, disabled: false, name: o, detail: o }
+  return {
+    v: o.v,
+    t: o.t,
+    disabled: o.disabled === true,
+    name: o.name ?? o.t,
+    detail: o.detail ?? o.name ?? o.t,
+  }
+}))
+const optionOf = (v: string): { v: string, t: string, disabled: boolean, name: string, detail: string } | undefined =>
+  opts.value.find((o) => o.v === v)
+/** 已选标签显示名 (人员 = 仅姓名; 非人员 = 原业务名称); 历史缺项保留原值 */
+const labelOf = (v: string): string => optionOf(v)?.name ?? v
+/** 悬停详情: 人员 = 本人详情; 非人员/缺详情 = 完整名称 */
+const detailOf = (v: string): string => {
+  const o = optionOf(v)
+  return o ? (o.detail || o.name || o.t) : v
+}
+
+/* 显示方式: 每个框独立, 面板顶部切换; 默认值由调用方 singleLine 决定, 关闭再开沿用, 组件重建回落默认 */
+const mode = ref<'single' | 'multi'>(props.singleLine ? 'single' : 'multi')
+const isSingle = computed(() => mode.value === 'single')
+function setMode(m: 'single' | 'multi'): void {
+  mode.value = m
+}
 
 const q = ref('')
 const open = ref(false)
@@ -60,10 +84,112 @@ const attrs = useAttrs()
 const hasWidthClass = computed(() => typeof attrs.class === 'string'
   && attrs.class.split(/\s+/).some((c) => c.startsWith('w-') || c.startsWith('iw-')))
 
-/* 单行档只露首标签 +「+N」: 首标签超宽省略上限 120px (CSS), 计数卡在 N>0 才出 */
-const firstValue = computed(() => picked.value[0] ?? '')
-const firstLabel = computed(() => labelOf(firstValue.value))
-const moreCount = computed(() => picked.value.length - 1)
+/* 单行按实际宽度尽量多显: 隐藏测量条给出每枚标签与「+N」实宽, inner 宽度扣掉输入框保留区,
+   能全放下就全显 (不留 +N), 放不下从第一项起尽量多显并保证余数可见。多行全显不折叠。 */
+const innerEl = ref<HTMLElement | null>(null)
+const measureEl = ref<HTMLElement | null>(null)
+/** null = 还没量过 (先全显, 避免闪空) */
+const visibleLimit = ref<number | null>(null)
+const visiblePicked = computed(() => {
+  if (!isSingle.value) return picked.value
+  const n = picked.value.length
+  const limit = visibleLimit.value
+  if (limit === null) return picked.value
+  return picked.value.slice(0, Math.min(Math.max(limit, 0), n))
+})
+const moreCount = computed(() => {
+  if (!isSingle.value) return 0
+  const n = picked.value.length
+  if (visibleLimit.value === null) return 0
+  return Math.max(0, n - Math.min(Math.max(visibleLimit.value, 0), n))
+})
+/** 输入框有没有文字 (含组词中): 没有时几乎让出全部宽度给标签, 有时保留可读输入区 */
+const hasInputText = computed(() => q.value.length > 0 || composing.value)
+const CHIP_GAP = 4
+const INNER_GAP = 5
+const INPUT_IDLE_W = 2
+const INPUT_SEARCH_W = 56
+function widthOf(el: HTMLElement): number {
+  return el.getBoundingClientRect().width || el.offsetWidth || 0
+}
+function recomputeVisible(): void {
+  const n = picked.value.length
+  if (!isSingle.value || n === 0) {
+    visibleLimit.value = n
+    return
+  }
+  const inner = innerEl.value
+  const measure = measureEl.value
+  if (!inner || !measure) {
+    visibleLimit.value = n
+    return
+  }
+  const innerW = inner.clientWidth || widthOf(inner)
+  if (!innerW) {
+    visibleLimit.value = n
+    return
+  }
+  const chips = [...measure.querySelectorAll<HTMLElement>('.ppk-mchip')]
+  if (chips.length !== n) {
+    visibleLimit.value = n
+    return
+  }
+  const widths = chips.map(widthOf)
+  const moreEl = measure.querySelector<HTMLElement>('.ppk-mmore')
+  const inputReserve = props.disabled
+    ? 0
+    : (hasInputText.value ? INPUT_SEARCH_W : INPUT_IDLE_W) + INNER_GAP
+  const avail = innerW - inputReserve
+  const totalAll = widths.reduce((a, b) => a + b, 0) + CHIP_GAP * (n - 1)
+  if (totalAll <= avail) {
+    visibleLimit.value = n
+    return
+  }
+  /* 余数宽度按实际余数文案测 (两位数 vs 一位数), 确保「尽量多显」 */
+  const moreWidth = (rest: number): number => {
+    if (!moreEl) return 0
+    moreEl.setAttribute('data-m', `+${rest}`)
+    return widthOf(moreEl)
+  }
+  let used = 0
+  let k = 0
+  for (let i = 0; i < n - 1; i++) {
+    used += widths[i] ?? 0
+    const mw = moreWidth(n - (i + 1))
+    if (used + CHIP_GAP * (i + 1) + mw <= avail) k = i + 1
+  }
+  if (moreEl) moreEl.setAttribute('data-m', `+${n}`)
+  /* 余数必须可见: 再窄也至少留一项 (单项名称 CSS 省略), 保证「+N」在框内 */
+  visibleLimit.value = Math.max(1, k)
+}
+watch(
+  [
+    () => picked.value.join('\u0000'),
+    () => opts.value.map((o) => `${o.v}\u0001${o.t}\u0001${o.name}\u0001${o.detail}`).join('\u0002'),
+    q,
+    composing,
+    isSingle,
+  ],
+  () => {
+    visibleLimit.value = isSingle.value ? null : picked.value.length
+    recomputeVisible()
+  },
+  { flush: 'post' },
+)
+let resizeObs: ResizeObserver | undefined
+function onWindowResize(): void { recomputeVisible() }
+onMounted(() => {
+  nextTick(recomputeVisible)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObs = new ResizeObserver(() => recomputeVisible())
+    if (shell.value) resizeObs.observe(shell.value)
+  }
+  window.addEventListener('resize', onWindowResize)
+})
+onBeforeUnmount(() => {
+  resizeObs?.disconnect()
+  window.removeEventListener('resize', onWindowResize)
+})
 
 /* 已选项留在候选原位 (2026-11-25 列表式勾选): 行首方框勾选态, 点一下勾/再点取消, 面板不关;
    disabled 候选保留在列表里灰显 (占用/停用类说明由调用方带进词面), 但不可选 */
@@ -126,8 +252,39 @@ function clearAll(): void {
   q.value = ''
   idx.value = 0
 }
-/* 单行档只露首标签 +「+N」后看不全, 悬停整串 (原生 title 已退役, oa-tip 指令 ≤80ms) */
-const pickedText = computed(() => picked.value.map(labelOf).join('、'))
+/* 「+N」悬停浮层: 展示全部已选 (含已显示项), 按已选顺序; 鼠标可移入浮层滚动看长名单 */
+const moreOpen = ref(false)
+const moreUp = ref(false)
+let moreTimer: ReturnType<typeof setTimeout> | undefined
+function cancelMoreClose(): void {
+  clearTimeout(moreTimer)
+  moreTimer = undefined
+}
+function openMore(): void {
+  cancelMoreClose()
+  if (moreCount.value <= 0) return
+  /* 下方装不下 200px 浮层且上方空间更大时向上翻 */
+  const r = shell.value?.getBoundingClientRect()
+  if (r) {
+    const down = window.innerHeight - r.bottom
+    moreUp.value = down < 204 && r.top > down
+  }
+  moreOpen.value = true
+}
+function scheduleMoreClose(): void {
+  cancelMoreClose()
+  moreTimer = setTimeout(() => {
+    moreTimer = undefined
+    moreOpen.value = false
+  }, 150)
+}
+watch([moreCount, isSingle], () => {
+  if (moreCount.value <= 0 || !isSingle.value) {
+    cancelMoreClose()
+    moreOpen.value = false
+  }
+})
+onBeforeUnmount(cancelMoreClose)
 /* 组词结束: 按输入框落字文本回写 q 并复位高亮 (照参考件 handleCompositionEnd); 面板重新露候选 */
 function onCompositionEnd(e: CompositionEvent): void {
   composing.value = false
@@ -187,13 +344,15 @@ function onBlur(): void {
 }
 /* 壳上按下不抢焦点 (OaSelect 同款): 点 chip 空白/× /清空钮/箭头区都不让内框失焦, 打字框本身放行 */
 function onShellDown(e: MouseEvent): void {
-  if (!props.disabled && e.target !== inp.value) e.preventDefault()
+  const t = e.target as Element | null
+  // 浮层内允许原生交互 (滚动条拖动/文本): 不抢默认行为
+  if (!props.disabled && e.target !== inp.value && !t?.closest('.ppk-more-pop')) e.preventDefault()
 }
 /* 点壳 = 开合切换; 点打字框只开不关 (正在搜); 弹层里的点击不算 (候选走 mousedown) */
 function onShellClick(e: Event): void {
   if (props.disabled) return
   const t = e.target as Element | null
-  if (t?.closest('.oa-pop')) return
+  if (t?.closest('.oa-pop') || t?.closest('.ppk-more-pop')) return
   if (open.value && t !== inp.value) {
     open.value = false
     q.value = ''
@@ -227,26 +386,34 @@ async function doQuickAdd(): Promise<void> {
   <div
     ref="shell"
     class="ppk"
-    :class="{ 'ppk-one': singleLine, 'ppk-w': !hasWidthClass, on: open, dis: disabled, 'has-clr': canClear, up }"
+    :class="{ 'ppk-one': isSingle, 'ppk-search': hasInputText, 'ppk-w': !hasWidthClass, on: open, dis: disabled, 'has-clr': canClear, up }"
     @mousedown="onShellDown"
     @click="onShellClick"
   >
-    <!-- chips 包一层: 单行档(默认)只渲染首标签 +「+N」, 悬停看全量; 折行退档 display:contents 逐个全显 -->
-    <span
-      v-if="picked.length"
-      v-oa-tip="singleLine ? pickedText : undefined"
-      class="ppk-chips"
+    <div
+      ref="innerEl"
+      class="ppk-inner"
     >
-      <template v-if="singleLine">
-        <span class="tag-chip ppk-chip">
-          <span class="ppk-name">{{ firstLabel }}</span>
+      <!-- chips: 单行按实测宽度显前 N 项 +「+N」; 多行逐个换行全显 (无 +N) -->
+      <span
+        v-if="picked.length"
+        class="ppk-chips"
+      >
+        <span
+          v-for="v in visiblePicked"
+          :key="v"
+          class="tag-chip ppk-chip"
+        >
+          <span
+            v-oa-tip="detailOf(v)"
+            class="ppk-name"
+          >{{ labelOf(v) }}</span>
           <button
             v-if="!disabled"
             type="button"
             class="x-tag"
-            :title="`移除 ${firstLabel}`"
-            :aria-label="`移除 ${firstLabel}`"
-            @click.stop="drop(firstValue)"
+            :aria-label="`移除 ${labelOf(v)}`"
+            @click.stop="drop(v)"
           >
             ×
           </button>
@@ -254,49 +421,77 @@ async function doQuickAdd(): Promise<void> {
         <span
           v-if="moreCount > 0"
           class="ppk-more"
+          @mouseenter="openMore"
+          @mouseleave="scheduleMoreClose"
         >+{{ moreCount }}</span>
-      </template>
-      <template v-else>
+      </span>
+      <input
+        v-if="!disabled"
+        ref="inp"
+        v-model="q"
+        class="ppk-inp"
+        autocomplete="off"
+        spellcheck="false"
+        :placeholder="picked.length ? '' : placeholder"
+        @focus="onFocus"
+        @blur="onBlur"
+        @input="open = true; idx = 0"
+        @compositionstart="composing = true"
+        @compositionend="onCompositionEnd"
+        @keydown="onKey"
+      >
+      <span
+        v-else-if="!picked.length"
+        class="ppk-none"
+      >
+        未指定
+      </span>
+    </div>
+    <!-- 单行实测条: 同字体同结构的离屏副本, 只量宽不参与布局; 余数用 +已选总数 宽上限 -->
+    <div
+      v-if="isSingle && picked.length"
+      ref="measureEl"
+      class="ppk-measure"
+      aria-hidden="true"
+    >
+      <span
+        v-for="v in picked"
+        :key="v"
+        class="tag-chip ppk-mchip"
+      >
         <span
-          v-for="v in picked"
-          :key="v"
-          class="tag-chip ppk-chip"
-        >
-          {{ labelOf(v) }}
-          <button
-            v-if="!disabled"
-            type="button"
-            class="x-tag"
-            :title="`移除 ${labelOf(v)}`"
-            :aria-label="`移除 ${labelOf(v)}`"
-            @click.stop="drop(v)"
-          >
-            ×
-          </button>
-        </span>
-      </template>
-    </span>
-    <input
-      v-if="!disabled"
-      ref="inp"
-      v-model="q"
-      class="ppk-inp"
-      autocomplete="off"
-      spellcheck="false"
-      :placeholder="picked.length ? '' : placeholder"
-      @focus="onFocus"
-      @blur="onBlur"
-      @input="open = true; idx = 0"
-      @compositionstart="composing = true"
-      @compositionend="onCompositionEnd"
-      @keydown="onKey"
+          class="ppk-mname"
+          :data-m="labelOf(v)"
+        />
+        <span
+          v-if="!disabled"
+          class="ppk-mx"
+          data-m="×"
+        />
+      </span>
+      <!-- 测量文本走伪元素 attr(), 不落真实文本节点: 不让隐藏副本污染 textContent 断言/读屏 -->
+      <span
+        class="ppk-mmore"
+        :data-m="`+${picked.length}`"
+      />
+    </div>
+    <!-- 「+N」悬停浮层: 按已选顺序列全部已选项 (含框内已显示项), 长名单可移入滚动 -->
+    <div
+      v-if="moreOpen && moreCount > 0"
+      class="ppk-more-pop"
+      :class="{ up: moreUp }"
+      role="tooltip"
+      @mouseenter="cancelMoreClose"
+      @mouseleave="scheduleMoreClose"
     >
-    <span
-      v-else-if="!picked.length"
-      class="ppk-none"
-    >
-      未指定
-    </span>
+      <div
+        v-for="v in picked"
+        :key="v"
+        class="ppk-more-row"
+      >
+        {{ detailOf(v) }}
+      </div>
+    </div>
     <!-- 右缘控件区: 绝对定位在壳的右内边距里 (壳按有无清空钮让位), chips 再多也压不到 -->
     <span class="ppk-end">
       <button
@@ -319,6 +514,36 @@ async function doQuickAdd(): Promise<void> {
       v-if="open && !disabled"
       class="oa-pop"
     >
+      <!-- 显示方式 (多选显示统一刀): 逐框独立切换, 与全选/清空分开, 不碰已选/搜索/勾选态 -->
+      <div
+        class="oa-pop-mode"
+        role="radiogroup"
+        aria-label="显示方式"
+      >
+        <span class="oa-mode-label">显示方式</span>
+        <span class="oa-mode-seg">
+          <button
+            type="button"
+            role="radio"
+            class="oa-mode-btn"
+            :class="{ on: isSingle }"
+            :aria-checked="isSingle ? 'true' : 'false'"
+            @click="setMode('single')"
+          >
+            单行显示
+          </button>
+          <button
+            type="button"
+            role="radio"
+            class="oa-mode-btn"
+            :class="{ on: !isSingle }"
+            :aria-checked="!isSingle ? 'true' : 'false'"
+            @click="setMode('multi')"
+          >
+            多行显示
+          </button>
+        </span>
+      </div>
       <!-- 工具栏 (批量选择刀): 已选计数不随筛选变; 全选/取消全选只作用于当前筛选命中的非 disabled 项。
            在 listbox 之外 (工具栏不是选项), quickAdd 仍在 listbox 之后 -->
       <div class="oa-pop-bar">
@@ -386,190 +611,4 @@ async function doQuickAdd(): Promise<void> {
   </div>
 </template>
 
-<style scoped>
-/* scoped 里禁 @apply（本仓约定，见 TablePager），直接用设计令牌 —— 数值照抄 SRC MultiSelect 的 .ppk*。
-   弹层壳样式已收 main.css .oa-pop 族单源 (OaSelect 双件同壳 2026-11-05), 这里只管外框与输入区。 */
-.ppk {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap; /* 折行退档 (:single-line="false") 全显; 默认被 .ppk-one 盖成 nowrap */
-  align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  /* 右内边距 = 右缘控件区让位 (箭头 14 + 右距 10 + 间隙 6); 有清空钮再让一格 */
-  padding: 4px 30px 4px 8px;
-  border: 1px solid var(--color-line-2);
-  border-radius: var(--radius-btn);
-  background: var(--color-bg);
-  cursor: text;
-}
-/* 缺省壳宽 160px (2026-11-18 刀2): 无显式宽度类才挂; 消费方 w-* / iw-* 由模板条件让位 */
-.ppk-w {
-  width: 160px;
-}
-.ppk.has-clr {
-  padding-right: 52px;
-}
-/* 单行档 (默认): 定高 36px 与同排 OaSelect md / 搜索框 h-9 齐平; chips 不折行,
-   放不下的收成「…」。字号 12.5px 与 OaSelect 同 (2026-11-06 治「大一号」—— 原输入框 font:inherit
-   吃到浏览器默认 16px 撑到 37px) */
-.ppk-one {
-  flex-wrap: nowrap;
-  height: 36px;
-}
-.ppk.on {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-soft);
-}
-.ppk.dis {
-  background: var(--color-panel-2);
-  cursor: default;
-}
-.ppk-chips {
-  display: contents;
-}
-/* 单行档 (默认): 首标签 +「+N」(2026-11-18 刀2) —— 弹性单行盒, 首标签 120px 上限内省略;
-   「+N」不收缩, 空间不够时首标签让位保证计数可见; 全量走悬停 v-oa-tip */
-.ppk-one .ppk-chips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12.5px;
-  color: var(--color-ink-3);
-}
-.ppk-chip {
-  margin: 0;
-}
-.ppk-one .ppk-chip {
-  min-width: 0;
-  max-width: 120px;
-  flex: 0 1 auto;
-  overflow: hidden;
-}
-.ppk-one .ppk-name {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ppk-more {
-  flex: none;
-  white-space: nowrap;
-  font-size: 12.5px;
-  color: var(--color-ink-3);
-}
-.ppk-inp {
-  flex: 1 1 80px;
-  min-width: 80px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--color-ink);
-  padding: 2px 0 2px 2px;
-}
-/* 单行档输入框留够打两三个字的宽, 其余让给 chips */
-.ppk-one .ppk-inp {
-  flex: 1 0 56px;
-  min-width: 56px;
-}
-.ppk-end {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ppk-clr {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-panel-2);
-  color: var(--color-ink-3);
-  cursor: pointer;
-}
-.ppk-clr:hover {
-  background: var(--color-line-2);
-  color: var(--color-ink);
-}
-.ppk-clr-ic {
-  width: 11px;
-  height: 11px;
-}
-/* 下拉箭头: 与 OaSelect 同款 (2026-11-05 全仓统一刀)。住右缘控件区 (壳右内边距里), 多行 chips 也压不到它 */
-.ppk-chev {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--color-ink-3);
-  transition: transform 0.15s;
-  pointer-events: none;
-}
-.ppk-chev.flip {
-  transform: rotate(180deg);
-}
-.ppk-none {
-  font-size: 12.5px;
-  color: var(--color-ink-3);
-}
-/* quickAdd 底部新增项 (照 OaSelect 同款): 与候选区分隔, 忙态灰字不可点 */
-.oa-add {
-  margin-top: 3px;
-  padding-top: 7px;
-  border-top: 1px dashed var(--color-line);
-  color: var(--color-accent);
-  font-weight: 700;
-}
-.oa-add.dis {
-  color: var(--color-ink-3);
-  cursor: default;
-}
-/* 列表式勾选行 (2026-11-25): 行首方框 + 已选实心对勾; 方框 aria-hidden, 可读名仍是选项文本 */
-.oa-opt {
-  display: flex;
-  align-items: center;
-}
-.oa-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-right: 8px;
-  border: 1px solid var(--color-line-2);
-  border-radius: 3px;
-  background: var(--color-bg);
-}
-.oa-opt.sel .oa-box {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-}
-.oa-box-ic {
-  width: 10px;
-  height: 10px;
-  color: var(--color-bg);
-}
-/* 原站全局 .x-tag（docs/reference/original.css），本仓无同类，收在组件里 */
-.x-tag {
-  border: 0;
-  background: none;
-  cursor: pointer;
-  padding: 0 0 0 2px;
-  line-height: 1;
-  color: var(--color-ink-3);
-  font-size: 13px;
-  font-family: inherit;
-}
-</style>
+<style scoped src="./MultiSelect.css"></style>

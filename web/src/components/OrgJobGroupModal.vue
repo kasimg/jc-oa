@@ -5,6 +5,8 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { ORG_JOB_CHANNELS, saveJobGroup } from '@/data/org'
@@ -29,6 +31,7 @@ const channelSelectOpts = computed(() => ORG_JOB_CHANNELS.map((c) => ({ v: c.id,
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  formErr.value = ''
   form.name = ''
   form.supChannelId = props.presetChannelId || ORG_JOB_CHANNELS[0]?.id || ''
 })
@@ -56,45 +59,42 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="新增职级分组"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属通道<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.supChannelId"
-          class="w-full"
-          size="md"
-          :options="channelSelectOpts"
-          placeholder="请选择通道"
-        />
-        <p
-          v-if="!ORG_JOB_CHANNELS.length"
-          class="mt-1 text-[11.5px] text-warn"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="所属通道"
+          required
+          :hint="!ORG_JOB_CHANNELS.length ? '还没有通道' : ''"
         >
-          还没有通道
-        </p>
+          <OaSelect
+            v-model="form.supChannelId"
+            class="w-full"
+            size="md"
+            :options="channelSelectOpts"
+            placeholder="请选择通道"
+          />
+        </OaFormField>
+        <OaFormField
+          label="分组名称"
+          required
+          :error="formErr === 'name' ? '必填' : ''"
+        >
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 研发组"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">分组名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 研发组"
-        >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
-        >
-          必填
-        </p>
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

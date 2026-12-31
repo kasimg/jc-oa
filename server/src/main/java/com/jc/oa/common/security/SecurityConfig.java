@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -40,6 +42,7 @@ public class SecurityConfig {
 
     private final ObjectMapper objectMapper;
     private final OaProps oaProps;
+    private final Environment environment;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -61,18 +64,14 @@ public class SecurityConfig {
             MustChangePasswordFilter mustChangePasswordFilter) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth
-                        // permit 名单 S2 定稿即冻结 (backend-plan 互不干扰规则 1/2):
-                        // 业务域一律走 anyRequest.authenticated, D 线禁改清单内容
-                        // (字面量单源 SecurityConstants.PERMIT_PATHS, 收编只挪位置不改内容);
-                        // 例外 (D-sup, 待 S 线追认): /api/portal/invite-info 与 /activate 是
-                        // 供应商邀约落地页的匿名语义端点 (一次性 token 即凭证, 打开链接时无会话,
-                        // 契约 suppliers.md §2; token 三态由服务端校验, SUP-0003);
-                        // /api/portal/entry/** 是入职登记表候选人自助填报, 同一 D-sup 口径
-                        // (token 7 天有效且一次性提交, PER-1084/1085/1086)
-                        .requestMatchers(SecurityConstants.PERMIT_PATHS)
-                        .permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    // permit 名单单源 SecurityConstants.PERMIT_PATHS; OpenAPI/Swagger 仅 dev profile 放行
+                    auth.requestMatchers(SecurityConstants.PERMIT_PATHS).permitAll();
+                    if (environment.acceptsProfiles(Profiles.of("dev"))) {
+                        auth.requestMatchers(SecurityConstants.DEV_DOC_PATHS).permitAll();
+                    }
+                    auth.anyRequest().authenticated();
+                })
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, e) ->
                                 writeEnvelope(response, HttpStatus.UNAUTHORIZED, CommonErrorCode.UNAUTHORIZED))

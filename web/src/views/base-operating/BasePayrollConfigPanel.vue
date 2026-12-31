@@ -8,6 +8,8 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -542,39 +544,36 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       :dirty="itemDirty"
       :busy="busy"
     >
-      <div class="space-y-3">
-        <div>
-          <label class="mb-1 block text-[12px] font-semibold text-ink">项目名称</label>
-          <input
-            v-model="itemForm.name"
-            type="text"
-            class="inp w-full"
-            placeholder="例如：高温补贴、餐补、事假扣款"
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="项目名称"
+            span="full"
           >
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">收支类别</label>
+            <input
+              v-model="itemForm.name"
+              type="text"
+              class="inp w-full"
+              placeholder="例如：高温补贴、餐补、事假扣款"
+            >
+          </OaFormField>
+          <OaFormField label="收支类别">
             <OaSelect
               v-model="itemForm.category"
               class="w-full"
               size="md"
               :options="[{ v: '1', t: '应发项目' }, { v: '2', t: '扣款项目' }]"
             />
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">维护口径</label>
+          </OaFormField>
+          <OaFormField label="维护口径">
             <OaSelect
               v-model="itemForm.fixedValueMode"
               class="w-full"
               size="md"
               :options="[{ v: '1', t: '个人定薪基准' }, { v: '2', t: '月度手填/导入' }]"
             />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">默认金额</label>
+          </OaFormField>
+          <OaFormField label="默认金额">
             <input
               v-model.number="itemForm.defaultAmount"
               type="number"
@@ -582,9 +581,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
               step="0.01"
               class="inp w-full"
             >
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">排序</label>
+          </OaFormField>
+          <OaFormField label="排序">
             <input
               v-model.number="itemForm.sortOrder"
               type="number"
@@ -592,48 +590,50 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
               max="9999"
               class="inp w-full"
             >
+          </OaFormField>
+          <div class="flex flex-wrap gap-4 pt-1 text-[12.5px] text-ink-2 sm:col-span-2">
+            <label class="inline-flex items-center gap-1.5">
+              <input
+                v-model="itemForm.includeGross"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >参与应发
+            </label>
+            <label class="inline-flex items-center gap-1.5">
+              <input
+                v-model="itemForm.taxable"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >计税
+            </label>
+            <label class="inline-flex items-center gap-1.5">
+              <input
+                v-model="itemForm.includeNet"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >参与实发
+            </label>
           </div>
         </div>
-        <div class="flex flex-wrap gap-4 pt-1 text-[12.5px] text-ink-2">
-          <label class="inline-flex items-center gap-1.5">
-            <input
-              v-model="itemForm.includeGross"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >参与应发
-          </label>
-          <label class="inline-flex items-center gap-1.5">
-            <input
-              v-model="itemForm.taxable"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >计税
-          </label>
-          <label class="inline-flex items-center gap-1.5">
-            <input
-              v-model="itemForm.includeNet"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >参与实发
-          </label>
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          @click="itemDrawerOpen = false"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="saveItem"
-        >
-          保存
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            @click="itemDrawerOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="busy"
+            @click="saveItem"
+          >
+            保存
+          </button>
+        </div>
       </template>
     </Drawer>
 
@@ -644,54 +644,57 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       :dirty="tplDirty"
       :busy="busy"
     >
-      <div class="space-y-3">
-        <div>
-          <label class="mb-1 block text-[12px] font-semibold text-ink">模板名称</label>
+      <OaModalCard>
+        <OaFormField label="模板名称">
           <input
             v-model="tplForm.name"
             type="text"
             class="inp w-full"
             placeholder="例如：基地月度工资表"
           >
+        </OaFormField>
+      </OaModalCard>
+      <OaModalCard
+        title="包含项目"
+        desc="按勾选使用"
+      >
+        <div class="space-y-2">
+          <label
+            v-for="item in BASE_PAYROLL_ITEMS"
+            :key="item.id"
+            class="flex items-center justify-between text-[13px]"
+          >
+            <span class="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+                :checked="tplForm.itemIds.includes(item.id)"
+                @change="toggleTplItem(item.id)"
+              >
+              <span>{{ item.name }}</span>
+            </span>
+            <span class="text-[11.5px] text-ink-3">{{ item.categoryText }}</span>
+          </label>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12px] font-semibold text-ink">包含项目（按勾选使用）</label>
-          <div class="space-y-1.5 rounded-[10px] border border-line p-3">
-            <label
-              v-for="item in BASE_PAYROLL_ITEMS"
-              :key="item.id"
-              class="flex items-center justify-between text-[13px]"
-            >
-              <span class="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  class="h-4 w-4 accent-accent"
-                  :checked="tplForm.itemIds.includes(item.id)"
-                  @change="toggleTplItem(item.id)"
-                >
-                <span>{{ item.name }}</span>
-              </span>
-              <span class="text-[11.5px] text-ink-3">{{ item.categoryText }}</span>
-            </label>
-          </div>
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          @click="tplDrawerOpen = false"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="saveTpl"
-        >
-          保存
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            @click="tplDrawerOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="busy"
+            @click="saveTpl"
+          >
+            保存
+          </button>
+        </div>
       </template>
     </Drawer>
 

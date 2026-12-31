@@ -8,6 +8,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import DeptTree from '@/components/DeptTree.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { ensureOrgBoot, ORG_DEPT_TREE } from '@/data/org'
@@ -92,6 +94,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="system"
     :title="account ? `数据域 · ${account.name}` : '数据域'"
     :dirty="isDirty"
     :busy="busy"
@@ -101,7 +104,7 @@ async function save(): Promise<void> {
       <span v-if="account">{{ account.user }}</span>
     </template>
 
-    <div class="mt-4 space-y-3.5">
+    <OaModalCard body-class="space-y-3.5">
       <p
         v-if="loadErr"
         class="rounded-md bg-down-soft px-3 py-2 text-[12px] font-semibold text-down"
@@ -116,8 +119,11 @@ async function save(): Promise<void> {
         读取当前档位中…
       </p>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">数据范围<span class="text-down">*</span></label>
+      <OaFormField
+        label="数据范围"
+        required
+        span="full"
+      >
         <OaChoiceField
           v-model="scopeModel"
           type="radio"
@@ -125,38 +131,39 @@ async function save(): Promise<void> {
           :disabled="loading"
           :options="scopeOpts"
         />
-      </div>
+      </OaFormField>
+    </OaModalCard>
 
-      <div v-if="scope === 2">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">可见部门清单<span class="text-down">*</span></label>
-        <p
-          v-if="treeErr"
-          class="rounded-md bg-down-soft px-3 py-2 text-[12px] font-semibold text-down"
-          role="alert"
-        >
-          {{ treeErr }}
-        </p>
-        <p
-          v-else-if="!ORG_DEPT_TREE.length"
-          class="px-1 py-4 text-center text-[12.5px] text-ink-3"
-        >
-          组织树还没加载出来，关掉稍后再试
-        </p>
-        <div
-          v-else
-          class="max-h-[320px] overflow-y-auto"
-        >
-          <DeptTree
-            v-model:checked="checkedIds"
-            :nodes="ORG_DEPT_TREE"
-            multiple
-          />
-        </div>
-        <div class="mt-1 text-[11.5px] text-ink-3">
-          已勾 {{ checkedCount }} 个节点
-        </div>
+    <OaModalCard
+      v-if="scope === 2"
+      title="可见部门清单"
+      :desc="`已勾 ${checkedCount} 个节点`"
+      body-class="space-y-2"
+    >
+      <p
+        v-if="treeErr"
+        class="rounded-md bg-down-soft px-3 py-2 text-[12px] font-semibold text-down"
+        role="alert"
+      >
+        {{ treeErr }}
+      </p>
+      <p
+        v-else-if="!ORG_DEPT_TREE.length"
+        class="px-1 py-4 text-center text-[12.5px] text-ink-3"
+      >
+        组织树还没加载出来，关掉稍后再试
+      </p>
+      <div
+        v-else
+        class="max-h-[320px] overflow-y-auto"
+      >
+        <DeptTree
+          v-model:checked="checkedIds"
+          :nodes="ORG_DEPT_TREE"
+          multiple
+        />
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

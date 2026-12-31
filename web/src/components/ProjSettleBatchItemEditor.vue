@@ -8,6 +8,7 @@ import { AlertTriangle, Trash2 } from 'lucide-vue-next'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
+import { getPaletteByOffset, getPaletteToken, useModalPalette } from '@/composables/useModalForm'
 import { PROJECTS, type Project } from '@/data/projects'
 import {
   coefBad, comboKeyOf, defaultPayMonth, expandRows, lineBonus, lineCoef, lineEff, lineScaled,
@@ -206,38 +207,13 @@ function qtyShown(l: FormLine): string {
   return !l.qtyTouched && l.qty.trim() !== '' && Number(l.qty) === 0 ? '' : l.qty
 }
 
-// ──── 4 色语义循环分组卡 + 9 列定宽对齐编辑表 (.sd-grid + OaTable) ────
-const SUP_CARD_THEMES = [
-  {
-    border: 'border-accent/35',
-    bar: 'bg-accent',
-    headBg: 'border-b border-accent/20 bg-accent/[0.08]',
-    badge: 'bg-accent text-on-accent',
-    footBg: 'bg-accent/[0.06]',
-  },
-  {
-    border: 'border-up/35',
-    bar: 'bg-up',
-    headBg: 'border-b border-up/20 bg-up/[0.08]',
-    badge: 'bg-up text-on-accent',
-    footBg: 'bg-up/[0.06]',
-  },
-  {
-    border: 'border-chart-line/35',
-    bar: 'bg-chart-line',
-    headBg: 'border-b border-chart-line/20 bg-chart-line/[0.09]',
-    badge: 'bg-chart-line text-on-accent',
-    footBg: 'bg-chart-line/[0.06]',
-  },
-  {
-    border: 'border-info/35',
-    bar: 'bg-info',
-    headBg: 'border-b border-info/20 bg-info/[0.09]',
-    badge: 'bg-info text-on-accent',
-    footBg: 'bg-info/[0.06]',
-  },
-] as const
-const theme = computed(() => SUP_CARD_THEMES[props.index % SUP_CARD_THEMES.length]!)
+// ──── 有序低饱和 6 色循环分组卡 + 9 列定宽对齐编辑表 (.sd-grid + OaTable) ────
+const modalPalette = useModalPalette()
+const cardFocused = shallowRef(false)
+const groupToken = computed(() => {
+  const start = modalPalette?.startKey() ?? 'business'
+  return getPaletteToken(getPaletteByOffset(start, props.index))
+})
 const hasSplitPrice = computed(() => combos.value.some((c) => c.split))
 
 // 弹窗抽屉内表不挂视口帽也不分页 (:cap="false" :pager="false"); combos 与 lines
@@ -359,25 +335,22 @@ defineExpose({ check, packLines, sumTotal })
 
 <template>
   <div
-    class="relative rounded-[12px] border bg-bg pl-[5px]"
-    :class="theme.border"
+    class="relative rounded-[10px] border border-line-2 bg-bg transition-colors"
+    :style="{ borderLeftWidth: '3.5px', borderLeftColor: cardFocused ? groupToken.color : groupToken.barSoft }"
+    @focusin="cardFocused = true"
+    @focusout="cardFocused = false"
   >
-    <!-- 左侧 5px 语义色粗竖条 -->
-    <span
-      class="absolute bottom-0 left-0 top-0 w-[5px] rounded-l-[11px]"
-      :class="theme.bar"
-      aria-hidden="true"
-    />
-
-    <!-- 卡片头部：实底白字序号徽标 + 5 字段单行横排 + 竖线分隔实时本家小计 -->
+    <!-- 卡片头部：圆点 + 序号徽标 + 5 字段单行横排 + 竖线分隔实时本家小计 -->
     <div
-      class="flex flex-wrap items-center gap-3 rounded-tr-[11px] px-3.5 py-2.5"
-      :class="theme.headBg"
+      class="flex flex-wrap items-center gap-3 rounded-tr-[9px] border-b border-line px-3.5 py-2.5 transition-colors"
+      :class="cardFocused ? '' : 'bg-page/55'"
+      :style="cardFocused ? { backgroundColor: groupToken.soft } : undefined"
     >
-      <span
-        class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold"
-        :class="theme.badge"
-      >
+      <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line-2 bg-bg px-2.5 py-0.5 text-[11.5px] font-bold text-ink">
+        <span
+          class="h-[7px] w-[7px] rounded-full"
+          :style="{ backgroundColor: groupToken.color }"
+        />
         供应商 {{ index + 1 }}
       </span>
 
@@ -637,7 +610,7 @@ defineExpose({ check, packLines, sumTotal })
             <td
               colspan="4"
               class="px-[9px] py-2"
-              :class="theme.footBg"
+              :style="{ backgroundColor: groupToken.soft }"
             >
               <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                 <span class="font-bold text-ink">本家合计</span>
@@ -646,13 +619,13 @@ defineExpose({ check, packLines, sumTotal })
             </td>
             <td
               class="num whitespace-nowrap px-[9px] py-2 font-mono font-bold tabular-nums text-ink"
-              :class="theme.footBg"
+              :style="{ backgroundColor: groupToken.soft }"
             >
               {{ money(sumAmount) }}
             </td>
             <td
               class="num whitespace-nowrap px-[9px] py-2 font-mono text-[11.5px] tabular-nums text-ink-2"
-              :class="theme.footBg"
+              :style="{ backgroundColor: groupToken.soft }"
             >
               <span v-if="sumScaled !== sumAmount">×后 {{ money(sumScaled) }}</span>
               <span
@@ -662,7 +635,8 @@ defineExpose({ check, packLines, sumTotal })
             </td>
             <td
               class="num whitespace-nowrap px-[9px] py-2 font-mono font-bold tabular-nums"
-              :class="[theme.footBg, sumReward < 0 ? 'text-down' : (sumReward > 0 ? 'text-up' : 'text-ink-3')]"
+              :class="sumReward < 0 ? 'text-down' : (sumReward > 0 ? 'text-up' : 'text-ink-3')"
+              :style="{ backgroundColor: groupToken.soft }"
             >
               {{ sumReward ? `${sumReward > 0 ? '+' : ''}${money(sumReward)}` : '—' }}
             </td>
@@ -671,7 +645,7 @@ defineExpose({ check, packLines, sumTotal })
             </td>
             <td
               class="px-[9px] py-2 text-right"
-              :class="theme.footBg"
+              :style="{ backgroundColor: groupToken.soft }"
             >
               <button
                 v-if="removable"

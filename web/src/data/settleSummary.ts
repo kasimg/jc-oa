@@ -42,6 +42,8 @@ interface SettleSummaryStage {
   customerAmount?: number | null
   diff?: number | null
   customerLines?: SettleSummaryCustomerLine[]
+  sourceId?: string
+  sourceLabel?: string
 }
 
 interface SettleSummaryGroup {

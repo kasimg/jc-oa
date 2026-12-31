@@ -7,6 +7,8 @@
 import { computed, ref } from 'vue'
 import { AlertTriangle, Check, Copy, Info, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { accountOf, resendInvite, type Supplier } from '@/data/suppliers'
 import { inviteMessage } from '@/biz/supplier'
@@ -102,10 +104,7 @@ async function copyAll(): Promise<void> {
     </template>
 
     <!-- 第一段: 选账号 + 说明 -->
-    <div
-      v-if="step === 1"
-      class="py-2"
-    >
+    <OaModalCard v-if="step === 1">
       <!-- 一家供应商名下没有门户账号 = 主档与账号没成对落下 (SRC SupplierResend.vue:75-78)。
            这一条不是提示是**警示**：列表给了「重发口令」的钮、点开却没有任何账号可选，
            不说清「它不该出现」，人只会以为自己点错了 —— 而真正要做的动作在另一页。 -->
@@ -116,71 +115,64 @@ async function copyAll(): Promise<void> {
         <AlertTriangle class="mt-[3px] h-4 w-4 shrink-0" />
         <span>这家供应商名下没有门户账号。</span>
       </div>
-      <template v-else>
-        <label class="text-[12.5px] font-semibold text-ink-2">重发给哪个账号 <span class="text-down">*</span></label>
+      <OaFormField
+        v-else
+        label="重发给哪个账号"
+        required
+      >
         <OaSelect
           v-model="picked"
-          class="mt-1.5 w-full"
+          class="w-full"
           size="md"
           :options="acctOpts"
         />
-      </template>
+      </OaFormField>
       <div class="mt-3.5 flex items-start gap-2 rounded-[9px] bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.8] text-ink-2">
         <Info class="mt-[3px] h-4 w-4 shrink-0 text-accent" />
         <span>重发之后上一条邀请链接立即失效。<template v-if="alreadyActive">该供应商已设置过登录密码 —— 对方在新链接里完成密码重设后即改用新密码，在此之前原密码仍可登录。</template></span>
       </div>
-      <div
-        v-if="err"
-        class="mt-2 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
-      </div>
-    </div>
+    </OaModalCard>
 
     <!-- 第二段: 链接只显示一次 -->
-    <div
-      v-else
-      class="py-2"
-    >
-      <div class="mt-4">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          登录链接
-        </div>
-        <input
-          ref="linkBox"
-          :value="url"
-          readonly
-          class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12px]"
+    <OaModalCard v-else>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="登录链接"
+          hint="一次性链接 · 7 天有效 · 只发给这家供应商的对接人；对方打开后核对账号、自设登录密码"
         >
-        <div class="mt-2 flex items-center gap-2">
-          <button
-            class="btn sm"
-            @click="copyLink"
+          <input
+            ref="linkBox"
+            :value="url"
+            readonly
+            class="inp h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12px]"
           >
-            <Copy class="h-[14px] w-[14px]" /> {{ copied ? '已复制' : '复制' }}
-          </button>
-          <button
-            class="btn sm primary"
-            @click="copyAll"
-          >
-            <Copy class="h-[14px] w-[14px]" /> 复制整段
-          </button>
-        </div>
-        <div class="mt-1.5 text-[11.5px] text-ink-3">
-          一次性链接 · 7 天有效 · 只发给这家供应商的对接人；对方打开后核对账号、自设登录密码
-        </div>
-      </div>
-      <div class="mt-4 iw-l">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          登录账号
-        </div>
-        <input
-          :value="account"
-          readonly
-          class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12.5px]"
+          <div class="mt-2 flex items-center gap-2">
+            <button
+              class="btn sm"
+              @click="copyLink"
+            >
+              <Copy class="h-[14px] w-[14px]" /> {{ copied ? '已复制' : '复制' }}
+            </button>
+            <button
+              class="btn sm primary"
+              @click="copyAll"
+            >
+              <Copy class="h-[14px] w-[14px]" /> 复制整段
+            </button>
+          </div>
+        </OaFormField>
+        <OaFormField
+          label="登录账号"
+          class="iw-l"
         >
+          <input
+            :value="account"
+            readonly
+            class="inp h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12.5px]"
+          >
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex items-center justify-between">
@@ -214,6 +206,12 @@ async function copyAll(): Promise<void> {
           </button>
         </div>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="font-medium text-down">{{ err }}</span>
     </template>
   </Drawer>
 </template>

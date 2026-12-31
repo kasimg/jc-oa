@@ -8,6 +8,8 @@
 import { computed, reactive, ref, watch, shallowRef } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -121,76 +123,84 @@ async function save(): Promise<void> {
     <template #subtitle>
       一个任务对应一条计价配置 (类型×单位×工序); 同基地同项目不同组合可并存
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">执行基地<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.baseId"
-          class="w-full"
-          size="md"
-          :options="baseSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计价组合<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.comboText"
-          class="w-full"
-          size="md"
-          :options="comboSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          预估量
-          <span class="font-normal text-ink-3">(整个任务的参考量, 可不填; 超量绩效不受它影响)</span>
-        </label>
-        <input
-          v-model="form.estQty"
-          type="number"
-          min="0"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="留空 = 暂不设"
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="执行基地"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">任务标题</label>
-        <input
-          v-model="form.title"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="留空 = 项目名×基地名"
+          <OaSelect
+            v-model="form.baseId"
+            class="w-full"
+            size="md"
+            :options="baseSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="计价组合"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">负责人 (员工, 可后补)</label>
-        <OaSelect
-          v-model="form.leaderEmpId"
-          class="w-full"
-          size="md"
-          :options="leaderOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-        />
+          <OaSelect
+            v-model="form.comboText"
+            class="w-full"
+            size="md"
+            :options="comboSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="预估量"
+          hint="整个任务的参考量, 可不填; 超量绩效不受它影响"
+        >
+          <input
+            v-model="form.estQty"
+            type="number"
+            min="0"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="留空 = 暂不设"
+          >
+        </OaFormField>
+        <OaFormField label="任务标题">
+          <input
+            v-model="form.title"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="留空 = 项目名×基地名"
+          >
+        </OaFormField>
+        <OaFormField
+          label="负责人 (员工, 可后补)"
+          span="full"
+        >
+          <OaSelect
+            v-model="form.leaderEmpId"
+            class="w-full"
+            size="md"
+            :options="leaderOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="备注"
+          span="full"
+        >
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+          />
+        </OaFormField>
       </div>
       <p
         v-if="!comboRows.length && !comboErr"
-        class="text-[12.5px] text-ink-3"
+        class="mt-3 text-[12.5px] text-ink-3"
       >
         项目计价配置还没有自营组合
       </p>
       <p
         v-else-if="comboErr"
-        class="rounded-[8px] border border-line px-3 py-2 text-[12.5px] text-down"
+        class="mt-3 rounded-[8px] border border-line px-3 py-2 text-[12.5px] text-down"
       >
         计价配置读取失败：{{ comboErr }}
       </p>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

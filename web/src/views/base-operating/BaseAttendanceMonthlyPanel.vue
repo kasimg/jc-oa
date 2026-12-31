@@ -11,6 +11,8 @@ import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBri
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import BaseAttendanceMonthlyScopeBar from './BaseAttendanceMonthlyScopeBar.vue'
 import BaseAttendanceMonthlyDetailDrawer from './BaseAttendanceMonthlyDetailDrawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -646,100 +648,116 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
 
     <Drawer
       :open="unsealOpen"
+      size="sm"
       title="整组解封月报"
       :dirty="unsealDirty"
       :busy="unsealBusy"
       @close="unsealOpen = false"
     >
-      <div class="space-y-4">
-        <p class="text-[13px] text-ink-2">
+      <OaModalCard tone="accent">
+        <p class="text-[12.5px] text-ink-2">
           解封后该基地考勤组本月恢复可重算与改判（计薪已封账组将由服务端拦截）。
         </p>
-        <div>
-          <label class="field-lbl">解封理由 <span class="text-down">*</span></label>
+      </OaModalCard>
+      <OaModalCard>
+        <OaFormField
+          label="解封理由"
+          required
+        >
           <OaTextarea
             v-model="unsealForm.remark"
             :rows="3"
             placeholder="请填写解封原因（写入审计留痕）"
           />
-        </div>
-      </div>
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          :disabled="unsealBusy"
-          @click="unsealOpen = false"
-        >
-          <X class="h-3.5 w-3.5" />取消
-        </button>
-        <button
-          type="button"
-          class="btn btn-danger"
-          :disabled="unsealBusy"
-          @click="submitUnseal"
-        >
-          <Unlock class="h-3.5 w-3.5" />确认解封
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            :disabled="unsealBusy"
+            @click="unsealOpen = false"
+          >
+            <X class="h-3.5 w-3.5" />取消
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            :disabled="unsealBusy"
+            @click="submitUnseal"
+          >
+            <Unlock class="h-3.5 w-3.5" />确认解封
+          </button>
+        </div>
       </template>
     </Drawer>
 
     <Drawer
       :open="adjustOpen"
+      size="sm"
       title="月报人事改判"
       :dirty="adjustDirty"
       :busy="adjustBusy"
       @close="adjustOpen = false"
     >
-      <div class="space-y-4">
-        <div class="rounded-[10px] border border-line bg-surface-2/60 p-3 text-[13px] text-ink-2">
+      <OaModalCard tone="accent">
+        <div class="text-[13px] text-ink-2">
           员工：<strong class="text-ink">{{ adjustTarget?.employeeName }}</strong>
           · {{ adjustTarget?.statYear }}-{{ String(adjustTarget?.statMonth ?? '').padStart(2, '0') }}
         </div>
-        <div>
-          <label class="field-lbl">改判字段</label>
-          <OaSelect
-            :model-value="adjustForm.field"
-            :options="attendanceMonthlyFieldOpts"
-            @update:model-value="onAdjustFieldChange"
-          />
-        </div>
-        <div>
-          <label class="field-lbl">新数值</label>
-          <input
-            v-model.number="adjustForm.value"
-            type="number"
-            step="0.5"
-            min="0"
-            class="inp w-full"
+      </OaModalCard>
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField label="改判字段">
+            <OaSelect
+              class="w-full"
+              :model-value="adjustForm.field"
+              :options="attendanceMonthlyFieldOpts"
+              @update:model-value="onAdjustFieldChange"
+            />
+          </OaFormField>
+          <OaFormField label="新数值">
+            <input
+              v-model.number="adjustForm.value"
+              type="number"
+              step="0.5"
+              min="0"
+              class="inp w-full"
+            >
+          </OaFormField>
+          <OaFormField
+            label="改判理由"
+            required
+            span="full"
           >
+            <OaTextarea
+              v-model="adjustForm.remark"
+              :rows="3"
+              placeholder="请填写月报改判依据"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="field-lbl">改判理由 <span class="text-down">*</span></label>
-          <OaTextarea
-            v-model="adjustForm.remark"
-            :rows="3"
-            placeholder="请填写月报改判依据"
-          />
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          :disabled="adjustBusy"
-          @click="adjustOpen = false"
-        >
-          <X class="h-3.5 w-3.5" />取消
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="adjustBusy"
-          @click="submitAdjust"
-        >
-          <Save class="h-3.5 w-3.5" />保存改判
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            :disabled="adjustBusy"
+            @click="adjustOpen = false"
+          >
+            <X class="h-3.5 w-3.5" />取消
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="adjustBusy"
+            @click="submitAdjust"
+          >
+            <Save class="h-3.5 w-3.5" />保存改判
+          </button>
+        </div>
       </template>
     </Drawer>
 

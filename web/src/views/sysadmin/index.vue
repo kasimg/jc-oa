@@ -20,6 +20,8 @@ import ListPane from '@/components/ListPane.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import SysAccountTab from '@/components/SysAccountTab.vue'
 import SysAccountDrawer from '@/components/SysAccountDrawer.vue'
 import BaseUserScopeDrawer from '@/components/BaseUserScopeDrawer.vue'
@@ -614,6 +616,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
   <Drawer
     v-if="resetTarget"
     :open="true"
+    module="system"
     :title="`重置密码：${resetTarget.user}`"
     size="sm"
     :dirty="resetDirty"
@@ -624,27 +627,37 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       {{ resetTarget.name || '—' }}
     </template>
 
-    <div class="pt-4">
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">新密码 <span class="text-down">*</span></label>
+    <OaModalCard>
+      <OaFormField
+        label="新密码"
+        required
+        span="full"
+        :error="resetErr"
+      >
         <input
           v-model="resetPw"
           type="password"
-          class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
           placeholder="至少 6 位"
         >
-      </div>
-      <div class="mt-3 flex gap-2.5 rounded-[9px] bg-warn-soft px-4 py-2.5 text-[12.5px] leading-[1.7] text-warn">
-        <AlertTriangle class="mt-0.5 h-[15px] w-[15px] shrink-0" />
-        <span>重置后该账号的旧密码立即失效，登录失败计数与锁定状态一并清零。 请通过可靠渠道把新密码交给本人。</span>
-      </div>
-      <div
-        v-if="resetErr"
-        class="mt-3 rounded-[9px] bg-down-soft px-4 py-2.5 text-[12.5px] font-semibold text-down"
-      >
-        {{ resetErr }}
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
+
+    <OaModalCard
+      tone="accent"
+      body-class="flex gap-2.5 text-[12.5px] leading-[1.7] text-warn"
+    >
+      <AlertTriangle class="mt-0.5 h-[15px] w-[15px] shrink-0" />
+      <span>重置后该账号的旧密码立即失效，登录失败计数与锁定状态一并清零。 请通过可靠渠道把新密码交给本人。</span>
+    </OaModalCard>
+
+    <template
+      v-if="resetErr"
+      #footer-hint
+    >
+      <span class="text-[12px] font-semibold text-down">{{ resetErr }}</span>
+    </template>
+
     <template #footer>
       <div class="flex items-center justify-end gap-2">
         <button

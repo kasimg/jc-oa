@@ -5,6 +5,8 @@ import { computed, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { finalizeContracts, type ContractRow } from '@/data/personnelContract'
 import { submitWithToast } from '@/stores/toast'
@@ -45,6 +47,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="办结合同"
     :dirty="isDirty"
     :busy="busy"
@@ -53,15 +56,17 @@ async function save(): Promise<void> {
     <template #subtitle>
       将为 {{ summary }} 记录办结日期。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">办结日期<span class="text-down">*</span></label>
+    <OaModalCard>
+      <OaFormField
+        label="办结日期"
+        required
+      >
         <OaDateField
           v-model="finalizeDate"
           class="h-9 w-full text-[13px]"
         />
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

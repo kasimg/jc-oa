@@ -6,6 +6,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { SAL_EMPLOYEES } from '@/data/payroll'
@@ -92,33 +94,60 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="finance"
     :title="isAdjust ? '办理调薪' : '办理定薪'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.employeeId"
-            class="w-full"
-            size="md"
-            :options="employeeOpts"
-            :disabled="!!props.employee"
-          />
+    <div class="space-y-3">
+      <OaModalCard
+        title="人员与生效信息"
+        :palette-index="0"
+      >
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="员工"
+            required
+          >
+            <OaSelect
+              v-model="form.employeeId"
+              class="w-full"
+              size="md"
+              :options="employeeOpts"
+              :disabled="!!props.employee"
+            />
+          </OaFormField>
+          <OaFormField
+            label="生效日期"
+            required
+          >
+            <OaDateField
+              v-model="form.enableDate"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="原因">
+            <input
+              v-model="form.reason"
+              maxlength="100"
+              class="inp h-9 w-full text-[13px]"
+              :placeholder="isAdjust ? '如：年度调薪' : '如：入职定薪'"
+            >
+          </OaFormField>
+          <OaFormField label="备注">
+            <input
+              v-model="form.remark"
+              maxlength="200"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">生效日期<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.enableDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">薪资明细（月额，元）</label>
+      </OaModalCard>
+      <OaModalCard
+        title="薪资明细（月额，元）"
+        :palette-index="1"
+      >
         <p
           v-if="columnsLoading"
           class="text-[12px] text-ink-3"
@@ -133,7 +162,7 @@ async function save(): Promise<void> {
         </p>
         <div
           v-else
-          class="max-h-64 space-y-1.5 overflow-y-auto rounded-[10px] border border-line p-3"
+          class="max-h-64 space-y-1.5 overflow-y-auto"
         >
           <div
             v-for="item in form.items"
@@ -152,29 +181,10 @@ async function save(): Promise<void> {
             >
           </div>
         </div>
-        <p class="mt-1.5 text-[12px] text-ink-2">
+        <p class="mt-2 text-[12px] text-ink-2">
           月工资标准合计：<span class="font-semibold text-ink">{{ money(total) }}</span> 元
         </p>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">原因</label>
-          <input
-            v-model="form.reason"
-            maxlength="100"
-            class="inp h-9 w-full text-[13px]"
-            :placeholder="isAdjust ? '如：年度调薪' : '如：入职定薪'"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-          <input
-            v-model="form.remark"
-            maxlength="200"
-            class="inp h-9 w-full text-[13px]"
-          >
-        </div>
-      </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

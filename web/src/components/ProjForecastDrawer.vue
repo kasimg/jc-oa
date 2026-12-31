@@ -5,6 +5,8 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -15,12 +17,13 @@ import {
   type ProjectForecastRow,
 } from '@/data/projectForecast'
 import { trimText } from '@/data/helpers'
-import { submitWithToast, toast } from '@/stores/toast'
+import { submitWithToast } from '@/stores/toast'
 
 const props = defineProps<{ projectCode: string; row: ProjectForecastRow }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 const busy = shallowRef(false)
+const err = shallowRef('')
 
 const actionOpts = computed(() => {
   const revenueLocked = props.row.revenueOriginalKnown && props.row.revenueOriginalAt !== ''
@@ -46,6 +49,7 @@ const form = reactive({
 const { isDirty } = useFormDirty(form, open)
 
 useResetOnOpen(open, () => {
+  err.value = ''
   Object.assign(form, {
     action: actionOpts.value.some((o) => o.v === 'original') ? 'original' : 'remaining',
     kind: 'revenue', item: 'other_expense', amount: '', unknown: false, basis: '',
@@ -56,13 +60,23 @@ const isForecastAction = computed(() => form.action !== 'confirm')
 
 async function submit(): Promise<void> {
   if (busy.value) return
+  err.value = ''
   const basis = trimText(form.basis)
-  if (!basis) return submitFail('须填写业务依据')
+  if (!basis) {
+    err.value = '须填写业务依据'
+    return
+  }
   if (isForecastAction.value) {
     if (!form.unknown) {
       const amount = trimText(form.amount)
-      if (!amount) return submitFail('请填写金额，或勾选金额未知')
-      if (!Number.isFinite(Number(amount)) || Number(amount) < 0) return submitFail('金额须为不小于 0 的数字')
+      if (!amount) {
+        err.value = '请填写金额，或勾选金额未知'
+        return
+      }
+      if (!Number.isFinite(Number(amount)) || Number(amount) < 0) {
+        err.value = '金额须为不小于 0 的数字'
+        return
+      }
     }
   }
   const project = props.projectCode
@@ -88,10 +102,6 @@ async function submit(): Promise<void> {
   }
   busy.value = false
 }
-
-function submitFail(msg: string): void {
-  toast(msg, 'err')
-}
 </script>
 
 <template>
@@ -107,69 +117,84 @@ function submitFail(msg: string): void {
       原始预估录入后不可覆盖；剩余预估只覆盖尚未确认部分，每次调整留痕；全期预估不进入应收应付。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">动作<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.action"
-          class="w-full"
-          size="md"
-          :options="actionOpts"
-          placeholder="选择维护动作"
-        />
-      </div>
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="动作"
+          required
+        >
+          <OaSelect
+            v-model="form.action"
+            class="w-full"
+            size="md"
+            :options="actionOpts"
+            placeholder="选择维护动作"
+          />
+        </OaFormField>
 
-      <div v-if="isForecastAction">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">预估类别<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.kind"
-          class="w-full"
-          size="md"
-          :options="kindOpts"
-        />
-      </div>
-      <div v-else>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">确认核算项<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.item"
-          class="w-full"
-          size="md"
-          :options="itemOpts"
-        />
-      </div>
+        <OaFormField
+          v-if="isForecastAction"
+          label="预估类别"
+          required
+        >
+          <OaSelect
+            v-model="form.kind"
+            class="w-full"
+            size="md"
+            :options="kindOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          v-else
+          label="确认核算项"
+          required
+        >
+          <OaSelect
+            v-model="form.item"
+            class="w-full"
+            size="md"
+            :options="itemOpts"
+          />
+        </OaFormField>
 
-      <template v-if="isForecastAction">
-        <div class="flex items-center gap-2">
-          <input
-            id="forecast-unknown"
-            v-model="form.unknown"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
+        <template v-if="isForecastAction">
+          <div class="flex items-center gap-2">
+            <input
+              id="forecast-unknown"
+              v-model="form.unknown"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            <label
+              for="forecast-unknown"
+              class="text-[12.5px] text-ink-2"
+            >金额未知（明确标记未知，不按 0 元补齐）</label>
+          </div>
+          <OaFormField
+            v-if="!form.unknown"
+            label="金额"
+            required
           >
-          <label
-            for="forecast-unknown"
-            class="text-[12.5px] text-ink-2"
-          >金额未知（明确标记未知，不按 0 元补齐）</label>
-        </div>
-        <div v-if="!form.unknown">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">金额<span class="text-down">*</span></label>
-          <input
-            v-model="form.amount"
-            class="inp h-9 w-full text-[13px]"
-            inputmode="decimal"
-            placeholder="0.00"
-          >
-        </div>
-      </template>
+            <input
+              v-model="form.amount"
+              class="inp h-9 w-full text-[13px]"
+              inputmode="decimal"
+              placeholder="0.00"
+            >
+          </OaFormField>
+        </template>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">业务依据<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="form.basis"
-          placeholder="合同/报价/补充协议/确认依据"
-        />
+        <OaFormField
+          label="业务依据"
+          required
+        >
+          <OaTextarea
+            v-model="form.basis"
+            placeholder="合同/报价/补充协议/确认依据"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">
@@ -189,6 +214,12 @@ function submitFail(msg: string): void {
           <Save class="h-3.5 w-3.5" /> {{ busy ? '提交中…' : '提交' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="font-medium text-down">{{ err }}</span>
     </template>
   </Drawer>
 </template>

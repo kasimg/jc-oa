@@ -127,6 +127,7 @@ onUnmounted(() => { busyId.value = ''; adding.value = false })
   <Drawer
     :open="open"
     size="md"
+    module="personal"
     title="工作汇报白名单管理"
     @close="open = false"
   >

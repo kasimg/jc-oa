@@ -11,6 +11,8 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import {
   ATTENDANCE_GROUP_TYPES, loadShiftOptions, SHIFT_OPTIONS,
@@ -143,119 +145,133 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑考勤组' : '新建考勤组'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">考勤组名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 总部行政班"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.shiftId"
-          class="w-full"
-          size="md"
-          :options="shiftSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组类型</label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="attendanceTypeOpts"
-          :model-value="String(form.attendanceType)"
-          @update:model-value="onAttendanceType"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">本周工作日<span class="text-down">*</span></label>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="d in WORKDAY_OPTIONS"
-            :key="d.code"
-            class="btn sm"
-            :class="form.workdays.includes(d.code) ? 'primary' : 'ghost'"
-            @click="toggleWorkday(form.workdays, d.code)"
+    <div class="space-y-3">
+      <OaModalCard title="基础信息">
+        <div class="space-y-3.5">
+          <OaFormField
+            label="考勤组名称"
+            required
           >
-            {{ d.label }}
-          </button>
-        </div>
-      </div>
-      <div>
-        <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-          <input
-            v-model="form.biweekly"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-          >
-          双周模式（隔周轮换工作日）
-        </label>
-        <div
-          v-if="form.biweekly"
-          class="mt-2.5"
-        >
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">下周工作日<span class="text-down">*</span></label>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="d in WORKDAY_OPTIONS"
-              :key="d.code"
-              class="btn sm"
-              :class="form.workdays2.includes(d.code) ? 'primary' : 'ghost'"
-              @click="toggleWorkday(form.workdays2, d.code)"
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="如 总部行政班"
             >
-              {{ d.label }}
-            </button>
+          </OaFormField>
+          <OaFormField
+            label="班次"
+            required
+          >
+            <OaSelect
+              v-model="form.shiftId"
+              class="w-full"
+              size="md"
+              :options="shiftSelectOpts"
+            />
+          </OaFormField>
+          <OaFormField label="组类型">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="attendanceTypeOpts"
+              :model-value="String(form.attendanceType)"
+              @update:model-value="onAttendanceType"
+            />
+          </OaFormField>
+          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+            <input
+              v-model="form.enabled"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            启用该考勤组
+          </label>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard title="工作日与补卡规则">
+        <div class="space-y-3.5">
+          <OaFormField
+            label="本周工作日"
+            required
+          >
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="d in WORKDAY_OPTIONS"
+                :key="d.code"
+                class="btn sm"
+                :class="form.workdays.includes(d.code) ? 'primary' : 'ghost'"
+                @click="toggleWorkday(form.workdays, d.code)"
+              >
+                {{ d.label }}
+              </button>
+            </div>
+          </OaFormField>
+          <div>
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.biweekly"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              双周模式（隔周轮换工作日）
+            </label>
+            <OaFormField
+              v-if="form.biweekly"
+              class="mt-2.5"
+              label="下周工作日"
+              required
+            >
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="d in WORKDAY_OPTIONS"
+                  :key="d.code"
+                  class="btn sm"
+                  :class="form.workdays2.includes(d.code) ? 'primary' : 'ghost'"
+                  @click="toggleWorkday(form.workdays2, d.code)"
+                >
+                  {{ d.label }}
+                </button>
+              </div>
+            </OaFormField>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="每月补卡次数"
+              hint="留空 = 跟全局；0 = 不限"
+            >
+              <input
+                v-model="form.patchCardMonthlyLimit"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="留空跟全局"
+              >
+            </OaFormField>
+            <OaFormField
+              label="可补最近几天"
+              hint="留空 = 跟全局（打卡参数卡「补卡时限」）；0 = 仅当天"
+            >
+              <input
+                v-model="form.patchCardDays"
+                class="inp h-9 w-full text-[13px]"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="留空跟全局"
+              >
+            </OaFormField>
           </div>
         </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">每月补卡次数</label>
-          <input
-            v-model="form.patchCardMonthlyLimit"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0"
-            step="1"
-            placeholder="留空跟全局"
-          >
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            留空 = 跟全局；0 = 不限
-          </p>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">可补最近几天</label>
-          <input
-            v-model="form.patchCardDays"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0"
-            step="1"
-            placeholder="留空跟全局"
-          >
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            留空 = 跟全局（打卡参数卡「补卡时限」）；0 = 仅当天
-          </p>
-        </div>
-      </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.enabled"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        启用该考勤组
-      </label>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

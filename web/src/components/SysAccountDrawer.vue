@@ -8,6 +8,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { submitWithToast } from '@/stores/toast'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { createAccount, SYS_ROLES, updateAccount, type SysAccount } from '@/data/sysadmin'
@@ -90,6 +92,7 @@ async function save(): Promise<void> {
   <!-- 壳收编通用 Drawer (Z2a): 宽 640 / z-50 缺省 / 面板级滚动 = 壳原生 (overflow-y-auto 挂面板, header 随滚) -->
   <Drawer
     :open="open"
+    module="system"
     :title="account ? '编辑账号' : '新建内部账号'"
     size="sm"
     :dirty="isDirty"
@@ -103,91 +106,99 @@ async function save(): Promise<void> {
       {{ account.user }} · {{ account.type === 'supplier' ? '供应商 · 自动生成' : '内部账号' }}
     </template>
 
-    <div class="space-y-4">
-      <div class="grid grid-cols-2 gap-x-5 gap-y-4">
-        <div>
-          <label class="lbl">登录账号 <span class="text-down">*</span></label>
-          <input
-            v-model="form.user"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px] disabled:bg-panel-2 disabled:text-ink-3"
-            :disabled="!!account"
-            placeholder="字母开头，3~32 位"
-          >
-        </div>
-        <div>
-          <label class="lbl">姓名 <span class="text-down">*</span></label>
-          <input
-            v-model="form.name"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-          >
-        </div>
-        <div>
-          <label class="lbl">角色 <span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.role"
-            class="mt-1.5 w-full"
-            size="md"
-            :disabled="account?.type === 'supplier'"
-            :options="roleOptions"
-            placeholder="请选择"
-          />
-        </div>
-        <div>
-          <label class="lbl">手机号</label>
-          <input
-            v-model="form.phone"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            placeholder="11 位手机号"
-          >
-        </div>
-        <div>
-          <label class="lbl">邮箱</label>
-          <input
-            v-model="form.email"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            placeholder="name@company.com"
-          >
-        </div>
-        <div v-if="!account">
-          <label class="lbl">初始密码 <span class="text-down">*</span></label>
-          <input
-            v-model="form.password"
-            type="password"
-            class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-            placeholder="至少 6 位"
-          >
-        </div>
-        <div v-else>
-          <label class="lbl">状态</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="enabledSelectOpts"
-            :model-value="String(form.enabled)"
-            @update:model-value="onEnabled"
-          />
-        </div>
-      </div>
+    <OaModalCard
+      title="账号信息"
+      body-class="grid grid-cols-2 gap-x-5 gap-y-4"
+    >
+      <OaFormField
+        label="登录账号"
+        required
+      >
+        <input
+          v-model="form.user"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px] disabled:bg-panel-2 disabled:text-ink-3"
+          :disabled="!!account"
+          placeholder="字母开头，3~32 位"
+        >
+      </OaFormField>
+      <OaFormField
+        label="姓名"
+        required
+      >
+        <input
+          v-model="form.name"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+        >
+      </OaFormField>
+      <OaFormField
+        label="角色"
+        required
+      >
+        <OaSelect
+          v-model="form.role"
+          class="w-full"
+          size="md"
+          :disabled="account?.type === 'supplier'"
+          :options="roleOptions"
+          placeholder="请选择"
+        />
+      </OaFormField>
+      <OaFormField label="手机号">
+        <input
+          v-model="form.phone"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+          placeholder="11 位手机号"
+        >
+      </OaFormField>
+      <OaFormField label="邮箱">
+        <input
+          v-model="form.email"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+          placeholder="name@company.com"
+        >
+      </OaFormField>
+      <OaFormField
+        v-if="!account"
+        label="初始密码"
+        required
+      >
+        <input
+          v-model="form.password"
+          type="password"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+          placeholder="至少 6 位"
+        >
+      </OaFormField>
+      <OaFormField
+        v-else
+        label="状态"
+      >
+        <OaSelect
+          class="w-full"
+          size="md"
+          :options="enabledSelectOpts"
+          :model-value="String(form.enabled)"
+          @update:model-value="onEnabled"
+        />
+      </OaFormField>
+    </OaModalCard>
 
-      <div v-if="account && account.logs.length">
-        <div class="border-b border-line pb-2 text-[12.5px] text-ink-3">
-          变更留痕
-        </div>
-        <!-- 超长子列表局部内滚 (抽屉内滚刀): 留痕随编辑次数增长, 不限高会把表单推出一屏 -->
-        <div class="max-h-[260px] overflow-y-auto">
-          <div
-            v-for="(lg, n) in account.logs"
-            :key="n"
-            class="border-b border-line px-1 py-2.5 text-[12.5px] leading-[1.7] last:border-b-0"
-          >
-            <span class="num mr-2 inline-block text-ink-3">{{ lg.at }}</span>
-            <span class="mr-2 font-semibold">{{ lg.who }}</span>
-            <span class="mr-1 text-ink-2">{{ lg.field }}:</span>
-            <span>{{ lg.from }} → {{ lg.to }}</span>
-          </div>
-        </div>
+    <OaModalCard
+      v-if="account && account.logs.length"
+      title="变更留痕"
+      body-class="max-h-[260px] overflow-y-auto"
+    >
+      <div
+        v-for="(lg, n) in account.logs"
+        :key="n"
+        class="border-b border-line px-1 py-2 text-[12.5px] leading-[1.7] last:border-b-0"
+      >
+        <span class="num mr-2 inline-block text-ink-3">{{ lg.at }}</span>
+        <span class="mr-2 font-semibold">{{ lg.who }}</span>
+        <span class="mr-1 text-ink-2">{{ lg.field }}:</span>
+        <span>{{ lg.from }} → {{ lg.to }}</span>
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex items-center justify-end">
@@ -210,11 +221,3 @@ async function save(): Promise<void> {
     </template>
   </Drawer>
 </template>
-
-<style scoped>
-.lbl {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
-</style>

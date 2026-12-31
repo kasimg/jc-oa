@@ -4,6 +4,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -57,43 +59,49 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑打卡 WiFi' : '新建打卡 WiFi'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">WiFi 名称（SSID）<span class="text-down">*</span></label>
-        <input
-          v-model="form.ssid"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="64"
-          placeholder="如 JC-Office-5G"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="WiFi 名称（SSID）"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">MAC 地址<span class="text-down">*</span></label>
-        <input
-          v-model="form.mac"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="32"
-          placeholder="如 AC-84-C6-7C-1D-2E"
+          <input
+            v-model="form.ssid"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="64"
+            placeholder="如 JC-Office-5G"
+          >
+        </OaFormField>
+        <OaFormField
+          label="MAC 地址"
+          required
         >
+          <input
+            v-model="form.mac"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="32"
+            placeholder="如 AC-84-C6-7C-1D-2E"
+          >
+        </OaFormField>
+        <OaFormField
+          label="所属打卡点"
+          hint="挂点后 App 所连 WiFi 命中即算该点在场；未挂点仅门户台账。"
+        >
+          <OaSelect
+            v-model="form.cardPointId"
+            class="w-full"
+            size="md"
+            :options="pointOpts"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属打卡点</label>
-        <OaSelect
-          v-model="form.cardPointId"
-          class="w-full"
-          size="md"
-          :options="pointOpts"
-        />
-        <p class="mt-1 text-[11.5px] text-ink-3">
-          挂点后 App 所连 WiFi 命中即算该点在场；未挂点仅门户台账。
-        </p>
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

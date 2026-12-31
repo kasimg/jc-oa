@@ -17,9 +17,9 @@ public record SettleProjectSummaryView(String project, String projectName, Strin
             List<Stage> stages, Object pendingAmount) {
     }
 
-    /** 执行环节行 (组内顺序 = 客户环节字典 stages 顺序; 未归类组按首次出现顺序) */
+    /** 执行环节行 (组内顺序 = 来源行与环节序; sourceId/sourceLabel 标明来源归属, 不含客户报价明细) */
     public record Stage(String stage, Object supplierAmount, List<SupLine> supplierLines,
-            Object pendingAmount) {
+            Object pendingAmount, String sourceId, String sourceLabel) {
     }
 
     /** 供应商明细行 (同项目同月所有已结算申请; 金额 = ROUND(amount×coef/100)+bonus) */

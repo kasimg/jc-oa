@@ -10,6 +10,8 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { Paperclip, X } from 'lucide-vue-next'
 import BaseExpenseApprovalProgress from '@/components/BaseExpenseApprovalProgress.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -689,52 +691,58 @@ async function act(kind: 'approve' | 'reject' | 'undo'): Promise<void> {
       </div>
 
       <!-- 动作区 (同意/驳回: 待我审批视角; 撤销: 发起人审批中视角) -->
-      <div
+      <OaModalCard
         v-if="canReview && detail.form.status === APPROVAL_STATES.running"
-        class="space-y-2 rounded-[10px] border border-line px-4 py-3"
+        title="审批意见"
       >
-        <label class="block text-[12.5px] font-semibold text-ink">审批意见（同意可空，驳回必填）</label>
-        <OaTextarea
-          v-model="draft.comment"
-          maxlength="500"
-        />
-        <div class="flex justify-end gap-2">
-          <button
-            class="btn danger sm"
-            :disabled="busy"
-            @click="act('reject')"
-          >
-            驳回
-          </button>
-          <button
-            class="btn primary sm"
-            :disabled="busy"
-            @click="act('approve')"
-          >
-            同意
-          </button>
+        <div class="space-y-3">
+          <OaFormField label="审批意见（同意可空，驳回必填）">
+            <OaTextarea
+              v-model="draft.comment"
+              maxlength="500"
+            />
+          </OaFormField>
+          <div class="flex justify-end gap-2">
+            <button
+              class="btn danger sm"
+              :disabled="busy"
+              @click="act('reject')"
+            >
+              驳回
+            </button>
+            <button
+              class="btn primary sm"
+              :disabled="busy"
+              @click="act('approve')"
+            >
+              同意
+            </button>
+          </div>
         </div>
-      </div>
-      <div
+      </OaModalCard>
+      <OaModalCard
         v-if="canUndo && detail.form.status === APPROVAL_STATES.running"
-        class="space-y-2 rounded-[10px] border border-line px-4 py-3"
+        title="撤销申请"
       >
-        <label class="block text-[12.5px] font-semibold text-ink">撤销原因（可空，至多 50 字）</label>
-        <input
-          v-model="draft.undoReason"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-        >
-        <div class="flex justify-end">
-          <button
-            class="btn sm"
-            :disabled="busy"
-            @click="act('undo')"
-          >
-            撤销本单
-          </button>
+        <div class="space-y-3">
+          <OaFormField label="撤销原因（可空，至多 50 字）">
+            <input
+              v-model="draft.undoReason"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="50"
+            >
+          </OaFormField>
+          <div class="flex justify-end">
+            <button
+              class="btn sm"
+              :disabled="busy"
+              @click="act('undo')"
+            >
+              撤销本单
+            </button>
+          </div>
         </div>
-      </div>
+      </OaModalCard>
     </div>
     <p
       v-else

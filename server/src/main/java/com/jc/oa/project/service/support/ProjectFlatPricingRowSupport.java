@@ -28,20 +28,21 @@ public final class ProjectFlatPricingRowSupport {
         Set<String> types = PricingConfigSupport.dictValues(dictRefMapper,
                 ProjectConstants.DICT_TYPE_DATA_TYPE);
         Set<String> units = PricingConfigSupport.dictValues(dictRefMapper, ProjectConstants.DICT_TYPE_UNIT);
+        Set<String> acceptStages = PricingConfigSupport.dictValues(dictRefMapper,
+                ProjectConstants.DICT_TYPE_ACCEPT_STAGE);
         Map<String, Set<String>> blockKeys = new LinkedHashMap<>();
         Map<String, String> csNameByCs = csNameIndex(stageMap, csNames);
         List<RowPlan> out = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             ProjectSaveRequest.PricingRow row = rows.get(i);
             String cs = OaTexts.trim(row.customerStage());
-            List<String> execStages = stageMap.get(cs);
-            if (execStages == null) {
+            if (!stageMap.containsKey(cs)) {
                 throw ProjectErrorCode.PRICING_ROW_STAGE_BAD.of(cs);
             }
             int lineNo = i + 1;
             assertTexts(lineNo, row.type(), row.unit(), types, units);
             assertRowUnique(blockKeys, cs, row);
-            List<StagePlan> stages = normalizeStages(lineNo, row, execStages, types, units);
+            List<StagePlan> stages = normalizeStages(lineNo, row, acceptStages, types, units);
             String csName = csNameByCs.get(cs);
             out.add(new RowPlan(OaTexts.trim(row.id()), cs, csName,
                     OaTexts.trim(row.type()), OaTexts.trim(row.unit()),
@@ -91,28 +92,27 @@ public final class ProjectFlatPricingRowSupport {
     }
 
     private static List<StagePlan> normalizeStages(int lineNo, ProjectSaveRequest.PricingRow row,
-            List<String> execStages, Set<String> types, Set<String> units) {
+            Set<String> acceptStages, Set<String> types, Set<String> units) {
         Map<String, List<ProjectSaveRequest.PricingDetailInput>> byStage = row.stages() != null
-                ? collectNewStages(row, execStages) : collectLegacyStages(row, execStages);
+                ? collectNewStages(row, acceptStages) : collectLegacyStages(row, acceptStages);
         List<StagePlan> out = new ArrayList<>();
-        for (String stage : execStages) {
-            List<ProjectSaveRequest.PricingDetailInput> details = byStage.get(stage);
-            if (details == null || details.isEmpty()) {
-                details = List.of(legacyDetail(row, null));
+        for (Map.Entry<String, List<ProjectSaveRequest.PricingDetailInput>> entry : byStage.entrySet()) {
+            List<DetailPlan> details = normalizeDetails(lineNo, entry.getValue(), types, units);
+            if (!details.isEmpty()) {
+                out.add(new StagePlan(entry.getKey(), details));
             }
-            out.add(new StagePlan(stage, normalizeDetails(lineNo, details, row, types, units)));
         }
         return out;
     }
 
     private static Map<String, List<ProjectSaveRequest.PricingDetailInput>> collectNewStages(
-            ProjectSaveRequest.PricingRow row, List<String> execStages) {
+            ProjectSaveRequest.PricingRow row, Set<String> acceptStages) {
         Map<String, List<ProjectSaveRequest.PricingDetailInput>> byStage = new LinkedHashMap<>();
         for (ProjectSaveRequest.PricingStageInput input : row.stages()) {
             if (input == null) {
                 continue;
             }
-            String stage = checkedStage(input.stage(), execStages);
+            String stage = checkedStage(input.stage(), acceptStages);
             if (byStage.containsKey(stage)) {
                 throw ProjectErrorCode.COMBO_DUP.of(stage);
             }
@@ -122,22 +122,29 @@ public final class ProjectFlatPricingRowSupport {
     }
 
     private static Map<String, List<ProjectSaveRequest.PricingDetailInput>> collectLegacyStages(
-            ProjectSaveRequest.PricingRow row, List<String> execStages) {
+            ProjectSaveRequest.PricingRow row, Set<String> acceptStages) {
         Map<String, List<ProjectSaveRequest.PricingDetailInput>> byStage = new LinkedHashMap<>();
         for (ProjectSaveRequest.StagePrice price : safePrices(row.stagePrices())) {
             if (price == null) {
                 continue;
             }
-            String stage = checkedStage(price.stage(), execStages);
+            String stage = checkedStage(price.stage(), acceptStages);
+            if (byStage.containsKey(stage)) {
+                throw ProjectErrorCode.COMBO_DUP.of(stage);
+            }
             byStage.put(stage, List.of(legacyDetail(row, price)));
         }
         return byStage;
     }
 
-    private static String checkedStage(String raw, List<String> execStages) {
+    /** 执行环节须非空且在全局 acceptStage 字典内 (字典空放行, 同 PRJ-0055/PRJ-0030 口径) */
+    private static String checkedStage(String raw, Set<String> acceptStages) {
         String stage = OaTexts.trim(raw);
-        if (!execStages.contains(stage)) {
-            throw ProjectErrorCode.STAGE_OUTSIDE.of(stage);
+        if (!OaTexts.hasText(stage)) {
+            throw ProjectErrorCode.CUSTOMER_STAGE_STAGES_BAD.of(stage);
+        }
+        if (!acceptStages.isEmpty() && !acceptStages.contains(stage)) {
+            throw ProjectErrorCode.CUSTOMER_STAGE_STAGES_BAD.of(stage);
         }
         return stage;
     }
@@ -157,7 +164,7 @@ public final class ProjectFlatPricingRowSupport {
     }
 
     private static List<DetailPlan> normalizeDetails(int lineNo,
-            List<ProjectSaveRequest.PricingDetailInput> inputs, ProjectSaveRequest.PricingRow row,
+            List<ProjectSaveRequest.PricingDetailInput> inputs,
             Set<String> types, Set<String> units) {
         List<DetailPlan> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -184,12 +191,13 @@ public final class ProjectFlatPricingRowSupport {
                 OaTexts.trim(queue), OaTexts.trim(remark));
     }
 
-    public static List<String> unionStages(Map<String, List<String>> stageMap) {
+    /** 实际配置的执行环节并集 (去重保序; 项目 acceptance_stages 仅反映实际配置, 不按预设补齐) */
+    public static List<String> configuredStages(List<RowPlan> rows) {
         List<String> out = new ArrayList<>();
-        for (List<String> stages : stageMap.values()) {
-            for (String stage : stages) {
-                if (!out.contains(stage)) {
-                    out.add(stage);
+        for (RowPlan row : rows) {
+            for (StagePlan stage : row.stages()) {
+                if (!out.contains(stage.stage())) {
+                    out.add(stage.stage());
                 }
             }
         }

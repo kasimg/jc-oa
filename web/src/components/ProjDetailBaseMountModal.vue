@@ -5,6 +5,7 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Save, TriangleAlert, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import PriceChangeReasonField from '@/components/PriceChangeReasonField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -163,62 +164,58 @@ async function save(): Promise<void> {
       </div>
     </div>
 
-    <div
-      v-if="!blocks.length"
-      class="rounded-[9px] border border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
-    >
-      暂无已开启「基地经营核算」的启用基地。
-    </div>
-
-    <template v-else>
-      <div class="grid grid-cols-[28px_1fr_110px_140px] gap-2 border-b border-line pb-2 text-[12.5px] text-ink-3">
-        <span>挂载</span>
-        <span>基地名称</span>
-        <span>基地编码</span>
-        <span>基地执行参考价</span>
-      </div>
+    <OaModalCard>
       <div
-        v-for="x in blocks"
-        :key="x.row.baseId"
-        class="base-mount-row mt-3 grid grid-cols-[28px_1fr_110px_140px] items-center gap-2"
+        v-if="!blocks.length"
+        class="rounded-[9px] border border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
       >
-        <input
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-          :checked="x.draft.checked"
-          @change="toggleBase(x.row.baseId)"
-        >
-        <span class="min-w-0 truncate text-[13px] font-semibold text-ink">{{ x.row.baseName }}</span>
-        <span class="text-[12.5px] text-ink-3">{{ x.row.baseCode || '—' }}</span>
-        <input
-          v-model="x.draft.ap"
-          class="inp h-9 w-full text-[13px]"
-          :class="{ 'border-down': x.draft.checked && !!priceError(x.draft.ap) }"
-          placeholder="留空=价未定"
-          :disabled="!x.draft.checked"
-        >
+        暂无已开启「基地经营核算」的启用基地。
       </div>
+
+      <template v-else>
+        <div class="grid grid-cols-[28px_1fr_110px_140px] gap-2 border-b border-line pb-2 text-[12.5px] text-ink-3">
+          <span>挂载</span>
+          <span>基地名称</span>
+          <span>基地编码</span>
+          <span>基地执行参考价</span>
+        </div>
+        <div
+          v-for="x in blocks"
+          :key="x.row.baseId"
+          class="base-mount-row mt-3 grid grid-cols-[28px_1fr_110px_140px] items-center gap-2"
+        >
+          <input
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+            :checked="x.draft.checked"
+            @change="toggleBase(x.row.baseId)"
+          >
+          <span class="min-w-0 truncate text-[13px] font-semibold text-ink">{{ x.row.baseName }}</span>
+          <span class="text-[12.5px] text-ink-3">{{ x.row.baseCode || '—' }}</span>
+          <input
+            v-model="x.draft.ap"
+            class="inp h-9 w-full text-[13px]"
+            :class="{ 'border-down': x.draft.checked && !!priceError(x.draft.ap) }"
+            placeholder="留空=价未定"
+            :disabled="!x.draft.checked"
+          >
+        </div>
+      </template>
+
+      <PriceChangeReasonField
+        v-model="state.reason"
+        class="mt-5"
+        :label="reasonRequired ? '调价原因 *' : '调价原因'"
+        placeholder="首次报价免填；修改、清空或取消挂载已有报价必填"
+      />
+    </OaModalCard>
+
+    <template #footer-hint>
+      <span
+        v-if="inlineErr || err"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ inlineErr || err }}</span>
     </template>
-
-    <PriceChangeReasonField
-      v-model="state.reason"
-      class="mt-5"
-      :label="reasonRequired ? '调价原因 *' : '调价原因'"
-      placeholder="首次报价免填；修改、清空或取消挂载已有报价必填"
-    />
-
-    <div
-      v-if="inlineErr"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ inlineErr }}
-    </div>
-    <div
-      v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ err }}
-    </div>
 
     <template #footer>
       <div class="flex justify-end gap-2">

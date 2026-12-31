@@ -10,6 +10,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { Upload } from 'lucide-vue-next'
 import { Download, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -133,42 +134,48 @@ async function doImport(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="admin"
     title="批量导入固定资产"
     :dirty="isDirty"
     :busy="importing"
     @close="open = false"
   >
-    <div class="mt-2 rounded-lg bg-info-soft px-4 py-3 text-[12px] leading-[1.8] text-ink-2">
+    <OaModalCard
+      tone="accent"
+      body-class="px-4 py-2.5 text-[12px] leading-[1.8] text-ink-2"
+    >
       <b>规则</b>：模板 = 导出台账的列名，<b>xlsx / csv 都收</b>。
-    </div>
-    <div class="mt-4 flex items-center gap-2">
-      <label class="btn cursor-pointer">
-        <Upload class="h-4 w-4" /> 选择文件<input
-          type="file"
-          class="hidden"
-          accept=".csv,.txt,.xlsx,.xls"
-          @change="onImportFile"
+    </OaModalCard>
+    <OaModalCard>
+      <div class="flex items-center gap-2">
+        <label class="btn cursor-pointer">
+          <Upload class="h-4 w-4" /> 选择文件<input
+            type="file"
+            class="hidden"
+            accept=".csv,.txt,.xlsx,.xls"
+            @change="onImportFile"
+          >
+        </label>
+        <button
+          class="btn"
+          @click="onDownloadTemplate"
         >
-      </label>
-      <button
-        class="btn"
-        @click="onDownloadTemplate"
+          <Download class="h-3.5 w-3.5" /> 下载模板
+        </button>
+      </div>
+      <div
+        v-if="parsing"
+        class="mt-2 text-[11.5px] text-ink-3"
       >
-        <Download class="h-3.5 w-3.5" /> 下载模板
-      </button>
-    </div>
-    <div
-      v-if="parsing"
-      class="mt-2 text-[11.5px] text-ink-3"
-    >
-      解析中…
-    </div>
-    <div
-      v-if="importErr"
-      class="mt-2 text-[12.5px] text-down"
-    >
-      {{ importErr }}
-    </div>
+        解析中…
+      </div>
+      <div
+        v-if="importErr"
+        class="mt-2 text-[12.5px] text-down"
+      >
+        {{ importErr }}
+      </div>
+    </OaModalCard>
 
     <template v-if="preview">
       <!-- 3 KPI 卡 (SRC Assets.vue:643-652): 解析到 = 将新建 + 有问题 (每条数据行必属其一;

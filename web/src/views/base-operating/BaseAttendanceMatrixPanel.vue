@@ -7,6 +7,8 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { RefreshCw, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MonthStepper from '@/components/MonthStepper.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -429,12 +431,9 @@ async function submitShift(): Promise<void> {
       :busy="drawerBusy"
       @close="drawerOpen = false"
     >
-      <div
-        v-if="activeCtx"
-        class="space-y-5"
-      >
-        <div class="rounded-[10px] border border-line bg-panel-2 p-3.5 text-[13px] text-ink-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+      <template v-if="activeCtx">
+        <OaModalCard tone="accent">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-2">
             <div>
               <strong class="text-ink">{{ activeCtx.row.empName }}</strong>
               <span class="ml-2 text-[12px] text-ink-3">{{ activeCtx.row.groupName || '未分配组' }}</span>
@@ -448,67 +447,61 @@ async function submitShift(): Promise<void> {
               class="badge mute"
             >仅查看</span>
           </div>
-          <div class="mt-1.5 flex flex-wrap items-center gap-3 text-[12px]">
+          <div class="mt-1.5 flex flex-wrap items-center gap-3 text-[12px] text-ink-2">
             <span>日期：<span class="font-mono font-semibold text-ink">{{ activeCtx.date }}</span></span>
             <span>当前状态：<strong class="text-ink">{{ cellDisplayText(activeCtx.cell ?? undefined) }}</strong></span>
             <span>班次：<strong class="text-ink">{{ activeCtx.cell?.shiftName || '休' }}</strong></span>
           </div>
-        </div>
+        </OaModalCard>
 
-        <!-- 1. 考勤改判 -->
-        <div class="space-y-2.5 border-b border-line pb-5">
-          <div class="text-[13px] font-semibold text-ink">
-            考勤改判
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="opt in ADJUST_VALUE_OPTIONS"
-              :key="opt.code"
-              type="button"
-              class="flex h-9 items-center justify-center rounded-[8px] border text-[12.5px] font-semibold transition-colors"
-              :class="form.adjustValue === opt.code
-                ? 'border-accent bg-accent-soft text-accent'
-                : 'border-line-2 bg-bg text-ink-2 hover:border-accent/40 hover:text-ink'"
-              :disabled="!canEditActive"
-              @click="form.adjustValue = opt.code"
+        <OaModalCard title="考勤改判">
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                v-for="opt in ADJUST_VALUE_OPTIONS"
+                :key="opt.code"
+                type="button"
+                class="flex h-9 items-center justify-center rounded-[8px] border text-[12.5px] font-semibold transition-colors"
+                :class="form.adjustValue === opt.code
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-line-2 bg-bg text-ink-2 hover:border-accent/40 hover:text-ink'"
+                :disabled="!canEditActive"
+                @click="form.adjustValue = opt.code"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+            <OaFormField
+              label="改判理由"
+              required
             >
-              {{ opt.label }}
-            </button>
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12px] font-semibold text-ink">
-              改判理由 <span class="text-down">*</span>
-            </label>
-            <OaTextarea
-              v-model="form.reason"
-              :rows="3"
-              :disabled="!canEditActive"
-              placeholder="请填写基地现场出差、外勤或特情免计说明（写入留痕不可抹除）"
-            />
-          </div>
-          <div
-            v-if="canEditActive"
-            class="flex justify-end"
-          >
-            <button
-              type="button"
-              class="btn primary"
-              :disabled="drawerBusy"
-              @click="submitAdjust"
+              <OaTextarea
+                v-model="form.reason"
+                :rows="3"
+                :disabled="!canEditActive"
+                placeholder="请填写基地现场出差、外勤或特情免计说明（写入留痕不可抹除）"
+              />
+            </OaFormField>
+            <div
+              v-if="canEditActive"
+              class="flex justify-end"
             >
-              <Save class="h-3.5 w-3.5" />确认改判
-            </button>
+              <button
+                type="button"
+                class="btn primary"
+                :disabled="drawerBusy"
+                @click="submitAdjust"
+              >
+                <Save class="h-3.5 w-3.5" />确认改判
+              </button>
+            </div>
           </div>
-        </div>
+        </OaModalCard>
 
-        <!-- 2. 单日调班 -->
-        <div
+        <OaModalCard
           v-if="showShiftSection"
-          class="space-y-2.5 border-b border-line pb-5"
+          title="单日调班"
         >
-          <div class="text-[13px] font-semibold text-ink">
-            单日调班
-          </div>
           <div class="flex items-center gap-2">
             <OaSelect
               v-model="form.shiftId"
@@ -527,13 +520,9 @@ async function submitShift(): Promise<void> {
               保存调班
             </button>
           </div>
-        </div>
+        </OaModalCard>
 
-        <!-- 3. 完整改判留痕 -->
-        <div class="space-y-2.5">
-          <div class="text-[13px] font-semibold text-ink">
-            改判留痕
-          </div>
+        <OaModalCard title="改判留痕">
           <div
             v-if="logsLoading"
             class="text-[12px] text-ink-3"
@@ -577,8 +566,8 @@ async function submitShift(): Promise<void> {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </OaModalCard>
+      </template>
 
       <template #footer>
         <div class="flex justify-end">

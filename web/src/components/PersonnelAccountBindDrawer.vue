@@ -4,6 +4,8 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { Link, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { bindAccount, fetchAccountCandidates, type AccountOption } from '@/data/personnelDetail'
@@ -61,14 +63,18 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="绑定登录账号"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">登录账号<span class="text-down">*</span></label>
+    <OaModalCard>
+      <OaFormField
+        label="登录账号"
+        required
+        :error="loadErr"
+      >
         <OaSelect
           v-model="choice"
           class="w-full"
@@ -76,14 +82,8 @@ async function save(): Promise<void> {
           :options="accountSelectOptions"
           :placeholder="options.length ? '请选择账号' : '没有可绑定的账号'"
         />
-        <p
-          v-if="loadErr"
-          class="mt-1.5 text-[12px] text-down"
-        >
-          {{ loadErr }}
-        </p>
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

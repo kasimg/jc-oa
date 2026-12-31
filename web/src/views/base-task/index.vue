@@ -19,6 +19,8 @@ import Drawer from '@/components/Drawer.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvRow } from '@/components/KvGrid.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -444,16 +446,20 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       <template #subtitle>
         终态后停填日报; 已产生的量与量结照算入账
       </template>
-      <div class="mt-4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">结束方式<span class="text-down">*</span></label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="closeStatusOpts"
-          :model-value="String(closeStatus)"
-          @update:model-value="onCloseStatus"
-        />
-      </div>
+      <OaModalCard>
+        <OaFormField
+          label="结束方式"
+          required
+        >
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="closeStatusOpts"
+            :model-value="String(closeStatus)"
+            @update:model-value="onCloseStatus"
+          />
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -485,15 +491,19 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       <template #subtitle>
         负责人负责绑定成员、代改日报与月度量结
       </template>
-      <div class="mt-4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">新负责人<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="leaderForm.empId"
-          class="w-full"
-          size="md"
-          :options="leaderOpts"
-        />
-      </div>
+      <OaModalCard>
+        <OaFormField
+          label="新负责人"
+          required
+        >
+          <OaSelect
+            v-model="leaderForm.empId"
+            class="w-full"
+            size="md"
+            :options="leaderOpts"
+          />
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -525,15 +535,19 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
       <template #subtitle>
         单日每人保底量, 点结前随时可改; 0 = 无保底全量计件 (当月已点结后端会拒)
       </template>
-      <div class="mt-4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">单日每人保底量<span class="text-down">*</span></label>
-        <input
-          v-model="floorForm.qty"
-          type="number"
-          min="0"
-          class="inp h-9 w-full text-[13px]"
+      <OaModalCard>
+        <OaFormField
+          label="单日每人保底量"
+          required
         >
-      </div>
+          <input
+            v-model="floorForm.qty"
+            type="number"
+            min="0"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

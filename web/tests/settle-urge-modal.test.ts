@@ -50,7 +50,7 @@ function mount(row: UrgeRow | null, error?: string): {
     el,
     saved,
     text: () => el.textContent ?? '',
-    errLine: () => el.querySelector('.text-danger')?.textContent?.trim() ?? '',
+    errLine: () => el.querySelector('.text-down')?.textContent?.trim() ?? '',
     previewText: () => el.querySelector('[data-test="urge-preview"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     okBtn: () => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '确定')!,
     async typeNote(v: string) {

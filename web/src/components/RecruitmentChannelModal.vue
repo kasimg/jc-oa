@@ -5,6 +5,8 @@
 import { reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { saveRecruitmentChannel, type RecruitmentChannelForm, type RecruitmentChannelRow } from '@/data/recruitment'
 import { submitWithToast } from '@/stores/toast'
@@ -42,40 +44,44 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑招聘渠道' : '新建招聘渠道'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">渠道名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 内推"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="渠道名称"
+          required
         >
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 内推"
+          >
+        </OaFormField>
+        <OaFormField label="排序值">
+          <input
+            v-model.number="form.sortOrder"
+            class="inp h-9 iw-s text-[13px]"
+            type="number"
+            min="0"
+            max="9999"
+          >
+        </OaFormField>
+        <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <input
+            v-model="form.enabled"
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+          >
+          启用该渠道
+        </label>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
-        <input
-          v-model.number="form.sortOrder"
-          class="inp h-9 iw-s text-[13px]"
-          type="number"
-          min="0"
-          max="9999"
-        >
-      </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.enabled"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        启用该渠道
-      </label>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

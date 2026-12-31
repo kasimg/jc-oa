@@ -5,6 +5,8 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { createPayCompany, updatePayCompany, type PayCompany } from '@/data/system'
 import { toast } from '@/stores/toast'
@@ -15,6 +17,7 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const isEdit = (): boolean => !!props.company
 const form = reactive({ short: '', full: '', addr: '', tel: '' })
 const err = ref('')
+const fErr = reactive({ short: '', full: '' })
 const { isDirty } = useFormDirty(form, () => props.open)
 const shortInp = ref<HTMLInputElement | null>(null)
 const fullInp = ref<HTMLInputElement | null>(null)
@@ -24,17 +27,20 @@ watch(() => props.open, (o) => {
   const c = props.company
   Object.assign(form, c ? { short: c.short, full: c.full, addr: c.addr, tel: c.tel } : { short: '', full: '', addr: '', tel: '' })
   err.value = ''
+  fErr.short = ''
+  fErr.full = ''
 })
 
 async function save(): Promise<void> {
   err.value = ''
-  // 必填聚合: 行内红字保留 + 一句 toast err + 聚焦首错 (T2 样板; 查重/标识符判定仍在数据层 payerNext 单源)
+  fErr.short = ''
+  fErr.full = ''
+  // 必填聚合: 字段下方红字 + #footer-hint + 聚焦首错 (查重/标识符判定仍在数据层 payerNext 单源)
   const missing: string[] = []
-  if (!form.short.trim()) missing.push('简称')
-  if (!form.full.trim()) missing.push('全称')
+  if (!form.short.trim()) { missing.push('简称'); fErr.short = '请填写简称' }
+  if (!form.full.trim()) { missing.push('全称'); fErr.full = '请填写全称' }
   if (missing.length) {
     err.value = `请填写：${missing.join('、')}`
-    toast(err.value, 'err')
     nextTick(() => (!form.short.trim() ? shortInp : fullInp).value?.focus())
     return
   }
@@ -54,51 +60,58 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
-    title="{{ company ? `编辑打款公司：${company.short}` : '新增打款公司' }}"
+    :title="company ? `编辑打款公司：${company.short}` : '新增打款公司'"
+    module="finance"
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="mt-5 grid grid-cols-2 gap-4">
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">简称（标识符） <span class="text-down">*</span></label>
-        <input
-          ref="shortInp"
-          v-model="form.short"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :disabled="isEdit()"
-          placeholder="如 镇江嘉创"
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField
+          label="简称（标识符）"
+          required
+          :error="fErr.short"
         >
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">全称 <span class="text-down">*</span></label>
-        <input
-          ref="fullInp"
-          v-model="form.full"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          placeholder="营业执照上的名称"
+          <input
+            ref="shortInp"
+            v-model="form.short"
+            class="inp h-9 w-full text-[13px]"
+            :disabled="isEdit()"
+            placeholder="如 镇江嘉创"
+          >
+        </OaFormField>
+        <OaFormField
+          label="全称"
+          required
+          :error="fErr.full"
         >
+          <input
+            ref="fullInp"
+            v-model="form.full"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="营业执照上的名称"
+          >
+        </OaFormField>
+        <OaFormField
+          label="地址"
+          span="full"
+        >
+          <input
+            v-model="form.addr"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="电话"
+          span="full"
+        >
+          <input
+            v-model="form.tel"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
       </div>
-    </div>
-    <div class="mt-4">
-      <label class="text-[12.5px] font-semibold text-ink-2">地址</label>
-      <input
-        v-model="form.addr"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
-      >
-    </div>
-    <div class="mt-4 iw-l">
-      <label class="text-[12.5px] font-semibold text-ink-2">电话</label>
-      <input
-        v-model="form.tel"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
-      >
-    </div>
-    <div
-      v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ err }}
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">
@@ -115,6 +128,12 @@ async function save(): Promise<void> {
           <Check class="h-3.5 w-3.5" /> 确定
         </button>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-down">{{ err }}</span>
     </template>
   </Drawer>
 </template>

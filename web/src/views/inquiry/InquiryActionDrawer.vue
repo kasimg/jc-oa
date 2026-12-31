@@ -4,6 +4,8 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Link2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { INQUIRY_LOST_REASON_MAX } from '@/biz/inquiry'
 import {
@@ -79,42 +81,49 @@ async function submit(): Promise<void> {
         {{ row?.code || '—' }} · 成交立项后按项目编号关联，项目详情可回溯最初询价与报价条件
       </template>
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div
-        v-if="err"
-        class="rounded-[8px] bg-down-soft px-3 py-2 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
-      </div>
-      <div
-        v-if="isLost"
-        class="rounded-[9px] border border-line bg-canvas px-3 py-2.5 text-[12.5px] text-ink-2"
-      >
-        客户：<b class="text-ink">{{ row?.customerName || '—' }}</b>
-        · 报价：<b class="text-ink">{{ row?.quotePrice || '—' }}</b>
-        / <b class="text-ink">{{ row?.quoteAmount || '—' }}</b>
-      </div>
-      <div v-if="isLost">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">未成交原因（可选）</label>
-        <OaTextarea
-          v-model="form.reason"
-          :maxlength="INQUIRY_LOST_REASON_MAX"
-          placeholder="如 客户预算不足 / 报价过高 / 项目暂缓"
-        />
-      </div>
-      <div v-else>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">项目编号<span class="text-down">*</span></label>
-        <input
-          v-model="form.projectCode"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="128"
-          placeholder="输入目标项目编号，如 project-20261225-1"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <div
+          v-if="isLost"
+          class="rounded-[9px] border border-line bg-canvas px-3 py-2.5 text-[12.5px] text-ink-2"
         >
-        <div class="mt-1.5 text-[12px] text-ink-3">
-          仅跟进中记录可关联一次；关联后记录转为已成交并与项目双向追溯
+          客户：<b class="text-ink">{{ row?.customerName || '—' }}</b>
+          · 报价：<b class="text-ink">{{ row?.quotePrice || '—' }}</b>
+          / <b class="text-ink">{{ row?.quoteAmount || '—' }}</b>
         </div>
+        <OaFormField
+          v-if="isLost"
+          label="未成交原因（可选）"
+          :error="err"
+        >
+          <OaTextarea
+            v-model="form.reason"
+            :maxlength="INQUIRY_LOST_REASON_MAX"
+            placeholder="如 客户预算不足 / 报价过高 / 项目暂缓"
+          />
+        </OaFormField>
+        <OaFormField
+          v-else
+          label="项目编号"
+          required
+          :error="err"
+          hint="仅跟进中记录可关联一次；关联后记录转为已成交并与项目双向追溯"
+        >
+          <input
+            v-model="form.projectCode"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="128"
+            placeholder="输入目标项目编号，如 project-20261225-1"
+          >
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
+    <template #footer-hint>
+      <span
+        v-if="err"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ err }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -9,6 +9,8 @@ import { AlertTriangle, Ban, Check, FileText, FileUp, Info, Send, X } from 'luci
 import Drawer from '@/components/Drawer.vue'
 import KvGrid from '@/components/KvGrid.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -277,20 +279,19 @@ const viewGroups = computed(() => [
         </div>
 
         <!-- 收款账户（仅审批通过；发起时绑定，只读展示四要素，改账户走退回重发） -->
-        <div v-if="act === 'aprOk'">
-          <div class="mb-1 text-[13px] font-semibold text-ink">
-            收款账户（供应商发起时绑定）
-          </div>
-          <div class="space-y-1 rounded-[10px] border border-line bg-panel-2 px-4 py-3 text-[13px] text-ink">
-            <div><span class="text-ink-3">收款银行：</span><b>{{ bill.bank || '—' }}</b></div>
-            <div><span class="text-ink-3">银行行号：</span><span class="num">{{ bill.bankNo || '—' }}</span></div>
-            <div><span class="text-ink-3">收款账号：</span><span class="num font-semibold">{{ bill.acct || '—' }}</span></div>
-            <div><span class="text-ink-3">开户名：</span><b>{{ bill.holder || '—' }}</b></div>
-          </div>
-        </div>
+        <OaModalCard
+          v-if="act === 'aprOk'"
+          title="收款账户（供应商发起时绑定）"
+          body-class="space-y-1 px-3.5 py-3 text-[13px] text-ink"
+        >
+          <div><span class="text-ink-3">收款银行：</span><b>{{ bill.bank || '—' }}</b></div>
+          <div><span class="text-ink-3">银行行号：</span><span class="num">{{ bill.bankNo || '—' }}</span></div>
+          <div><span class="text-ink-3">收款账号：</span><span class="num font-semibold">{{ bill.acct || '—' }}</span></div>
+          <div><span class="text-ink-3">开户名：</span><b>{{ bill.holder || '—' }}</b></div>
+        </OaModalCard>
         <div
           v-if="(act === 'aprOk' || act === 'finOk') && isDiffAccountHolder(bill)"
-          class="flex items-start gap-2.5 rounded-[10px] border border-down/30 bg-down-soft px-4 py-3 text-[12.5px] leading-[1.7] text-down"
+          class="flex items-start gap-2.5 rounded-[8px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-down"
         >
           <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0" />
           <span><b>异名收款账户：</b>{{ diffHolderWarningText(bill) }}</span>
@@ -299,7 +300,7 @@ const viewGroups = computed(() => [
         <!-- 通过后/退回后的下一步 -->
         <div
           v-if="act === 'aprNo'"
-          class="flex items-start gap-2.5 rounded-[10px] bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2"
+          class="flex items-start gap-2.5 rounded-[8px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
         >
           <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
           <span>退回后这张结算单作废，里面的 {{ bill.applies.length }} 张申请<b>释放</b>，供应商改好后可以重新发起。</span>
@@ -309,19 +310,17 @@ const viewGroups = computed(() => [
         <template v-if="act === 'upload'">
           <div
             v-if="bill.state === BILL_KEYS.rejected"
-            class="flex items-start gap-2.5 rounded-[10px] bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2"
+            class="flex items-start gap-2.5 rounded-[8px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
           >
             <AlertTriangle class="mt-[2px] h-[15px] w-[15px] shrink-0 text-warn" />
             <span>财务驳回意见：{{ bill.rejectNote || '—' }}。</span>
           </div>
-          <div
+          <OaModalCard
             v-for="g in uploadGroups"
             :key="g.k"
+            :title="`${g.label} *`"
           >
-            <div class="flex items-center justify-between">
-              <div class="text-[13px] font-semibold text-ink">
-                {{ g.label }} <span class="text-down">*</span>
-              </div>
+            <template #header-right>
               <button
                 class="btn sm"
                 :disabled="!!upProg"
@@ -329,7 +328,7 @@ const viewGroups = computed(() => [
               >
                 <FileUp class="mr-1 h-[13px] w-[13px]" />{{ upProg ? `上传中 ${upProg}…` : '添加文件' }}
               </button>
-            </div>
+            </template>
             <input
               :id="`bill-act-${g.k}-input`"
               type="file"
@@ -341,7 +340,7 @@ const viewGroups = computed(() => [
             <div
               v-for="(f, i) in g.list"
               :key="`${f.name}-${i}`"
-              class="mt-2 flex items-center justify-between rounded-[9px] border border-line px-3 py-2 text-[12.5px]"
+              class="mt-2 flex items-center justify-between rounded-[8px] border border-line-2 bg-bg px-3 py-2 text-[12.5px] first:mt-0"
             >
               <span class="flex items-center gap-2 truncate text-ink"><FileText class="h-[14px] w-[14px] text-ink-3" />{{ f.name }} <span class="text-ink-3">· {{ Math.round(f.size / 1024) }} KB</span></span>
               <span class="flex shrink-0 items-center gap-1">
@@ -370,14 +369,14 @@ const viewGroups = computed(() => [
             </div>
             <div
               v-if="!g.list.length"
-              class="mt-2 rounded-[9px] border border-dashed border-line px-3 py-2.5 text-[12.5px] text-ink-3"
+              class="rounded-[8px] border border-dashed border-line-2 px-3 py-2.5 text-[12.5px] text-ink-3"
             >
               还没有{{ g.label }}文件
             </div>
-          </div>
+          </OaModalCard>
           <div
-            class="flex items-start gap-2.5 rounded-[10px]"
-            :class="why ? 'bg-warn-soft' : 'bg-info-soft'"
+            class="flex items-start gap-2.5 rounded-[8px] border px-3.5 py-2.5"
+            :class="why ? 'border-warn/30 bg-warn-soft' : 'border-accent/25 bg-accent-soft'"
           >
             <AlertTriangle
               class="mt-[2px] h-[15px] w-[15px] shrink-0"
@@ -391,23 +390,21 @@ const viewGroups = computed(() => [
 
         <!-- 财务确认/驳回：核的就是这两摞材料 -->
         <template v-if="act === 'finOk' || act === 'finNo'">
-          <div
+          <OaModalCard
             v-for="g in viewGroups"
             :key="g.label"
+            :title="`${g.label}（${g.list.length}）`"
           >
-            <div class="text-[13px] font-semibold text-ink">
-              {{ g.label }}（{{ g.list.length }}）
-            </div>
             <div
               v-if="!g.list.length"
-              class="mt-2 rounded-[9px] border border-dashed border-line px-3 py-2.5 text-[12.5px] text-ink-3"
+              class="rounded-[8px] border border-dashed border-line-2 px-3 py-2.5 text-[12.5px] text-ink-3"
             >
               这张单还没有{{ g.label }}
             </div>
             <div
               v-for="f in g.list"
               :key="f.id"
-              class="mt-2 flex items-center justify-between rounded-[9px] bg-panel-2 px-3 py-2 text-[12.5px] text-ink"
+              class="mt-2 flex items-center justify-between rounded-[8px] border border-line-2 bg-bg px-3 py-2 text-[12.5px] text-ink first:mt-0"
             >
               <span class="flex items-center gap-2"><FileText class="h-[14px] w-[14px] text-ink-3" />{{ f.name }}</span>
               <span class="flex shrink-0 items-center gap-2">
@@ -428,47 +425,38 @@ const viewGroups = computed(() => [
                 <span class="text-[12px] text-ink-3">{{ f.by }} · {{ f.at }}</span>
               </span>
             </div>
-          </div>
-          <div
+          </OaModalCard>
+          <OaModalCard
             v-if="act === 'finOk'"
-            class="flex items-start gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2"
+            tone="accent"
+            body-class="flex items-start gap-2.5 px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
           >
             <Info class="mt-[2px] h-[16px] w-[16px] shrink-0 text-accent" />
             <span>确认通过后生成<b>待付款项</b>，按付款时机规则拆成月中 / 月末两批。</span>
-          </div>
+          </OaModalCard>
         </template>
 
         <!-- 意见 / 备注（上传那一关没有意见格，材料齐不齐由上面的警示条说） -->
-        <div v-if="act !== 'upload'">
-          <div class="mb-1 text-[13px] font-semibold text-ink">
-            <template v-if="act === 'aprOk'">
-              备注（可选）
-            </template>
-            <template v-else-if="act === 'aprNo'">
-              退回意见 <span class="text-down">*</span>
-            </template>
-            <template v-else-if="act === 'finOk'">
-              备注（可选）
-            </template>
-            <template v-else-if="act === 'void'">
-              作废意见 <span class="text-down">*</span>
-            </template>
-            <template v-else>
-              驳回意见 <span class="text-down">*</span>
-            </template>
-          </div>
-          <OaTextarea
-            v-model="note"
-            :placeholder="act === 'aprNo' ? '如：打款公司选错了，应为镇江嘉创' : act === 'finOk' ? '如：8 月 15 日批次' : act === 'finNo' ? '如：发票抬头与打款公司不一致' : act === 'void' ? '如：供应商账户变更，需重新发起' : ''"
-          />
-          <div
-            v-if="err"
-            class="mt-2 text-[12.5px] font-semibold text-down"
+        <OaModalCard v-if="act !== 'upload'">
+          <OaFormField
+            :label="act === 'aprOk' || act === 'finOk' ? '备注（可选）' : act === 'aprNo' ? '退回意见' : act === 'void' ? '作废意见' : '驳回意见'"
+            :required="act === 'aprNo' || act === 'void' || act === 'finNo'"
+            :error="err"
           >
-            {{ err }}
-          </div>
-        </div>
+            <OaTextarea
+              v-model="note"
+              :placeholder="act === 'aprNo' ? '如：打款公司选错了，应为镇江嘉创' : act === 'finOk' ? '如：8 月 15 日批次' : act === 'finNo' ? '如：发票抬头与打款公司不一致' : act === 'void' ? '如：供应商账户变更，需重新发起' : ''"
+            />
+          </OaFormField>
+        </OaModalCard>
       </div>
+    </template>
+
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ err }}</span>
     </template>
 
     <template #footer>
@@ -534,12 +522,12 @@ const viewGroups = computed(() => [
     z-index="z-[60]"
     @close="emit('close')"
   >
-    <template v-if="bill">
-      <div class="text-[12.5px] text-ink-3">
-        {{ sub }}
-      </div>
+    <template #subtitle>
+      {{ sub }}
+    </template>
 
-      <div class="mt-4">
+    <template v-if="bill">
+      <div class="space-y-3">
         <KvGrid
           v-if="act === 'mark' && payProgressV"
           :sections="[{
@@ -563,77 +551,74 @@ const viewGroups = computed(() => [
         />
         <div
           v-if="isDiffAccountHolder(bill)"
-          class="mt-3 flex items-start gap-2 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12px] leading-[1.6] text-down"
+          class="flex items-start gap-2 rounded-[8px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12px] leading-[1.6] text-down"
         >
           <AlertTriangle class="mt-[2px] h-[14px] w-[14px] shrink-0" />
           <span><b>异名收款账户：</b>{{ diffHolderWarningText(bill) }}</span>
         </div>
-      </div>
 
-      <div class="mt-4 flex items-start gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2">
-        <Info class="mt-[2px] h-[15px] w-[15px] shrink-0 text-accent" />
-        <span v-if="act === 'mark'">登记后状态进「支付中」，待付为 0 自动转「支付成功」；月中缺口登记即滚入月末待付，成本在付清时计入。</span>
-        <span v-else-if="act === 'fail'">标记失败后<b>已付记录与金额保留</b>；「重新发起付款」按净已付回「支付中」或「待付款」，续登剩余待付。</span>
-        <span v-else>退回「{{ repayTo }}」{{ repayTo === BILL_KEYS.paying ? '续登剩余待付' : '重新排入付款批次' }}，金额与拆批不变，已付记录保留。</span>
-      </div>
+        <OaModalCard
+          tone="accent"
+          body-class="flex items-start gap-2.5 px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
+        >
+          <Info class="mt-[2px] h-[15px] w-[15px] shrink-0 text-accent" />
+          <span v-if="act === 'mark'">登记后状态进「支付中」，待付为 0 自动转「支付成功」；月中缺口登记即滚入月末待付，成本在付清时计入。</span>
+          <span v-else-if="act === 'fail'">标记失败后<b>已付记录与金额保留</b>；「重新发起付款」按净已付回「支付中」或「待付款」，续登剩余待付。</span>
+          <span v-else>退回「{{ repayTo }}」{{ repayTo === BILL_KEYS.paying ? '续登剩余待付' : '重新排入付款批次' }}，金额与拆批不变，已付记录保留。</span>
+        </OaModalCard>
 
-      <!-- 登记付款: 日期 + 金额 (V319; 超额红字 + 禁确定) -->
-      <template v-if="act === 'mark'">
-        <div class="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <div class="mb-1 text-[13px] font-semibold text-ink">
-              付款日期 <span class="text-down">*</span>
-            </div>
-            <OaDateField
-              v-model="payDate"
-              kind="date"
-            />
-          </div>
-          <div>
-            <div class="mb-1 text-[13px] font-semibold text-ink">
-              本次付款金额（元） <span class="text-down">*</span>
-            </div>
-            <input
-              v-model="payAmount"
-              type="number"
-              min="0"
-              step="0.01"
-              class="inp h-9 w-full"
-              placeholder="不超过待付金额"
+        <!-- 登记付款: 日期 + 金额 (V319; 超额红字 + 禁确定) -->
+        <OaModalCard>
+          <div class="space-y-3.5">
+            <div
+              v-if="act === 'mark'"
+              class="grid grid-cols-2 gap-3"
             >
-          </div>
-        </div>
-        <div
-          v-if="payAmount !== '' && payErr"
-          class="mt-2 text-[12.5px] font-semibold text-down"
-        >
-          {{ payErr }}
-        </div>
-      </template>
+              <OaFormField
+                label="付款日期"
+                required
+              >
+                <OaDateField
+                  v-model="payDate"
+                  kind="date"
+                />
+              </OaFormField>
+              <OaFormField
+                label="本次付款金额（元）"
+                required
+                :error="payAmount !== '' ? payErr : ''"
+              >
+                <input
+                  v-model="payAmount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="inp h-9 w-full"
+                  placeholder="不超过待付金额"
+                >
+              </OaFormField>
+            </div>
 
-      <div class="mt-4">
-        <div class="mb-1 text-[13px] font-semibold text-ink">
-          <template v-if="act === 'mark'">
-            备注（可选）
-          </template>
-          <template v-else-if="act === 'fail'">
-            失败原因 / 已做的处理（可选）
-          </template>
-          <template v-else>
-            本次失败原因 / 已做的处理 <span class="text-down">*</span>
-          </template>
-        </div>
-        <OaTextarea
-          v-model="note"
-          :placeholder="act === 'repay' ? '如：账户户名不符，已核对更新后重发' : act === 'fail' ? '如：账户冻结，银行退票' : act === 'mark' ? '如：月中批部分付款，缺口并入月末' : ''"
-        />
-        <div
-          v-if="err"
-          class="mt-2 text-[12.5px] font-semibold text-down"
-        >
-          {{ err }}
-        </div>
+            <OaFormField
+              :label="act === 'mark' ? '备注（可选）' : act === 'fail' ? '失败原因 / 已做的处理（可选）' : '本次失败原因 / 已做的处理'"
+              :required="act === 'repay'"
+              :error="err"
+            >
+              <OaTextarea
+                v-model="note"
+                :placeholder="act === 'repay' ? '如：账户户名不符，已核对更新后重发' : act === 'fail' ? '如：账户冻结，银行退票' : act === 'mark' ? '如：月中批部分付款，缺口并入月末' : ''"
+              />
+            </OaFormField>
+          </div>
+        </OaModalCard>
       </div>
+    </template>
+
+    <template
+      v-if="(act === 'mark' && payAmount !== '' && payErr) || err"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ (act === 'mark' && payAmount !== '' ? payErr : '') || err }}</span>
     </template>
 
     <template #footer>

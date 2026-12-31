@@ -55,6 +55,36 @@ public class SysPortalAccountWriteService {
         return user != null && passwordEncoder.matches(rawPassword, user.getPassword());
     }
 
+    /** 登录失败落列结果: 已锁定(不改计数/锁时点) / 本次触发锁定 / 仅累加 */
+    public enum FailureOutcome {
+        RECORDED,
+        LOCKED_NOW,
+        ALREADY_LOCKED
+    }
+
+    /**
+     * 并发安全登录失败落列: 事务内 FOR UPDATE 锁定目标账号行后重读错密次数与锁定时点。
+     * 若账号已处于锁定期内则原样保留 locked_until 与计数, 不覆盖解锁。
+     */
+    @Transactional
+    public FailureOutcome recordLoginFailureLocked(long userId, int maxWrongCount, long lockMinutes,
+            LocalDateTime now) {
+        SysUserEntity locked = sysUserMapper.selectByIdForUpdate(userId);
+        if (locked == null) {
+            return FailureOutcome.RECORDED;
+        }
+        if (locked.getLockedUntil() != null && locked.getLockedUntil().isAfter(now)) {
+            return FailureOutcome.ALREADY_LOCKED;
+        }
+        int wrong = locked.getPwdWrongCount() == null ? 1 : locked.getPwdWrongCount() + 1;
+        boolean lock = wrong >= maxWrongCount;
+        sysUserMapper.update(null, new LambdaUpdateWrapper<SysUserEntity>()
+                .eq(SysUserEntity::getId, userId)
+                .set(SysUserEntity::getPwdWrongCount, lock ? 0 : wrong)
+                .set(SysUserEntity::getLockedUntil, lock ? now.plusMinutes(lockMinutes) : null));
+        return lock ? FailureOutcome.LOCKED_NOW : FailureOutcome.RECORDED;
+    }
+
     /** 登录失败落列: 计数与锁定时点由消费域按其策略算好传入 (locked_until 显式 SET NULL 的写法见 wrapper) */
     @Transactional
     public void recordLoginFailure(long userId, int wrongCount, LocalDateTime lockedUntil) {

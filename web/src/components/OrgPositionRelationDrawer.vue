@@ -5,6 +5,8 @@
 import { computed, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -100,15 +102,16 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     title="汇报关系"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4">
+    <div class="space-y-2.5">
       <div
         v-if="loadError"
-        class="mb-3 rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] text-down"
+        class="rounded-[10px] border border-down/30 bg-down-soft px-3.5 py-2.5 text-[12.5px] text-down"
         role="alert"
       >
         汇报关系加载失败：{{ loadError }}
@@ -127,54 +130,60 @@ async function save(): Promise<void> {
         加载中…
       </div>
       <template v-else>
-        <div class="mb-4 rounded-[10px] border border-line bg-panel-2/60 px-4 py-3 text-[12.5px] leading-[1.8] text-ink-2">
-          <div>
-            当前上级：<span class="font-semibold text-ink">{{ ORG_POSITION_RELATION.parentJobTitle.map((r) => r.name).join('、') || '无' }}</span>
+        <OaModalCard tone="accent">
+          <div class="text-[12.5px] leading-[1.8] text-ink-2">
+            <div>
+              当前上级：<span class="font-semibold text-ink">{{ ORG_POSITION_RELATION.parentJobTitle.map((r) => r.name).join('、') || '无' }}</span>
+            </div>
+            <div>
+              当前下级：<span class="font-semibold text-ink">{{ ORG_POSITION_RELATION.childrenJobTitle.map((r) => r.name).join('、') || '无' }}</span>
+            </div>
           </div>
-          <div>
-            当前下级：<span class="font-semibold text-ink">{{ ORG_POSITION_RELATION.childrenJobTitle.map((r) => r.name).join('、') || '无' }}</span>
-          </div>
-        </div>
+        </OaModalCard>
 
-        <div class="space-y-4">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">直属上级</label>
-            <OaSelect
-              v-model="parentId"
-              class="w-full"
-              size="md"
-              :options="parentSelectOpts"
-            />
-          </div>
-          <div>
-            <div class="mb-1.5 flex items-center justify-between">
-              <label class="block text-[12.5px] font-semibold text-ink">直属下级</label>
-              <span class="text-[11.5px] text-ink-3">已选 {{ childIds.length }} 个</span>
-            </div>
-            <div class="max-h-64 overflow-y-auto rounded-[10px] border border-line">
-              <label
-                v-for="opt in childOptions"
-                :key="opt.id"
-                class="flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5 py-2 text-[12.5px] text-ink-2 last:border-0 hover:bg-panel-2"
-              >
-                <input
-                  type="checkbox"
-                  class="h-4 w-4 accent-accent"
-                  :checked="childIds.includes(opt.id)"
-                  @change="toggleChild(opt.id, ($event.target as HTMLInputElement).checked)"
+        <OaModalCard
+          title="维护汇报关系"
+          :palette-index="0"
+        >
+          <div class="space-y-4">
+            <OaFormField label="直属上级">
+              <OaSelect
+                v-model="parentId"
+                class="w-full"
+                size="md"
+                :options="parentSelectOpts"
+              />
+            </OaFormField>
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label class="block text-[12.5px] font-semibold text-ink">直属下级</label>
+                <span class="text-[11.5px] text-ink-3">已选 {{ childIds.length }} 个</span>
+              </div>
+              <div class="rounded-[10px] border border-line">
+                <label
+                  v-for="opt in childOptions"
+                  :key="opt.id"
+                  class="flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3.5 py-2 text-[12.5px] text-ink-2 last:border-0 hover:bg-panel-2"
                 >
-                <span class="min-w-0 flex-1 truncate">{{ opt.name }}</span>
-                <span class="text-[11.5px] text-ink-3">{{ opt.jobTitleNumber || '—' }}</span>
-              </label>
-              <p
-                v-if="!childOptions.length"
-                class="px-4 py-6 text-center text-[12.5px] text-ink-3"
-              >
-                没有可选的下级岗位
-              </p>
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-accent"
+                    :checked="childIds.includes(opt.id)"
+                    @change="toggleChild(opt.id, ($event.target as HTMLInputElement).checked)"
+                  >
+                  <span class="min-w-0 flex-1 truncate">{{ opt.name }}</span>
+                  <span class="text-[11.5px] text-ink-3">{{ opt.jobTitleNumber || '—' }}</span>
+                </label>
+                <p
+                  v-if="!childOptions.length"
+                  class="px-4 py-6 text-center text-[12.5px] text-ink-3"
+                >
+                  没有可选的下级岗位
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        </OaModalCard>
       </template>
     </div>
     <template #footer>

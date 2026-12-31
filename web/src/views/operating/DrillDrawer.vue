@@ -180,6 +180,7 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
     :open="true"
     :title="level === 1 ? `金额下钻 · ${metricTitle}` : `原始单据 · ${sourceName || sourceProj} · ${sourceMonth}`"
     size="lg"
+    module="finance"
     @close="emit('close')"
   >
     <template #subtitle>

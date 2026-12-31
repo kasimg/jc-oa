@@ -6,6 +6,8 @@ import { computed, ref, watch } from 'vue'
 import { Merge, X } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   deptSubtreeIds, findDept, mergeDepartments, searchDepartments, type DeptSelectRow, type OrgDeptNode,
@@ -84,30 +86,38 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     title="合并部门"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
-      <div class="rounded-[10px] border border-line bg-panel-2/60 px-3.5 py-3 text-[12.5px] leading-[1.7] text-ink-2">
-        <div>源部门：<span class="font-semibold text-ink">{{ source?.name || '—' }}</span></div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">目标部门<span class="text-down">*</span></label>
-        <input
-          v-model="keyword"
-          class="inp mb-2 h-9 w-full text-[13px]"
-          placeholder="按全路径筛选，如 总经办/技术部"
+    <OaModalCard
+      tone="accent"
+      body-class="px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2"
+    >
+      <div>源部门：<span class="font-semibold text-ink">{{ source?.name || '—' }}</span></div>
+    </OaModalCard>
+    <OaModalCard title="选择目标部门">
+      <div class="space-y-2.5">
+        <OaFormField
+          label="目标部门"
+          required
         >
+          <input
+            v-model="keyword"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="按全路径筛选，如 总经办/技术部"
+          >
+        </OaFormField>
         <div
           v-if="loadError"
-          class="mb-2 rounded-[10px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+          class="rounded-[10px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
           role="alert"
         >
           部门列表加载失败：{{ loadError }}
         </div>
-        <div class="max-h-[280px] overflow-y-auto rounded-[10px] border border-line">
+        <div class="rounded-[10px] border border-line-2">
           <p
             v-if="loading"
             class="px-4 py-6 text-center text-[12.5px] text-ink-3"
@@ -138,15 +148,15 @@ async function save(): Promise<void> {
           </label>
         </div>
       </div>
-      <Banner tone="warn">
-        <template v-if="target">
-          确认后，源部门的在职员工会迁入「{{ target.fullName }}」，源部门保留。
-        </template>
-        <template v-else>
-          请选择一个目标部门后再确认；合并后员工归属立即生效。
-        </template>
-      </Banner>
-    </div>
+    </OaModalCard>
+    <Banner tone="warn">
+      <template v-if="target">
+        确认后，源部门的在职员工会迁入「{{ target.fullName }}」，源部门保留。
+      </template>
+      <template v-else>
+        请选择一个目标部门后再确认；合并后员工归属立即生效。
+      </template>
+    </Banner>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -131,7 +131,7 @@ public class ApprovalWriteService {
      */
     @Transactional
     public ApprovalDetailView approve(ApprovalActRequest req) {
-        ApprovalFormEntity form = ApprovalActSupport.requireActionable(queryService, req.id());
+        ApprovalFormEntity form = ApprovalActSupport.requireActionableForUpdate(formMapper, req.id());
         List<ApprovalStepEntity> chain = queryService.stepsOf(form.getId());
         ApprovalStepEntity acted = ApprovalActSupport.requireCurrentApprover(form, chain,
                 queryService.currentUserId());
@@ -174,7 +174,7 @@ public class ApprovalWriteService {
         if (!OaTexts.hasText(req.comment())) {
             throw ApprovalErrorCode.COMMENT_REQUIRED.of();
         }
-        ApprovalFormEntity form = ApprovalActSupport.requireActionable(queryService, req.id());
+        ApprovalFormEntity form = ApprovalActSupport.requireActionableForUpdate(formMapper, req.id());
         List<ApprovalStepEntity> chain = queryService.stepsOf(form.getId());
         ApprovalStepEntity acted = ApprovalActSupport.requireCurrentApprover(form, chain,
                 queryService.currentUserId());
@@ -188,7 +188,7 @@ public class ApprovalWriteService {
     /** 撤销: 仅发起人 (APR-1040) + 审批中 (APR-1032) + 未审前 (APR-1041); 链原样留痕 */
     @Transactional
     public ApprovalDetailView undo(ApprovalUndoRequest req) {
-        ApprovalFormEntity form = ApprovalActSupport.requireActionable(queryService, req.id());
+        ApprovalFormEntity form = ApprovalActSupport.requireActionableForUpdate(formMapper, req.id());
         Long me = queryService.currentUserId();
         if (me == null || !me.equals(form.getApplicantUserId())) {
             throw ApprovalErrorCode.UNDO_NOT_APPLICANT.of();

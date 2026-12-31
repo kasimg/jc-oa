@@ -5,6 +5,7 @@ import com.jc.oa.system.mapper.SysUserMapper;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -52,6 +54,8 @@ public class FileStoreTest extends OaIntegrationTest {
     private SysUserMapper sysUserMapper;
     @Autowired
     private PasswordEncoder passwordEncoder;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void login() {
@@ -147,7 +151,92 @@ public class FileStoreTest extends OaIntegrationTest {
         assertThat(download("settle/202609/deadbeefdead_x.txt").getStatusCode().value()).isEqualTo(401);
     }
 
-    // ---------- 通道夹具 ----------
+    @Test
+    void nineDomainUploadPolicyRejectsDangerousAndNoExtAndAllowsWideWhitelist() {
+        List<String> nineDomains = List.of("settle", "reim", "ar", "contract", "kbfile",
+                "demand", "inquiry");
+        // 9 域默认宽白名单覆盖文档/图片/压缩包/音视频/VI 设计源文件
+        for (String biz : nineDomains) {
+            assertThat(code(uploadResponse(biz, "report.docx"))).isEqualTo("OK");
+            assertThat(code(uploadResponse(biz, "design.ai"))).isEqualTo("OK");
+            assertThat(code(uploadResponse(biz, "mock.psd"))).isEqualTo("OK");
+            assertThat(code(uploadResponse(biz, "无扩展名"))).isEqualTo("FILE-0006");
+            assertThat(code(uploadResponse(biz, "evil.html"))).isEqualTo("FILE-0006");
+            assertThat(code(uploadResponse(biz, "icon.SVG"))).isEqualTo("FILE-0006");
+            assertThat(code(uploadResponse(biz, "run.sh"))).isEqualTo("FILE-0006");
+            assertThat(code(uploadResponse(biz, "unknown.xyz"))).isEqualTo("FILE-0006");
+        }
+        // approval / report 专口同规则
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "drawing.dwg", cookie))).isEqualTo("OK");
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "无扩展名", cookie))).isEqualTo("FILE-0006");
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "xss.html", cookie))).isEqualTo("FILE-0006");
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "xss.svg", cookie))).isEqualTo("FILE-0006");
+        assertThat(code(uploadSpecial("/api/file/upload-report", "poster.eps", cookie))).isEqualTo("OK");
+        assertThat(code(uploadSpecial("/api/file/upload-report", "script.js", cookie))).isEqualTo("FILE-0006");
+        assertThat(code(uploadSpecial("/api/file/upload-report", "bin.exe", cookie))).isEqualTo("FILE-0006");
+        // 人事域保持既有窄白名单不变 (FILE-0007)
+        assertThat(code(uploadResponse("personnel", "resume.pdf"))).isEqualTo("OK");
+        assertThat(code(uploadResponse("personnel", "notes.txt"))).isEqualTo("FILE-0007");
+        assertThat(code(uploadResponse("personnel", "design.ai"))).isEqualTo("FILE-0007");
+    }
+
+    @Test
+    void uploadPersistsOwnerRowInSysFileUploadOwner() {
+        Long userId = jdbc.queryForObject("select id from sys_user where username = ?", Long.class, SMOKE_USER);
+        assertOwnerRow(at(uploadResponse("settle", "owner-check.pdf").getBody(), "$.data.path", String.class),
+                "settle", userId);
+        assertOwnerRow(at(uploadSpecial("/api/file/upload-approval", "owner-appr.pdf", cookie).getBody(),
+                "$.data.path", String.class), "approval", userId);
+        assertOwnerRow(at(uploadSpecial("/api/file/upload-report", "owner-rpt.pdf", cookie).getBody(),
+                "$.data.path", String.class), "report", userId);
+    }
+
+    @Test
+    void portalSessionCannotUploadApprovalOrReportButInternalEmployeeCan() {
+        String empCookie = loginAsRole("file_emp_user", "普通员工", "employee", "file_emp_role");
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "emp-ok.pdf", empCookie))).isEqualTo("OK");
+        assertThat(code(uploadSpecial("/api/file/upload-report", "emp-ok.pdf", empCookie))).isEqualTo("OK");
+        String portalCookie = loginAsRole("file_sup_portal", "门户供应商", "supplier", "file_sup_role");
+        assertThat(code(uploadSpecial("/api/file/upload-approval", "sup-deny.pdf", portalCookie))).isEqualTo("AUTH-403");
+        assertThat(code(uploadSpecial("/api/file/upload-report", "sup-deny.pdf", portalCookie))).isEqualTo("AUTH-403");
+    }
+
+    private void assertOwnerRow(String relPath, String expectedBiz, Long expectedUploaderId) {
+        var rows = jdbc.queryForList(
+                "select biz, uploader_id from sys_file_upload_owner where rel_path = ?", relPath);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("biz")).isEqualTo(expectedBiz);
+        assertThat(((Number) rows.get(0).get("uploader_id")).longValue()).isEqualTo(expectedUploaderId);
+    }
+
+    private String loginAsRole(String username, String nickname, String base, String roleKey) {
+        ensureUser(username, nickname, SMOKE_PASSWORD);
+        Long userId = jdbc.queryForObject("select id from sys_user where username = ?", Long.class, username);
+        List<Long> rids = jdbc.queryForList("select id from sys_role where role_key = ?", Long.class, roleKey);
+        Long roleId = rids.isEmpty()
+                ? jdbc.queryForObject("insert into sys_role (name, role_key, order_num, data_scope, status,"
+                        + " is_preset) values (?, ?, 998, 1, 0, false) returning id", Long.class, nickname + "角色", roleKey)
+                : rids.get(0);
+        jdbc.update("insert into sys_field_data (biz_object, biz_id, data) values ('sysadmin.role', ?, cast(? as jsonb))"
+                + " on conflict (biz_object, biz_id) do update set data = excluded.data, deleted = false",
+                roleId, "{\"base\":\"" + base + "\",\"points\":[]}");
+        jdbc.update("delete from sys_user_role where user_id = ?", userId);
+        jdbc.update("insert into sys_user_role (user_id, role_id) values (?, ?) on conflict do nothing", userId, roleId);
+        return loginSession(username, SMOKE_PASSWORD);
+    }
+
+    private ResponseEntity<String> uploadSpecial(String uri, String fileName, String sessionCookie) {
+        HttpHeaders part = new HttpHeaders();
+        part.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", new HttpEntity<>(new NamedBytes(BYTES, fileName), part));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        if (sessionCookie != null) {
+            headers.set(HttpHeaders.COOKIE, sessionCookie);
+        }
+        return rest.exchange(uri, HttpMethod.POST, new HttpEntity<>(form, headers), String.class);
+    }
 
     private ResponseEntity<String> uploadResponse(String biz, String fileName) {
         return uploadResponse(biz, fileName, BYTES);
@@ -178,30 +267,20 @@ public class FileStoreTest extends OaIntegrationTest {
         if (cookie != null) {
             headers.set(HttpHeaders.COOKIE, cookie);
         }
-        // 传 URI 而非 String: TestRestTemplate 的 String 重载会把已编码的 % 再编一次 (路径含中文与空格)
         URI uri = URI.create("/api/file/download?path="
                 + URLEncoder.encode(path, StandardCharsets.UTF_8).replace("+", "%20"));
         return rest.exchange(uri, HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
     }
 
-    private static String code(ResponseEntity<String> resp) {
-        return code(resp.getBody());
-    }
+    private static String code(ResponseEntity<String> resp) { return code(resp.getBody()); }
+    private static <T> T at(String body, String path, Class<T> type) { return JsonPath.parse(body).read(path, type); }
 
-    /** envelope 取值简写 (JsonPath 静态 read 不收 Class 形参, 一律走 parse().read()) */
-    private static <T> T at(String body, String path, Class<T> type) {
-        return JsonPath.parse(body).read(path, type);
-    }
-
-    /** 下载成功是二进制、失败才是 envelope —— 无 code 键即返回空串让断言先红在状态码上 */
     private static String codeOf(ResponseEntity<byte[]> resp) {
         String body = resp.getBody() == null ? "" : new String(resp.getBody(), StandardCharsets.UTF_8);
         return body.contains("\"code\"") ? code(body) : "";
     }
 
-    /** MultipartFile 要有文件名才落对磁盘名, ByteArrayResource 默认不给 */
     private static class NamedBytes extends ByteArrayResource {
-
         private final String fileName;
 
         NamedBytes(byte[] bytes, String fileName) {
@@ -214,5 +293,4 @@ public class FileStoreTest extends OaIntegrationTest {
             return fileName;
         }
     }
-
 }

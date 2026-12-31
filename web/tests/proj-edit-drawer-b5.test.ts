@@ -122,15 +122,21 @@ async function dropMulti(root: ParentNode, labelText: string, optionText: string
   await settle()
 }
 
-/** 选中一个客户环节块 (块内一条计价行) */
+/** 选中客户计价行 (上表行, 排除表头) */
 function rowEls(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('.rounded-md.border.border-line.bg-panel.p-3')]
+  return [...root.querySelectorAll<HTMLElement>('[data-testid="proj-pricing-table"] > div > div:not(:first-child)')]
 }
 
-/** 块 (客户环节 N · 名称) 容器 = 含「客户环节 N ·」字样的 .bg-panel-2 块 */
+/** 选中执行计价明细行 (下表行, 排除表头和空状态行) */
+function execRowEls(root: ParentNode): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')]
+    .filter((d) => !d.textContent?.includes('暂无执行计价明细'))
+}
+
+/** 块 (客户环节 N · 名称) 容器 */
 function blockEl(root: ParentNode, index: number): HTMLElement {
   const title = [...root.querySelectorAll<HTMLElement>('span')].find((s) => (s.textContent ?? '').trim().startsWith(`客户环节 ${index} ·`))
-  const block = title?.closest<HTMLElement>('.bg-panel-2')
+  const block = title?.closest<HTMLElement>('.rounded-\\[10px\\].border.border-line-2')
   if (!block) throw new Error(`客户环节块 ${index} 不在场`)
   return block
 }
@@ -152,7 +158,9 @@ async function typeInto(inp: HTMLInputElement, value: string): Promise<void> {
 
 /** OaSelect 壳里选第一个非空候选 */
 async function pickOaFirst(box: HTMLElement): Promise<void> {
-  box.click()
+  const inp = box.querySelector<HTMLInputElement>('.oas-inp')
+  if (inp) inp.dispatchEvent(new FocusEvent('focus'))
+  else box.click()
   await settle()
   const opt = [...box.querySelectorAll<HTMLElement>('.oa-opt')].find((o) => (o.textContent ?? '').trim() !== '')
   if (!opt) throw new Error('OaSelect 无非空候选')
@@ -218,38 +226,31 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
     el.remove()
   })
 
-  it('选两个客户环节按勾选顺序分块, 每块初始自动带一条空行; 每块按该客户环节执行环节出格子', async () => {
+  it('选两个客户环节按勾选顺序分块, 每块初始默认零条执行明细; 快捷拆分区按行展示预设', async () => {
     const { app, el } = await mountDrawer(ready())
     await pickMulti(el, '客户环节', '标+检')
     await pickMulti(el, '客户环节', '复检')
     expect(el.textContent).toContain('客户环节 1 · 标+检')
     expect(el.textContent).toContain('客户环节 2 · 复检')
     expect(rowEls(el).length).toBe(2)
-    expect(blockEl(el, 1).textContent).toContain('计价行 1')
-    // 标+检 块: 标/检 两个执行环节格子各带执行价+手填完成量
-    const b1 = blockEl(el, 1)
-    expect(b1.textContent).toContain('执行环节 · 标')
-    expect(b1.textContent).toContain('执行环节 · 检')
-    expect([...b1.querySelectorAll('label')].filter((l) => l.textContent?.includes('项目执行参考价')).length).toBe(2)
-    expect([...b1.querySelectorAll('label')].filter((l) => l.textContent?.includes('手填完成量')).length).toBe(2)
-    const b2 = blockEl(el, 2)
-    expect(b2.textContent).toContain('执行环节 · 复检')
-    expect([...b2.querySelectorAll('label')].filter((l) => l.textContent?.includes('项目执行参考价')).length).toBe(1)
-    // 块内可加行, 初始一条时无删除钮
-    expect(btn(b1, '增加计价行')).toBeTruthy()
-    expect(b1.querySelectorAll('button svg.lucide-trash2, button svg')).toBeTruthy()
+    expect(execRowEls(el).length).toBe(0)
+    expect(el.textContent).toContain('暂无执行计价明细')
+    const quick = el.querySelector<HTMLElement>('[data-testid="quick-split-section"]')!
+    expect(quick.textContent).toContain('标')
+    expect(quick.textContent).toContain('检')
+    expect(quick.textContent).toContain('复检')
+    expect(btn(blockEl(el, 1), '增加计价行')).toBeTruthy()
     app.unmount()
     el.remove()
   })
 
-  it('已选 [标+检] 再选共享执行环节「检」的客户环节: 前端回退并提示, 不生成新块', async () => {
+  it('已选 [标+检] 再选共享执行环节「检」的客户环节: 允许同时选择', async () => {
     const { app, el } = await mountDrawer(ready())
     await pickMulti(el, '客户环节', '标+检')
     await pickMulti(el, '客户环节', '共享检')
-    expect(el.textContent).toContain('共享执行环节「检」，不能同时选择')
     expect(el.textContent).toContain('客户环节 1 · 标+检')
-    expect(el.textContent).not.toContain('客户环节 2 · 共享检')
-    expect(rowEls(el).length).toBe(1)
+    expect(el.textContent).toContain('客户环节 2 · 共享检')
+    expect(rowEls(el).length).toBe(2)
     app.unmount()
     el.remove()
   })
@@ -293,24 +294,24 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
     el.remove()
   })
 
-  it('环节字典后到: 执行价格子从原行回填 (AP/手填完成量/comboId 不丢)', async () => {
+  it('既有项目按原样还原且字典后到不按预设自动补齐', async () => {
     PRICING_CONFIG.customerStages.splice(0, PRICING_CONFIG.customerStages.length)
     const p = ready({
-      customerStageIds: ['1'], customerStageNames: ['标+检'], stages: ['标', '检'],
+      customerStageIds: ['1'], customerStageNames: ['标+检'], stages: ['标'],
       pricingRows: [{
         customerStageId: '1', type: '语音', unit: '条', est: 1, people: 0,
         stages: [
           { stage: '标', comboId: 'C1', ap: 6, baseDone: 0, doneManual: 2, done: 2 },
-          { stage: '检', comboId: 'C2', ap: 4, baseDone: 0, doneManual: 0, done: 0 },
         ],
       }],
     })
     const { app, el } = await mountDrawer(p)
-    expect(el.textContent).not.toContain('执行环节 · 标')
+    const apInputsBefore = [...el.querySelectorAll<HTMLInputElement>('[data-testid="proj-exec-table"] input')].filter((i) => i.placeholder === '项目 → 供应商')
+    expect(apInputsBefore.map((i) => i.value)).toEqual(['6'])
     PRICING_CONFIG.customerStages.push({ id: '1', name: '标+检', stages: ['标', '检'], sortNo: 0 })
     await settle()
-    const apInputs = [...el.querySelectorAll<HTMLInputElement>('input')].filter((i) => i.placeholder === '项目 → 供应商')
-    expect(apInputs.map((i) => i.value)).toEqual(['6', '4'])
+    const apInputsAfter = [...el.querySelectorAll<HTMLInputElement>('[data-testid="proj-exec-table"] input')].filter((i) => i.placeholder === '项目 → 供应商')
+    expect(apInputsAfter.map((i) => i.value)).toEqual(['6'])
     app.unmount()
     el.remove()
   })
@@ -335,7 +336,7 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
     el.remove()
   })
 
-  it('保存落盘: 按执行环节拆 AP/手填完成量 + 队列 + 共用字段, API 提交体键为 customerStages/pricingRows', async () => {
+  it('保存落盘: 快捷补齐预设环节后拆 AP/手填完成量 + 更多队列, API 提交体键为 customerStages/pricingRows', async () => {
     const before = PROJECTS.length
     const p = ready()
     PROJECTS.push(p)
@@ -347,21 +348,27 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
     await pickOaFirst(selects[1]!)
     const typeText = (selects[0]!.querySelector('.oas-cur')?.textContent ?? '').trim()
     const unitText = (selects[1]!.querySelector('.oas-cur')?.textContent ?? '').trim()
+    btn(r, '更多')!.click()
+    await settle()
     await typeInto(inputOf(r, '队列'), '加急')
-    await typeInto(inputOf(r, '承接单价（AR）'), '10')
-    await typeInto(inputOf(r, '客户预估量'), '100')
-    await typeInto(inputOf(r, '供应商人数'), '12')
-    // 每个执行环节的默认明细各自选类型/单位 + 填参考价/完成量
-    const detailSelects = [...r.querySelectorAll<HTMLElement>('.grid.grid-cols-2.gap-x-4 .oas')]
-    expect(detailSelects.length).toBe(4)
-    for (const sel of detailSelects) await pickOaFirst(sel)
-    const apInputs = [...r.querySelectorAll('input')].filter((i) => i.placeholder === '项目 → 供应商')
+    const rowInputs = [...r.querySelectorAll<HTMLInputElement>('input')]
+    await typeInto(rowInputs.find((i) => i.placeholder === '客户 → 我司')!, '10')
+    const numInputs = [...r.querySelectorAll<HTMLInputElement>('.grid input.inp')]
+    // [AR, est, people]
+    await typeInto(numInputs[1]!, '100')
+    await typeInto(numInputs[2]!, '12')
+    // 快捷补齐缺失预设环节 (标、检)
+    btn(el.querySelector('[data-testid="quick-split-section"]')!, '补齐缺失环节')!.click()
+    await settle()
+    const execRows = execRowEls(el)
+    expect(execRows.length).toBe(2)
+    const apInputs = [...el.querySelectorAll<HTMLInputElement>('[data-testid="proj-exec-table"] input')].filter((i) => i.placeholder === '项目 → 供应商')
     await typeInto(apInputs[0]!, '6')
     await typeInto(apInputs[1]!, '4')
-    const doneByLabel = [...r.querySelectorAll('label')].filter((l) => l.textContent?.includes('手填完成量'))
-      .map((l) => l.parentElement?.querySelector<HTMLInputElement>('input') ?? null)
-    expect(doneByLabel.length).toBe(2)
-    for (const [idx, v] of ['30', '20'].entries()) await typeInto(doneByLabel[idx]!, v)
+    const execNum0 = [...execRows[0]!.querySelectorAll<HTMLInputElement>('input.inp')]
+    const execNum1 = [...execRows[1]!.querySelectorAll<HTMLInputElement>('input.inp')]
+    await typeInto(execNum0[1]!, '30')
+    await typeInto(execNum1[1]!, '20')
     btn(el, '保存')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
     expect(el.textContent).not.toContain('请填写')
@@ -375,7 +382,6 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
       expect.objectContaining({ stage: '标', ap: 6, doneManual: 30, done: 30 }),
       expect.objectContaining({ stage: '检', ap: 4, doneManual: 20, done: 20 }),
     ])
-    // 共用字段写进每条环节组合行同值
     const combos = saved.lines?.flatMap((l) => l.combos) ?? []
     expect(combos.length).toBe(2)
     expect(combos.every((c) => c.queue === '加急' && c.ar === null && c.people === 0)).toBe(true)
@@ -388,8 +394,9 @@ describe('回旧版平铺计价 UI: 客户环节多选分块 + 自动空行', ()
   it('队列超 100 字: maxlength 限输入 + 判定单源也拒 (flatPricingMissing)', async () => {
     const src = read('src/biz/pricing.ts')
     expect(src).toContain("if ((r.queue ?? '').length > QUEUE_MAX) out.push('队列过长')")
+    const workspace = read('src/components/ProjPricingWorkspace.vue')
+    expect(workspace).toContain('maxlength="100"')
     const drawer = read('src/components/ProjEditDrawer.vue')
-    expect(drawer).toContain('maxlength="100"')
     expect(drawer).toContain('flatPricingMissing(rows, nameOf)')
   })
 })
@@ -429,12 +436,15 @@ describe('自定义维度项目 (PRJ-0062) 与锁定行 (PRJ-0044)', () => {
     const { app, el } = await mountDrawer(p)
     const rows = rowEls(el)
     expect(rows.length).toBe(2)
-    // 第一行: 客户行本身未受客户结算引用, 无删除钮(下属明细已有完成量); 其下执行明细「标」只读锁定
-    expect(rows[0]!.querySelectorAll('input[readonly]').length).toBe(2)
+    // 第一行: 客户行本身未受客户结算引用, 无删除钮(下属明细已有完成量); 其下执行明细「标」在下表只读锁定
+    const execRows = execRowEls(el)
+    expect(execRows[0]!.querySelectorAll('input[readonly]').length).toBe(2)
+    expect(execRows[0]!.querySelectorAll('button.text-down').length).toBe(0)
+    expect(execRows[0]!.textContent).toContain('已有完成量')
     expect(rows[0]!.querySelectorAll('button.text-down').length).toBe(0)
     expect(rows[0]!.textContent).toContain('下属执行计价明细已有完成量')
     // 第二行: 未锁行可删、下拉可交互
-    expect(rows[1]!.querySelectorAll('.oas').length).toBe(6)
+    expect(rows[1]!.querySelectorAll('.oas').length).toBe(2)
     expect(rows[1]!.querySelectorAll('button.text-down').length).toBe(1)
     // 点未锁行删除钮 → 只剩一行 (块内至少留一条)
     rows[1]!.querySelector<HTMLButtonElement>('button.text-down')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))

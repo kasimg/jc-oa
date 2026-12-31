@@ -5,6 +5,8 @@ import { Copy, Edit3, Lock, Paperclip, Trash2, X } from 'lucide-vue-next'
 import { downloadLink, previewLink } from '@/biz/preview'
 import BaseExpensePaymentProgressBlock from '@/components/BaseExpensePaymentProgressBlock.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   baseExpensePaymentTone,
@@ -293,34 +295,37 @@ async function confirmVoid(): Promise<void> {
         </ul>
       </div>
 
-      <div
-        v-if="voidOpen"
-        class="space-y-2 rounded-[10px] border border-down/30 bg-down-soft/30 p-3"
-      >
-        <label class="block text-[12.5px] font-semibold text-down">作废原因（必填）</label>
-        <input
-          v-model="voidReason"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="255"
-          placeholder="请输入作废原因"
-        >
-        <div class="flex justify-end gap-2">
-          <button
-            class="btn sm"
-            :disabled="busy"
-            @click="voidOpen = false"
+      <OaModalCard v-if="voidOpen">
+        <div class="space-y-2.5">
+          <OaFormField
+            label="作废原因"
+            required
           >
-            取消
-          </button>
-          <button
-            class="btn danger sm"
-            :disabled="busy"
-            @click="confirmVoid"
-          >
-            确认作废
-          </button>
+            <input
+              v-model="voidReason"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="255"
+              placeholder="请输入作废原因"
+            >
+          </OaFormField>
+          <div class="flex justify-end gap-2">
+            <button
+              class="btn sm"
+              :disabled="busy"
+              @click="voidOpen = false"
+            >
+              取消
+            </button>
+            <button
+              class="btn danger sm"
+              :disabled="busy"
+              @click="confirmVoid"
+            >
+              确认作废
+            </button>
+          </div>
         </div>
-      </div>
+      </OaModalCard>
     </div>
 
     <template #footer>

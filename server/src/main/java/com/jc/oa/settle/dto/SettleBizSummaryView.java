@@ -19,10 +19,10 @@ public record SettleBizSummaryView(String project, String projectName, String mo
             Object customerAmount, Object diff, List<Stage> stages, Object pendingAmount) {
     }
 
-    /** 执行环节行 (含客户侧金额/差额/客户明细) */
+    /** 执行环节行 (含客户侧金额/差额/客户明细; sourceId/sourceLabel 标明来源客户计价行, 同名工序可区分) */
     public record Stage(String stage, Object supplierAmount, Object customerAmount, Object diff,
             List<SettleProjectSummaryView.SupLine> supplierLines, List<CustomerLine> customerLines,
-            Object pendingAmount) {
+            Object pendingAmount, String sourceId, String sourceLabel) {
     }
 
     /** 客户明细行 (来自客户结算快照) */

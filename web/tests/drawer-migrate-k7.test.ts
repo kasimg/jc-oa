@@ -54,8 +54,9 @@ describe('K7 · SettleBillActModal 贴边自绘壳 → 通用 Drawer', () => {
       '@change="onFiles($event, g.k)"',
       'v-model="payDate"',
       'v-model="payAmount"',
-      '付款日期 <span class="text-down">*</span>',
-      '本次付款金额（元） <span class="text-down">*</span>',
+      'label="付款日期"',
+      'label="本次付款金额（元）"',
+      'required',
       '@click="removeFile(g.k, i)"',
       '{{ err }}',
       '@click="run()"',
@@ -111,12 +112,12 @@ describe('K7 · SettleBillActModal 贴边自绘壳 → 通用 Drawer', () => {
 })
 
 describe('K7 · ProjEditDrawer 自绘主壳收编(K1 登记候选核实)', () => {
-  it('整文件走通用 Drawer(md) + 自绘主壳清零 + 字段/校验/保存接线保真', () => {
+  it('整文件走通用 Drawer(xl) + 自绘主壳清零 + 字段/校验/保存接线保真', () => {
     const src = read('src/components/ProjEditDrawer.vue')
     expect(src).toContain("import Drawer from '@/components/Drawer.vue'")
     const block = drawerBlock(src, 'title="维护项目信息"')
     expect(block).toContain(':open="open && project !== null"')
-    expect(block).toContain('size="md"') // 860px 按值档归 md
+    expect(block).toContain('size="xl"') // 宽屏计价双表弹窗统一走 xl 档
     expect(block).toContain('@close="emit(\'close\')"')
     // subtitle 数据句保留 (2026-11-02 提示文案精简: 尾部说明分句已删)
     expect(block).toContain('{{ project?.name }} · {{ project?.id }}')
@@ -124,7 +125,7 @@ describe('K7 · ProjEditDrawer 自绘主壳收编(K1 登记候选核实)', () =>
     expect(src).not.toContain('fixed inset-0')
     expect(src).not.toContain('bg-ink/35')
     expect(src).not.toContain('w-[860px]')
-    // 字段/校验/保存接线保真 (2026-12-16 回旧版平铺: 客户环节多选分块 + 计价行增删)
+    // 字段/校验/保存接线保真 (宽屏双表共享 ProjPricingWorkspace)
     for (const t of [
       'projBaseMissing(',
       'focusFirstEmpty',
@@ -136,8 +137,9 @@ describe('K7 · ProjEditDrawer 自绘主壳收编(K1 登记候选核实)', () =>
       'v-model="form.started"',
       'v-model="stageSel"',
       'loadPricingConfig()',
-      '@click="addRow(b)"',
-      '@click="delRow(b, ri)"',
+      '<ProjPricingWorkspace',
+      '@add-row="addRow"',
+      '@del-row="delRow"',
       '{{ err }}',
       '@click="save"',
       ':disabled="saveDisabled"',

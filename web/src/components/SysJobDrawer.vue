@@ -6,6 +6,8 @@
 import { reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -107,6 +109,7 @@ async function save(): Promise<void> {
     v-if="job"
     :open="open"
     size="sm"
+    module="system"
     :title="`编辑任务 · ${job.name}`"
     :dirty="isDirty"
     :busy="busy"
@@ -116,16 +119,21 @@ async function save(): Promise<void> {
       {{ job.jobKey }} —— 改 cron 后下次触发按新表达式重算，开关停用期间不再触发。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">任务名</label>
+    <OaModalCard body-class="space-y-3.5">
+      <OaFormField
+        label="任务名"
+        span="full"
+      >
         <div class="text-[13px] text-ink-2">
           {{ job.name }}
         </div>
-      </div>
+      </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">常用频率<span class="text-down">*</span></label>
+      <OaFormField
+        label="常用频率"
+        required
+        span="full"
+      >
         <OaSelect
           class="w-full"
           size="md"
@@ -134,19 +142,24 @@ async function save(): Promise<void> {
           placeholder="选一个常用频率"
           @update:model-value="onPreset"
         />
-      </div>
+      </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">cron 表达式<span class="text-down">*</span></label>
+      <OaFormField
+        label="cron 表达式"
+        required
+        span="full"
+      >
         <input
           v-model="form.cron"
           class="inp h-9 w-full font-mono text-[13px]"
           placeholder="秒 分 时 日 月 周，如 0 30 3 * * *"
         >
-      </div>
+      </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">开关</label>
+      <OaFormField
+        label="开关"
+        span="full"
+      >
         <OaSelect
           class="w-full"
           size="md"
@@ -154,10 +167,15 @@ async function save(): Promise<void> {
           :model-value="String(form.enabled)"
           @update:model-value="onEnabled"
         />
-      </div>
+      </OaFormField>
 
-      <div v-if="hasParams(job.jobKey)">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">保留天数<span class="text-down">*</span></label>
+      <OaFormField
+        v-if="hasParams(job.jobKey)"
+        label="保留天数"
+        required
+        span="full"
+        hint="保留天数：早于该天数的操作日志在每次执行时删除。"
+      >
         <input
           :value="form.retainDays"
           type="number"
@@ -165,17 +183,14 @@ async function save(): Promise<void> {
           class="inp h-9 w-full text-[13px]"
           @input="onRetainDays"
         >
-        <div class="mt-1 text-[11.5px] text-ink-3">
-          保留天数：早于该天数的操作日志在每次执行时删除。
-        </div>
-      </div>
+      </OaFormField>
       <div
         v-else
         class="text-[12.5px] text-ink-3"
       >
         该任务无参数。
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

@@ -5,6 +5,8 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Check, Star, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { verifyDemand, DEMAND_TEXT_MAX, type DemandRow } from '@/data/demand'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -77,6 +79,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="personal"
     title="验收评价"
     :dirty="isDirty"
     :busy="busy"
@@ -85,13 +88,7 @@ async function save(): Promise<void> {
     <template #subtitle>
       {{ row ? `${row.code} · ${row.title}` : '—' }}
     </template>
-    <div class="mt-4 space-y-4">
-      <div
-        v-if="err"
-        class="rounded-[8px] bg-down-soft px-3 py-2 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
-      </div>
+    <OaModalCard body-class="space-y-4">
       <div
         v-for="dim in DIMS"
         :key="dim.key"
@@ -116,18 +113,26 @@ async function save(): Promise<void> {
           </button>
         </div>
       </div>
-      <div class="text-[12.5px] text-ink-2">
+      <div class="border-t border-line pt-3 text-[12.5px] text-ink-2">
         综合分预览：<span class="font-semibold text-ink">{{ avgPreview || '—' }}</span>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">验收意见</label>
+      <OaFormField
+        label="验收意见"
+        span="full"
+      >
         <OaTextarea
           v-model="form.acceptNote"
           :maxlength="DEMAND_TEXT_MAX"
           placeholder="可空；说清验收结论或后续注意点"
         />
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

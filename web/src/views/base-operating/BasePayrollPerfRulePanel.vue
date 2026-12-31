@@ -9,6 +9,8 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -321,27 +323,29 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
       :dirty="isDirty"
       :busy="busy"
     >
-      <div class="space-y-3">
-        <div class="rounded-[10px] border border-line bg-surface-2/40 px-3 py-2 text-[12.5px] text-ink">
+      <OaModalCard tone="accent">
+        <div class="text-[12.5px] text-ink">
           明细：<strong>{{ ruleForm.label }}</strong>
         </div>
+      </OaModalCard>
 
-        <div>
-          <label class="mb-1 block text-[12px] font-semibold text-ink">核算周期</label>
-          <OaSelect
-            v-model="ruleForm.cycleType"
-            class="w-full"
-            size="md"
-            :options="[
-              { v: 'DAILY', t: '按自然日（逐日高精度计算后汇总全月）' },
-              { v: 'MONTHLY', t: '按自然月（全月产量合并计算一次）' },
-            ]"
-          />
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">保底量 t</label>
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <OaFormField
+            label="核算周期"
+            span="full"
+          >
+            <OaSelect
+              v-model="ruleForm.cycleType"
+              class="w-full"
+              size="md"
+              :options="[
+                { v: 'DAILY', t: '按自然日（逐日高精度计算后汇总全月）' },
+                { v: 'MONTHLY', t: '按自然月（全月产量合并计算一次）' },
+              ]"
+            />
+          </OaFormField>
+          <OaFormField label="保底量 t">
             <input
               v-model.number="ruleForm.floorQty"
               type="number"
@@ -349,9 +353,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
               step="0.01"
               class="inp w-full tabular-nums"
             >
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">基础绩效 b（可为 0）</label>
+          </OaFormField>
+          <OaFormField label="基础绩效 b（可为 0）">
             <input
               v-model.number="ruleForm.basePerf"
               type="number"
@@ -359,9 +362,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
               step="0.01"
               class="inp w-full tabular-nums"
             >
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">超额单价 x</label>
+          </OaFormField>
+          <OaFormField label="超额单价 x">
             <input
               v-model.number="ruleForm.overUnitPrice"
               type="number"
@@ -369,39 +371,44 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
               step="0.0001"
               class="inp w-full tabular-nums"
             >
-          </div>
+          </OaFormField>
+          <OaFormField
+            label="变更说明"
+            span="full"
+          >
+            <OaTextarea
+              v-model="ruleForm.reason"
+              placeholder="可选：说明本次规则配置或调价原因"
+            />
+          </OaFormField>
         </div>
+      </OaModalCard>
 
-        <div>
-          <label class="mb-1 block text-[12px] font-semibold text-ink">变更说明</label>
-          <OaTextarea
-            v-model="ruleForm.reason"
-            placeholder="可选：说明本次规则配置或调价原因"
-          />
-        </div>
-
-        <div class="rounded-[10px] border border-line bg-surface-2/40 px-3 py-2 text-[11.5px] text-ink-3">
+      <OaModalCard tone="accent">
+        <p class="text-[11.5px] text-ink-3">
           唯一当前规则（不设生效月份或月中分段）；保存后立即记入变更日志。未封账算薪将在提示「计算依据已变更」后由操作人选择重算或直封。
-        </div>
-      </div>
+        </p>
+      </OaModalCard>
 
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          :disabled="busy"
-          @click="editOpen = false"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="saveRule"
-        >
-          保存规则
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            :disabled="busy"
+            @click="editOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="busy"
+            @click="saveRule"
+          >
+            保存规则
+          </button>
+        </div>
       </template>
     </Drawer>
 
@@ -418,16 +425,12 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
       >
         暂无绩效规则变更记录
       </div>
-      <div
-        v-else
-        class="space-y-2.5"
-      >
-        <div
+      <template v-else>
+        <OaModalCard
           v-for="log in BASE_PAYROLL_PERF_RULE_LOGS"
           :key="log.id"
-          class="rounded-[10px] border border-line bg-panel p-3 text-[12px]"
         >
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div class="font-semibold text-ink">
               {{ log.actionText }} · {{ log.projectName }} · {{ log.dataType }}（{{ log.unit }}）
             </div>
@@ -451,8 +454,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [{
           >
             说明：{{ log.reason }}
           </div>
-        </div>
-      </div>
+        </OaModalCard>
+      </template>
     </Drawer>
 
     <ConfirmBox

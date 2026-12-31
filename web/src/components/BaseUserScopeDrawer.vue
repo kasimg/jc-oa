@@ -6,6 +6,8 @@ import { computed, reactive, ref } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import {
@@ -104,73 +106,76 @@ async function save(): Promise<void> {
       <span v-if="account">{{ account.user }} · 人事组织范围不自动扩大基地访问权限</span>
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <p
-        v-if="loadErr"
-        class="rounded-md bg-down-soft px-3 py-2 text-[12px] font-semibold text-down"
-        role="alert"
-      >
-        读取基地范围失败：{{ loadErr }}
-      </p>
-      <p
-        v-else-if="loading"
-        class="px-1 py-1 text-[12.5px] text-ink-3"
-      >
-        读取基地范围中…
-      </p>
-
-      <div
-        v-if="!loading && !loadErr"
-        class="rounded-[9px] border border-line bg-bg px-3 py-2 text-[12px] text-ink-2"
-      >
-        员工所属基地：{{ ownBaseLabel || '无' }}
-      </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">访问范围<span class="text-down">*</span></label>
-        <OaChoiceField
-          v-model="scopeModel"
-          type="radio"
-          layout="col"
-          :disabled="loading"
-          :options="scopeOpts"
-        />
-      </div>
-
-      <div v-if="scopeMode === 'SPECIFIED'">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          指定可访问基地<span class="text-down">*</span>
-        </label>
+    <OaModalCard>
+      <div class="space-y-3.5">
         <p
-          v-if="!allBases.length"
-          class="px-1 py-4 text-center text-[12.5px] text-ink-3"
+          v-if="loadErr"
+          class="rounded-md bg-down-soft px-3 py-2 text-[12px] font-semibold text-down"
+          role="alert"
         >
-          暂无已启用基地经营核算的基地
+          读取基地范围失败：{{ loadErr }}
         </p>
-        <div
-          v-else
-          class="max-h-[280px] space-y-1.5 overflow-y-auto rounded-[9px] border border-line p-2.5"
+        <p
+          v-else-if="loading"
+          class="px-1 py-1 text-[12.5px] text-ink-3"
         >
-          <label
-            v-for="b in allBases"
-            :key="b.id"
-            class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-bg"
+          读取基地范围中…
+        </p>
+
+        <div
+          v-if="!loading && !loadErr"
+          class="rounded-[9px] border border-line bg-page/55 px-3 py-2 text-[12px] text-ink-2"
+        >
+          员工所属基地：{{ ownBaseLabel || '无' }}
+        </div>
+
+        <OaFormField
+          label="访问范围"
+          required
+        >
+          <OaChoiceField
+            v-model="scopeModel"
+            type="radio"
+            layout="col"
+            :disabled="loading"
+            :options="scopeOpts"
+          />
+        </OaFormField>
+
+        <OaFormField
+          v-if="scopeMode === 'SPECIFIED'"
+          label="指定可访问基地"
+          required
+          :hint="`已选 ${selectedCount} 个基地`"
+        >
+          <p
+            v-if="!allBases.length"
+            class="px-1 py-4 text-center text-[12.5px] text-ink-3"
           >
-            <input
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-              :checked="Boolean(selectedBases[b.id])"
-              @change="toggleBase(b.id)"
+            暂无已启用基地经营核算的基地
+          </p>
+          <div
+            v-else
+            class="space-y-1.5 rounded-[9px] border border-line p-2.5"
+          >
+            <label
+              v-for="b in allBases"
+              :key="b.id"
+              class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-page/60"
             >
-            <span class="font-medium text-ink">{{ b.baseName }}</span>
-            <span class="font-mono text-[12px] text-ink-3">{{ b.code }}</span>
-          </label>
-        </div>
-        <div class="mt-1 text-[11.5px] text-ink-3">
-          已选 {{ selectedCount }} 个基地
-        </div>
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+                :checked="Boolean(selectedBases[b.id])"
+                @change="toggleBase(b.id)"
+              >
+              <span class="font-medium text-ink">{{ b.baseName }}</span>
+              <span class="font-mono text-[12px] text-ink-3">{{ b.code }}</span>
+            </label>
+          </div>
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

@@ -267,10 +267,7 @@ export function flatPricingMissing(rows: ReadonlyArray<ProjPricingRow>, stageNam
     }
     r.stages.forEach((s) => {
       const details = stageDetails(r, s)
-      if (!details.length) {
-        out.push(`第 ${i + 1} 条计价行的执行环节「${s.stage}」至少需要一条执行计价明细`)
-        return
-      }
+      if (!details.length) return
       const seenDetail = new Set<string>()
       details.forEach((d, di) => {
         if (!d.type) out.push(`第 ${i + 1} 条计价行执行环节「${s.stage}」第 ${di + 1} 条明细未填写数据类型`)
@@ -531,13 +528,11 @@ interface FlatPricingResult {
   ar: number | null
 }
 
-/** 平铺双侧计价入参 → 执行环节行 + 客户计价行/执行明细读视图 (mock 轨; 与服务端 V346 写链同口径):
- *  每客户计价行按所选客户环节展开执行环节, 每环节至少一条明细; 明细独立类型/单位/队列/备注/参考价/完成量;
- *  已有明细按 id 或同环节 4 元组匹配保 id/baseDone。 */
+/** 平铺双侧计价入参 → 执行环节行 + 客户计价行/执行明细读视图 (mock 轨; 与服务端 V346 可选拆分写链同口径):
+ *  仅按实际提交的 stages/details 落盘 (空集合 = 零条, 绝不按预设自动补齐); 已有明细按 id 或同环节 4 元组匹配保 id/baseDone。 */
 export function flatPricingWrite(
-  customerStages: string[], defs: CustomerStageDef[], rows: ProjPricingRow[], prevLines: ProjLine[] = [],
+  _customerStages: string[], defs: CustomerStageDef[], rows: ProjPricingRow[], prevLines: ProjLine[] = [],
 ): FlatPricingResult {
-  const stages = unionStages(customerStages, defs)
   const prevByStage = new Map<string, ProjLine[]>()
   for (const l of prevLines) {
     const list = prevByStage.get(l.stage) ?? []
@@ -548,13 +543,11 @@ export function flatPricingWrite(
   const pricingRows: ProjPricingRow[] = rows.map((r, ri) => {
     const def = defs.find((d) => d.id === r.customerStageId)
     const rowId = r.id || r.customerPricingId || `cp-${ri + 1}`
-    const rowStages = (def?.stages ?? (r.stages.length ? r.stages.map((s) => s.stage) : stages)).map((st, si) => {
-      const input = r.stages.find((s) => s.stage === st)
-      const rawDetails: ProjPricingDetail[] = input?.details?.length
+    const rowStages = r.stages.map((input, si) => {
+      const st = input.stage
+      const rawDetails: ProjPricingDetail[] = input.details !== undefined
         ? input.details
-        : input
-          ? [{ type: r.type, unit: r.unit, queue: r.queue ?? '', remark: r.remark ?? '', ap: input.ap ?? null, doneManual: input.doneManual ?? 0, comboId: input.comboId }]
-          : [{ type: r.type, unit: r.unit, queue: r.queue ?? '', remark: r.remark ?? '', ap: null, doneManual: 0 }]
+        : [{ type: r.type, unit: r.unit, queue: r.queue ?? '', remark: r.remark ?? '', ap: input.ap ?? null, doneManual: input.doneManual ?? 0, comboId: input.comboId }]
       const combos: ProjCombo[] = rawDetails.map((d, di) => {
         const dimKey = detailDimKey({ type: d.type || r.type, unit: d.unit || r.unit, queue: d.queue ?? r.queue, remark: d.remark ?? r.remark })
         const prev = (prevByStage.get(st) ?? []).flatMap((l) => l.combos).find((c) =>
@@ -572,11 +565,13 @@ export function flatPricingWrite(
           ar: null, people: 0,
         }
       })
-      lines.push({
-        id: `line-${ri + 1}-${si + 1}`, stage: st, templateId: PROJ_DEFAULT_TEMPLATE_ID,
-        templateName: PROJ_DEFAULT_TEMPLATE_NAME, sortNo: si,
-        done: combos.reduce((sum, c) => sum + (c.done ?? 0), 0), combos,
-      })
+      if (combos.length) {
+        lines.push({
+          id: `line-${ri + 1}-${si + 1}`, stage: st, templateId: PROJ_DEFAULT_TEMPLATE_ID,
+          templateName: PROJ_DEFAULT_TEMPLATE_NAME, sortNo: si,
+          done: combos.reduce((sum, c) => sum + (c.done ?? 0), 0), combos,
+        })
+      }
       const details: ProjPricingDetail[] = rawDetails.map((d, di) => {
         const c = combos[di]!
         return {
@@ -592,7 +587,7 @@ export function flatPricingWrite(
         stage: st, comboId: first?.comboId ?? first?.id, ap: first?.ap ?? null,
         baseDone: first?.baseDone ?? 0, doneManual: first?.doneManual ?? 0, done: first?.done ?? 0, details,
       }
-    })
+    }).filter((s) => s.details.length > 0)
     return {
       id: rowId, customerPricingId: rowId,
       customerStageId: r.customerStageId, customerStageName: r.customerStageName || def?.name || '',
@@ -601,6 +596,12 @@ export function flatPricingWrite(
       disabled: r.disabled === true,
     }
   })
+  const stages: string[] = []
+  for (const r of pricingRows) {
+    for (const s of r.stages) {
+      if (!stages.includes(s.stage)) stages.push(s.stage)
+    }
+  }
   const pricing: PricingRow[] = pricingRows.flatMap((r) => r.stages.flatMap((s) =>
     stageDetails(r, s).map((d) => ({
       type: d.type || r.type, unit: d.unit || r.unit, stage: s.stage, est: r.est, ap: d.ap == null || d.ap === '' ? null : Number(d.ap),

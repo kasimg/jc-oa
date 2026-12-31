@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { Link2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useDialogForm } from '@/composables/useDialogForm'
 import { readSettleCustomer, readSettleCustomerMonths } from '@/data/settleCustomer'
@@ -96,67 +97,66 @@ watch([open, () => props.invoice], ([o]) => {
   <Drawer
     :open="open"
     :title="invoice ? `关联客户结算期 · ${invoice.no}` : '关联客户结算期'"
+    module="finance"
     :dirty="isDirty"
     :busy="lSaving"
     @close="open = false"
   >
-    <div class="mt-4 text-[12.5px] leading-[1.7] text-ink-3">
-      选择本项目客户结算期（可多选合并到同一张发票）。关联只增加追溯关系，不改变原开票月与回款月，也不重复计入金额。
-    </div>
-    <div
-      v-if="loading"
-      class="mt-4 text-[12.5px] text-ink-3"
-    >
-      正在读取客户结算期…
-    </div>
-    <div
-      v-else-if="loadErr"
-      class="mt-4 text-[12.5px] font-semibold text-down"
-    >
-      {{ loadErr }}
-    </div>
-    <div
-      v-else-if="!available.length"
-      class="mt-4 rounded-[8px] border border-line bg-canvas px-3 py-2 text-[12.5px] text-ink-3"
-    >
-      该项目暂无可关联的客户结算期，可先保存为「待关联结算」。
-    </div>
-    <div
-      v-else
-      class="mt-4 space-y-2"
-    >
-      <label
-        v-for="p in available"
-        :key="p.id"
-        class="flex cursor-pointer items-center justify-between gap-3 rounded-[9px] border border-line bg-panel px-3 py-2.5"
-      >
-        <span class="flex items-center gap-2.5">
-          <input
-            v-model="picked"
-            class="h-4 w-4 accent-accent"
-            type="checkbox"
-            :value="p.id"
+    <OaModalCard>
+      <div class="space-y-3">
+        <div class="text-[12.5px] leading-[1.7] text-ink-3">
+          选择本项目客户结算期（可多选合并到同一张发票）。关联只增加追溯关系，不改变原开票月与回款月，也不重复计入金额。
+        </div>
+        <div
+          v-if="loading"
+          class="text-[12.5px] text-ink-3"
+        >
+          正在读取客户结算期…
+        </div>
+        <div
+          v-else-if="loadErr"
+          class="text-[12.5px] font-semibold text-down"
+        >
+          {{ loadErr }}
+        </div>
+        <div
+          v-else-if="!available.length"
+          class="rounded-[8px] border border-line bg-page/60 px-3 py-2 text-[12.5px] text-ink-3"
+        >
+          该项目暂无可关联的客户结算期，可先保存为「待关联结算」。
+        </div>
+        <div
+          v-else
+          class="space-y-2"
+        >
+          <label
+            v-for="p in available"
+            :key="p.id"
+            class="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-line bg-bg px-3 py-2.5 transition-colors hover:border-line-2 hover:bg-page/40"
           >
-          <span>
-            <span class="font-semibold text-ink">{{ p.month || '—' }} 月</span>
-            <span class="ml-2 text-[12px] text-ink-3">{{ p.startOn || '—' }} ~ {{ p.endOn || '—' }}</span>
-          </span>
-        </span>
-        <span class="text-[12.5px] font-semibold text-ink">含税 {{ money(p.amount) }}</span>
-      </label>
-    </div>
-    <div
-      v-if="picked.length"
-      class="mt-3 text-[12.5px] text-ink-2"
-    >
-      已选 {{ picked.length }} 期，关联金额合计（全额含税） {{ money(pickedTotal) }}
-    </div>
-    <div
-      v-if="lErr"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ lErr }}
-    </div>
+            <span class="flex items-center gap-2.5">
+              <input
+                v-model="picked"
+                class="h-4 w-4 accent-accent"
+                type="checkbox"
+                :value="p.id"
+              >
+              <span>
+                <span class="font-semibold text-ink">{{ p.month || '—' }} 月</span>
+                <span class="ml-2 text-[12px] text-ink-3">{{ p.startOn || '—' }} ~ {{ p.endOn || '—' }}</span>
+              </span>
+            </span>
+            <span class="text-[12.5px] font-semibold text-ink">含税 {{ money(p.amount) }}</span>
+          </label>
+        </div>
+        <div
+          v-if="picked.length"
+          class="text-[12.5px] text-ink-2"
+        >
+          已选 {{ picked.length }} 期，关联金额合计（全额含税） {{ money(pickedTotal) }}
+        </div>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -173,6 +173,12 @@ watch([open, () => props.invoice], ([o]) => {
           <Link2 class="h-3.5 w-3.5" /> 确认关联
         </button>
       </div>
+    </template>
+    <template
+      v-if="lErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ lErr }}</span>
     </template>
   </Drawer>
 </template>

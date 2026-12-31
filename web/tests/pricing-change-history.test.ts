@@ -248,9 +248,7 @@ describe('01 价格编辑 UI: 缺原因错误提示与补原因保存', () => {
     props.open = true
     await flush()
 
-    const arInput = [...el.querySelectorAll<HTMLInputElement>('label')]
-      .find((l) => (l.textContent ?? '').startsWith('承接单价（AR）'))!
-      .parentElement!.querySelector<HTMLInputElement>('input')!
+    const arInput = el.querySelector<HTMLInputElement>('[data-testid="proj-pricing-table"] input[placeholder="客户 → 我司"]')!
     await typeInto(arInput, '12')
     const saveBtn = [...el.querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => b.textContent?.includes('保存'))!

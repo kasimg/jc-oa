@@ -9,6 +9,8 @@ import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -16,6 +18,7 @@ import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { useServerTableFilter } from '@/composables/useServerTableFilter'
 import { WORKDAY_OPTIONS } from '@/data/attendanceVocab'
 import { workdaysText, type AttendanceGroupForm, type AttendanceGroupRow, type AttendanceMemberRow } from '@/data/attendance'
+import { personDetail } from '@/biz/people'
 import { ATTENDANCE_GROUP_TYPES, attendanceTypeDegraded } from '@/data/attendanceconfig'
 import { AttendanceDetachUnsettledError } from '@/data/attendanceDetach'
 import {
@@ -223,7 +226,12 @@ watch([memberOpen, () => memberGroup.value?.id] as const, ([isOpen]) => {
 const rosterPickerOpts = computed(() => {
   const bound = new Set(members.value.map((m) => m.employeeId))
   return OPERATING_ROSTER.filter((e) => !bound.has(e.empId))
-    .map((e) => ({ v: e.empId, t: `${e.empName}（${e.deptName || '本基地'}）` }))
+    .map((e) => ({
+      v: e.empId,
+      t: `${e.empName}（${e.deptName || '本基地'}）`,
+      name: e.empName,
+      detail: personDetail(e.empName, [e.deptName, e.positionName]),
+    }))
 })
 
 async function bindMembers(): Promise<void> {
@@ -406,58 +414,67 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
       :busy="saveBusy"
       @close="modalOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">考勤组名称<span class="text-down">*</span></label>
-          <input
-            v-model="form.name"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-            placeholder="如 基地标注早班"
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="考勤组名称"
+            required
+            span="full"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.shiftId"
-            class="w-full"
-            size="md"
-            :options="shiftSelectOpts"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组类型</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="attendanceGroupTypeOpts"
-            :model-value="String(form.attendanceType)"
-            @update:model-value="(v: string) => { form.attendanceType = Number(v) }"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">本周工作日<span class="text-down">*</span></label>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="d in WORKDAY_OPTIONS"
-              :key="d.code"
-              class="btn sm"
-              :class="form.workdays.includes(d.code) ? 'primary' : 'ghost'"
-              @click="toggleWorkday(form.workdays, d.code)"
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="如 基地标注早班"
             >
-              {{ d.label }}
-            </button>
-          </div>
-        </div>
-        <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-          <input
-            v-model="form.enabled"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
+          </OaFormField>
+          <OaFormField
+            label="班次"
+            required
           >
-          启用该考勤组
-        </label>
-      </div>
+            <OaSelect
+              v-model="form.shiftId"
+              class="w-full"
+              size="md"
+              :options="shiftSelectOpts"
+            />
+          </OaFormField>
+          <OaFormField label="组类型">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="attendanceGroupTypeOpts"
+              :model-value="String(form.attendanceType)"
+              @update:model-value="(v: string) => { form.attendanceType = Number(v) }"
+            />
+          </OaFormField>
+          <OaFormField
+            label="本周工作日"
+            required
+            span="full"
+          >
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="d in WORKDAY_OPTIONS"
+                :key="d.code"
+                class="btn sm"
+                :class="form.workdays.includes(d.code) ? 'primary' : 'ghost'"
+                @click="toggleWorkday(form.workdays, d.code)"
+              >
+                {{ d.label }}
+              </button>
+            </div>
+          </OaFormField>
+          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink sm:col-span-2">
+            <input
+              v-model="form.enabled"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            启用该考勤组
+          </label>
+        </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -485,67 +502,64 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
       :busy="bindBusy"
       @close="memberOpen = false"
     >
-      <div class="mt-4 space-y-4">
-        <section
-          v-if="canWrite"
-          class="rounded-[10px] border border-line p-3"
-        >
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">挂入本基地人员（仅本基地在职员工）</label>
+      <OaModalCard
+        v-if="canWrite"
+        title="挂入本基地人员"
+        desc="仅本基地在职员工"
+      >
+        <OaFormField label="选择人员">
           <MultiSelect
             v-model="picked"
             class="w-full"
             :options="rosterPickerOpts"
             empty-text="暂无可挂入的本基地在职人员"
           />
-          <div class="mt-2 flex justify-end">
-            <button
-              class="btn primary sm"
-              :disabled="bindBusy || !picked.length"
-              @click="bindMembers"
-            >
-              {{ bindBusy ? '挂组中…' : '挂入本组' }}
-            </button>
-          </div>
-        </section>
+        </OaFormField>
+        <div class="mt-2.5 flex justify-end">
+          <button
+            class="btn primary sm"
+            :disabled="bindBusy || !picked.length"
+            @click="bindMembers"
+          >
+            {{ bindBusy ? '挂组中…' : '挂入本组' }}
+          </button>
+        </div>
+      </OaModalCard>
 
-        <section>
-          <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-            在册成员（{{ members.length }}）
-          </div>
-          <p
-            v-if="memberLoading"
-            class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+      <OaModalCard :title="`在册成员（${members.length}）`">
+        <p
+          v-if="memberLoading"
+          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+        >
+          加载中…
+        </p>
+        <p
+          v-else-if="!members.length"
+          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+        >
+          本组暂无成员
+        </p>
+        <ul
+          v-else
+          class="divide-y divide-line"
+        >
+          <li
+            v-for="m in members"
+            :key="m.employeeId"
+            class="flex items-center justify-between py-2 text-[13px]"
           >
-            加载中…
-          </p>
-          <p
-            v-else-if="!members.length"
-            class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
-          >
-            本组暂无成员
-          </p>
-          <ul
-            v-else
-            class="max-h-[280px] divide-y divide-line overflow-y-auto"
-          >
-            <li
-              v-for="m in members"
-              :key="m.employeeId"
-              class="flex items-center justify-between py-2 text-[13px]"
+            <span class="text-ink">{{ m.employeeName || m.employeeId }}</span>
+            <button
+              v-if="canWrite"
+              class="btn xs danger"
+              :disabled="unbindBusy === m.employeeId"
+              @click="unbindMember(m.employeeId)"
             >
-              <span class="text-ink">{{ m.employeeName || m.employeeId }}</span>
-              <button
-                v-if="canWrite"
-                class="btn xs danger"
-                :disabled="unbindBusy === m.employeeId"
-                @click="unbindMember(m.employeeId)"
-              >
-                摘除
-              </button>
-            </li>
-          </ul>
-        </section>
-      </div>
+              摘除
+            </button>
+          </li>
+        </ul>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end">
           <button

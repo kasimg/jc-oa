@@ -8,9 +8,12 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
+import { useModalValidationContext } from '@/composables/useModalForm'
 import {
   ORG_ORG_TYPES, deptParentOptions, ensureOrgBoot, findDept, saveDepartment, type OrgDeptForm,
 } from '@/data/org'
@@ -30,6 +33,10 @@ const busy = ref(false)
 /** 字段级红字闸 (2026-11-14): 存错字段键, 空串 = 通过; 照 AssetFormModal 先例 */
 const formErr = shallowRef('')
 const nameInp = shallowRef<HTMLInputElement | null>(null)
+const secBasicOpen = ref(true)
+const secDescOpen = ref(true)
+const secMetaOpen = ref(true)
+const modalVal = useModalValidationContext()
 
 const EMPTY_FORM: OrgDeptForm = {
   id: '',
@@ -67,6 +74,11 @@ function onCategory(v: string): void {
 
 watch([open, () => props.editId, () => props.parentId], ([isOpen]) => {
   if (!isOpen) return
+  formErr.value = ''
+  modalVal?.clearFirstError()
+  secBasicOpen.value = true
+  secDescOpen.value = true
+  secMetaOpen.value = true
   void ensureOrgBoot()
   const node = props.editId ? findDept(props.editId) : null
   if (node) {
@@ -102,9 +114,12 @@ async function save(): Promise<void> {
   // 超长由输入框 maxlength 拦, 不在此重复判。唯一/成环等业务规则仍由后端裁决走 toast。
   formErr.value = isReqLen(form.name, 2) ? '' : 'name'
   if (formErr.value) {
+    secBasicOpen.value = true
+    await modalVal?.focusFirstError()
     nextTick(() => nameInp.value?.focus())
     return
   }
+  modalVal?.clearFirstError()
   busy.value = true
   const okMsg = form.id ? '部门已保存' : '部门已新建'
   if (await submitWithToast(() => saveDepartment({ ...form }), okMsg)) {
@@ -118,32 +133,34 @@ async function save(): Promise<void> {
 <template>
   <Drawer
     :open="open"
-    size="sm"
+    size="md"
+    module="hr"
     :title="form.id ? '编辑部门' : '新增部门'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 技术部"
+    <OaModalCard
+      v-model:expanded="secBasicOpen"
+      title="基本资料"
+      :error-count="formErr === 'name' ? 1 : 0"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="部门名称"
+          required
+          span="full"
+          :error="formErr === 'name' ? '必填，至少 2 个字' : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
-        >
-          必填，至少 2 个字
-        </p>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">上级部门</label>
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 技术部"
+          >
+        </OaFormField>
+        <OaFormField label="上级部门">
           <OaSelect
             v-model="form.parentId"
             class="w-full"
@@ -151,9 +168,8 @@ async function save(): Promise<void> {
             :disabled="!form.id && !!parentId"
             :options="parentOptions"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织类型</label>
+        </OaFormField>
+        <OaFormField label="组织类型">
           <OaSelect
             class="w-full"
             size="md"
@@ -161,99 +177,102 @@ async function save(): Promise<void> {
             :model-value="String(form.category)"
             @update:model-value="onCategory"
           />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织编码</label>
+        </OaFormField>
+        <OaFormField label="组织编码">
           <input
             v-model="form.serialNo"
             class="inp h-9 w-full text-[13px]"
             maxlength="30"
             placeholder="可留空，如 TECH"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织简称</label>
+        </OaFormField>
+        <OaFormField label="组织简称">
           <input
             v-model="form.shortName"
             class="inp h-9 w-full text-[13px]"
             maxlength="15"
             placeholder="2~15 字，可留空"
           >
-        </div>
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织职能</label>
-        <OaTextarea
-          v-model="form.ability"
-          maxlength="500"
-          placeholder="这个组织负责什么，最多 500 字"
-        />
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secDescOpen"
+      title="职能与说明"
+    >
+      <div class="space-y-3">
+        <OaFormField label="组织职能">
+          <OaTextarea
+            v-model="form.ability"
+            maxlength="500"
+            placeholder="这个组织负责什么，最多 500 字"
+          />
+        </OaFormField>
+        <OaFormField label="组织描述">
+          <OaTextarea
+            v-model="form.description"
+            maxlength="500"
+            placeholder="补充说明，最多 500 字"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <input
+            v-model="form.remark"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="200"
+            placeholder="最多 200 字，可留空"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">组织描述</label>
-        <OaTextarea
-          v-model="form.description"
-          maxlength="500"
-          placeholder="补充说明，最多 500 字"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <input
-          v-model="form.remark"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="200"
-          placeholder="最多 200 字，可留空"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">负责人</label>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secMetaOpen"
+      title="负责人与排序"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField label="负责人">
           <input
             v-model="form.leaderName"
             class="inp h-9 w-full text-[13px]"
             maxlength="50"
             placeholder="姓名文本"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">分管领导</label>
+        </OaFormField>
+        <OaFormField label="分管领导">
           <input
             v-model="form.branchLeaderName"
             class="inp h-9 w-full text-[13px]"
             maxlength="50"
             placeholder="姓名文本"
           >
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">启用日期</label>
+        </OaFormField>
+        <OaFormField label="启用日期">
           <OaDateField
             v-model="form.openDate"
             class="h-9 w-full text-[13px]"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
+        </OaFormField>
+        <OaFormField label="排序值">
           <input
             v-model.number="form.sort"
             class="inp h-9 w-full text-[13px]"
             type="number"
           >
+        </OaFormField>
+        <div class="col-span-full">
+          <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+            <input
+              v-model="form.isVirtual"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            虚拟组织（如项目组/临时协作组）
+          </label>
         </div>
       </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
-        <input
-          v-model="form.isVirtual"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
-        >
-        虚拟组织（如项目组/临时协作组）
-      </label>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

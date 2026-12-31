@@ -87,6 +87,9 @@ public class FileController {
     @PostMapping("/upload-approval")
     public ApiResult<FileUploadView> uploadApproval(
             @RequestParam(FileConstants.PARAM_FILE) MultipartFile file) {
+        if (gate.supplierSession()) {
+            throw CommonErrorCode.FORBIDDEN.of();
+        }
         FileStore.Stored stored = store.store(FileConstants.BIZ_APPROVAL, file);
         return ApiResult.ok(new FileUploadView(stored.name(), stored.size(), stored.type(), stored.path()));
     }
@@ -98,6 +101,9 @@ public class FileController {
     @PostMapping("/upload-report")
     public ApiResult<FileUploadView> uploadReport(
             @RequestParam(FileConstants.PARAM_FILE) MultipartFile file) {
+        if (gate.supplierSession()) {
+            throw CommonErrorCode.FORBIDDEN.of();
+        }
         FileStore.Stored stored = store.store(FileConstants.BIZ_REPORT, file);
         return ApiResult.ok(new FileUploadView(stored.name(), stored.size(), stored.type(), stored.path()));
     }
@@ -162,11 +168,13 @@ public class FileController {
                 return bizGate.allows(path);
             }
         }
-        if (FileConstants.BIZ_KBFILE.equals(biz)
-                || FileConstants.BIZ_APPROVAL.equals(biz)
-                || FileConstants.BIZ_REPORT.equals(biz)) {
+        if (FileConstants.BIZ_KBFILE.equals(biz)) {
             // kbfile 走到这里 = SPI 未注册 (切片测试上下文), 保 Q6 旧语义; 生产恒有 KbFileAssignGate
             return true;
+        }
+        if (FileConstants.BIZ_APPROVAL.equals(biz) || FileConstants.BIZ_REPORT.equals(biz)) {
+            // ADR 0023: 审批与工作汇报未命中 SPI 时默认 fail-closed
+            return false;
         }
         return gate.holds(requiredPoints(path));
     }

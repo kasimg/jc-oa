@@ -8,6 +8,8 @@
 import { computed, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { loadShiftOptions, setAttendanceSchedule, SHIFT_OPTIONS } from '@/data/attendanceconfig'
@@ -67,28 +69,30 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`设班 — ${employeeName} ${workDate}`"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次 / 休</label>
-        <OaSelect
-          v-model="picked"
-          class="w-full"
-          size="md"
-          :options="shiftSelectOpts"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField label="班次 / 休">
+          <OaSelect
+            v-model="picked"
+            class="w-full"
+            size="md"
+            :options="shiftSelectOpts"
+          />
+        </OaFormField>
+        <p
+          v-if="pickedShift"
+          class="text-[11.5px] text-ink-3"
+        >
+          可打卡时段 {{ pickedShift.cardStart || '—' }} ~ {{ pickedShift.cardEnd || '—' }}；工时 {{ pickedShift.workHours }} 小时。
+        </p>
       </div>
-      <p
-        v-if="pickedShift"
-        class="text-[11.5px] text-ink-3"
-      >
-        可打卡时段 {{ pickedShift.cardStart || '—' }} ~ {{ pickedShift.cardEnd || '—' }}；工时 {{ pickedShift.workHours }} 小时。
-      </p>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

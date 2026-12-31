@@ -6,6 +6,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -103,102 +105,120 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑待入职' : '新增待入职'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">姓名<span class="text-down">*</span></label>
-          <input
-            v-model="form.empName"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="50"
-            placeholder="如 张三"
-          >
+    <div class="space-y-3">
+      <OaModalCard
+        title="基本信息"
+        :palette-index="0"
+      >
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="姓名"
+              required
+            >
+              <input
+                v-model="form.empName"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="50"
+                placeholder="如 张三"
+              >
+            </OaFormField>
+            <OaFormField
+              label="性别"
+              required
+            >
+              <OaSelect
+                :model-value="numToV(form.sex)"
+                class="w-full"
+                size="md"
+                :options="sexOpts"
+                placeholder=""
+                @update:model-value="onSex"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="手机号">
+            <input
+              v-model="form.mobile"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              placeholder="用于入职前联系"
+            >
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">性别<span class="text-down">*</span></label>
-          <OaSelect
-            :model-value="numToV(form.sex)"
-            class="w-full"
-            size="md"
-            :options="sexOpts"
-            placeholder=""
-            @update:model-value="onSex"
-          />
+      </OaModalCard>
+      <OaModalCard
+        title="入职与组织"
+        :palette-index="1"
+      >
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="预计入职日"
+              required
+            >
+              <OaDateField
+                v-model="form.hireDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField
+              label="用工性质"
+              required
+            >
+              <OaSelect
+                :model-value="numToV(form.workType)"
+                class="w-full"
+                size="md"
+                :options="workTypeOpts"
+                placeholder=""
+                @update:model-value="onWorkType"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="试用期月数">
+            <OaSelect
+              :model-value="numToV(form.probationMonths)"
+              class="w-full"
+              size="md"
+              :options="probationOpts"
+              placeholder=""
+              @update:model-value="onProbationMonths"
+            />
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="部门">
+              <OaSelect
+                v-model="form.departmentId"
+                class="w-full"
+                size="md"
+                :options="deptOptions"
+              />
+            </OaFormField>
+            <OaFormField label="岗位">
+              <OaSelect
+                v-model="form.positionId"
+                class="w-full"
+                size="md"
+                :options="positionOptions"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="备注">
+            <OaTextarea
+              v-model="form.remark"
+              maxlength="500"
+              placeholder="如 背调安排 / 到岗提醒"
+            />
+          </OaFormField>
         </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">手机号</label>
-        <input
-          v-model="form.mobile"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="20"
-          placeholder="用于入职前联系"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">预计入职日<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.hireDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">用工性质<span class="text-down">*</span></label>
-          <OaSelect
-            :model-value="numToV(form.workType)"
-            class="w-full"
-            size="md"
-            :options="workTypeOpts"
-            placeholder=""
-            @update:model-value="onWorkType"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">试用期月数</label>
-        <OaSelect
-          :model-value="numToV(form.probationMonths)"
-          class="w-full"
-          size="md"
-          :options="probationOpts"
-          placeholder=""
-          @update:model-value="onProbationMonths"
-        />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门</label>
-          <OaSelect
-            v-model="form.departmentId"
-            class="w-full"
-            size="md"
-            :options="deptOptions"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位</label>
-          <OaSelect
-            v-model="form.positionId"
-            class="w-full"
-            size="md"
-            :options="positionOptions"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="如 背调安排 / 到岗提醒"
-        />
-      </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

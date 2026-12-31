@@ -640,6 +640,7 @@ function printAdjustment(employee: PayrollArchiveDetail, version: PayrollArchive
     <Drawer
       :open="detailOpen"
       size="lg"
+      module="finance"
       :title="detail ? `薪资档案 · ${detail.employeeName}` : '薪资档案'"
       @close="detailOpen = false"
     >

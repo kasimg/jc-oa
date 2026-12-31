@@ -103,6 +103,7 @@ async function confirmTransfer(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`员工详情 · ${employee?.empName ?? ''}`"
     @close="open = false"
   >

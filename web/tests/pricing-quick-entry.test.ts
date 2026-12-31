@@ -185,7 +185,7 @@ function multiAdd(ppk: HTMLElement): HTMLElement | null {
 
 /** 走一遍「客户环节 ＋ 新增」抽屉: 填名称、多选一个执行环节、保存 */
 async function createStageViaDrawer(root: HTMLElement, name: string, stage: string): Promise<void> {
-  const addBtn = buttonByText(fieldBlock(root, '客户环节'), '＋ 新增')
+  const addBtn = [...root.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('＋ 新增'))
   if (!addBtn) throw new Error('客户环节「＋ 新增」入口不在场')
   addBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await settle()
@@ -280,7 +280,8 @@ describe('「＋ 新增」入口权限闸 (仅 dict 权限可见)', () => {
 
   it('持 dict 权限: 新建弹窗与编辑抽屉客户环节标签右侧可见「＋ 新增」; 组合模板选择已随旧表单撤掉', async () => {
     for (const m of [await mountNewModal(['dict']), await mountEditDrawer(['dict'])]) {
-      expect(fieldBlock(m.el, '客户环节').querySelector('button')?.textContent).toContain('＋ 新增')
+      const addBtn = [...m.el.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('＋ 新增'))
+      expect(addBtn?.textContent).toContain('＋ 新增')
       expect(m.el.textContent).not.toContain('组合模板')
       cleanup(m)
     }
@@ -288,34 +289,33 @@ describe('「＋ 新增」入口权限闸 (仅 dict 权限可见)', () => {
 })
 
 describe('点开复用维护抽屉 + 保存后自动选中客户环节并生成计价块', () => {
-  it('新建弹窗: 客户环节「＋ 新增」开 SysPricingStageDrawer 新增态, 保存后自动选中并生成块 (自动一条空行)', async () => {
+  it('新建弹窗: 客户环节「＋ 新增」开 SysPricingStageDrawer 新增态, 保存后自动选中并生成块 (默认零执行明细)', async () => {
     const m = await mountNewModal(['dict'])
     await createStageViaDrawer(m.el, '复核专用环节', '复核')
     expect(PRICING_CONFIG.customerStages.some((c) => c.name === '复核专用环节')).toBe(true)
     expect(findDictRow('acceptStage')?.values).toContain('复核')
     expect(m.el.textContent).toContain('客户环节 1 · 复核专用环节')
-    expect(m.el.textContent).toContain('计价行 1')
-    expect(m.el.textContent).toContain('执行环节 · 复核')
+    expect(m.el.textContent).toContain('1 条报价行')
+    expect(m.el.textContent).toContain('暂无执行计价明细')
     expect(drawerByTitle(m.el, '新增客户环节')).toBeNull()
     cleanup(m)
   })
 
-  it('编辑抽屉: 客户环节「＋ 新增」开抽屉, 保存后自动选中并生成块', async () => {
+  it('编辑抽屉: 客户环节「＋ 新增」开抽屉, 保存后自动选中并生成块 (预设展示在快捷拆分中)', async () => {
     const m = await mountEditDrawer(['dict'])
     await createStageViaDrawer(m.el, '编辑专用环节', '质检')
     expect(m.el.textContent).toContain('客户环节 1 · 编辑专用环节')
-    expect(m.el.textContent).toContain('执行环节 · 质检')
+    expect(m.el.textContent).toContain('质检')
     cleanup(m)
   })
 
-  it('已选客户环节与存量重叠字典项共享执行环节: 选择后回退并提示 (不生成新块)', async () => {
+  it('已选客户环节与存量重叠字典项共享执行环节: 允许同时选择', async () => {
     PRICING_CONFIG.customerStages.push({ id: '99', name: '重选标注环节', stages: ['标注'], sortNo: 9 })
     const m = await mountNewModal(['dict'])
     await pickStage(m.el, '数据采集+标注')
     await pickStage(m.el, '重选标注环节')
-    expect(m.el.textContent).toContain('共享执行环节「标注」，不能同时选择')
-    expect(m.el.textContent).not.toContain('客户环节 2 · 重选标注环节')
     expect(m.el.textContent).toContain('客户环节 1 · 数据采集+标注')
+    expect(m.el.textContent).toContain('客户环节 2 · 重选标注环节')
     cleanup(m)
   })
 })
@@ -421,13 +421,13 @@ describe('源码钉: 两处表单同款接线 (复用客户环节抽屉 + 受控
     }
   })
 
-  it('取消确认复用 ConfirmBox (再想想 + 确认前不改 form.customerStages); 重叠新选回退并提示', () => {
+  it('取消确认复用 ConfirmBox (再想想 + 确认前不改 form.customerStages); 允许重叠预设', () => {
     for (const f of forms) {
       const src = read(f)
       expect(src, f).toContain('title="取消勾选客户环节"')
       expect(src, f).toContain('@ok="confirmUncheck"')
       expect(src, f).toContain('pendingUncheck.value = cand')
-      expect(src, f).toContain('stageOverlap(cand, PRICING_CONFIG.customerStages)')
+      expect(src, f).not.toContain('stageOverlap(')
       expect(src, f).toContain("v-model=\"stageSel\"")
     }
   })

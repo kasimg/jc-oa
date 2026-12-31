@@ -59,14 +59,14 @@ describe('T1 · validateBase 聚合报错 (「请填写:a、b」一次报齐)', 
 })
 
 describe('T1 · 五文件 wiring (行内红字保留 + err/ok toast 落位)', () => {
-  it('ProjNewModal/ProjEditDrawer: projBaseMissing 前置聚合 + 聚焦首错 + 成败 toast', () => {
+  it('ProjNewModal/ProjEditDrawer: projBaseMissing 前置聚合 + 聚焦首错 + 成功回执', () => {
     for (const f of ['src/components/ProjNewModal.vue', 'src/components/ProjEditDrawer.vue']) {
       const src = read(f)
       expect(src).toContain('projBaseMissing(')
-      expect(src).toContain("toast(err.value, 'err')")
       expect(src).toContain('nextTick(focusFirstEmpty)')
     }
-    expect(read('src/components/ProjNewModal.vue')).toContain("toast('项目已创建")
+    expect(read('src/components/ProjEditDrawer.vue')).toContain("toast(err.value, 'err')")
+    expect(read('src/components/ProjNewModal.vue')).toContain("'项目已创建'")
     expect(read('src/components/ProjEditDrawer.vue')).toContain("toast('已保存')")
   })
 
@@ -93,7 +93,7 @@ describe('T1 · 五文件 wiring (行内红字保留 + err/ok toast 落位)', ()
       'src/components/ProjMembersTab.vue',
       'src/components/ProjSupplierPricingModal.vue',
     ]) {
-      expect(read(f)).toMatch(/v-if="err[^"]*"[\s\S]*?text-down/)
+      expect(read(f)).toMatch(/v-if="[^"]*\berr\b[^"]*"[\s\S]*?text-down/)
     }
   })
 })

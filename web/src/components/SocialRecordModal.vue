@@ -6,6 +6,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -96,95 +98,99 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑缴纳记录' : '登记缴纳记录'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeSelectOptions"
-        />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">缴纳年<span class="text-down">*</span></label>
-          <input
-            v-model.number="form.statYear"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            :min="SOC_YEAR_MIN"
-            :max="SOC_YEAR_MAX"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">缴纳月<span class="text-down">*</span></label>
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="员工"
+          required
+        >
           <OaSelect
+            v-model="form.employeeId"
             class="w-full"
             size="md"
-            :options="monthSelectOpts"
-            :model-value="String(form.statMonth)"
-            @update:model-value="onStatMonth"
+            :options="employeeSelectOptions"
           />
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="缴纳年"
+            required
+          >
+            <input
+              v-model.number="form.statYear"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              :min="SOC_YEAR_MIN"
+              :max="SOC_YEAR_MAX"
+            >
+          </OaFormField>
+          <OaFormField
+            label="缴纳月"
+            required
+          >
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="monthSelectOpts"
+              :model-value="String(form.statMonth)"
+              @update:model-value="onStatMonth"
+            />
+          </OaFormField>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField label="险种">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="fundKindSelectOpts"
+              :model-value="String(form.fundKind)"
+              @update:model-value="onFundKind"
+            />
+          </OaFormField>
+          <OaFormField label="状态">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="statusSelectOpts"
+              :model-value="String(form.status)"
+              @update:model-value="onStatus"
+            />
+          </OaFormField>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <OaFormField label="缴纳基数">
+            <input
+              v-model="form.baseAmount"
+              class="inp h-9 w-full text-[13px]"
+              inputmode="decimal"
+              placeholder="留空 = 0"
+            >
+          </OaFormField>
+          <OaFormField label="公司部分">
+            <input
+              v-model="form.companyAmount"
+              class="inp h-9 w-full text-[13px]"
+              inputmode="decimal"
+              placeholder="留空 = 0"
+            >
+          </OaFormField>
+          <OaFormField label="个人部分">
+            <input
+              v-model="form.personalAmount"
+              class="inp h-9 w-full text-[13px]"
+              inputmode="decimal"
+              placeholder="留空 = 0"
+            >
+          </OaFormField>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">险种</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="fundKindSelectOpts"
-            :model-value="String(form.fundKind)"
-            @update:model-value="onFundKind"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">状态</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="statusSelectOpts"
-            :model-value="String(form.status)"
-            @update:model-value="onStatus"
-          />
-        </div>
-      </div>
-      <div class="grid grid-cols-3 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">缴纳基数</label>
-          <input
-            v-model="form.baseAmount"
-            class="inp h-9 w-full text-[13px]"
-            inputmode="decimal"
-            placeholder="留空 = 0"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">公司部分</label>
-          <input
-            v-model="form.companyAmount"
-            class="inp h-9 w-full text-[13px]"
-            inputmode="decimal"
-            placeholder="留空 = 0"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">个人部分</label>
-          <input
-            v-model="form.personalAmount"
-            class="inp h-9 w-full text-[13px]"
-            inputmode="decimal"
-            placeholder="留空 = 0"
-          >
-        </div>
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

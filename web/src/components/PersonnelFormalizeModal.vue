@@ -9,10 +9,13 @@ import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { formalApplyForEmployee, formalizeEmployee } from '@/data/personnel'
 import { BOOT_ERRORS } from '@/data/helpers'
 import { loadPersonCandidates, PERSON_ACCOUNTS } from '@/data/personSource'
+import { accountPersonOption } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 
 const props = defineProps<{
@@ -37,7 +40,7 @@ const { isDirty } = useFormDirty(
 )
 
 // 审批人候选 = personSource 账号域 (绑定且启用的在册真人, 2026-11-07 收紧; 值仍 = sys_user id)
-const userOptions = computed(() => PERSON_ACCOUNTS.map((r) => ({ v: r.userId, t: r.nickname })))
+const userOptions = computed(() => PERSON_ACCOUNTS.map(accountPersonOption))
 
 watch(() => props.row, () => {
   formalDate.value = ''
@@ -70,6 +73,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="办理转正"
     :dirty="isDirty"
     :busy="busy"
@@ -78,52 +82,53 @@ async function submit(): Promise<void> {
     <template #subtitle>
       员工「{{ row?.empName }}」当前状态「{{ row?.workStatusText }}」。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">转正日期</label>
-        <OaDateField
-          v-model="formalDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">转正备注</label>
-        <input
-          v-model="note"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="选填，留痕到转正记录"
-        >
-      </div>
-      <div class="rounded-[10px] border border-line p-3">
-        <label class="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
-          <input
-            v-model="withApproval"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-          >
-          提交审批
-        </label>
-        <div
-          v-if="withApproval"
-          class="mt-2.5"
-        >
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">审批人（顺序单签）</label>
-          <MultiSelect
-            v-model="approvers"
-            class="w-full"
-            :options="userOptions"
-            placeholder="打字搜索审批人，可多选"
-            empty-text="审批人候选读取失败时可手动输入用户 id"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField label="转正日期">
+          <OaDateField
+            v-model="formalDate"
+            class="h-9 w-full text-[13px]"
           />
-          <p
-            v-if="BOOT_ERRORS.personCandidates"
-            class="mt-1 text-[11.5px] text-warn"
+        </OaFormField>
+        <OaFormField label="转正备注">
+          <input
+            v-model="note"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="选填，留痕到转正记录"
           >
-            {{ BOOT_ERRORS.personCandidates }}
-          </p>
+        </OaFormField>
+        <div class="rounded-[10px] border border-line p-3">
+          <label class="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+            <input
+              v-model="withApproval"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            提交审批
+          </label>
+          <div
+            v-if="withApproval"
+            class="mt-2.5"
+          >
+            <OaFormField label="审批人（顺序单签）">
+              <MultiSelect
+                v-model="approvers"
+                class="w-full"
+                :options="userOptions"
+                placeholder="打字搜索审批人，可多选"
+                empty-text="审批人候选读取失败时可手动输入用户 id"
+              />
+            </OaFormField>
+            <p
+              v-if="BOOT_ERRORS.personCandidates"
+              class="mt-1 text-[11.5px] text-warn"
+            >
+              {{ BOOT_ERRORS.personCandidates }}
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

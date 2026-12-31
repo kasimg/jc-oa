@@ -4,6 +4,8 @@
 import { ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import type { SettleBill } from '@/data/settles'
@@ -24,46 +26,45 @@ const { isDirty } = useFormDirty(() => ({ note: note.value }), () => !!props.bil
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ bill?.id }}
-    </div>
+    </template>
 
-    <div class="mt-5 text-[13px] font-semibold text-ink">
-      备注
-    </div>
-    <OaTextarea
-      v-model="note"
-      class="mt-2"
-      placeholder="填写网银打款备注，如批次安排、到账时间等"
-    />
-
-    <div
-      v-if="bill?.payNoteLogs.length"
-      class="mt-5"
-    >
-      <div class="text-[13px] font-semibold text-ink">
-        备注变更留痕
-      </div>
-      <div class="mt-3">
-        <div
-          v-for="(l, i) in bill.payNoteLogs"
-          :key="i"
-          class="relative min-h-[22px] pl-[26px]"
-          :class="i < bill.payNoteLogs.length - 1 ? 'pb-[16px]' : ''"
-        >
-          <span
-            v-if="i < bill.payNoteLogs.length - 1"
-            class="absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-line"
+    <div class="space-y-3">
+      <OaModalCard>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="note"
+            placeholder="填写网银打款备注，如批次安排、到账时间等"
           />
-          <span class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 border-up bg-panel" />
-          <div class="text-[13px] font-semibold text-ink">
-            {{ l.from }} → {{ l.to }}
-          </div>
-          <div class="mt-px text-[12px] text-ink-3">
-            {{ l.who }} · {{ l.at }}
+        </OaFormField>
+      </OaModalCard>
+
+      <OaModalCard
+        v-if="bill?.payNoteLogs.length"
+        title="备注变更留痕"
+      >
+        <div class="pt-0.5">
+          <div
+            v-for="(l, i) in bill.payNoteLogs"
+            :key="i"
+            class="relative min-h-[22px] pl-[26px]"
+            :class="i < bill.payNoteLogs.length - 1 ? 'pb-[16px]' : ''"
+          >
+            <span
+              v-if="i < bill.payNoteLogs.length - 1"
+              class="absolute bottom-[-3px] left-[5px] top-[19px] w-[2px] rounded-[1px] bg-line"
+            />
+            <span class="absolute left-0 top-[5px] h-3 w-3 rounded-full border-2 border-up bg-panel" />
+            <div class="text-[13px] font-semibold text-ink">
+              {{ l.from }} → {{ l.to }}
+            </div>
+            <div class="mt-px text-[12px] text-ink-3">
+              {{ l.who }} · {{ l.at }}
+            </div>
           </div>
         </div>
-      </div>
+      </OaModalCard>
     </div>
 
     <template #footer>

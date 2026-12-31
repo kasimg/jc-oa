@@ -58,12 +58,23 @@ public class AttendanceReportCalendarQuery {
         for (var row : employeeRefMapper.employeeBaseRows()) {
             employees.put(row.employeeId(), row);
         }
+        List<AttendanceGroupMemberEntity> members = memberMapper.selectList(
+                Wrappers.<AttendanceGroupMemberEntity>lambdaQuery());
+        Set<Long> groupIds = new LinkedHashSet<>();
+        for (AttendanceGroupMemberEntity member : members) {
+            if (member.getGroupId() != null) {
+                groupIds.add(member.getGroupId());
+            }
+        }
         Map<Long, AttendanceGroupEntity> groups = new LinkedHashMap<>();
+        if (!groupIds.isEmpty()) {
+            for (AttendanceGroupEntity group : groupMapper.selectBatchIds(groupIds)) {
+                groups.put(group.getId(), group);
+            }
+        }
         List<MemberRow> out = new ArrayList<>();
-        for (AttendanceGroupMemberEntity member : memberMapper.selectList(
-                Wrappers.<AttendanceGroupMemberEntity>lambdaQuery())) {
-            AttendanceGroupEntity group = groups.computeIfAbsent(member.getGroupId(),
-                    groupMapper::selectById);
+        for (AttendanceGroupMemberEntity member : members) {
+            AttendanceGroupEntity group = groups.get(member.getGroupId());
             var employee = employees.get(member.getEmployeeId());
             if (group == null || employee == null) {
                 continue;

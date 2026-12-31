@@ -6,6 +6,8 @@ import { computed, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { parseDec } from '@/biz/decimal'
@@ -174,41 +176,42 @@ async function save(): Promise<void> {
       归属月 {{ attributionMonth }} · 严格按全仓金额规则（单价高精度 × 数量 × 系数后 HALF_UP 取分 + 奖惩）
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <Banner
-        v-if="formErr"
-        tone="down"
-      >
-        {{ formErr }}
-      </Banner>
+    <Banner
+      v-if="formErr"
+      tone="down"
+    >
+      {{ formErr }}
+    </Banner>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          执行计价明细<span class="text-down">*</span>
-        </label>
-        <OaSelect
-          :model-value="form.pricingDetailId"
-          class="w-full"
-          size="md"
-          placeholder="选择已挂载本基地的执行计价明细"
-          :options="detailOptions"
-          @update:model-value="onSelectDetail"
-        />
-        <div
-          v-if="selectedMounted"
-          class="mt-1.5 flex flex-wrap gap-3 text-[12px] text-ink-3"
+    <OaModalCard title="结算参数">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="执行计价明细"
+          required
+          span="full"
         >
-          <span>当月日报参考量：<b class="num text-ink">{{ selectedMounted.refDailyQty }}</b></span>
-          <span>关联经营任务：<b class="num text-ink">{{ selectedMounted.taskCount }}</b> 个</span>
-          <span>参考单价：<b class="num text-ink">{{ effectiveText(selectedMounted.baseApPrice, '未定') }}</b></span>
-        </div>
-      </div>
+          <OaSelect
+            :model-value="form.pricingDetailId"
+            class="w-full"
+            size="md"
+            placeholder="选择已挂载本基地的执行计价明细"
+            :options="detailOptions"
+            @update:model-value="onSelectDetail"
+          />
+          <div
+            v-if="selectedMounted"
+            class="mt-1.5 flex flex-wrap gap-3 text-[12px] text-ink-3"
+          >
+            <span>当月日报参考量：<b class="num text-ink">{{ selectedMounted.refDailyQty }}</b></span>
+            <span>关联经营任务：<b class="num text-ink">{{ selectedMounted.taskCount }}</b> 个</span>
+            <span>参考单价：<b class="num text-ink">{{ effectiveText(selectedMounted.baseApPrice, '未定') }}</b></span>
+          </div>
+        </OaFormField>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            核准完成量<span class="text-down">*</span>
-          </label>
+        <OaFormField
+          label="核准完成量"
+          required
+        >
           <input
             v-model="form.approvedQty"
             data-field="approvedQty"
@@ -216,11 +219,11 @@ async function save(): Promise<void> {
             class="inp h-9 w-full text-[13px] tabular-nums"
             placeholder="0"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            执行结算单价（元）<span class="text-down">*</span>
-          </label>
+        </OaFormField>
+        <OaFormField
+          label="执行结算单价（元）"
+          required
+        >
           <input
             v-model="form.unitPrice"
             data-field="unitPrice"
@@ -228,14 +231,12 @@ async function save(): Promise<void> {
             class="inp h-9 w-full text-[13px] tabular-nums"
             placeholder="支持高精度，如 0.0055"
           >
-        </div>
-      </div>
+        </OaFormField>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            系数（0~100%）<span class="text-down">*</span>
-          </label>
+        <OaFormField
+          label="系数（0~100%）"
+          required
+        >
           <input
             v-model="form.coef"
             data-field="coef"
@@ -243,11 +244,8 @@ async function save(): Promise<void> {
             class="inp h-9 w-full text-[13px] tabular-nums"
             placeholder="100"
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            奖惩金额（元，奖+/罚-）
-          </label>
+        </OaFormField>
+        <OaFormField label="奖惩金额（元，奖+/罚-）">
           <input
             v-model="form.bonus"
             data-field="bonus"
@@ -255,44 +253,45 @@ async function save(): Promise<void> {
             class="inp h-9 w-full text-[13px] tabular-nums"
             placeholder="0.00"
           >
-        </div>
+        </OaFormField>
       </div>
+    </OaModalCard>
 
-      <div class="rounded-[9px] border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px]">
-        <div class="flex items-center justify-between">
-          <span class="text-ink-2">预计入账金额（{{ calcPreview.ruleVersion }}）</span>
-          <span class="num text-[15px] font-semibold text-ink">
-            {{ moneyFormat(calcPreview.finalAmount) }} 元
-          </span>
-        </div>
-        <div class="mt-1 text-[11.5px] text-ink-3 tabular-nums">
-          原始乘积 {{ calcPreview.rawProduct || '0' }} · 乘系数后 {{ calcPreview.roundedAmount }} · 奖惩 {{ calcPreview.manualAdjustment }}
-        </div>
+    <OaModalCard
+      tone="accent"
+      body-class="px-3.5 py-2.5 text-[12.5px]"
+    >
+      <div class="flex items-center justify-between">
+        <span class="text-ink-2">预计入账金额（{{ calcPreview.ruleVersion }}）</span>
+        <span class="num text-[15px] font-semibold text-ink">
+          {{ moneyFormat(calcPreview.finalAmount) }} 元
+        </span>
       </div>
+      <div class="mt-1 text-[11.5px] text-ink-3 tabular-nums">
+        原始乘积 {{ calcPreview.rawProduct || '0' }} · 乘系数后 {{ calcPreview.roundedAmount }} · 奖惩 {{ calcPreview.manualAdjustment }}
+      </div>
+    </OaModalCard>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <input
-          v-model="form.remark"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="可选说明"
+    <OaModalCard title="备注与留痕说明">
+      <div class="space-y-3">
+        <OaFormField label="备注">
+          <input
+            v-model="form.remark"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="可选说明"
+          >
+        </OaFormField>
+        <OaFormField
+          :label="editLine ? '更正原因' : '录入说明'"
+          :required="Boolean(editLine)"
         >
+          <OaTextarea
+            v-model="form.reason"
+            :placeholder="editLine ? '请填写更正原因（必填，永久留痕）' : '可选，留空默认记为「录入内部结算明细」'"
+          />
+        </OaFormField>
       </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          {{ editLine ? '更正原因' : '录入说明' }}
-          <span
-            v-if="editLine"
-            class="text-down"
-          >*</span>
-        </label>
-        <OaTextarea
-          v-model="form.reason"
-          :placeholder="editLine ? '请填写更正原因（必填，永久留痕）' : '可选，留空默认记为「录入内部结算明细」'"
-        />
-      </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

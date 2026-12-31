@@ -8,6 +8,8 @@ import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { confirmEntry, WORK_TYPE_OPTIONS } from '@/data/personnel'
@@ -15,6 +17,7 @@ import { applyHireApproval } from '@/data/personnelIntent'
 import { deptParentOptions, ensureOrgBoot, jobLevelOptions, loadOrgPositionOptions, ORG_POSITION_OPTIONS, ORG_WORK_PLACES } from '@/data/org'
 import { BOOT_ERRORS } from '@/data/helpers'
 import { loadPersonCandidates, PERSON_ACCOUNTS } from '@/data/personSource'
+import { accountPersonOption } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 import { todayText } from '@/utils/format'
 
@@ -73,7 +76,7 @@ const positionOptions = computed(() => [
 const levelOptions = computed(() => jobLevelOptions())
 const placeOptions = computed(() => ORG_WORK_PLACES.map((p) => ({ id: p.id, label: p.name })))
 // 审批人候选 = personSource 账号域 (绑定且启用的在册真人, 2026-11-07 收紧; 值仍 = sys_user id)
-const userOptions = computed(() => PERSON_ACCOUNTS.map((r) => ({ v: r.userId, t: r.nickname })))
+const userOptions = computed(() => PERSON_ACCOUNTS.map(accountPersonOption))
 
 const PROBATION_CHOICES = [0, 1, 2, 3, 4, 5, 6]
 
@@ -126,6 +129,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     title="办理入职"
     :dirty="isDirty"
     :busy="busy"
@@ -134,100 +138,110 @@ async function submit(): Promise<void> {
     <template #subtitle>
       员工「{{ row?.empName }}」当前「待入职」。
     </template>
-    <div class="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">入职日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="hireDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">试用期(月)<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="numToV(probationMonths)"
-          class="w-full"
-          size="md"
-          :options="probationOpts"
-          @update:model-value="onProbationMonths"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门</label>
-        <OaSelect
-          v-model="departmentId"
-          class="w-full"
-          size="md"
-          :options="deptOptions"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位</label>
-        <OaSelect
-          v-model="positionId"
-          class="w-full"
-          size="md"
-          :options="positionOptions"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职级</label>
-        <OaSelect
-          v-model="jobLevelId"
-          class="w-full"
-          size="md"
-          :options="levelSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工作地点</label>
-        <OaSelect
-          v-model="workPlaceId"
-          class="w-full"
-          size="md"
-          :options="placeSelectOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">用工性质</label>
-        <OaSelect
-          :model-value="numToV(workType)"
-          class="w-full"
-          size="md"
-          :options="workTypeOpts"
-          placeholder=""
-          @update:model-value="onWorkType"
-        />
-      </div>
-      <div class="md:col-span-2 rounded-[10px] border border-line p-3">
-        <label class="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
-          <input
-            v-model="withApproval"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
+    <div class="space-y-3">
+      <OaModalCard
+        title="入职与岗位信息"
+        :palette-index="0"
+      >
+        <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <OaFormField
+            label="入职日期"
+            required
           >
-          提交审批
-        </label>
-        <div
-          v-if="withApproval"
-          class="mt-2.5"
-        >
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">审批人（顺序单签）</label>
-          <MultiSelect
-            v-model="approvers"
-            class="w-full"
-            :options="userOptions"
-            placeholder="打字搜索审批人，可多选"
-            empty-text="审批人候选读取失败时可手动输入用户 id"
-          />
-          <p
-            v-if="BOOT_ERRORS.personCandidates"
-            class="mt-1 text-[11.5px] text-warn"
+            <OaDateField
+              v-model="hireDate"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField
+            label="试用期(月)"
+            required
           >
-            {{ BOOT_ERRORS.personCandidates }}
-          </p>
+            <OaSelect
+              :model-value="numToV(probationMonths)"
+              class="w-full"
+              size="md"
+              :options="probationOpts"
+              @update:model-value="onProbationMonths"
+            />
+          </OaFormField>
+          <OaFormField label="部门">
+            <OaSelect
+              v-model="departmentId"
+              class="w-full"
+              size="md"
+              :options="deptOptions"
+            />
+          </OaFormField>
+          <OaFormField label="岗位">
+            <OaSelect
+              v-model="positionId"
+              class="w-full"
+              size="md"
+              :options="positionOptions"
+            />
+          </OaFormField>
+          <OaFormField label="职级">
+            <OaSelect
+              v-model="jobLevelId"
+              class="w-full"
+              size="md"
+              :options="levelSelectOpts"
+            />
+          </OaFormField>
+          <OaFormField label="工作地点">
+            <OaSelect
+              v-model="workPlaceId"
+              class="w-full"
+              size="md"
+              :options="placeSelectOpts"
+            />
+          </OaFormField>
+          <OaFormField label="用工性质">
+            <OaSelect
+              :model-value="numToV(workType)"
+              class="w-full"
+              size="md"
+              :options="workTypeOpts"
+              placeholder=""
+              @update:model-value="onWorkType"
+            />
+          </OaFormField>
         </div>
-      </div>
+      </OaModalCard>
+      <OaModalCard
+        title="审批设置"
+        :palette-index="1"
+      >
+        <div class="space-y-3">
+          <label class="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+            <input
+              v-model="withApproval"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+            >
+            提交审批
+          </label>
+          <OaFormField
+            v-if="withApproval"
+            label="审批人（顺序单签）"
+          >
+            <MultiSelect
+              v-model="approvers"
+              class="w-full"
+              :options="userOptions"
+              placeholder="打字搜索审批人，可多选"
+              empty-text="审批人候选读取失败时可手动输入用户 id"
+            />
+            <p
+              v-if="BOOT_ERRORS.personCandidates"
+              class="mt-1 text-[11.5px] text-warn"
+            >
+              {{ BOOT_ERRORS.personCandidates }}
+            </p>
+          </OaFormField>
+        </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

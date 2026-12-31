@@ -27,8 +27,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 /**
- * 平铺双侧计价写链校验器 (V346): 多客户环节必选/存在/执行环节全局唯一 (选中间不重叠) +
- * 客户计价行必填/字典/同客户环节 4 元组判重 + 每个执行环节至少一条执行计价明细 +
+ * 平铺双侧计价写链校验器 (V346; 可选拆分): 多客户环节必选/存在 (允许预设执行环节重叠) +
+ * 客户计价行必填/字典/同客户环节 4 元组判重 + 执行环节可选且允许字典内非预设环节 +
  * 执行明细独立 4 元组判重 (同一客户计价行的同一执行环节内) + 旧自定义模板项目拒 (PRJ-0062)。
  * 规则块外置单源, 主服务一行调用即可拿到解析结果 {@link FlatPlan}。
  */
@@ -103,7 +103,7 @@ public class ProjectFlatPricingValidator {
         List<ProjectSaveRequest.PricingRow> rawRows =
                 req.pricingRows() == null ? List.of() : req.pricingRows();
         List<RowPlan> rows = ProjectFlatPricingRowSupport.normalizeRows(rawRows, stageMap, names, dictRefMapper);
-        return new FlatPlan(ids, names, ProjectFlatPricingRowSupport.unionStages(stageMap), stageMap, rows, templateId,
+        return new FlatPlan(ids, names, ProjectFlatPricingRowSupport.configuredStages(rows), stageMap, rows, templateId,
                 rows.isEmpty() ? null : rows.get(0).ar());
     }
 
@@ -120,12 +120,11 @@ public class ProjectFlatPricingValidator {
     private Map<String, List<String>> collectStages(ProjectSaveRequest req,
             List<String> ids, List<String> names) {
         Map<String, List<String>> stageMap = new LinkedHashMap<>();
-        Map<String, String> seenStage = new LinkedHashMap<>();
         for (String raw : req.customerStages()) {
             if (!OaTexts.hasText(raw)) {
                 continue;
             }
-            appendBlock(stageOrThrow(raw), ids, names, stageMap, seenStage);
+            appendBlock(stageOrThrow(raw), ids, names, stageMap);
         }
         return stageMap;
     }
@@ -149,16 +148,13 @@ public class ProjectFlatPricingValidator {
     }
 
     private static void appendBlock(PrjCustomerStageEntity row, List<String> ids, List<String> names,
-            Map<String, List<String>> stageMap, Map<String, String> seenStageOwner) {
+            Map<String, List<String>> stageMap) {
         String id = String.valueOf(row.getId());
+        if (stageMap.containsKey(id)) {
+            return;
+        }
         String name = OaTexts.text(row.getName());
         List<String> stages = PricingConfigMapping.stringList(row.getStages());
-        for (String stage : stages) {
-            if (seenStageOwner.containsKey(stage)) {
-                throw ProjectErrorCode.CUSTOMER_STAGE_STAGE_DUP.of(stage, seenStageOwner.get(stage));
-            }
-            seenStageOwner.put(stage, name);
-        }
         ids.add(id);
         names.add(name);
         stageMap.put(id, stages);

@@ -8,6 +8,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateTimeField from '@/components/OaDateTimeField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -130,82 +132,92 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '改面试档期' : '新建面试'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">候选人<span class="text-down">*</span></label>
-        <!-- 编辑态候选人定格 (界面上不可改, 提交时照原值带上 —— DTO 必填) -->
-        <input
-          v-if="editRow"
-          class="inp h-9 w-full text-[13px]"
-          :value="`${editRow.candidateName}（档位不变）`"
-          disabled
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="候选人"
+          required
         >
-        <template v-else>
-          <OaSelect
-            v-if="!manualId"
-            v-model="candidateSelectValue"
-            class="w-full"
-            size="md"
-            :options="candidateSelectOptions"
-          />
+          <!-- 编辑态候选人定格 (界面上不可改, 提交时照原值带上 —— DTO 必填) -->
           <input
-            v-else
-            v-model="manualCandidateId"
+            v-if="editRow"
             class="inp h-9 w-full text-[13px]"
-            maxlength="20"
-            placeholder="候选人 id（数字）"
+            :value="`${editRow.candidateName}（档位不变）`"
+            disabled
           >
-          <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
+          <template v-else>
+            <OaSelect
+              v-if="!manualId"
+              v-model="candidateSelectValue"
+              class="w-full"
+              size="md"
+              :options="candidateSelectOptions"
+            />
             <input
-              v-model="manualId"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
+              v-else
+              v-model="manualCandidateId"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              placeholder="候选人 id（数字）"
             >
-            直接填候选人 id
-          </label>
-        </template>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">面试时间<span class="text-down">*</span></label>
-        <OaDateTimeField
-          v-model="form.interviewAt"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">面试形式<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="String(form.way)"
-          class="iw-m"
-          size="md"
-          :options="wayOpts"
-          placeholder=""
-          @update:model-value="onWay"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">面试地点或链接<span class="text-down">*</span></label>
-        <input
-          v-model="form.place"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="200"
-          placeholder="如 总部三楼会议室 A / 视频会议号"
+            <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
+              <input
+                v-model="manualId"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              直接填候选人 id
+            </label>
+          </template>
+        </OaFormField>
+        <OaFormField
+          label="面试时间"
+          required
         >
+          <OaDateTimeField
+            v-model="form.interviewAt"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField
+          label="面试形式"
+          required
+        >
+          <OaSelect
+            :model-value="String(form.way)"
+            class="iw-m"
+            size="md"
+            :options="wayOpts"
+            placeholder=""
+            @update:model-value="onWay"
+          />
+        </OaFormField>
+        <OaFormField
+          label="面试地点或链接"
+          required
+        >
+          <input
+            v-model="form.place"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="200"
+            placeholder="如 总部三楼会议室 A / 视频会议号"
+          >
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            placeholder="面试官、流程说明等（可空）"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="面试官、流程说明等（可空）"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

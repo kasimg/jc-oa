@@ -131,14 +131,17 @@ async function doGen(): Promise<void> {
     aria-label="发起结算单"
   >
     <div class="absolute inset-0 bg-ink/35" />
-    <div class="relative flex max-h-[92vh] w-[600px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-panel shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]">
-      <div class="flex h-[40px] shrink-0 items-center justify-between gap-3 border-b border-line px-[14px]">
-        <div class="truncate text-[13.5px] font-bold text-ink">
-          发起结算单
+    <div class="relative flex max-h-[92vh] w-[600px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-bg shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]">
+      <div class="flex h-[40px] shrink-0 items-center justify-between gap-2.5 border-b border-line bg-page/70 px-[14px]">
+        <div class="flex min-w-0 items-center gap-2">
+          <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-accent" />
+          <div class="truncate text-[13.5px] font-bold text-ink">
+            发起结算单
+          </div>
         </div>
         <button
           type="button"
-          class="icon-btn shrink-0"
+          class="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[7px] text-ink-3 transition-colors hover:bg-panel-2 hover:text-ink"
           aria-label="关闭"
           @click="emit('close')"
         >
@@ -146,19 +149,19 @@ async function doGen(): Promise<void> {
         </button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-[14px] py-[12px]">
-        <div class="text-[13px] leading-[1.7] text-ink-2">
+      <div class="min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-bg px-[14px] py-[12px]">
+        <div class="rounded-[10px] border border-accent/25 bg-gradient-to-r from-accent/[0.055] to-up/[0.03] px-3.5 py-2.5 text-[12.5px] leading-[1.65] text-ink-2">
           把同一付款月份、同一打款公司的已结算申请汇总到一起，出一张单，交我方受理。<br>
           发起后进入「已发起」；我方受理前可在列表撤回，受理后不能撤回。<br>
           全部可结算申请<b class="text-ink">一次性成单，不能挑</b>；每张待生成结算单可<b class="text-ink">独立选择框架协议和收款账户</b>。
         </div>
 
         <template v-if="groups.length">
-          <div class="mt-3 space-y-2.5">
+          <div class="space-y-2.5">
             <div
               v-for="g in groups"
               :key="groupKey(g)"
-              class="rounded-[10px] border border-line bg-panel-2 px-3.5 py-2.5"
+              class="rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5"
             >
               <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <div class="text-[13.5px] font-semibold text-ink">
@@ -176,31 +179,30 @@ async function doGen(): Promise<void> {
                 {{ g.applies.length }} 张申请（{{ g.applies.map((a) => a.id).join('、') }}）
                 · 结算周期 {{ g.periods.join('、') }}
               </div>
-              <div class="mt-2">
-                <div class="mb-1 text-[12px] font-semibold text-ink-2">
-                  本单收款账户 <span class="text-down">*</span>
+              <div class="mt-2.5 space-y-2">
+                <div>
+                  <div class="mb-1 text-[12px] font-semibold text-ink-2">
+                    本单收款账户 <span class="text-down">*</span>
+                  </div>
+                  <OaSelect
+                    v-if="accounts.length"
+                    v-model="groupAcctMap[groupKey(g)]"
+                    class="w-full"
+                    size="sm"
+                    :options="acctOptions"
+                  />
                 </div>
-                <OaSelect
-                  v-if="accounts.length"
-                  v-model="groupAcctMap[groupKey(g)]"
-                  class="w-full"
-                  size="sm"
-                  :options="acctOptions"
-                />
-              </div>
-              <div
-                v-if="agreements.length"
-                class="mt-2"
-              >
-                <div class="mb-1 text-[12px] font-semibold text-ink-2">
-                  本单框架协议 <span class="text-down">*</span>
+                <div v-if="agreements.length">
+                  <div class="mb-1 text-[12px] font-semibold text-ink-2">
+                    本单框架协议 <span class="text-down">*</span>
+                  </div>
+                  <OaSelect
+                    v-model="groupAgreementMap[groupKey(g)]"
+                    class="w-full"
+                    size="sm"
+                    :options="agreementOptions"
+                  />
                 </div>
-                <OaSelect
-                  v-model="groupAgreementMap[groupKey(g)]"
-                  class="w-full"
-                  size="sm"
-                  :options="agreementOptions"
-                />
               </div>
             </div>
             <div class="flex justify-end px-1 text-[13px] font-semibold text-ink">
@@ -210,33 +212,33 @@ async function doGen(): Promise<void> {
 
           <div
             v-if="!accounts.length"
-            class="mt-3 text-[12.5px] font-semibold text-down"
+            class="text-[12.5px] font-semibold text-down"
           >
             未维护收款账户，请先在「我的资料」完善收款账户后再发起。
           </div>
           <div
             v-else
-            class="mt-2 text-[12px] leading-[1.7] text-ink-3"
+            class="text-[12px] leading-[1.7] text-ink-3"
           >
             发起后协议和账户会固化在结算单上，如需更换，请在我方受理前撤回重新发起。
           </div>
 
           <div
             v-if="!agreements.length"
-            class="mt-2 text-[12.5px] font-semibold text-down"
+            class="text-[12.5px] font-semibold text-down"
           >
             请先在「我的资料」登记框架协议号和签署日期，我方确认后即可选用。
           </div>
 
           <div
             v-if="err"
-            class="mt-2 text-[12.5px] font-semibold text-down"
+            class="text-[12.5px] font-semibold text-down"
           >
             {{ err }}
           </div>
         </template>
         <template v-else>
-          <div class="grid justify-items-center py-8 text-center">
+          <div class="grid justify-items-center rounded-[10px] border border-line-2 bg-bg py-8 text-center">
             <div class="text-[13.5px] font-semibold text-ink">
               现在没有可发起的结算申请
             </div>
@@ -247,7 +249,7 @@ async function doGen(): Promise<void> {
         </template>
       </div>
 
-      <div class="flex h-[44px] shrink-0 items-center justify-end gap-2 border-t border-line bg-page/70 px-[14px]">
+      <div class="flex min-h-[44px] shrink-0 items-center justify-end gap-2 border-t border-line bg-page/70 px-[14px] py-1.5">
         <template v-if="groups.length">
           <button
             class="btn"

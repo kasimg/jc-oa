@@ -290,7 +290,7 @@ function logChangeText(l: OpDailyLogRow): string {
         <div
           v-for="sv in task.settles"
           :key="sv.id"
-          class="card overflow-hidden"
+          class="rounded-[10px] border border-line-2 bg-bg"
         >
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-[12.5px]">
             <div class="flex flex-wrap items-center gap-2">

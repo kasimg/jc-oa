@@ -8,6 +8,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -90,65 +92,69 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑招聘职位' : '新增招聘职位'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">关联岗位<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.positionId"
-          class="w-full"
-          size="md"
-          :options="positionSelectOptions"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">对外职位名称</label>
-        <input
-          v-model="form.title"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="留空 = 用岗位名"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="关联岗位"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">招聘人数<span class="text-down">*</span></label>
-        <input
-          v-model.number="form.headcount"
-          class="inp h-9 iw-s text-[13px]"
-          type="number"
-          min="1"
-          max="999"
+          <OaSelect
+            v-model="form.positionId"
+            class="w-full"
+            size="md"
+            :options="positionSelectOptions"
+          />
+        </OaFormField>
+        <OaFormField label="对外职位名称">
+          <input
+            v-model="form.title"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="留空 = 用岗位名"
+          >
+        </OaFormField>
+        <OaFormField
+          label="招聘人数"
+          required
         >
+          <input
+            v-model.number="form.headcount"
+            class="inp h-9 iw-s text-[13px]"
+            type="number"
+            min="1"
+            max="999"
+          >
+        </OaFormField>
+        <OaFormField label="职责与要求">
+          <OaTextarea
+            v-model="form.dutyRequire"
+            maxlength="1000"
+            placeholder="岗位职责、任职要求（可空）"
+          />
+        </OaFormField>
+        <OaFormField label="投放渠道">
+          <p
+            v-if="!REC_CHANNELS.length"
+            class="text-[12px] text-ink-3"
+          >
+            还没有招聘渠道。
+          </p>
+          <OaChoiceField
+            v-else
+            v-model="form.channelIds"
+            type="check"
+            layout="row"
+            :options="channelOpts"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职责与要求</label>
-        <OaTextarea
-          v-model="form.dutyRequire"
-          maxlength="1000"
-          placeholder="岗位职责、任职要求（可空）"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">投放渠道</label>
-        <p
-          v-if="!REC_CHANNELS.length"
-          class="text-[12px] text-ink-3"
-        >
-          还没有招聘渠道。
-        </p>
-        <OaChoiceField
-          v-else
-          v-model="form.channelIds"
-          type="check"
-          layout="row"
-          :options="channelOpts"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

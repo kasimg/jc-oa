@@ -8,6 +8,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateTimeField from '@/components/OaDateTimeField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -69,50 +71,58 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="模拟补录打卡"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">打卡员工<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeOpts"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="打卡员工"
+          required
+        >
+          <OaSelect
+            v-model="form.employeeId"
+            class="w-full"
+            size="md"
+            :options="employeeOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="打卡类型"
+          required
+        >
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="punchTypeOpts"
+            :model-value="String(form.punchType ?? '')"
+            @update:model-value="onPunchType"
+          />
+        </OaFormField>
+        <OaFormField
+          label="班段"
+          required
+        >
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="stageNoOpts"
+            :model-value="String(form.stageNo ?? '')"
+            @update:model-value="onStageNo"
+          />
+        </OaFormField>
+        <OaFormField label="打卡时刻">
+          <OaDateTimeField
+            v-model="form.punchedAt"
+            class="h-9 w-full text-[13px]"
+            step="1"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">打卡类型<span class="text-down">*</span></label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="punchTypeOpts"
-          :model-value="String(form.punchType ?? '')"
-          @update:model-value="onPunchType"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班段<span class="text-down">*</span></label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="stageNoOpts"
-          :model-value="String(form.stageNo ?? '')"
-          @update:model-value="onStageNo"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">打卡时刻</label>
-        <OaDateTimeField
-          v-model="form.punchedAt"
-          class="h-9 w-full text-[13px]"
-          step="1"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

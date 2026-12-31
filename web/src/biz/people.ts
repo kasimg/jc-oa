@@ -23,18 +23,87 @@ import { APPROVAL_USERS } from '@/data/approval'
 import { DIRECTORY } from '@/data/directory'
 import { PERSON_ACCOUNTS } from '@/data/personSource'
 import { nameList } from '@/utils/format'
+import type { PersonCandidateRow } from '@/data/personSource'
 
 /** 客户的商务负责人 (显示名数组) —— 判「是不是负责人」一律走这里, 不要直接读 bizOwners
  *  (2026-10 自 data/customers 上提 biz: 纯派生规则归 biz, 名单归一走 utils/nameList) */
 export const custBizOwners = (c?: Pick<Customer, 'bizOwners'> | null): string[] =>
   (c ? nameList(c.bizOwners) : [])
 
-type PersonOption = { v: string, t: string }
+export type PersonOption = {
+  v: string
+  t: string
+  /** 已选标签显示名: 人员只放姓名 (优先档案姓名); 缺省时组件回落 t */
+  name?: string
+  /** 悬停详情: 姓名 · 部门/岗位/角色/账号等已有区分信息 */
+  detail?: string
+}
+
+/** 人员详情拼装: 姓名 + 已有区分字段 (空段与重复姓名略过); 没附加信息时只剩姓名 */
+export function personDetail(name: string, extras: (string | false | null | undefined)[]): string {
+  return [name, ...extras.filter((x): x is string =>
+    typeof x === 'string' && x.trim() !== '' && x !== name)].join(' · ')
+}
+
+/** 优先员工档案姓名, 缺档案名再折显示名/账号 (已选标签只显示这一项) */
+export function personArchiveName(r: Pick<PersonCandidateRow, 'empName' | 'nickname' | 'userId' | 'employeeId'>): string {
+  return r.empName.trim() || r.nickname.trim() || r.userId || r.employeeId
+}
+
+/** 人员候选行的详情: 姓名 + 部门/岗位/不同显示名/账号编号 (只用当前已有字段) */
+export function personRowDetail(r: PersonCandidateRow, name: string): string {
+  return personDetail(name, [
+    r.departmentName,
+    r.jobPositionName,
+    r.nickname && r.nickname !== name ? `显示名 ${r.nickname}` : '',
+    r.userId ? `账号 #${r.userId}` : '',
+  ])
+}
+
+/** 账号域人员候选 (值 = userId): 候选 t 保原显示名, 已选标签优先档案姓名, 详情带部门/岗位/账号 */
+export function accountPersonOption(r: PersonCandidateRow): PersonOption {
+  const name = personArchiveName(r)
+  return { v: r.userId, t: r.nickname, name, detail: personRowDetail(r, name) }
+}
+
+/** 考勤员工候选 (值 = 员工档案 id): 候选/t 保姓名, 标签只显姓名, 详情补部门 */
+export function attendancePersonOption(
+  e: { id: string; name: string; departmentName?: string },
+): PersonOption {
+  return { v: e.id, t: e.name, name: e.name, detail: personDetail(e.name, [e.departmentName]) }
+}
+
+/** 目录里认人的角色名 (按显示名相等, 沿用既有 labelOf 规则) */
+function roleOf(name: string): string {
+  return DIRECTORY.find((d) => d.displayName === name)?.roleName ?? ''
+}
 
 /** 显示名 → 「名字（角色名）」; 目录里认不出的 (存量脏值) 就只给名字 */
 function labelOf(name: string): string {
-  const role = DIRECTORY.find((d) => d.displayName === name)?.roleName
+  const role = roleOf(name)
   return role ? `${name}（${role}）` : name
+}
+
+/** 按显示名键的候选 (pm/custBiz/biz): 池内唯一对应到账号行时优先档案姓名与详情,
+ *  同名多行/池外 keep 不猜归属, 保持原显示名与既有角色后缀 */
+function namePersonOptions(names: string[], keep: string[]): PersonOption[] {
+  const byNick: Map<string, PersonCandidateRow[]> = new Map()
+  for (const r of PERSON_ACCOUNTS) {
+    const key = r.nickname || r.empName
+    if (!key) continue
+    const arr = byNick.get(key) ?? []
+    arr.push(r)
+    byNick.set(key, arr)
+  }
+  return withKeep(names.filter(Boolean), keep).map((n) => {
+    const matches = byNick.get(n) ?? []
+    const row = matches.length === 1 ? matches[0] : undefined
+    if (row) {
+      const name = personArchiveName(row)
+      return { v: n, t: labelOf(n), name, detail: personRowDetail(row, name) }
+    }
+    return { v: n, t: labelOf(n), name: n, detail: personDetail(n, [roleOf(n)]) }
+  })
 }
 
 function withKeep(names: string[], keep: string[]): string[] {
@@ -51,7 +120,7 @@ const byZh = (a: string, b: string): number => a.localeCompare(b, 'zh')
  * keep = 编辑态原值: 那人后来不在候选里了也不许一保存就悄悄摘掉 (项目就没人跟了)。
  */
 export function pmOptions(keep: string[] = []): PersonOption[] {
-  return withKeep(PERSON_ACCOUNTS.map((r) => r.nickname), keep).map((n) => ({ v: n, t: labelOf(n) }))
+  return namePersonOptions(PERSON_ACCOUNTS.map((r) => r.nickname), keep)
 }
 
 /**
@@ -60,10 +129,16 @@ export function pmOptions(keep: string[] = []): PersonOption[] {
  * keep = 编辑态原 id 集: 停用/离职账号不在候选也保住原值不悄悄摘掉 (照 pmOptions keep 语义)。
  */
 export function personIdOptions(keep: string[] = []): PersonOption[] {
-  const pool = PERSON_ACCOUNTS.map((r) => ({ v: r.userId, t: labelOf(r.nickname) }))
+  const pool = PERSON_ACCOUNTS.map((r) => {
+    const name = personArchiveName(r)
+    return { v: r.userId, t: labelOf(r.nickname), name, detail: personRowDetail(r, name) }
+  })
   const known = new Set(pool.map((x) => x.v))
   const kept = [...new Set(keep.filter((id) => id && !known.has(id)))]
-    .map((id) => ({ v: id, t: `用户 #${id}` }))
+    .map((id) => {
+      const fallback = `用户 #${id}`
+      return { v: id, t: fallback, name: fallback, detail: fallback }
+    })
   return [...kept, ...pool]
 }
 
@@ -72,7 +147,7 @@ export function personIdOptions(keep: string[] = []): PersonOption[] {
  * 池与形态同 pmOptions (UI1 同型; 2026-11-07 同刀收敛 PERSON_ACCOUNTS); 池未落位时显式空池不回落 (L23), keep 兜住原值。
  */
 export function custBizOptions(keep: string[] = []): PersonOption[] {
-  return withKeep(PERSON_ACCOUNTS.map((r) => r.nickname), keep).map((n) => ({ v: n, t: labelOf(n) }))
+  return namePersonOptions(PERSON_ACCOUNTS.map((r) => r.nickname), keep)
 }
 
 /**
@@ -84,7 +159,12 @@ export function custBizOptions(keep: string[] = []): PersonOption[] {
 export function receiverOptions(keep: string[] = []): PersonOption[] {
   return withKeep(PERSON_ACCOUNTS.map((r) => r.userId), keep).map((id) => {
     const row = PERSON_ACCOUNTS.find((r) => r.userId === id)
-    return { v: id, t: row ? `${row.nickname}（#${id}）` : `用户 #${id}` }
+    if (!row) {
+      const fallback = `用户 #${id}`
+      return { v: id, t: fallback, name: fallback, detail: fallback }
+    }
+    const name = personArchiveName(row)
+    return { v: id, t: `${row.nickname}（#${id}）`, name, detail: personRowDetail(row, name) }
   })
 }
 
@@ -93,7 +173,7 @@ export function receiverOptions(keep: string[] = []): PersonOption[] {
  * 客户没配则为空 —— 那是要先去客户管理补人, 不是在项目上随手指一个。
  */
 export function bizOptions(customer: Customer | null | undefined, keep: string[] = []): PersonOption[] {
-  return withKeep([...custBizOwners(customer)].sort(byZh), keep).map((n) => ({ v: n, t: labelOf(n) }))
+  return namePersonOptions([...custBizOwners(customer)].sort(byZh), keep)
 }
 
 /**
@@ -103,10 +183,19 @@ export function bizOptions(customer: Customer | null | undefined, keep: string[]
  * 后端照发空串, trim 过滤留在这半边)。
  */
 export function assistantOptions(keep: string[] = []): PersonOption[] {
-  const held = DIRECTORY
+  const paRows = DIRECTORY
     .filter((d) => d.displayName.trim() && (d.role === 'pa' || d.roleName === '项目助理'))
-    .map((d) => d.displayName)
-  return withKeep([...new Set(held)].sort(byZh), keep).map((n) => ({ v: n, t: labelOf(n) }))
+  const held = paRows.map((d) => d.displayName)
+  return withKeep([...new Set(held)].sort(byZh), keep).map((n) => {
+    const rows = paRows.filter((d) => d.displayName === n)
+    const row = rows.length === 1 ? rows[0] : undefined
+    return {
+      v: n,
+      t: labelOf(n),
+      name: n,
+      detail: personDetail(n, [row?.roleName ?? roleOf(n), row?.username ? `账号 ${row.username}` : '']),
+    }
+  })
 }
 
 /** 审批流节点上的「该由谁处理」(0924-2 第 4 条): 姓名 + 账号，账号用来区分重名。

@@ -5,17 +5,18 @@
 // 写路径统一走 data/projects 的 updateProject: mock 轨本地写回+留痕, 接后端轨 await /api/project/update
 import { computed, nextTick, reactive, shallowRef, watch } from 'vue'
 import { getActivePinia } from 'pinia'
-import { Check, Plus, Trash2, X } from 'lucide-vue-next'
+import { Check, X } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import OaDateField from '@/components/OaDateField.vue'
 import PriceChangeReasonField from '@/components/PriceChangeReasonField.vue'
-import OaFieldGroup from '@/components/OaFieldGroup.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import OaTextarea from '@/components/OaTextarea.vue'
-import ProjEditDetailCard from '@/components/ProjEditDetailCard.vue'
+import ProjEditSaveConfirms from '@/components/ProjEditSaveConfirms.vue'
+import ProjPricingWorkspace from '@/components/ProjPricingWorkspace.vue'
 import ProjCustomerLockNote from '@/components/ProjCustomerLockNote.vue'
 import SysPricingStageDrawer from '@/components/SysPricingStageDrawer.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -28,7 +29,7 @@ import { assistantOptions, bizOptions, pmOptions } from '@/biz/people'
 import { custOptionText } from '@/biz/customers'
 import { custShortText } from '@/utils/format'
 import { dictLabels } from '@/biz/dict'
-import { flatPricingMissing, flatRowsOf, isCustomDimProject, stageOverlap, unionStages } from '@/biz/pricing'
+import { flatPricingMissing, isCustomDimProject } from '@/biz/pricing'
 import { bizOwnersForCustomer, customerContactOptions, customerUnlinkConsequence, projectNeedsCustomerUnlinkConfirm } from '@/biz/proj'
 import { projEditCommonPayload } from '@/biz/projEditPayload'
 import {
@@ -42,14 +43,20 @@ import {
   type Project,
 } from '@/data/projects'
 import {
-  blockedUncheckReason, blocksToPricingRows, buildBlankRow, buildRowDraft, buildStageDrafts,
-  collectUnitResetTargets, unitResetConsequence, unitResetTitle,
-  type BlockDraft, type RowDraft, type StageDraft,
+  blockedUncheckReason, blocksToPricingRows, buildBlankRow,
+  collectUnitResetTargets, configuredStagesOf, initEditBlocks, selectedStageIdsOf,
+  type BlockDraft,
 } from '@/biz/projPricingDraft'
 import { useAuthStore } from '@/stores/auth'
 import { submitWithToast, toast } from '@/stores/toast'
 import { PT } from '@/permPoints'
-const props = defineProps<{ open: boolean; project: Project | null }>()
+const props = withDefaults(defineProps<{
+  open: boolean
+  project: Project | null
+  focus?: 'basic' | 'pricing'
+}>(), {
+  focus: 'basic',
+})
 const emit = defineEmits<{ close: []; saved: [] }>()
 // 项目标签候选只要名称 (SYS_TAG_GROUPS.values 是 {标识符,名称}[], 弹窗多选吃名称; 每次渲染现读, 回灌/保存后同引用覆写即生效)
 const projTagNames = (): string[] => (SYS_TAG_GROUPS[0]?.values ?? []).map((x) => x.t)
@@ -57,9 +64,10 @@ const projTagNames = (): string[] => (SYS_TAG_GROUPS[0]?.values ?? []).map((x) =
 const customerStageOpts = computed(() => PRICING_CONFIG.customerStages.map((c) => ({ v: c.id, t: c.name })))
 const nameOf = (id: string): string => PRICING_CONFIG.customerStages.find((c) => c.id === id)?.name ?? id
 const stagesOf = (id: string): string[] => PRICING_CONFIG.customerStages.find((c) => c.id === id)?.stages ?? []
-// 数据类型/计价单位选项现读字典轨 (报错文案/下拉值域单源)
+// 数据类型/计价单位/执行环节选项现读字典轨 (报错文案/下拉值域单源)
 const dataTypeOpts = computed(() => dictLabels(findDictRow('dataType')))
 const unitOpts = computed(() => dictLabels(findDictRow('unit')))
+const acceptStageOpts = computed(() => dictLabels(findDictRow('acceptStage')))
 const typeLineOpts = computed(() => [{ v: '', t: '' }, ...dataTypeOpts.value.map((t) => ({ v: t, t }))])
 const unitLineOpts = computed(() => [{ v: '', t: '' }, ...unitOpts.value.map((u) => ({ v: u, t: u }))])
 const form = reactive({
@@ -68,9 +76,23 @@ const form = reactive({
   accuracy: '', tags: [] as string[], customerStages: [] as string[],
   blocks: [] as BlockDraft[], reason: '',
 })
-// 遮罩/× 判脏: 表单模型深快照; 客户环节字典后到触发的格子补齐用 refill 重拍基线 (未动过不误报)
-const { isDirty, refill } = useFormDirty(form, () => props.open)
+// 遮罩/× 判脏: 表单模型深快照
+const { isDirty } = useFormDirty(form, () => props.open)
 const err = shallowRef('')
+const secBasicOpen = shallowRef(true)
+const secPricingOpen = shallowRef(true)
+const basicErrCount = computed(() => {
+  if (!err.value) return 0
+  return projBaseMissing({
+    name: form.name, customer: form.customer, started: form.started,
+    pms: form.pms, bizOwners: form.bizOwners,
+  }).length + (nameIssue.value ? 1 : 0)
+})
+const pricingErrCount = computed(() => {
+  if (!err.value) return 0
+  if (!form.customerStages.length) return 1
+  return flatPricingMissing(blocksToPricingRows(form.blocks, nameOf), nameOf).length
+})
 let unlinkConfirmed = false
 // 校验失败聚焦首错用 (T1 toast 样板, 照 CustomerDrawer 的 ref+focus 形态)
 const nameInp = shallowRef<HTMLInputElement | null>(null)
@@ -78,51 +100,29 @@ const pmPick = shallowRef<InstanceType<typeof MultiSelect> | null>(null)
 const bizPick = shallowRef<InstanceType<typeof MultiSelect> | null>(null)
 const startInp = shallowRef<InstanceType<typeof OaDateField> | null>(null)
 const stagePick = shallowRef<InstanceType<typeof MultiSelect> | null>(null)
-const stageDrafts = buildStageDrafts
-const rowDraft = (r: Parameters<typeof buildRowDraft>[1], sts: string[]): RowDraft => buildRowDraft(props.project, r, sts)
-const blankRow = buildBlankRow
-const newBlock = (id: string): BlockDraft => ({ stageId: id, rows: [blankRow(stagesOf(id))] })
-/** 选中客户环节数组: 老单选 (customerStageId) 回退单元素; 每块按该客户环节执行环节铺格子 */
-function selectedOf(p: Project): string[] {
-  if (p.customerStageIds?.length) return [...p.customerStageIds]
-  return p.customerStageId ? [p.customerStageId] : []
-}
-function initBlocks(p: Project, ids: string[]): BlockDraft[] {
-  const rows = flatRowsOf(p)
-  return ids.map((id) => {
-    const mine = rows.filter((r) => r.customerStageId === id).map((r) => rowDraft(r, stagesOf(id)))
-    return { stageId: id, rows: mine.length ? mine : [blankRow(stagesOf(id))] }
-  })
-}
+const pricingWs = shallowRef<InstanceType<typeof ProjPricingWorkspace> | null>(null)
+const newBlock = (id: string): BlockDraft => ({ stageId: id, rows: [buildBlankRow()] })
 // 只在打开时灌表单: 外部静默换水 (实时事件刀) 不得覆盖用户编辑中的值
 watch(() => props.open, (o) => {
   const p = props.project
   if (!o || !p) return
-  // 候选台账消费点即拉 (D4②): 目录/人员/客户环节字典快照
   void ensureDirectory().catch(() => {})
   void ensurePersonBoot().catch(() => {})
   void loadPricingConfig().catch(() => {})
-  // 对接人回显: 客户目录存在时只保留仍在该客户名单里的 id; 缺目录时保留原值供展示/不丢人
   const cur = CUSTOMERS.find((c) => c.id === p.customer)
-  const ids = selectedOf(p)
+  const ids = selectedStageIdsOf(p)
   Object.assign(form, {
-    name: p.name,
-    customer: p.customer,
+    name: p.name, customer: p.customer,
     customerContacts: cur
       ? (p.customerContacts ?? []).filter((c) => cur.contacts.some((x) => x.id === c.id)).map((c) => c.id)
       : (p.customerContacts ?? []).map((c) => c.id),
-    pms: projPms(p),
-    bizOwners: projBizOwners(p),
-    assistants: projAssistants(p),
-    started: p.started,
-    deadline: p.deadline,
-    accuracy: p.accuracy === '' ? '' : String(p.accuracy),
-    tags: [...p.tags],
-    customerStages: ids,
-    blocks: initBlocks(p, ids),
-    reason: '',
+    pms: projPms(p), bizOwners: projBizOwners(p), assistants: projAssistants(p),
+    started: p.started, deadline: p.deadline, accuracy: p.accuracy === '' ? '' : String(p.accuracy),
+    tags: [...p.tags], customerStages: ids, blocks: initEditBlocks(p, ids), reason: '',
   })
   err.value = ''
+  secBasicOpen.value = props.focus !== 'pricing'
+  secPricingOpen.value = true
   unlinkConfirmed = false
   unitResetConfirmed = false
   resetCarryUnlink = false
@@ -190,17 +190,8 @@ const stageSel = computed<string[]>({
   get: () => form.customerStages,
   set: (next) => requestStages(next),
 })
-const overlapText = (a: string, b: string, stage: string): string => `客户环节「${a}」与「${b}」共享执行环节「${stage}」，不能同时选择`
 function requestStages(next: string[]): void {
-  let cand = [...next]
-  for (const id of next.filter((x) => !form.customerStages.includes(x))) {
-    const o = stageOverlap(cand, PRICING_CONFIG.customerStages)
-    if (o && (o.aId === id || o.bId === id)) {
-      cand = cand.filter((x) => x !== id)
-      err.value = overlapText(nameOf(id), o.aId === id ? o.bName : o.aName, o.stage)
-      toast(err.value, 'err')
-    }
-  }
+  const cand = [...next]
   const blocked = blockedUncheckReason(form.blocks, cand, nameOf)
   if (blocked) {
     err.value = blocked
@@ -224,18 +215,6 @@ function confirmUncheck(): void {
   if (!next) return
   applyStages(next)
 }
-// 客户环节字典后到 (API 轨) 时候格随执行环节集补齐 (已有格子按键保位)
-watch(() => PRICING_CONFIG.customerStages.map((c) => `${c.id}:${c.stages.join(',')}`).join('|'), () => {
-  refill(() => {
-    for (const b of form.blocks) {
-      const sts = stagesOf(b.stageId)
-      for (const r of b.rows) {
-        // 字典后到: 缺的格子从原行 src 回填 (保 id/baseDone, 否则保存会丢归属误清价)
-        r.stages = stageDrafts(r.src ?? null, sts).map((d) => r.stages.find((x) => x.stage === d.stage) ?? d)
-      }
-    }
-  })
-})
 // ──── 计价配置就地新增客户环节 (入口仅 dict 权限可见; 点开复用系统管理环节计价抽屉) ────
 const canAddPricing = computed(() => auth?.hasPoint(PT['dict']) === true)
 const stageDrawerOpen = shallowRef(false)
@@ -250,20 +229,8 @@ function onStageSaved(): void {
   if (created) requestStages([...form.customerStages, created.id])
 }
 
-function addRow(b: BlockDraft): void {
-  b.rows.push(blankRow(stagesOf(b.stageId)))
-}
-function addDetail(s: StageDraft): void {
-  s.details.push({ src: null, type: '', unit: '', queue: '', remark: '', ap: '', doneManual: '', disabled: false })
-}
-function delDetail(s: StageDraft, i: number): void {
-  if (s.details.length > 1) s.details.splice(i, 1)
-}
-function delRow(b: BlockDraft, i: number): void {
-  if (b.rows.length > 1) b.rows.splice(i, 1)
-}
-const rowKeyLocked = (r: RowDraft): boolean => r.keyLocked === true
-const rowDeleteLocked = (r: RowDraft): boolean => r.deleteLocked === true
+function addRow(b: BlockDraft): void { b.rows.push(buildBlankRow()) }
+function delRow(b: BlockDraft, i: number): void { if (b.rows.length > 1) b.rows.splice(i, 1) }
 const pendingResetTargets = shallowRef<{ suppliers: string[]; bases: string[] } | null>(null)
 let unitResetConfirmed = false
 let resetCarryUnlink = false
@@ -315,26 +282,20 @@ async function save(): Promise<void> {
   if (missing.length) {
     err.value = `请填写：${missing.join('、')}`
     toast(err.value, 'err')
+    secBasicOpen.value = true
     nextTick(focusFirstEmpty)
     return
   }
   // 自定义维度项目禁保存 (PRJ-0062 同口径)
   if (customDim.value) {
     err.value = '该项目含自定义维度组合行，旧表单暂不支持保存'
-    toast(err.value, 'err')
     return
   }
   // 客户环节必选 (PRJ-0040 同文案)
   if (!form.customerStages.length) {
     err.value = '请先选择客户环节'
-    toast(err.value, 'err')
+    secPricingOpen.value = true
     nextTick(() => stagePick.value?.focus())
-    return
-  }
-  const ov = stageOverlap(form.customerStages, PRICING_CONFIG.customerStages)
-  if (ov) {
-    err.value = overlapText(ov.aName, ov.bName, ov.stage)
-    toast(err.value, 'err')
     return
   }
   // 平铺行必填/同块重复/队列备注长度 (判定单源在 biz/pricing)
@@ -342,13 +303,14 @@ async function save(): Promise<void> {
   const rowMissing = flatPricingMissing(rows, nameOf)
   if (rowMissing.length) {
     err.value = rowMissing.join('；')
-    toast(err.value, 'err')
+    secPricingOpen.value = true
+    nextTick(() => pricingWs.value?.focusFirstError())
     return
   }
   // BR-PRO-9 升级阻断 (PRJ-0036 同闸): 改名撞客户信息即拦, 行内红字 + 聚焦名称框
   if (nameIssue.value) {
     err.value = nameIssue.value
-    toast(err.value, 'err')
+    secBasicOpen.value = true
     nextTick(() => nameInp.value?.focus())
     return
   }
@@ -367,7 +329,7 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     await updateProject(p.id, {
-      ...projEditCommonPayload(p, form, curCust.value, unionStages(form.customerStages, PRICING_CONFIG.customerStages)),
+      ...projEditCommonPayload(p, form, curCust.value, configuredStagesOf(form.blocks)),
       name: form.name,
       customer: form.customer,
       customerStages: [...form.customerStages],
@@ -386,10 +348,11 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <!-- K7: 自绘主壳收编通用 Drawer (860px 按值档归 md; slot 内容 v-if=project 防 open 与行短暂不同步时空引用) -->
+  <!-- 宽屏计价双表弹窗 (xl 档: min(1600px, 96vw), 与新建项目同宽同布局) -->
   <Drawer
     :open="open && project !== null"
-    size="md"
+    size="xl"
+    module="business"
     title="维护项目信息"
     :dirty="isDirty"
     :busy="saving"
@@ -407,359 +370,210 @@ async function save(): Promise<void> {
       >
         该项目含自定义维度组合行，旧表单暂不支持保存
       </Banner>
-      <OaFieldGroup legend="基础信息">
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">项目编号</label>
-          <input
-            class="inp mt-1.5 h-9 w-full bg-panel-2 text-[13px] text-ink-3"
-            :value="project.id"
-            readonly
-          >
-        </div>
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">项目名称 <span class="text-down">*</span></label>
-          <input
-            ref="nameInp"
-            v-model="form.name"
-            class="inp mt-1.5 h-9 w-full text-[13px]"
-          >
-          <!-- BR-PRO-9: 撞名即时提示, 改名时提交阻断 (PRJ-0036 同闸), 名字一字未改只提示不拦 -->
-          <div
-            v-if="nameWarn"
-            class="mt-1.5 text-[12px] font-semibold text-down"
-          >
-            {{ nameWarn }}
-          </div>
-        </div>
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">客户 <span class="text-down">*</span></label>
-          <OaSelect
-            :model-value="form.customer"
-            class="mt-1.5 w-full"
-            size="md"
-            :options="customerOptions"
-            :disabled="customerDisabled"
-            placeholder="请选择"
-            @update:model-value="(v: string | string[]) => onCustomerChange(String(v))"
-          />
-          <ProjCustomerLockNote :project="project" />
-        </div>
-        <div class="col-span-2">
-          <label class="text-[12.5px] font-semibold text-ink-2">客户对接人</label>
-          <MultiSelect
-            v-model="form.customerContacts"
-            class="mt-1.5 w-full"
-            :options="contactOpts"
-            :disabled="!form.customer"
-            placeholder="打字搜索客户对接人，可多选"
-            :empty-text="form.customer ? '该客户还没配对接人' : '尚未选择客户'"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="text-[12.5px] font-semibold text-ink-2">项目负责人 <span class="text-down">*</span></label>
-          <MultiSelect
-            ref="pmPick"
-            v-model="form.pms"
-            class="mt-1.5 w-full"
-            :options="pmOpts"
-            placeholder="打字搜索负责人，至少选一位"
-            empty-text="没有可选的启用账号 —— 候选是勾了「维护项目日报」的内部账号，且填了显示名"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="text-[12.5px] font-semibold text-ink-2">商务负责人 <span class="text-down">*</span></label>
-          <MultiSelect
-            ref="bizPick"
-            v-model="form.bizOwners"
-            class="mt-1.5 w-full"
-            :options="bizOpts"
-            placeholder="打字搜索商务负责人，至少选一位"
-            :empty-text="form.customer ? '该客户还没配商务负责人' : '尚未选择客户'"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="text-[12.5px] font-semibold text-ink-2">项目助理</label>
-          <MultiSelect
-            v-model="form.assistants"
-            class="mt-1.5 w-full"
-            :options="asstOpts"
-            placeholder="打字搜索项目助理"
-            empty-text="没有「项目助理」角色的启用账号（且需填了显示名）"
-          />
-        </div>
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">开始时间 <span class="text-down">*</span></label>
-          <OaDateField
-            ref="startInp"
-            v-model="form.started"
-            class="mt-1.5 h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">结束时间</label>
-          <OaDateField
-            v-model="form.deadline"
-            class="mt-1.5 h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">要求的准确率（%）</label>
-          <input
-            v-model="form.accuracy"
-            class="inp mt-1.5 h-9 w-full text-[13px]"
-            placeholder="如 98.5"
-          >
-        </div>
-        <div class="col-span-2">
-          <label class="text-[12.5px] font-semibold text-ink-2">项目标签</label>
-          <MultiSelect
-            v-model="form.tags"
-            class="mt-1.5 w-full"
-            :options="projTagNames()"
-            placeholder="打字搜索标签，可多选"
-            :quick-add="tagQuickAdd"
-          />
-        </div>
-      </OaFieldGroup>
-
-      <OaFieldGroup
-        class="mt-4"
-        legend="计价配置（客户环节 → 计价行）"
+      <OaModalCard
+        v-model:expanded="secBasicOpen"
+        title="基础信息"
+        desc="必填项已标 *"
+        :error-count="basicErrCount"
       >
-        <div class="col-span-2">
-          <div class="flex items-center justify-between">
-            <label class="text-[12.5px] font-semibold text-ink-2">客户环节 <span class="text-down">*</span></label>
-            <button
-              v-if="canAddPricing"
-              type="button"
-              class="text-[12px] text-accent hover:underline"
-              @click="openStageAdd"
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField label="项目编号">
+            <input
+              class="inp h-9 w-full bg-panel-2 text-[13px] text-ink-3"
+              :value="project.id"
+              readonly
             >
-              ＋ 新增
-            </button>
-          </div>
-          <MultiSelect
-            ref="stagePick"
-            v-model="stageSel"
-            class="mt-1.5 w-full"
-            :options="customerStageOpts"
-            placeholder="打字搜索客户环节，可多选"
-            empty-text="还没有配置客户环节"
-          />
-        </div>
-
-        <PriceChangeReasonField
-          v-model="form.reason"
-          class="col-span-2"
-          placeholder="修改已有承接单价或执行参考价时必填，其他计价变更选填"
-        />
-
-        <div
-          v-for="(b, bi) in form.blocks"
-          :key="b.stageId"
-          class="col-span-2 rounded-[10px] bg-panel-2 p-4"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[12.5px] font-semibold text-ink-2">客户环节 {{ bi + 1 }} · {{ nameOf(b.stageId) }}</span>
-              <span
-                v-for="s in stagesOf(b.stageId)"
-                :key="s"
-                class="badge plain"
-              >{{ s }}</span>
-            </div>
-            <span class="text-[12px] text-ink-3">{{ b.rows.length }} 条计价行</span>
-          </div>
-
-          <div
-            v-for="(r, ri) in b.rows"
-            :key="ri"
-            class="mt-3 rounded-md border border-line bg-panel p-3"
+          </OaFormField>
+          <OaFormField
+            label="项目名称"
+            required
+            :error="nameWarn || ''"
           >
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[12.5px] font-semibold text-ink-2">计价行 {{ ri + 1 }}</span>
-                <span
-                  v-if="r.disabled"
-                  class="badge plain"
-                >已停用</span>
-                <button
-                  type="button"
-                  class="text-[11.5px] font-semibold text-accent hover:underline"
-                  @click="r.disabled = !r.disabled"
-                >
-                  {{ r.disabled ? '恢复' : '停用' }}
-                </button>
-                <span
-                  v-if="rowKeyLocked(r)"
-                  class="text-[11.5px] text-ink-3"
-                >{{ (r.keyLockReasons ?? [])[0] || '已被客户结算引用' }}</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  v-if="b.rows.length > 1 && !rowDeleteLocked(r)"
-                  v-oa-tip="'删除本条计价行'"
-                  class="rounded-md border border-line bg-panel p-1.5 text-down"
-                  @click="delRow(b, ri)"
-                >
-                  <Trash2 class="h-[14px] w-[14px]" />
-                </button>
-                <span
-                  v-else-if="b.rows.length > 1 && rowDeleteLocked(r)"
-                  class="text-[11.5px] text-ink-3"
-                  :title="(r.deleteLockReasons ?? []).join('、')"
-                >{{ (r.deleteLockReasons ?? [])[0] || '当前不可删除' }}</span>
-              </div>
-            </div>
-            <div class="mt-1 grid grid-cols-2 gap-x-5 gap-y-4">
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">数据类型 <span class="text-down">*</span></label>
-                <input
-                  v-if="rowKeyLocked(r)"
-                  class="inp mt-1.5 h-9 w-full bg-panel-2 text-[13px] text-ink-3"
-                  :value="r.type"
-                  :title="(r.keyLockReasons ?? []).join('、') || '已被客户结算引用'"
-                  readonly
-                >
-                <OaSelect
-                  v-else
-                  v-model="r.type"
-                  class="mt-1.5 w-full"
-                  size="md"
-                  :options="typeLineOpts"
-                />
-              </div>
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">计价单位 <span class="text-down">*</span></label>
-                <input
-                  v-if="rowKeyLocked(r)"
-                  class="inp mt-1.5 h-9 w-full bg-panel-2 text-[13px] text-ink-3"
-                  :value="r.unit"
-                  :title="(r.keyLockReasons ?? []).join('、') || '已被客户结算引用'"
-                  readonly
-                >
-                <OaSelect
-                  v-else
-                  v-model="r.unit"
-                  class="mt-1.5 w-full"
-                  size="md"
-                  :options="unitLineOpts"
-                />
-              </div>
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">队列</label>
-                <input
-                  v-model="r.queue"
-                  class="inp mt-1.5 h-9 w-full text-[13px]"
-                  maxlength="100"
-                  placeholder="选填，最多 100 字"
-                >
-              </div>
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">承接单价（AR）</label>
-                <input
-                  v-model="r.ar"
-                  class="inp mt-1.5 h-9 w-full text-[13px]"
-                  placeholder="客户 → 我司"
-                >
-              </div>
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">客户预估量</label>
-                <input
-                  v-model="r.est"
-                  class="inp mt-1.5 h-9 w-full text-[13px]"
-                >
-              </div>
-              <div>
-                <label class="text-[12.5px] font-semibold text-ink-2">供应商人数</label>
-                <input
-                  v-model="r.people"
-                  class="inp mt-1.5 h-9 w-full text-[13px]"
-                >
-              </div>
-              <div
-                v-for="s in r.stages"
-                :key="s.stage"
-                class="col-span-2 rounded-sm border border-line p-2.5"
+            <input
+              ref="nameInp"
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
+          <OaFormField
+            label="客户"
+            required
+          >
+            <OaSelect
+              :model-value="form.customer"
+              class="w-full"
+              size="md"
+              :options="customerOptions"
+              :disabled="customerDisabled"
+              placeholder="请选择"
+              @update:model-value="(v: string | string[]) => onCustomerChange(String(v))"
+            />
+            <ProjCustomerLockNote :project="project" />
+          </OaFormField>
+          <OaFormField
+            label="要求的准确率（%）"
+          >
+            <input
+              v-model="form.accuracy"
+              class="inp h-9 w-full text-[13px]"
+              placeholder="如 98.5"
+            >
+          </OaFormField>
+          <OaFormField
+            label="客户对接人"
+            span="full"
+          >
+            <MultiSelect
+              v-model="form.customerContacts"
+              class="w-full"
+              :options="contactOpts"
+              :disabled="!form.customer"
+              placeholder="打字搜索客户对接人，可多选"
+              :empty-text="form.customer ? '该客户还没配对接人' : '尚未选择客户'"
+            />
+          </OaFormField>
+          <OaFormField
+            label="项目负责人"
+            required
+            span="full"
+          >
+            <MultiSelect
+              ref="pmPick"
+              v-model="form.pms"
+              class="w-full"
+              :options="pmOpts"
+              placeholder="打字搜索负责人，至少选一位"
+              empty-text="没有可选的启用账号 —— 候选是勾了「维护项目日报」的内部账号，且填了显示名"
+            />
+          </OaFormField>
+          <OaFormField
+            label="商务负责人"
+            required
+            span="full"
+          >
+            <MultiSelect
+              ref="bizPick"
+              v-model="form.bizOwners"
+              class="w-full"
+              :options="bizOpts"
+              placeholder="打字搜索商务负责人，至少选一位"
+              :empty-text="form.customer ? '该客户还没配商务负责人' : '尚未选择客户'"
+            />
+          </OaFormField>
+          <OaFormField
+            label="项目助理"
+            span="full"
+          >
+            <MultiSelect
+              v-model="form.assistants"
+              class="w-full"
+              :options="asstOpts"
+              placeholder="打字搜索项目助理"
+              empty-text="没有「项目助理」角色的启用账号（且需填了显示名）"
+            />
+          </OaFormField>
+          <OaFormField
+            label="开始时间"
+            required
+          >
+            <OaDateField
+              ref="startInp"
+              v-model="form.started"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField label="结束时间">
+            <OaDateField
+              v-model="form.deadline"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField
+            label="项目标签"
+            span="full"
+          >
+            <MultiSelect
+              v-model="form.tags"
+              class="w-full"
+              :options="projTagNames()"
+              placeholder="打字搜索标签，可多选"
+              :quick-add="tagQuickAdd"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard
+        v-model:expanded="secPricingOpen"
+        title="计价配置（客户环节 → 计价行）"
+        :error-count="pricingErrCount"
+      >
+        <div class="space-y-3">
+          <div>
+            <div class="mb-1 flex items-center justify-between">
+              <label class="text-[12px] font-semibold text-ink">客户环节 <span class="text-down">*</span></label>
+              <button
+                v-if="canAddPricing"
+                type="button"
+                class="text-[12px] text-accent hover:underline"
+                @click="openStageAdd"
               >
-                <div class="flex items-center justify-between">
-                  <span class="text-[12px] font-semibold text-ink-2">执行环节 · {{ s.stage }}</span>
-                  <button
-                    v-oa-tip="'增加执行计价明细'"
-                    class="btn btn-xs"
-                    @click="addDetail(s)"
-                  >
-                    <Plus class="h-[12px] w-[12px]" /> 明细
-                  </button>
-                </div>
-                <ProjEditDetailCard
-                  v-for="(d, di) in s.details"
-                  :key="di"
-                  :detail="d"
-                  :index="di"
-                  :can-delete-slot="s.details.length > 1"
-                  :parent-disabled="r.disabled"
-                  :type-opts="typeLineOpts"
-                  :unit-opts="unitLineOpts"
-                  @remove="delDetail(s, di)"
-                />
-              </div>
-              <div class="col-span-2">
-                <label class="text-[12.5px] font-semibold text-ink-2">备注</label>
-                <OaTextarea
-                  v-model="r.remark"
-                  class="mt-1.5"
-                  maxlength="500"
-                  placeholder="选填，最多 500 字"
-                />
-              </div>
+                ＋ 新增
+              </button>
             </div>
+            <MultiSelect
+              ref="stagePick"
+              v-model="stageSel"
+              class="w-full"
+              :options="customerStageOpts"
+              placeholder="打字搜索客户环节，可多选"
+              empty-text="还没有配置客户环节"
+            />
           </div>
 
-          <div class="mt-3">
-            <button
-              class="btn sm"
-              @click="addRow(b)"
-            >
-              <Plus class="h-[13px] w-[13px]" /> 增加计价行
-            </button>
-          </div>
-        </div>
+          <PriceChangeReasonField
+            v-model="form.reason"
+            placeholder="修改已有承接单价或执行参考价时必填，其他计价变更选填"
+          />
 
-        <div
-          v-if="!form.blocks.length"
-          class="col-span-2 text-[12.5px] text-ink-3"
-        >
-          尚未选择客户环节，无可编辑的计价块
+          <ProjPricingWorkspace
+            ref="pricingWs"
+            :blocks="form.blocks"
+            mode="edit"
+            :name-of="nameOf"
+            :stages-of="stagesOf"
+            :type-opts="typeLineOpts"
+            :unit-opts="unitLineOpts"
+            :accept-stage-opts="acceptStageOpts"
+            @add-row="addRow"
+            @del-row="delRow"
+          />
         </div>
-      </OaFieldGroup>
-
-      <div
-        v-if="err"
-        class="mt-3 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
-      </div>
+      </OaModalCard>
     </template>
 
     <template #footer>
-      <div class="flex items-center justify-between">
-        <div class="flex gap-2">
-          <button
-            class="btn"
-            @click="emit('close')"
-          >
-            <X class="h-[15px] w-[15px]" /> 取消
-          </button>
-          <button
-            class="btn primary"
-            :disabled="saveDisabled"
-            @click="save"
-          >
-            <Check class="h-[15px] w-[15px]" /> 保存
-          </button>
-        </div>
+      <div class="flex items-center justify-end gap-2">
+        <button
+          class="btn"
+          @click="emit('close')"
+        >
+          <X class="h-[15px] w-[15px]" /> 取消
+        </button>
+        <button
+          class="btn primary"
+          :disabled="saveDisabled"
+          @click="save"
+        >
+          <Check class="h-[15px] w-[15px]" /> 保存
+        </button>
       </div>
+    </template>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="font-medium text-down">{{ err }}</span>
     </template>
   </Drawer>
 
@@ -777,23 +591,13 @@ async function save(): Promise<void> {
     @close="pendingUncheck = null"
     @ok="confirmUncheck"
   />
-  <ConfirmBox
-    v-if="pendingCustomerUnlink"
-    title="更换所属客户将解除原有单据关联"
-    :consequence="customerUnlinkText"
-    ok-text="确认更换并保存"
-    cancel-text="取消"
-    ok-variant="primary"
-    @close="pendingCustomerUnlink = false"
-    @ok="confirmCustomerUnlink"
-  />
-  <ConfirmBox
-    v-if="pendingResetTargets !== null"
-    :title="unitResetTitle(pendingResetTargets)"
-    :consequence="unitResetConsequence(pendingResetTargets)"
-    ok-text="确认清空并保存"
-    cancel-text="再想想"
-    @close="cancelUnitReset"
-    @ok="confirmUnitReset"
+  <ProjEditSaveConfirms
+    :pending-customer-unlink="pendingCustomerUnlink"
+    :customer-unlink-text="customerUnlinkText"
+    :pending-reset-targets="pendingResetTargets"
+    @close-unlink="pendingCustomerUnlink = false"
+    @confirm-unlink="confirmCustomerUnlink"
+    @cancel-unit-reset="cancelUnitReset"
+    @confirm-unit-reset="confirmUnitReset"
   />
 </template>

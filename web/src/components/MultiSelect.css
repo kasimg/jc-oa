@@ -1,0 +1,275 @@
+/* scoped 里禁 @apply（本仓约定，见 TablePager），直接用设计令牌 —— 数值照抄 SRC MultiSelect 的 .ppk*。
+   弹层壳样式已收 main.css .oa-pop 族单源 (OaSelect 双件同壳 2026-11-05), 这里只管外框与输入区。 */
+.ppk {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  /* 右内边距 = 右缘控件区让位 (箭头 14 + 右距 10 + 间隙 6); 有清空钮再让一格 */
+  padding: 4px 30px 4px 8px;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-btn);
+  background: var(--color-bg);
+  cursor: text;
+}
+.ppk-inner {
+  display: flex;
+  flex-wrap: wrap; /* 多行显示全显换行; 单行被 .ppk-one .ppk-inner 盖成 nowrap */
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 缺省壳宽 160px (2026-11-18 刀2): 无显式宽度类才挂; 消费方 w-* / iw-* 由模板条件让位 */
+.ppk-w {
+  width: 160px;
+}
+.ppk.has-clr {
+  padding-right: 52px;
+}
+/* 单行档 (默认): 定高 36px 与同排 OaSelect md / 搜索框 h-9 齐平 */
+.ppk-one {
+  height: 36px;
+}
+.ppk-one .ppk-inner {
+  flex-wrap: nowrap;
+  height: 100%;
+}
+.ppk.on {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+.ppk.dis {
+  background: var(--color-panel-2);
+  cursor: default;
+}
+.ppk-chips {
+  display: contents;
+}
+/* 单行: 按实测可见数渲染 (JS 选定前 k 项) +「+N」不收缩; 名称超 120px 省略, 悬停看详情/全名 */
+.ppk-one .ppk-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--color-ink-3);
+}
+.ppk-chip {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.ppk-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ppk-one .ppk-chip {
+  max-width: 120px;
+  flex: 0 1 auto;
+}
+.ppk-more {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--color-ink-3);
+  cursor: default;
+}
+/* 单行离屏测量条: 与实际标签同字体同结构 (不同 class 防被外部查询当成真标签) */
+.ppk-measure {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+  font-size: 12.5px;
+}
+.ppk-mchip {
+  margin: 0;
+  min-width: 0;
+  max-width: 120px;
+  flex: none;
+  overflow: hidden;
+}
+.ppk-mname {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ppk-mname::before {
+  content: attr(data-m);
+}
+.ppk-mx {
+  padding: 0 0 0 2px;
+  line-height: 1;
+  color: var(--color-ink-3);
+  font-size: 13px;
+}
+.ppk-mx::before {
+  content: attr(data-m);
+}
+.ppk-mmore {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--color-ink-3);
+}
+.ppk-mmore::before {
+  content: attr(data-m);
+}
+/* 「+N」悬停详情: 按已选顺序列全部, 长名单可在浮层内滚动; 浮层用实底 toast 令牌 (E4/样式 tokens)
+   贴近视口底部时由 .up 向上翻 */
+.ppk-more-pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  max-width: min(320px, 90vw);
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-toast-info);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-on-accent);
+  cursor: default;
+}
+.ppk-more-pop.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.ppk-more-row {
+  white-space: normal;
+  word-break: break-word;
+}
+.ppk-inp {
+  flex: 1 1 80px;
+  min-width: 80px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--color-ink);
+  padding: 2px 0 2px 2px;
+}
+/* 单行未搜索时输入框几乎让出全部宽度; 搜索时保留可读输入区 (数值与 JS 测宽保留区一致) */
+.ppk-one .ppk-inp {
+  flex: 1 0 2px;
+  min-width: 2px;
+}
+.ppk-one.ppk-search .ppk-inp {
+  flex: 1 0 56px;
+  min-width: 56px;
+}
+.ppk-end {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ppk-clr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-panel-2);
+  color: var(--color-ink-3);
+  cursor: pointer;
+}
+.ppk-clr:hover {
+  background: var(--color-line-2);
+  color: var(--color-ink);
+}
+.ppk-clr-ic {
+  width: 11px;
+  height: 11px;
+}
+/* 下拉箭头: 与 OaSelect 同款 (2026-11-05 全仓统一刀)。住右缘控件区 (壳右内边距里), 多行 chips 也压不到它 */
+.ppk-chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-ink-3);
+  transition: transform 0.15s;
+  pointer-events: none;
+}
+.ppk-chev.flip {
+  transform: rotate(180deg);
+}
+.ppk-none {
+  font-size: 12.5px;
+  color: var(--color-ink-3);
+}
+/* quickAdd 底部新增项 (照 OaSelect 同款): 与候选区分隔, 忙态灰字不可点 */
+.oa-add {
+  margin-top: 3px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--color-line);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.oa-add.dis {
+  color: var(--color-ink-3);
+  cursor: default;
+}
+/* 列表式勾选行 (2026-11-25): 行首方框 + 已选实心对勾; 方框 aria-hidden, 可读名仍是选项文本 */
+.oa-opt {
+  display: flex;
+  align-items: center;
+}
+.oa-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 1px solid var(--color-line-2);
+  border-radius: 3px;
+  background: var(--color-bg);
+}
+.oa-opt.sel .oa-box {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+.oa-box-ic {
+  width: 10px;
+  height: 10px;
+  color: var(--color-bg);
+}
+/* 原站全局 .x-tag（docs/reference/original.css），本仓无同类，收在组件里 */
+.x-tag {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0 0 0 2px;
+  line-height: 1;
+  color: var(--color-ink-3);
+  font-size: 13px;
+  font-family: inherit;
+}

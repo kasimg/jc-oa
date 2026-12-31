@@ -127,7 +127,7 @@ describe('ADR 0011 Web 专项契约', () => {
     await flush()
 
     // 执行计价明细未生业务(keyLocked=false): 数据类型与计价单位仍为可编辑下拉
-    const detailCards = [...el.querySelectorAll<HTMLElement>('.rounded-md.border.border-line.bg-panel-2')]
+    const detailCards = [...el.querySelectorAll<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')]
     expect(detailCards.length).toBeGreaterThan(0)
     expect(detailCards[0]!.querySelectorAll('input[readonly]').length).toBe(0)
     expect(detailCards[0]!.textContent).toContain('已被供应商「测试甲」挂载')
@@ -182,9 +182,12 @@ describe('ADR 0011 Web 专项契约', () => {
     props.open = true
     await flush()
 
-    const rowCard = el.querySelector<HTMLElement>('.bg-panel.p-3')!
+    const rowCard = el.querySelector<HTMLElement>('[data-testid="proj-pricing-table"] > div > div:not(:first-child)')!
+    const execCard = el.querySelector<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')!
     expect(rowCard.querySelectorAll('input[readonly]').length).toBe(0)
-    expect(rowCard.querySelectorAll<HTMLElement>('.oas').length).toBe(4)
+    expect(execCard.querySelectorAll('input[readonly]').length).toBe(0)
+    expect(rowCard.querySelectorAll<HTMLElement>('.oas').length).toBe(2)
+    expect(execCard.querySelectorAll<HTMLElement>('.oas').length).toBe(2)
     expect(el.textContent).toContain('已被供应商「测试甲」挂载')
     expect(el.textContent).not.toContain('该组合行已产生完成量或已结算')
   })
@@ -221,8 +224,9 @@ describe('ADR 0011 Web 专项契约', () => {
     props.open = true
     await flush()
 
-    const rowCard = el.querySelector<HTMLElement>('.bg-panel.p-3')!
-    const readonly = [...rowCard.querySelectorAll<HTMLInputElement>('input[readonly]')]
+    const rowCard = el.querySelector<HTMLElement>('[data-testid="proj-pricing-table"] > div > div:not(:first-child)')!
+    const execCard = el.querySelector<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')!
+    const readonly = [...rowCard.querySelectorAll<HTMLInputElement>('input[readonly]'), ...execCard.querySelectorAll<HTMLInputElement>('input[readonly]')]
     expect(readonly.length).toBe(4)
     expect(readonly[0]!.title).toBe('已被客户结算引用')
     expect(readonly.some((i) => i.title === '已有完成量')).toBe(true)

@@ -103,6 +103,7 @@ const link = computed(() => {
     :open="true"
     :title="`${row.kind} ${row.id}`"
     size="md"
+    module="finance"
     @close="emit('close')"
   >
     <template #subtitle>

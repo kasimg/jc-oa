@@ -6,6 +6,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -58,6 +60,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`流转状态 · ${candidate?.name ?? ''}`"
     :dirty="isDirty"
     :busy="busy"
@@ -66,27 +69,30 @@ async function save(): Promise<void> {
     <template #subtitle>
       当前档位「{{ candidate?.statusText || stageLabel(candidate?.status ?? -1) }}」。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">流转目标档<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="String(form.targetStatus)"
-          class="iw-m"
-          size="md"
-          :options="targetSelectOpts"
-          placeholder=""
-          @update:model-value="onTargetStatus"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="流转目标档"
+          required
+        >
+          <OaSelect
+            :model-value="String(form.targetStatus)"
+            class="iw-m"
+            size="md"
+            :options="targetSelectOpts"
+            placeholder=""
+            @update:model-value="onTargetStatus"
+          />
+        </OaFormField>
+        <OaFormField label="流转备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            placeholder="动因留痕，如 面试未通过原因（可空）"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">流转备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="动因留痕，如 面试未通过原因（可空）"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

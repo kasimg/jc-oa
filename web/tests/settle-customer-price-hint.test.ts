@@ -155,7 +155,7 @@ function panelText(panel: HTMLElement): string {
 async function closeHistory(el: HTMLElement): Promise<void> {
   const panel = historyPanel(el)
   if (!panel) throw new Error('调价历史面板未打开')
-  panel.querySelector<HTMLButtonElement>('.icon-btn')?.click()
+  panel.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')?.click()
   await tick()
 }
 

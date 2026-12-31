@@ -12,6 +12,8 @@ import AttendanceScheduleCellModal from '@/components/AttendanceScheduleCellModa
 import AttendanceSchedulePlanModal from '@/components/AttendanceSchedulePlanModal.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import OaSelect from '@/components/OaSelect.vue'
@@ -432,28 +434,32 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
       v-if="runTarget"
       :open="true"
       size="sm"
+      module="hr"
       title="铺排周期计划"
       :dirty="runDirty"
       :busy="runBusy"
       @close="runTarget = null"
     >
-      <p class="mt-1 text-[13px] leading-[1.8] text-ink-2">
-        将按计划「{{ runTarget.name }}」的周序列，从 {{ runTarget.startDate }} 起覆盖写入「{{ runTarget.groupName }}」未来 {{ runWeeks }} 周的排班；已设班的日子会被覆盖。
-      </p>
-      <div class="mt-4 flex items-center gap-2">
-        <label
-          class="text-[12.5px] text-ink-2"
-          for="run-weeks"
-        >铺排周数</label>
-        <OaSelect
-          id="run-weeks"
-          class="iw-s"
-          size="sm"
-          :options="runWeeksOpts"
-          :model-value="String(runWeeks)"
-          @update:model-value="onRunWeeks"
-        />
-      </div>
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <p class="text-[13px] leading-[1.8] text-ink-2">
+            将按计划「{{ runTarget.name }}」的周序列，从 {{ runTarget.startDate }} 起覆盖写入「{{ runTarget.groupName }}」未来 {{ runWeeks }} 周的排班；已设班的日子会被覆盖。
+          </p>
+          <OaFormField
+            label="铺排周数"
+            for-id="run-weeks"
+          >
+            <OaSelect
+              id="run-weeks"
+              class="w-full"
+              size="md"
+              :options="runWeeksOpts"
+              :model-value="String(runWeeks)"
+              @update:model-value="onRunWeeks"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

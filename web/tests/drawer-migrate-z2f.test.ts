@@ -116,7 +116,7 @@ describe('CustomerDrawer 商务负责人必填', () => {
   it('新增态: 红星在场; 名称代号齐但名单空 → 保存被拦 (数据层零调用, 红字挂 MultiSelect 下)', async () => {
     const before = JSON.parse(JSON.stringify(CUSTOMERS)) as Customer[]
     const m = await mount(CustomerDrawer, { open: true, customer: null })
-    expect(m.el.textContent).toContain('商务负责人 *')
+    expect(m.el.textContent).toMatch(/商务负责人\s*\*/)
     await type(m, '工商全称，系统内唯一', 'B1 单测客户')
     await type(m, '如 K1、星辰', 'B1-UT')
     saveButton(m).click()
@@ -132,7 +132,7 @@ describe('CustomerDrawer 商务负责人必填', () => {
     let saved = false
     const target = { ...CUSTOMERS[0]!, bizOwners: [] }
     const m = await mount(CustomerDrawer, { open: true, customer: target, onSaved: () => { saved = true } })
-    expect(m.el.textContent).toContain('商务负责人 *')
+    expect(m.el.textContent).toMatch(/商务负责人\s*\*/)
     await type(m, '工商全称，系统内唯一', target.name)
     await type(m, '如 K1、星辰', target.code)
     saveButton(m).click()

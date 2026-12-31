@@ -7,6 +7,8 @@ import { computed, nextTick, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { dictLabels } from '@/biz/dict'
@@ -22,6 +24,7 @@ const busy = shallowRef(false)
 /** 字段级红字闸 (2026-11-14): 存错字段键, 空串 = 通过 */
 const formErr = shallowRef('')
 const nameInp = shallowRef<HTMLInputElement | null>(null)
+const errText = computed(() => (formErr.value === 'name' ? '客户环节名称为必填' : formErr.value === 'stages' ? '执行环节至少选一个' : ''))
 
 interface StageForm {
   name: string
@@ -85,42 +88,45 @@ async function save(): Promise<void> {
       执行环节集合 = 项目选定此客户环节后自动带出的执行环节行；被项目引用后改结构由后端拒绝。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">客户环节名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="60"
-          placeholder="如 数据采集+标注"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="客户环节名称"
+          required
+          :error="formErr === 'name' ? '客户环节名称为必填' : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
-        >
-          客户环节名称为必填
-        </p>
-      </div>
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="60"
+            placeholder="如 数据采集+标注"
+          >
+        </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">执行环节<span class="text-down">*</span></label>
-        <MultiSelect
-          v-model="form.stages"
-          class="w-full"
-          :options="stageOpts"
-          placeholder="打字搜索执行环节，可多选"
-          empty-text="验收环节字典暂无值域"
-          :quick-add="stageQuickAdd"
-        />
-        <p
-          v-if="formErr === 'stages'"
-          class="mt-1 text-[12px] text-down"
+        <OaFormField
+          label="执行环节"
+          required
+          :error="formErr === 'stages' ? '执行环节至少选一个' : ''"
         >
-          执行环节至少选一个
-        </p>
+          <MultiSelect
+            v-model="form.stages"
+            class="w-full"
+            :options="stageOpts"
+            placeholder="打字搜索执行环节，可多选"
+            empty-text="验收环节字典暂无值域"
+            :quick-add="stageQuickAdd"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
+
+    <template
+      v-if="errText"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ errText }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

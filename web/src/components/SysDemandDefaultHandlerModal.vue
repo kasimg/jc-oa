@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { SYS_ACCOUNTS } from '@/data/sysadmin'
 import { DEMAND_DEFAULT_HANDLER, saveDemandDefaultHandler } from '@/data/system'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -38,7 +40,6 @@ async function save(): Promise<void> {
   err.value = ''
   if (!picked.value.trim()) {
     err.value = '请选择默认受理人'
-    toast(err.value, 'err')
     return
   }
   try {
@@ -56,40 +57,45 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="system"
     title="维护需求默认受理人"
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="mt-5">
-      <label class="text-[12.5px] font-semibold text-ink-2">默认受理人 <span class="text-down">*</span></label>
-      <select
-        v-model="picked"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
+    <OaModalCard>
+      <OaFormField
+        label="默认受理人"
+        required
+        span="full"
+        :error="err === '请选择默认受理人' ? err : ''"
+        hint="员工经外部 Agent 提交需求且未指定受理人时，由该管理员接收需求并沿用现有流程处理或改派。"
       >
-        <option
-          value=""
-          disabled
+        <select
+          v-model="picked"
+          class="inp h-9 w-full text-[13px]"
         >
-          请选择启用的管理员
-        </option>
-        <option
-          v-for="o in adminOptions"
-          :key="o.value"
-          :value="o.value"
-        >
-          {{ o.label }}
-        </option>
-      </select>
-      <div class="mt-2 text-[12px] text-ink-3">
-        员工经外部 Agent 提交需求且未指定受理人时，由该管理员接收需求并沿用现有流程处理或改派。
-      </div>
-    </div>
-    <div
+          <option
+            value=""
+            disabled
+          >
+            请选择启用的管理员
+          </option>
+          <option
+            v-for="o in adminOptions"
+            :key="o.value"
+            :value="o.value"
+          >
+            {{ o.label }}
+          </option>
+        </select>
+      </OaFormField>
+    </OaModalCard>
+    <template
       v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
+      #footer-hint
     >
-      {{ err }}
-    </div>
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

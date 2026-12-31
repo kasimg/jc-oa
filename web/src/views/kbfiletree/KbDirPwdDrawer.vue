@@ -5,6 +5,8 @@
 import { nextTick, reactive, shallowRef } from 'vue'
 import { KeyRound, Lock } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { dirSetPwd, dirUnlock } from '@/data/kbfiletree'
@@ -62,6 +64,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     :title="mode === 'unlock' ? '输入目录密码' : (target.hasPassword ? '修改目录密码' : '设置目录密码')"
     :dirty="isDirty"
     :busy="busy"
@@ -75,18 +78,20 @@ async function save(): Promise<void> {
         密码 4–20 位；设置后未解锁同事只看到目录结构，看不到文件也无法下载
       </template>
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div
-        v-if="mode === 'unlock'"
-        class="flex items-start gap-2 rounded-[9px] bg-panel-2 px-3 py-2.5 text-[12.5px] text-ink-2"
+    <OaModalCard
+      v-if="mode === 'unlock'"
+      tone="accent"
+      body-class="flex items-start gap-2 px-3.5 py-2.5 text-[12.5px] text-ink-2"
+    >
+      <Lock class="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+      <span>创建人：{{ target.createdByName || '—' }}，可向其索取密码</span>
+    </OaModalCard>
+    <OaModalCard>
+      <OaFormField
+        :label="mode === 'unlock' ? '目录密码' : '新密码'"
+        required
+        :error="formErr"
       >
-        <Lock class="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-        <span>创建人：{{ target.createdByName || '—' }}，可向其索取密码</span>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          {{ mode === 'unlock' ? '目录密码' : '新密码' }}<span class="text-down">*</span>
-        </label>
         <input
           ref="pwdInp"
           v-model="form.password"
@@ -95,14 +100,8 @@ async function save(): Promise<void> {
           maxlength="20"
           :placeholder="mode === 'unlock' ? '输入目录密码' : '输入新密码（4–20 位）'"
         >
-        <p
-          v-if="formErr"
-          class="mt-1 text-[12px] text-down"
-        >
-          {{ formErr }}
-        </p>
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex items-center justify-between gap-2">
         <button
@@ -130,6 +129,12 @@ async function save(): Promise<void> {
           </button>
         </div>
       </div>
+    </template>
+    <template
+      v-if="formErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ formErr }}</span>
     </template>
   </Drawer>
 </template>

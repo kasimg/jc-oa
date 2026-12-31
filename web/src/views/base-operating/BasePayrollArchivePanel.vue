@@ -8,6 +8,8 @@ import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -311,64 +313,66 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       :dirty="isDirty"
       :busy="busy"
     >
-      <div class="space-y-3">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">生效日期</label>
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField label="生效日期">
             <OaDateField
               v-model="form.enableDate"
               class="w-full"
             />
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-semibold text-ink">变动类型</label>
+          </OaFormField>
+          <OaFormField label="变动类型">
             <OaSelect
               v-model="form.source"
               class="w-full"
               size="md"
               :options="[{ v: '1', t: '定薪' }, { v: '2', t: '调薪' }]"
             />
-          </div>
-        </div>
-        <div
-          v-for="item in archiveBaseItems"
-          :key="item.id"
-        >
-          <label class="mb-1 block text-[12px] font-semibold text-ink">{{ item.name }}</label>
-          <input
-            v-model.number="form.amounts[item.id]"
-            type="number"
-            min="0"
-            step="0.01"
-            class="inp w-full"
+          </OaFormField>
+          <OaFormField
+            v-for="item in archiveBaseItems"
+            :key="item.id"
+            :label="item.name"
           >
-        </div>
-        <div>
-          <label class="mb-1 block text-[12px] font-semibold text-ink">原因</label>
-          <input
-            v-model="form.reason"
-            type="text"
-            class="inp w-full"
-            placeholder="选填"
+            <input
+              v-model.number="form.amounts[item.id]"
+              type="number"
+              min="0"
+              step="0.01"
+              class="inp w-full"
+            >
+          </OaFormField>
+          <OaFormField
+            label="原因"
+            span="full"
           >
+            <input
+              v-model="form.reason"
+              type="text"
+              class="inp w-full"
+              placeholder="选填"
+            >
+          </OaFormField>
         </div>
-      </div>
+      </OaModalCard>
       <template #footer>
-        <button
-          type="button"
-          class="btn"
-          @click="editOpen = false"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="saveArchive"
-        >
-          保存定薪
-        </button>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn"
+            @click="editOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="busy"
+            @click="saveArchive"
+          >
+            保存定薪
+          </button>
+        </div>
       </template>
     </Drawer>
 
@@ -383,14 +387,10 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       >
         暂无记录
       </div>
-      <div
-        v-else
-        class="space-y-3"
-      >
-        <div
+      <template v-else>
+        <OaModalCard
           v-for="v in detail.versions"
           :key="v.id"
-          class="rounded-[10px] border border-line p-3"
         >
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 text-[13px]">
@@ -419,8 +419,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
           >
             原因：{{ v.reason }}
           </div>
-        </div>
-      </div>
+        </OaModalCard>
+      </template>
     </Drawer>
   </div>
 </template>

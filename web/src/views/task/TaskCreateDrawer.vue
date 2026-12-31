@@ -6,12 +6,15 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { appParam } from '@/data/appParams'
 import TaskFormFields from './TaskFormFields.vue'
 import { BOOT_ERRORS } from '@/data/helpers'
 import { loadPersonCandidates, PERSON_ACCOUNTS } from '@/data/personSource'
+import { accountPersonOption } from '@/biz/people'
 import { dispatchTask, emptyDraft, type TaskDispatchInput } from '@/data/task'
 import { submitWithToast } from '@/stores/toast'
 
@@ -20,7 +23,7 @@ const busy = ref(false)
 const draft = reactive<TaskDispatchInput>(emptyDraft())
 const { isDirty } = useFormDirty(draft, open)
 
-const peopleOptions = computed(() => PERSON_ACCOUNTS.map((r) => ({ v: r.userId, t: r.nickname })))
+const peopleOptions = computed(() => PERSON_ACCOUNTS.map(accountPersonOption))
 const peopleEmpty = computed(() => BOOT_ERRORS.personCandidates || '通讯录还没有可选的人')
 
 watch(open, (v) => {
@@ -50,14 +53,18 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="personal"
     title="发起任务"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">目标人<span class="text-down">*</span></label>
+    <OaModalCard body-class="space-y-3.5">
+      <OaFormField
+        label="目标人"
+        required
+        span="full"
+      >
         <MultiSelect
           v-model="draft.assigneeIds"
           class="w-full"
@@ -65,7 +72,7 @@ async function submit(): Promise<void> {
           :empty-text="peopleEmpty"
           :placeholder="`搜姓名，可多选（单次最多 ${appParam('task.maxAssignees')} 人）`"
         />
-      </div>
+      </OaFormField>
 
       <TaskFormFields
         v-model:title="draft.title"
@@ -74,7 +81,7 @@ async function submit(): Promise<void> {
         v-model:due-at="draft.dueAt"
         v-model:reminders="draft.reminders"
       />
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

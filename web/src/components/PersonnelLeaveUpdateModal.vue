@@ -5,6 +5,8 @@ import { ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -90,6 +92,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="调整离职信息"
     :dirty="isDirty"
     :busy="busy"
@@ -98,54 +101,51 @@ async function submit(): Promise<void> {
     <template #subtitle>
       员工「{{ row?.empName }}」的待确认离职单。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职类型</label>
-        <OaSelect
-          :model-value="numToV(leaveType)"
-          class="w-full"
-          size="md"
-          :options="leaveTypeOpts"
-          placeholder=""
-          @update:model-value="onLeaveType"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField label="离职类型">
+          <OaSelect
+            :model-value="numToV(leaveType)"
+            class="w-full"
+            size="md"
+            :options="leaveTypeOpts"
+            placeholder=""
+            @update:model-value="onLeaveType"
+          />
+        </OaFormField>
+        <OaFormField label="离职原因">
+          <!-- 原 disabled 空选项只当初始占位, 改 placeholder 承担, 不加空值槽 -->
+          <OaSelect
+            :model-value="numToV(leaveReason)"
+            class="w-full"
+            size="md"
+            :options="leaveReasonOpts"
+            placeholder="请选择"
+            @update:model-value="onLeaveReason"
+          />
+        </OaFormField>
+        <OaFormField label="原因说明">
+          <input
+            v-model="leaveReasonDesc"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="选填"
+          >
+        </OaFormField>
+        <OaFormField label="离职日期（最后工作日）">
+          <OaDateField
+            v-model="leaveDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="离职备注">
+          <input
+            v-model="remark"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="选填"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职原因</label>
-        <!-- 原 disabled 空选项只当初始占位, 改 placeholder 承担, 不加空值槽 -->
-        <OaSelect
-          :model-value="numToV(leaveReason)"
-          class="w-full"
-          size="md"
-          :options="leaveReasonOpts"
-          placeholder="请选择"
-          @update:model-value="onLeaveReason"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">原因说明</label>
-        <input
-          v-model="leaveReasonDesc"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="选填"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职日期（最后工作日）</label>
-        <OaDateField
-          v-model="leaveDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职备注</label>
-        <input
-          v-model="remark"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="选填"
-        >
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -27,6 +27,14 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface ApprovalFormMapper extends BaseMapper<ApprovalFormEntity> {
 
+    /** 行锁重读审批单主行 (写事务串行化 approve/reject/undo 并发; 仅未删行) */
+    @Select("""
+        select * from hros_approval_form
+         where id = #{id} and deleted = false
+         for update
+        """)
+    ApprovalFormEntity selectByIdForUpdate(@Param("id") long id);
+
     /** 同假种审批中在途单行 (刀B B3 在途占额度预检: 逐笔按统一精算口折天/折分钟) */
     record InflightLeaveRow(LocalDate startDate, LocalDate endDate,
             Integer startSlot, Integer endSlot, String ext) {
@@ -193,4 +201,12 @@ public interface ApprovalFormMapper extends BaseMapper<ApprovalFormEntity> {
         """)
     List<OvertimeFormDateRow> overtimeFormDatesBetween(
             @Param(ApprovalConstants.MONTH_START) LocalDate monthStart, @Param(ApprovalConstants.MONTH_END) LocalDate monthEnd);
+
+    /** 附件相对路径反查关联审批单 (ADR 0023 审批附件行级读闸; 返回列表兼容重提单共享同一 path) */
+    @Select("""
+            select * from hros_approval_form
+             where deleted = false
+               and attachments @> cast(#{probe} as jsonb)
+            """)
+    List<ApprovalFormEntity> selectByAttachmentPath(@Param("probe") String probe);
 }

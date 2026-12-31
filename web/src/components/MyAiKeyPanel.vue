@@ -9,6 +9,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import {
   AI_KEYS, AI_KEY_STATE, AI_KEY_STATE_BADGE, AI_KEY_STATE_TEXT, AI_KEY_TTL_DEFAULT, AI_KEY_TTL_OPTIONS,
@@ -171,6 +173,7 @@ defineExpose<MyAiKeyHandle>({ openCreate })
     <Drawer
       :open="createOpen"
       size="sm"
+      module="personal"
       :title="step === 'form' ? '新建接入密钥' : '接入密钥已创建'"
       :dirty="isDirty"
       :busy="busy"
@@ -185,65 +188,59 @@ defineExpose<MyAiKeyHandle>({ openCreate })
         </template>
       </template>
 
-      <div
-        v-if="step === 'form'"
-        class="mt-4 space-y-3.5"
-      >
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">名称<span class="text-down">*</span></label>
-          <input
-            ref="nameInp"
-            v-model="form.name"
-            data-test="ai-key-name"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="50"
-            placeholder="如：我的办公助手"
+      <OaModalCard v-if="step === 'form'">
+        <div class="space-y-3.5">
+          <OaFormField
+            label="名称"
+            required
+            :error="formErr === 'name' ? '名称为必填' : ''"
           >
-          <div
-            v-if="formErr === 'name'"
-            class="mt-1 text-[12px] text-down"
-          >
-            名称为必填
-          </div>
+            <input
+              ref="nameInp"
+              v-model="form.name"
+              data-test="ai-key-name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="50"
+              placeholder="如：我的办公助手"
+            >
+          </OaFormField>
+          <OaFormField label="有效期">
+            <OaChoiceField
+              v-model="ttlModel"
+              type="radio"
+              layout="row"
+              name="ai-key-ttl"
+              :options="ttlOpts"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">有效期</label>
-          <OaChoiceField
-            v-model="ttlModel"
-            type="radio"
-            layout="row"
-            name="ai-key-ttl"
-            :options="ttlOpts"
-          />
-        </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-else
-        class="mt-4"
+        tone="accent"
       >
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          接入密钥
-        </div>
-        <input
-          ref="secretBox"
-          :value="secretKey"
-          data-test="ai-key-secret"
-          readonly
-          class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12px]"
+        <OaFormField
+          label="接入密钥"
+          :hint="`密钥只显示这一次 · 有效期至 ${shortTimeText(secretExpiresAt)}`"
         >
-        <div class="mt-2 flex items-center gap-2">
-          <button
-            class="btn sm"
-            @click="copySecret"
+          <input
+            ref="secretBox"
+            :value="secretKey"
+            data-test="ai-key-secret"
+            readonly
+            class="inp h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12px]"
           >
-            <Copy class="h-[14px] w-[14px]" /> {{ copied ? '已复制' : '复制' }}
-          </button>
-        </div>
-        <div class="mt-1.5 text-[11.5px] text-ink-3">
-          密钥只显示这一次 · 有效期至 {{ shortTimeText(secretExpiresAt) }}
-        </div>
-      </div>
+          <div class="mt-2 flex items-center gap-2">
+            <button
+              class="btn sm"
+              @click="copySecret"
+            >
+              <Copy class="h-[14px] w-[14px]" /> {{ copied ? '已复制' : '复制' }}
+            </button>
+          </div>
+        </OaFormField>
+      </OaModalCard>
 
       <template #footer>
         <div class="flex items-center justify-between">

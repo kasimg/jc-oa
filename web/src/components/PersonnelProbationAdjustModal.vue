@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { adjustProbation } from '@/data/personnel'
@@ -54,6 +56,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="调整转正日期"
     :dirty="isDirty"
     :busy="busy"
@@ -62,23 +65,23 @@ async function submit(): Promise<void> {
     <template #subtitle>
       员工「{{ row?.empName }}」当前试用期 {{ row?.probationMonths === null ? '未填' : `${row?.probationMonths} 个月` }}。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">试用期(月)</label>
-        <OaSelect
-          :model-value="String(months)"
-          class="w-full"
-          size="md"
-          :options="probationOpts"
-          placeholder=""
-          @update:model-value="onMonths"
-        />
-        <p class="mt-1 text-[11.5px] text-ink-3">
-          入职日 {{ row?.hireDate || '—' }} + 试用期 → 应转正日
-          {{ duePreview || '按当天' }}（今天 {{ todayText() }}）
-        </p>
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="试用期(月)"
+          :hint="`入职日 ${row?.hireDate || '—'} + 试用期 → 应转正日 ${duePreview || '按当天'}（今天 ${todayText()}）`"
+        >
+          <OaSelect
+            :model-value="String(months)"
+            class="w-full"
+            size="md"
+            :options="probationOpts"
+            placeholder=""
+            @update:model-value="onMonths"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

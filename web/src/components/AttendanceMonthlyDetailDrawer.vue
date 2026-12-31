@@ -14,6 +14,7 @@ import {
 import Drawer from '@/components/Drawer.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import type { KpiStripItem } from '@/components/KpiStrip.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
@@ -174,13 +175,14 @@ const gridCells = computed<{ day: number; mark: string; title: string; tone: str
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     :title="`单人月明细 · ${periodText()}`"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
+    <div class="space-y-3">
       <p
         v-if="loading"
-        class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+        class="rounded-[10px] border border-dashed border-line bg-panel px-4 py-6 text-center text-[12.5px] text-ink-3"
       >
         加载中…
       </p>
@@ -197,16 +199,13 @@ const gridCells = computed<{ day: number; mark: string; title: string; tone: str
           :items="chips"
         />
 
-        <section>
-          <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-            人×日网格
-          </div>
+        <OaModalCard title="人×日网格">
           <div class="flex flex-wrap gap-1">
             <div
               v-for="c in gridCells"
               :key="c.day"
               v-oa-tip="c.title"
-              class="flex w-8 flex-col items-center rounded border border-line py-1 text-[11px]"
+              class="flex w-8 flex-col items-center rounded border border-line-2 py-1 text-[11px]"
             >
               <span class="text-ink-3">{{ c.day }}</span>
               <span
@@ -215,15 +214,15 @@ const gridCells = computed<{ day: number; mark: string; title: string; tone: str
               >{{ c.mark || '·' }}</span>
             </div>
           </div>
-        </section>
+        </OaModalCard>
 
-        <section>
-          <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-            当月日结（{{ detail.days.length }} 天）
-          </div>
+        <OaModalCard
+          :title="`当月日结（${detail.days.length} 天）`"
+          tone="table"
+        >
           <p
             v-if="!detail.days.length"
-            class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+            class="px-4 py-6 text-center text-[12.5px] text-ink-3"
           >
             本月暂无日结行
           </p>
@@ -236,7 +235,7 @@ const gridCells = computed<{ day: number; mark: string; title: string; tone: str
             :rows="detail.days"
             :row-key="(d: AttendanceDailyRow) => d.id"
           />
-        </section>
+        </OaModalCard>
       </template>
     </div>
     <template #footer>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// 金额/数值原子件 (ADR 0023): 等宽 tabular-nums 右对齐 + 可选前缀/后缀/步进器。
-// 独立态自带描边与 34px 高; 置于 .oa-vgrid 凭证栅格内自动切换无框嵌入态。
+// 金额/数值原子件 (ADR 0025): 等宽 tabular-nums 右对齐 + 可选前缀/后缀/步进器，统一独立描边与 34px 高。
 import { ref } from 'vue'
 import { Minus, Plus } from 'lucide-vue-next'
 

@@ -8,6 +8,8 @@ import { onMounted, ref, shallowRef } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -328,6 +330,7 @@ onMounted(() => {
   <Drawer
     :open="Boolean(disputeId)"
     size="sm"
+    module="personal"
     title="对这条工资条提交异议"
     :dirty="isDirty"
     :busy="disputeBusy"
@@ -336,14 +339,19 @@ onMounted(() => {
     <template #subtitle>
       请写明有疑问的项目与金额；提交后由人事处理，确认状态会变为「有异议」
     </template>
-    <div class="mt-4">
-      <OaTextarea
-        v-model="disputeText"
-        maxlength="500"
-        placeholder="异议内容（必填）"
-        data-test="dispute-text"
-      />
-    </div>
+    <OaModalCard>
+      <OaFormField
+        label="异议内容"
+        required
+      >
+        <OaTextarea
+          v-model="disputeText"
+          maxlength="500"
+          placeholder="异议内容（必填）"
+          data-test="dispute-text"
+        />
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// 组件工作台 · 输入节 — .inp 文本/数字/金额 + 宽度四档 s/m/l/fill + OaSearch + textarea 唯一档 + OaFieldGroup 字段分组 + AttachPicker 附件选择 + OaChoiceField 五档双型。
+// 组件工作台 · 输入节 — .inp 文本/数字/金额 + 宽度四档 s/m/l/fill + OaSearch + textarea 唯一档 + AttachPicker 附件选择 + OaChoiceField 五档双型。
 // 红线: 输入宽度只许四档 (iw-s/m/l/fill, 禁档外 px); textarea 禁 rows; 搜索框一律走 OaSearch。
 import { shallowRef } from 'vue'
 import OaSearch from '@/components/OaSearch.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import type { ChoiceLayout } from '@/components/OaChoiceField.vue'
-import OaFieldGroup from '@/components/OaFieldGroup.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import type { AttachFile } from '@/biz/attach'
@@ -141,34 +140,6 @@ const FEATURES = ['自动导出', '变更提醒', '周末汇总', '月度归档'
           class="mt-2"
           placeholder="多行备注…"
         />
-      </div>
-      <div>
-        <div class="text-[11.5px] font-semibold text-ink-3">
-          OaFieldGroup · fieldset + 双列 grid 组件定死（整行字段 col-span-2）
-        </div>
-        <OaFieldGroup
-          class="mt-2"
-          legend="字段分组"
-        >
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">字段 A</label>
-            <input
-              class="inp"
-              placeholder="左列"
-            >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">字段 B</label>
-            <input
-              class="inp"
-              placeholder="右列"
-            >
-          </div>
-          <div class="col-span-2">
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-            <OaTextarea placeholder="整行备注…" />
-          </div>
-        </OaFieldGroup>
       </div>
       <div>
         <div class="text-[11.5px] font-semibold text-ink-3">

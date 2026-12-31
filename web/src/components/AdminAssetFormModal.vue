@@ -6,6 +6,8 @@
 import { reactive, ref } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import {
@@ -65,49 +67,54 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     :title="form.id ? '编辑资产' : '登记资产'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产编号<span class="text-down">*</span></label>
-        <input
-          v-model="form.assetNo"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 ZC-2026-0001"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="资产编号"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.assetName"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 ThinkPad 笔记本"
+          <input
+            v-model="form.assetNo"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 ZC-2026-0001"
+          >
+        </OaFormField>
+        <OaFormField
+          label="资产名称"
+          required
         >
+          <input
+            v-model="form.assetName"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 ThinkPad 笔记本"
+          >
+        </OaFormField>
+        <OaFormField label="类别">
+          <OaSelect
+            :model-value="String(form.category ?? '')"
+            class="w-full"
+            size="md"
+            :options="categoryOpts"
+            @update:model-value="onCategory"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="200"
+            placeholder="可留空"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类别</label>
-        <OaSelect
-          :model-value="String(form.category ?? '')"
-          class="w-full"
-          size="md"
-          :options="categoryOpts"
-          @update:model-value="onCategory"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="200"
-          placeholder="可留空"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

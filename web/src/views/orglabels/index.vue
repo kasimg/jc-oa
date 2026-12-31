@@ -8,6 +8,8 @@ import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -17,6 +19,7 @@ import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { mergeLabelPicks } from '@/biz/orgLabelBind'
+import { personArchiveName, personRowDetail } from '@/biz/people'
 import {
   ORG_DEPT_TREE, ORG_EMPLOYEE_LABELS, addEmployeeLabel, bindEmployeeLabel, deptSubtreeIds,
   ensureOrgBoot, findDept, loadEmployeeLabelEmployees, loadEmployeeLabels, mergeEmployeeLabels,
@@ -175,10 +178,15 @@ async function openBind(row: OrgEmployeeLabelRow): Promise<void> {
 }
 
 /** 候选 (在册全集; 词面「姓名 · 部门」, 多选框自带打字筛选与工具栏全选/取消/清空) */
-const bindOptions = computed(() => PERSON_ARCHIVE.map((r) => ({
-  v: r.employeeId,
-  t: r.departmentName ? `${r.empName} · ${r.departmentName}` : r.empName,
-})))
+const bindOptions = computed(() => PERSON_ARCHIVE.map((r) => {
+  const name = personArchiveName(r)
+  return {
+    v: r.employeeId,
+    t: r.departmentName ? `${r.empName} · ${r.departmentName}` : r.empName,
+    name,
+    detail: personRowDetail(r, name),
+  }
+}))
 
 /** 批量部门选项: 仅启用节点 (status 2 = 部门启用, 编号与岗位相反), 词面 = 全路径「父 / 子」 */
 const bindDeptOptions = computed(() => {
@@ -320,20 +328,25 @@ useFilterRail(computed(() => ({
     <Drawer
       v-model:open="createOpen"
       size="sm"
+      module="hr"
       title="新增员工标签"
       :dirty="createDirty"
       :busy="createBusy"
       @close="createOpen = false"
     >
-      <div class="mt-4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">标签名称<span class="text-down">*</span></label>
-        <input
-          v-model="createName"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 核心骨干"
+      <OaModalCard>
+        <OaFormField
+          label="标签名称"
+          required
         >
-      </div>
+          <input
+            v-model="createName"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 核心骨干"
+          >
+        </OaFormField>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -356,6 +369,7 @@ useFilterRail(computed(() => ({
     <Drawer
       v-model:open="mergeOpen"
       size="sm"
+      module="hr"
       title="合并员工标签"
       :dirty="mergeDirty"
       :busy="mergeBusy"
@@ -364,19 +378,25 @@ useFilterRail(computed(() => ({
       <template #subtitle>
         合并后源标签消失、目标标签保留；此动作不写变更记录，也无法一键撤回。
       </template>
-      <div class="mt-4 space-y-3.5">
-        <div class="rounded-[10px] border border-line bg-panel-2/60 px-3.5 py-3 text-[12.5px]">
-          源标签：<span class="font-semibold text-ink">{{ mergeSource?.labelName }}</span>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">合并到<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="mergeTarget"
-            class="w-full"
-            size="md"
-            :options="mergeTargetOpts"
-          />
-        </div>
+      <div class="space-y-2.5">
+        <OaModalCard tone="accent">
+          <div class="text-[12.5px]">
+            源标签：<span class="font-semibold text-ink">{{ mergeSource?.labelName }}</span>
+          </div>
+        </OaModalCard>
+        <OaModalCard>
+          <OaFormField
+            label="合并到"
+            required
+          >
+            <OaSelect
+              v-model="mergeTarget"
+              class="w-full"
+              size="md"
+              :options="mergeTargetOpts"
+            />
+          </OaFormField>
+        </OaModalCard>
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">
@@ -400,12 +420,13 @@ useFilterRail(computed(() => ({
     <Drawer
       :open="bindOpen"
       size="sm"
+      module="hr"
       :title="bindTarget ? `「${bindTarget.labelName}」挂人` : '标签挂人'"
       :dirty="bindDirty"
       :busy="bindBusy"
       @close="bindOpen = false"
     >
-      <div class="mt-4 space-y-2.5">
+      <div class="space-y-2.5">
         <p
           v-if="bindLoading"
           class="text-center text-[12.5px] text-ink-3"
@@ -414,43 +435,54 @@ useFilterRail(computed(() => ({
         </p>
         <template v-else>
           <!-- 批量工具条: 按部门 (含下级) / 按职务圈选候选并入下方名单 -->
-          <section class="rounded-[10px] border border-line p-3">
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">按部门批量加入（含下级）</label>
-            <MultiSelect
-              v-model="deptPicked"
-              class="w-full"
-              :options="bindDeptOptions"
-              placeholder="打字搜索部门，可多选"
-              empty-text="组织树暂无启用部门"
-            />
-            <label class="mb-1.5 mt-2.5 block text-[12.5px] font-semibold text-ink">按职务批量加入</label>
-            <MultiSelect
-              v-model="jobPicked"
-              class="w-full"
-              :options="bindJobOptions"
-              placeholder="打字搜索职务，可多选"
-              empty-text="职务字典加载中或为空"
-            />
-            <div class="mt-2 flex justify-end">
-              <button
-                class="btn sm"
-                @click="addBatch"
-              >
-                加入名单
-              </button>
+          <OaModalCard
+            title="批量圈选"
+            :palette-index="0"
+          >
+            <div class="space-y-3">
+              <OaFormField label="按部门批量加入（含下级）">
+                <MultiSelect
+                  v-model="deptPicked"
+                  class="w-full"
+                  :options="bindDeptOptions"
+                  placeholder="打字搜索部门，可多选"
+                  empty-text="组织树暂无启用部门"
+                />
+              </OaFormField>
+              <OaFormField label="按职务批量加入">
+                <MultiSelect
+                  v-model="jobPicked"
+                  class="w-full"
+                  :options="bindJobOptions"
+                  placeholder="打字搜索职务，可多选"
+                  empty-text="职务字典加载中或为空"
+                />
+              </OaFormField>
+              <div class="flex justify-end">
+                <button
+                  class="btn sm"
+                  @click="addBatch"
+                >
+                  加入名单
+                </button>
+              </div>
             </div>
-          </section>
-          <MultiSelect
-            v-model="bindIds"
-            class="w-full"
-            :options="bindOptions"
-            placeholder="搜索姓名或部门"
-            empty-text="员工候选加载中或为空"
-          />
+          </OaModalCard>
+          <OaModalCard>
+            <OaFormField label="已选名单">
+              <MultiSelect
+                v-model="bindIds"
+                class="w-full"
+                :options="bindOptions"
+                placeholder="搜索姓名或部门"
+                empty-text="员工候选加载中或为空"
+              />
+            </OaFormField>
+            <p class="mt-2 text-[11.5px] text-ink-3">
+              已选 {{ bindIds.length }} 人；保存即整批覆盖该标签的挂人名单。
+            </p>
+          </OaModalCard>
         </template>
-        <p class="text-[11.5px] text-ink-3">
-          已选 {{ bindIds.length }} 人；保存即整批覆盖该标签的挂人名单。
-        </p>
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">

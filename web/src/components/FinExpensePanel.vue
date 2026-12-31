@@ -6,10 +6,12 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useAuthStore } from '@/stores/auth'
-import { submitWithToast, toast } from '@/stores/toast'
+import { submitWithToast } from '@/stores/toast'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { PT } from '@/permPoints'
@@ -50,13 +52,21 @@ const emptyForm = () => ({
   payee: '', remark: '', paidOn: '', paidAmount: '', voucherType: 'invoice', voucherRef: '', note: '', reason: '',
 })
 const form = reactive(emptyForm())
+const formErr = ref('')
+const fErr = ref<Record<string, string>>({})
 const { isDirty } = useFormDirty(() => ({ ...form, mode: mode.value, id: target.value?.id ?? '' }), () => open.value)
+
+function clearErrs(): void {
+  formErr.value = ''
+  fErr.value = {}
+}
 
 function openCreate(): void {
   void loadApprovalProjectCandidates().catch(() => {})
   target.value = null
   mode.value = 'create'
   Object.assign(form, emptyForm())
+  clearErrs()
   open.value = true
 }
 
@@ -69,16 +79,18 @@ function openAction(m: Mode, row: ExpenseRow): void {
     occurredOn: row.occurredOn, amount: row.amount, category: row.category, payee: row.payee,
     remark: row.remark, paidOn: row.paidOn, paidAmount: row.paidAmount,
   })
+  clearErrs()
   open.value = true
 }
 
 function close(): void { open.value = false }
 
 async function submit(): Promise<void> {
+  clearErrs()
   const id = target.value?.id ?? ''
   if (mode.value === 'create') {
-    if (form.kind === 'project' && !form.project) return submitFail('请选择项目')
-    if (!form.amount.trim()) return submitFail('请填写费用金额')
+    if (form.kind === 'project' && !form.project) return submitFail('project', '请选择项目')
+    if (!form.amount.trim()) return submitFail('amount', '请填写费用金额')
     const ok = await submitWithToast(() => saveExpense({
       kind: form.kind, project: form.kind === 'project' ? form.project : undefined,
       attributionMonth: form.attributionMonth, occurredOn: form.occurredOn, amount: form.amount,
@@ -90,7 +102,7 @@ async function submit(): Promise<void> {
   }
   if (!id) return
   if (mode.value === 'attribute') {
-    if (form.kind === 'project' && !form.project) return submitFail('请选择目标项目')
+    if (form.kind === 'project' && !form.project) return submitFail('project', '请选择目标项目')
     const ok = await submitWithToast(() => attributeExpense({
       id, kind: form.kind, project: form.kind === 'project' ? form.project : undefined,
       attributionMonth: form.attributionMonth, reason: form.reason,
@@ -99,7 +111,7 @@ async function submit(): Promise<void> {
     return
   }
   if (mode.value === 'correct') {
-    if (!form.reason.trim()) return submitFail('更正须填写原因')
+    if (!form.reason.trim()) return submitFail('reason', '更正须填写原因')
     const ok = await submitWithToast(() => correctExpense({
       id, amount: form.amount, occurredOn: form.occurredOn, category: form.category,
       payee: form.payee, remark: form.remark, reason: form.reason,
@@ -108,7 +120,7 @@ async function submit(): Promise<void> {
     return
   }
   if (mode.value === 'refund') {
-    if (!form.reason.trim()) return submitFail('退款须填写原因')
+    if (!form.reason.trim()) return submitFail('reason', '退款须填写原因')
     const ok = await submitWithToast(() => refundExpense({
       id, amount: form.amount, refundDate: form.occurredOn, reason: form.reason,
     }), '退款已登记')
@@ -116,14 +128,14 @@ async function submit(): Promise<void> {
     return
   }
   if (mode.value === 'pay') {
-    if (!form.paidOn.trim()) return submitFail('请选择实际收付日期')
+    if (!form.paidOn.trim()) return submitFail('paidOn', '请选择实际收付日期')
     const ok = await submitWithToast(() => payExpense({
       id, paidOn: form.paidOn, paidAmount: form.paidAmount || undefined, reason: form.reason,
     }), '实际收付已登记')
     if (ok) close()
     return
   }
-  if (!form.voucherRef.trim()) return submitFail('请填写凭证引用')
+  if (!form.voucherRef.trim()) return submitFail('voucherRef', '请填写凭证引用')
   const ok = await submitWithToast(() => linkExpense({
     id, voucherType: form.voucherType, voucherRef: form.voucherRef, amount: form.amount || undefined,
     note: form.note,
@@ -131,9 +143,10 @@ async function submit(): Promise<void> {
   if (ok) close()
 }
 
-/** 前端格式/必填闸失败提示 (业务规则留给后端裁决) */
-function submitFail(msg: string): void {
-  toast(msg, 'err')
+/** 前端格式/必填闸失败落字段下方 + #footer-hint (业务规则留给后端裁决) */
+function submitFail(field: string, msg: string): void {
+  fErr.value[field] = msg
+  formErr.value = msg
 }
 
 const page = shallowRef(1)
@@ -210,211 +223,261 @@ function onAct(r: ExpenseRow, k: string): void {
     <Drawer
       :open="open"
       size="sm"
+      module="finance"
       :title="TITLES[mode]"
       :dirty="isDirty"
       @close="close"
     >
-      <div class="mt-4 flex flex-col gap-3 text-[12.5px]">
-        <template v-if="mode === 'create' || mode === 'attribute'">
-          <label class="font-semibold text-ink-2">费用类别
-            <select
-              v-model="form.kind"
-              class="inp mt-1 h-9 w-full"
+      <OaModalCard>
+        <div class="flex flex-col gap-3 text-[12.5px]">
+          <template v-if="mode === 'create' || mode === 'attribute'">
+            <OaFormField label="费用类别">
+              <select
+                v-model="form.kind"
+                class="inp h-9 w-full"
+              >
+                <option value="project">
+                  {{ EXPENSE_KINDS.project }}
+                </option>
+                <option value="pending">
+                  {{ EXPENSE_KINDS.pending }}
+                </option>
+                <option value="public">
+                  {{ EXPENSE_KINDS.public }}
+                </option>
+              </select>
+            </OaFormField>
+            <OaFormField
+              v-if="form.kind === 'project'"
+              label="项目"
+              required
+              :error="fErr.project"
             >
-              <option value="project">{{ EXPENSE_KINDS.project }}</option>
-              <option value="pending">{{ EXPENSE_KINDS.pending }}</option>
-              <option value="public">{{ EXPENSE_KINDS.public }}</option>
-            </select>
-          </label>
-          <label
-            v-if="form.kind === 'project'"
-            class="font-semibold text-ink-2"
-          >项目
-            <select
-              v-model="form.project"
-              class="inp mt-1 h-9 w-full"
+              <select
+                v-model="form.project"
+                class="inp h-9 w-full"
+              >
+                <option value="">
+                  请选择项目
+                </option>
+                <option
+                  v-for="p in APPROVAL_PROJECT_CANDIDATES"
+                  :key="p.id"
+                  :value="p.id"
+                >
+                  {{ p.id }} · {{ p.name }}
+                </option>
+              </select>
+            </OaFormField>
+            <OaFormField label="费用归属月">
+              <input
+                v-model="form.attributionMonth"
+                type="month"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+          </template>
+          <template v-if="mode === 'create'">
+            <OaFormField label="发生日期">
+              <input
+                v-model="form.occurredOn"
+                type="date"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <OaFormField
+              label="金额（元）"
+              required
+              :error="fErr.amount"
             >
-              <option value="">请选择项目</option>
-              <option
-                v-for="p in APPROVAL_PROJECT_CANDIDATES"
-                :key="p.id"
-                :value="p.id"
-              >{{ p.id }} · {{ p.name }}</option>
-            </select>
-          </label>
-          <label class="font-semibold text-ink-2">费用归属月
-            <input
-              v-model="form.attributionMonth"
-              type="month"
-              class="inp mt-1 h-9 w-full"
+              <input
+                v-model="form.amount"
+                class="inp h-9 w-full"
+                inputmode="decimal"
+              >
+            </OaFormField>
+            <OaFormField label="费用细类">
+              <input
+                v-model="form.category"
+                class="inp h-9 w-full"
+                placeholder="设备采购 / 软件服务等"
+              >
+            </OaFormField>
+            <OaFormField label="对方/收款方">
+              <input
+                v-model="form.payee"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <OaFormField label="事由">
+              <input
+                v-model="form.remark"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <div class="grid grid-cols-2 gap-3">
+              <OaFormField label="实际收付日">
+                <input
+                  v-model="form.paidOn"
+                  type="date"
+                  class="inp h-9 w-full"
+                >
+              </OaFormField>
+              <OaFormField label="实际收付金额">
+                <input
+                  v-model="form.paidAmount"
+                  class="inp h-9 w-full"
+                  inputmode="decimal"
+                >
+              </OaFormField>
+            </div>
+          </template>
+          <template v-if="mode === 'attribute'">
+            <OaFormField label="变更原因">
+              <input
+                v-model="form.reason"
+                class="inp h-9 w-full"
+                placeholder="确认承担方 / 归属更正"
+              >
+            </OaFormField>
+          </template>
+          <template v-if="mode === 'correct'">
+            <OaFormField label="金额（元）">
+              <input
+                v-model="form.amount"
+                class="inp h-9 w-full"
+                inputmode="decimal"
+              >
+            </OaFormField>
+            <OaFormField label="发生日期">
+              <input
+                v-model="form.occurredOn"
+                type="date"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <OaFormField label="事由">
+              <input
+                v-model="form.remark"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <OaFormField
+              label="更正原因"
+              required
+              :error="fErr.reason"
             >
-          </label>
-        </template>
-        <template v-if="mode === 'create'">
-          <label class="font-semibold text-ink-2">发生日期
-            <input
-              v-model="form.occurredOn"
-              type="date"
-              class="inp mt-1 h-9 w-full"
+              <input
+                v-model="form.reason"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+          </template>
+          <template v-if="mode === 'refund'">
+            <OaFormField
+              label="退款金额（元）"
+              required
             >
-          </label>
-          <label class="font-semibold text-ink-2">金额（元）<span class="text-down"> *</span>
-            <input
-              v-model="form.amount"
-              class="inp mt-1 h-9 w-full"
-              inputmode="decimal"
+              <input
+                v-model="form.amount"
+                class="inp h-9 w-full"
+                inputmode="decimal"
+              >
+            </OaFormField>
+            <OaFormField label="退款日期">
+              <input
+                v-model="form.occurredOn"
+                type="date"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+            <OaFormField
+              label="退款原因"
+              required
+              :error="fErr.reason"
             >
-          </label>
-          <label class="font-semibold text-ink-2">费用细类
-            <input
-              v-model="form.category"
-              class="inp mt-1 h-9 w-full"
-              placeholder="设备采购 / 软件服务等"
+              <input
+                v-model="form.reason"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+          </template>
+          <template v-if="mode === 'pay'">
+            <OaFormField
+              label="实际收付日期"
+              required
+              :error="fErr.paidOn"
             >
-          </label>
-          <label class="font-semibold text-ink-2">对方/收款方
-            <input
-              v-model="form.payee"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">事由
-            <input
-              v-model="form.remark"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="font-semibold text-ink-2">实际收付日
               <input
                 v-model="form.paidOn"
                 type="date"
-                class="inp mt-1 h-9 w-full"
+                class="inp h-9 w-full"
               >
-            </label>
-            <label class="font-semibold text-ink-2">实际收付金额
+            </OaFormField>
+            <OaFormField label="实际收付金额（空=费用金额）">
               <input
                 v-model="form.paidAmount"
-                class="inp mt-1 h-9 w-full"
+                class="inp h-9 w-full"
                 inputmode="decimal"
               >
-            </label>
-          </div>
-        </template>
-        <template v-if="mode === 'attribute'">
-          <label class="font-semibold text-ink-2">变更原因
-            <input
-              v-model="form.reason"
-              class="inp mt-1 h-9 w-full"
-              placeholder="确认承担方 / 归属更正"
+            </OaFormField>
+            <OaFormField label="说明">
+              <input
+                v-model="form.reason"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+          </template>
+          <template v-if="mode === 'link'">
+            <OaFormField label="凭证类型">
+              <select
+                v-model="form.voucherType"
+                class="inp h-9 w-full"
+              >
+                <option value="invoice">
+                  发票
+                </option>
+                <option value="reim">
+                  项目报销单
+                </option>
+                <option value="other">
+                  其他补充凭证
+                </option>
+              </select>
+            </OaFormField>
+            <OaFormField
+              label="凭证引用"
+              required
+              :error="fErr.voucherRef"
             >
-          </label>
-        </template>
-        <template v-if="mode === 'correct'">
-          <label class="font-semibold text-ink-2">金额（元）
-            <input
-              v-model="form.amount"
-              class="inp mt-1 h-9 w-full"
-              inputmode="decimal"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">发生日期
-            <input
-              v-model="form.occurredOn"
-              type="date"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">事由
-            <input
-              v-model="form.remark"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">更正原因<span class="text-down"> *</span>
-            <input
-              v-model="form.reason"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-        </template>
-        <template v-if="mode === 'refund'">
-          <label class="font-semibold text-ink-2">退款金额（元）<span class="text-down"> *</span>
-            <input
-              v-model="form.amount"
-              class="inp mt-1 h-9 w-full"
-              inputmode="decimal"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">退款日期
-            <input
-              v-model="form.occurredOn"
-              type="date"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">退款原因<span class="text-down"> *</span>
-            <input
-              v-model="form.reason"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-        </template>
-        <template v-if="mode === 'pay'">
-          <label class="font-semibold text-ink-2">实际收付日期<span class="text-down"> *</span>
-            <input
-              v-model="form.paidOn"
-              type="date"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">实际收付金额（空=费用金额）
-            <input
-              v-model="form.paidAmount"
-              class="inp mt-1 h-9 w-full"
-              inputmode="decimal"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">说明
-            <input
-              v-model="form.reason"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-        </template>
-        <template v-if="mode === 'link'">
-          <label class="font-semibold text-ink-2">凭证类型
-            <select
-              v-model="form.voucherType"
-              class="inp mt-1 h-9 w-full"
-            >
-              <option value="invoice">发票</option>
-              <option value="reim">项目报销单</option>
-              <option value="other">其他补充凭证</option>
-            </select>
-          </label>
-          <label class="font-semibold text-ink-2">凭证引用<span class="text-down"> *</span>
-            <input
-              v-model="form.voucherRef"
-              class="inp mt-1 h-9 w-full"
-              placeholder="发票号 / 报销单号 / 凭证说明"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">金额（可选）
-            <input
-              v-model="form.amount"
-              class="inp mt-1 h-9 w-full"
-              inputmode="decimal"
-            >
-          </label>
-          <label class="font-semibold text-ink-2">备注
-            <input
-              v-model="form.note"
-              class="inp mt-1 h-9 w-full"
-            >
-          </label>
-        </template>
-      </div>
+              <input
+                v-model="form.voucherRef"
+                class="inp h-9 w-full"
+                placeholder="发票号 / 报销单号 / 凭证说明"
+              >
+            </OaFormField>
+            <OaFormField label="金额（可选）">
+              <input
+                v-model="form.amount"
+                class="inp h-9 w-full"
+                inputmode="decimal"
+              >
+            </OaFormField>
+            <OaFormField label="备注">
+              <input
+                v-model="form.note"
+                class="inp h-9 w-full"
+              >
+            </OaFormField>
+          </template>
+        </div>
+      </OaModalCard>
+      <template
+        v-if="formErr"
+        #footer-hint
+      >
+        <span class="text-down">{{ formErr }}</span>
+      </template>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

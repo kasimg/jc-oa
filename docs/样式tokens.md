@@ -9,7 +9,7 @@
 - **下拉无「全部」选项**：空值 `''` 即全集，语义写进 placeholder，清空走自带 ❌ 钮；`OaSelect` 常驻打字搜索（禁 `:searchable`）。
 - **主站业务列表采用单层表格**。页面使用浅灰底色，列表用一层浅色表格面承载，去除外卡与内表叠套的线框。表格行用浅横线分隔，列头用统一浅灰底色和更清晰的字重区分，保留排序、筛选和冲突的识别。吸顶列头及冻结列头使用对应的实底色。
 - **页面零操作指引文案**：空态/警示只陈述事实，不写「请先…/点击右上角…/请联系…」。
-- **高密居中弹窗契约**：业务新建/编辑/详情浮层一律使用 `Drawer` 高密居中弹窗壳（`40px` 顶栏 / `44px` 底栏 / `rounded-[10px]` / 叠层栈控 `Esc`）+ `useFormDirty` + `:dirty` + `:busy` + `useResetOnOpen`，操作钮放 `#footer`，不在内容区自包整层滚动。新表单默认采用**凭证栅格**排版（`OaVoucherGrid` / `OaVoucherCell` / `OaVoucherSection`）。
+- **高密居中弹窗契约（ADR 0025 · 预设 1 · 清透白卡）**：业务新建/编辑/详情浮层一律使用 `Drawer` 高密居中弹窗壳（`40px` 浅灰顶栏 + 模块色圆点 + `28×28` 无框关闭钮 / `bg-bg` 主体 / `min-h-[44px]` 浅灰双行底栏 / `rounded-[10px]` / 叠层栈控 `Esc`）+ `useFormDirty` + `:dirty` + `:busy` + `useResetOnOpen`，操作钮放 `#footer`，不在内容区自包整层滚动。居中弹窗表单统一采用**预设 1 · 清透白卡**排版（`OaModalCard` / `OaFormField` / `useModalForm`），`section` 卡严禁设 `overflow-hidden`，详见 [ADR 0025](adr/0025-unified-centered-modal-preset1.md)（适用范围见 [ADR 0024](adr/0024-centered-modal-forms-and-sidebar-hierarchy.md)）。
 
 ## 2. 形态 → 钦定组件速查
 
@@ -18,7 +18,7 @@
 | 主站业务列表（筛选、表格、分页） | 左侧筛选栏 + `ListPane` + `TablePager`，页面及栏目操作由顶栏承载 |
 | 单选 / 多选 / 日期 | `OaSelect`（`size="md"`）/ `MultiSelect` / `OaDateField` |
 | 高密居中弹窗（新增/编辑/详情） | `Drawer`（`size="sm\|md\|lg\|xl"`，不写 px） |
-| 新建/编辑表单布局 | **凭证栅格**（`OaVoucherGrid` / `OaVoucherCell` / `OaVoucherSection`） |
+| 居中弹窗表单 | **预设 1 · 清透白卡**（`OaModalCard` / `OaFormField` / `useModalForm`：上方标签、独立描边控件，短表单无头白卡，长表单可逐组收起；多行计价与结算明细保留表格） |
 | 危险二次确认 | `ConfirmBox` |
 | 状态徽标 / 提示条 | `StatusBadge` / `Banner` |
 | 写反馈浮层 | `submitWithToast`（唯一出口） |

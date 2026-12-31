@@ -7,20 +7,24 @@
 // —— 回画布列内「＋」编辑。编辑走本地副本 (props 只读, vue/no-mutating-props): 打开即深拷贝,
 // 确定整份 emit save 由父组件 assign 回树内引用, 取消直接弃副本。
 import { computed, ref, watch } from 'vue'
-import { Check, Plus, X } from 'lucide-vue-next'
+import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import FlowBranchCondCard from '@/components/FlowBranchCondCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OrgDeptTreeChecks from '@/components/OrgDeptTreeChecks.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import {
-  APPROVAL_USERS, APPROVAL_USERS_ERROR, CONDITION_DIMS, CONDITION_DIM_OPTIONS, DURATION_OP_BETWEEN,
+  APPROVAL_USERS, APPROVAL_USERS_ERROR, CONDITION_DIMS, CONDITION_DIM_OPTIONS,
   DURATION_OP_OPTIONS, INITIATOR_KINDS, INITIATOR_KIND_OPTIONS,
   NODE_APPROACHES, NODE_APPROACH_OPTIONS, NODE_CHAIN_LEVEL_OPTIONS, NODE_KINDS, NODE_MODES,
-  NODE_MODE_OPTIONS, NODE_SOURCES, SINGLE_SOURCE_KEYS, conditionDimText, conditionText,
+  NODE_MODE_OPTIONS, NODE_SOURCES, SINGLE_SOURCE_KEYS,
   dimsForFormType, dimIsSetValued, isSingleMode, loadApprovalUsers, sourceOptionsForMode,
   type ApprovalRouteNodeInput, type FlowConditionInput, type FlowNodeInput,
 } from '@/data/approval'
 import { ROLE_LABELS } from '@/biz/flowView'
+import { personDetail } from '@/biz/people'
 import { ORG_EMPLOYEE_LABELS, loadEmployeeLabels, searchDepartments, type DeptSelectRow } from '@/data/org'
 import { leaveTypeOptions, loadLeaveTypes } from '@/data/leave'
 
@@ -231,7 +235,7 @@ function pickedMemberIds(nd: FlowNodeInput | null): Set<string> {
   }
   return ids
 }
-/** 指定成员候选 (MultiSelect 吃 {v,t}; 标签带工号, 与旧复选框行同形)。
+/** 指定成员候选 (MultiSelect 吃 {v,t,name,detail}; 候选 t 带工号区分同名, 已选标签只显姓名)。
  *  供应商账号不进流程选人 (2026-12-22): 候选只留内部员工; 老配置已选的供应商作禁用项保留,
  *  chip 仍显姓名且可点 × 移除, 但不能再新增 */
 const memberOpts = computed(() => {
@@ -241,6 +245,13 @@ const memberOpts = computed(() => {
     .map((u) => ({
       v: u.id,
       t: `${u.name} #${u.id}`,
+      name: u.name,
+      detail: personDetail(u.name, [
+        u.roleName,
+        u.username ? `账号 ${u.username}` : '',
+        `#${u.id}`,
+        u.supplierId ? `供应商 ${u.supplierId}` : '',
+      ]),
       ...(u.type === 'supplier' ? { disabled: true } : {}),
     }))
 })
@@ -275,243 +286,260 @@ function onDimChange(c: FlowConditionInput): void {
   c.value2 = null
   if (c.dim === CONDITION_DIMS.initiator) c.initiatorKind = INITIATOR_KINDS.dept
 }
-
-/** 条件行摘要 (行尾灰字回显拼出的语义) */
-function condHint(c: FlowConditionInput): string {
-  if (dimIsSetValued(c.dim) && c.values.length) return conditionText(c)
-  if (!dimIsSetValued(c.dim) && c.value !== null) return conditionText(c)
-  return ''
-}
 </script>
 
 <template>
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     close-on-backdrop
     :title="!local ? '' : local.kind === NODE_KINDS.branch ? '编辑条件分支' : local.kind === NODE_KINDS.cc ? '编辑抄送节点' : local.kind === NODE_KINDS.initiator ? '编辑发起申请节点' : '编辑审批节点'"
     @close="close"
   >
     <div
       v-if="local"
-      class="mt-4 space-y-3.5"
+      class="space-y-3"
     >
       <!-- 发起申请节点 (刀3): 类型 + 随型别 MultiSelect; 不渲染审批方式/选人来源两栏 -->
-      <template v-if="local.kind === NODE_KINDS.initiator">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发起人类型</label>
-          <OaSelect
-            :model-value="String(local.initiatorKind ?? INITIATOR_KINDS.dept)"
-            class="w-full"
-            size="md"
-            :options="initiatorKindOpts"
-            @update:model-value="onInitiatorKindPick(local, $event)"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">可发起范围</label>
-          <p
-            v-if="deptError && local.initiatorKind === INITIATOR_KINDS.dept"
-            class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-            role="alert"
+      <OaModalCard
+        v-if="local.kind === NODE_KINDS.initiator"
+        title="发起申请配置"
+      >
+        <div class="space-y-3.5">
+          <OaFormField label="发起人类型">
+            <OaSelect
+              :model-value="String(local.initiatorKind ?? INITIATOR_KINDS.dept)"
+              class="w-full"
+              size="md"
+              :options="initiatorKindOpts"
+              @update:model-value="onInitiatorKindPick(local, $event)"
+            />
+          </OaFormField>
+          <OaFormField
+            label="可发起范围"
+            hint="留空 = 全部人员可发起"
           >
-            部门列表加载失败：{{ deptError }}
-          </p>
-          <MultiSelect
-            v-else-if="local.initiatorKind === INITIATOR_KINDS.dept"
-            v-model="local.values"
-            class="w-full"
-            :options="deptOpts"
-            placeholder="打字搜索部门（含下级）"
-          />
-          <MultiSelect
-            v-else-if="local.initiatorKind === INITIATOR_KINDS.tag"
-            v-model="local.values"
-            class="w-full"
-            :options="empTagOpts"
-            placeholder="打字搜索员工标签"
-          />
-          <MultiSelect
-            v-else
-            v-model="local.values"
-            class="w-full"
-            :options="memberOpts"
-            placeholder="打字搜索成员"
-          />
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            留空 = 全部人员可发起
-          </p>
+            <p
+              v-if="deptError && local.initiatorKind === INITIATOR_KINDS.dept"
+              class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+              role="alert"
+            >
+              部门列表加载失败：{{ deptError }}
+            </p>
+            <MultiSelect
+              v-else-if="local.initiatorKind === INITIATOR_KINDS.dept"
+              v-model="local.values"
+              class="w-full"
+              :options="deptOpts"
+              placeholder="打字搜索部门（含下级）"
+            />
+            <MultiSelect
+              v-else-if="local.initiatorKind === INITIATOR_KINDS.tag"
+              v-model="local.values"
+              class="w-full"
+              :options="empTagOpts"
+              placeholder="打字搜索员工标签"
+            />
+            <MultiSelect
+              v-else
+              v-model="local.values"
+              class="w-full"
+              :options="memberOpts"
+              placeholder="打字搜索成员"
+            />
+          </OaFormField>
         </div>
-      </template>
+      </OaModalCard>
 
       <!-- 审批/抄送: 审批方式 + 多人方式 (仅多人) + 来源 + 载荷 -->
       <template v-else-if="local.kind !== NODE_KINDS.branch">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ local.kind === NODE_KINDS.cc ? '多人方式' : '审批方式' }}</label>
-            <!-- 抄送节点无单人语义: 保持存量只读「多人方式」 -->
-            <OaSelect
-              v-if="local.kind === NODE_KINDS.cc"
-              v-model="local.mode"
-              class="w-full"
-              size="md"
-              :options="modeOpts"
-              disabled
-            />
-            <OaSelect
-              v-else
-              :model-value="approach"
-              class="w-full"
-              size="md"
-              :options="approachOpts"
-              @update:model-value="onApproachPick"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">选人来源</label>
-            <OaSelect
-              :model-value="local.source"
-              class="w-full"
-              size="md"
-              :options="sourceOpts"
-              @update:model-value="onSourceChange"
-            />
-          </div>
-        </div>
-        <!-- 多人方式 (刀①: 单人 = 恒一人, 方式行退出; 抄送在上面占位) -->
-        <div v-if="local.kind === NODE_KINDS.approver && approach === NODE_APPROACHES.multi">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">多人方式</label>
-          <OaSelect
-            v-model="local.mode"
-            class="w-full"
-            size="md"
-            :options="modeOpts"
-          />
-        </div>
-
-        <!-- 指定成员 (2026-11-12: 候选复选框列表换 MultiSelect —— 选完 chip 里一眼看全是谁,
-             圆点框只显示「已选 N 人」看不出人名) -->
-        <div v-if="local.source === NODE_SOURCES.members">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">成员<span class="text-down">*</span></label>
-          <p
-            v-if="APPROVAL_USERS_ERROR.text"
-            class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-            role="alert"
-          >
-            成员候选读取失败：{{ APPROVAL_USERS_ERROR.text }}
-          </p>
-          <MultiSelect
-            v-else
-            v-model="local.userIds"
-            class="w-full"
-            :options="memberOpts"
-            placeholder="打字搜索成员，可多选"
-            empty-text="没有可选成员"
-          />
-        </div>
-
-        <!-- 连续多级负责人 -->
-        <div v-else-if="local.source === NODE_SOURCES.deptLeaderChain">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">连续级数</label>
-          <OaSelect
-            :model-value="local.level == null ? '' : String(local.level)"
-            class="iw-l"
-            size="md"
-            :options="levelOpts"
-            placeholder="请选择"
-            @update:model-value="onLevel"
-          />
-        </div>
-
-        <!-- 指定角色 (V327 主数据删除: role_key 列表, 提交时按角色启用账号展开) -->
-        <div v-else-if="local.source === NODE_SOURCES.role">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">角色<span class="text-down">*</span></label>
-          <MultiSelect
-            v-model="local.roleKeys"
-            class="w-full"
-            :options="roleOpts"
-            placeholder="打字搜索角色，可多选"
-            empty-text="角色字典为空"
-          />
-        </div>
-
-        <!-- 指定标签 (2026-11-16: 复选框胶囊组换 MultiSelect, 同「指定成员」现形态) -->
-        <div v-else-if="local.source === NODE_SOURCES.tag">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">标签<span class="text-down">*</span></label>
-          <MultiSelect
-            v-model="local.tagIds"
-            class="w-full"
-            :options="empTagOpts"
-            placeholder="打字搜索标签，可多选"
-            empty-text="标签字典为空"
-          />
-        </div>
-
-        <!-- 指定部门中带指定标签 (交集、仅直属 —— 部门含下级用第 8 种 dept_subtree) -->
-        <div v-else-if="local.source === NODE_SOURCES.deptTag">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门 + 标签（交集，两者都必选）</label>
-          <p
-            v-if="deptError"
-            class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-            role="alert"
-          >
-            部门列表加载失败：{{ deptError }}
-          </p>
-          <div
-            v-else
-            class="max-h-32 overflow-y-auto rounded-[8px] border border-line"
-          >
-            <label
-              v-for="opt in deptRows"
-              :key="opt.id"
-              class="flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3 py-1.5 text-[12.5px] last:border-0 hover:bg-accent-soft"
+        <OaModalCard title="节点基础配置">
+          <div class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+              <OaFormField :label="local.kind === NODE_KINDS.cc ? '多人方式' : '审批方式'">
+                <!-- 抄送节点无单人语义: 保持存量只读「多人方式」 -->
+                <OaSelect
+                  v-if="local.kind === NODE_KINDS.cc"
+                  v-model="local.mode"
+                  class="w-full"
+                  size="md"
+                  :options="modeOpts"
+                  disabled
+                />
+                <OaSelect
+                  v-else
+                  :model-value="approach"
+                  class="w-full"
+                  size="md"
+                  :options="approachOpts"
+                  @update:model-value="onApproachPick"
+                />
+              </OaFormField>
+              <OaFormField label="选人来源">
+                <OaSelect
+                  :model-value="local.source"
+                  class="w-full"
+                  size="md"
+                  :options="sourceOpts"
+                  @update:model-value="onSourceChange"
+                />
+              </OaFormField>
+            </div>
+            <!-- 多人方式 (刀①: 单人 = 恒一人, 方式行退出; 抄送在上面占位) -->
+            <OaFormField
+              v-if="local.kind === NODE_KINDS.approver && approach === NODE_APPROACHES.multi"
+              label="多人方式"
             >
-              <input
-                v-model="local.deptIds"
-                class="h-4 w-4 accent-accent"
-                type="checkbox"
-                :value="opt.id"
-              >
-              <span class="min-w-0 truncate">
-                <span class="font-semibold text-ink">{{ opt.name }}</span>
-                <span class="ml-1.5 text-[11.5px] text-ink-3">{{ opt.fullName }}</span>
-              </span>
-            </label>
-          </div>
-          <div class="mt-2">
-            <MultiSelect
-              v-model="local.tagIds"
-              class="w-full"
-              :options="empTagOpts"
-              placeholder="打字搜索标签，可多选"
-              empty-text="标签字典为空"
-            />
-          </div>
-        </div>
+              <OaSelect
+                v-model="local.mode"
+                class="w-full"
+                size="md"
+                :options="modeOpts"
+              />
+            </OaFormField>
 
-        <!-- 指定部门（含下级）: 勾选部门 = 该部门及其所有下级部门的全部员工 -->
-        <div v-else-if="local.source === NODE_SOURCES.deptSubtree">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门<span class="text-down">*</span>（勾选即含下级全部员工，已选 {{ (local.deptIds ?? []).length }} 个部门）</label>
-          <p
-            v-if="deptError"
-            class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-            role="alert"
-          >
-            部门列表加载失败：{{ deptError }}
-          </p>
-          <OrgDeptTreeChecks
-            v-else
-            :model-value="local.deptIds ?? []"
-            @update:model-value="local.deptIds = $event"
-          />
-        </div>
+            <!-- 指定成员 (2026-11-12: 候选复选框列表换 MultiSelect —— 选完 chip 里一眼看全是谁,
+                 圆点框只显示「已选 N 人」看不出人名) -->
+            <OaFormField
+              v-if="local.source === NODE_SOURCES.members"
+              label="成员"
+              required
+            >
+              <p
+                v-if="APPROVAL_USERS_ERROR.text"
+                class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+                role="alert"
+              >
+                成员候选读取失败：{{ APPROVAL_USERS_ERROR.text }}
+              </p>
+              <MultiSelect
+                v-else
+                v-model="local.userIds"
+                class="w-full"
+                :options="memberOpts"
+                placeholder="打字搜索成员，可多选"
+                empty-text="没有可选成员"
+              />
+            </OaFormField>
+
+            <!-- 连续多级负责人 -->
+            <OaFormField
+              v-else-if="local.source === NODE_SOURCES.deptLeaderChain"
+              label="连续级数"
+            >
+              <OaSelect
+                :model-value="local.level == null ? '' : String(local.level)"
+                class="iw-l"
+                size="md"
+                :options="levelOpts"
+                placeholder="请选择"
+                @update:model-value="onLevel"
+              />
+            </OaFormField>
+
+            <!-- 指定角色 (V327 主数据删除: role_key 列表, 提交时按角色启用账号展开) -->
+            <OaFormField
+              v-else-if="local.source === NODE_SOURCES.role"
+              label="角色"
+              required
+            >
+              <MultiSelect
+                v-model="local.roleKeys"
+                class="w-full"
+                :options="roleOpts"
+                placeholder="打字搜索角色，可多选"
+                empty-text="角色字典为空"
+              />
+            </OaFormField>
+
+            <!-- 指定标签 (2026-11-16: 复选框胶囊组换 MultiSelect, 同「指定成员」现形态) -->
+            <OaFormField
+              v-else-if="local.source === NODE_SOURCES.tag"
+              label="标签"
+              required
+            >
+              <MultiSelect
+                v-model="local.tagIds"
+                class="w-full"
+                :options="empTagOpts"
+                placeholder="打字搜索标签，可多选"
+                empty-text="标签字典为空"
+              />
+            </OaFormField>
+
+            <!-- 指定部门中带指定标签 (交集、仅直属 —— 部门含下级用第 8 种 dept_subtree) -->
+            <OaFormField
+              v-else-if="local.source === NODE_SOURCES.deptTag"
+              label="部门 + 标签（交集，两者都必选）"
+            >
+              <p
+                v-if="deptError"
+                class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+                role="alert"
+              >
+                部门列表加载失败：{{ deptError }}
+              </p>
+              <div
+                v-else
+                class="max-h-32 overflow-y-auto rounded-[8px] border border-line"
+              >
+                <label
+                  v-for="opt in deptRows"
+                  :key="opt.id"
+                  class="flex cursor-pointer items-center gap-2.5 border-b border-line/60 px-3 py-1.5 text-[12.5px] last:border-0 hover:bg-accent-soft"
+                >
+                  <input
+                    v-model="local.deptIds"
+                    class="h-4 w-4 accent-accent"
+                    type="checkbox"
+                    :value="opt.id"
+                  >
+                  <span class="min-w-0 truncate">
+                    <span class="font-semibold text-ink">{{ opt.name }}</span>
+                    <span class="ml-1.5 text-[11.5px] text-ink-3">{{ opt.fullName }}</span>
+                  </span>
+                </label>
+              </div>
+              <div class="mt-2">
+                <MultiSelect
+                  v-model="local.tagIds"
+                  class="w-full"
+                  :options="empTagOpts"
+                  placeholder="打字搜索标签，可多选"
+                  empty-text="标签字典为空"
+                />
+              </div>
+            </OaFormField>
+
+            <!-- 指定部门（含下级）: 勾选部门 = 该部门及其所有下级部门的全部员工 -->
+            <OaFormField
+              v-else-if="local.source === NODE_SOURCES.deptSubtree"
+              :label="`部门（勾选即含下级全部员工，已选 ${(local.deptIds ?? []).length} 个部门）`"
+              required
+            >
+              <p
+                v-if="deptError"
+                class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+                role="alert"
+              >
+                部门列表加载失败：{{ deptError }}
+              </p>
+              <OrgDeptTreeChecks
+                v-else
+                :model-value="local.deptIds ?? []"
+                @update:model-value="local.deptIds = $event"
+              />
+            </OaFormField>
+          </div>
+        </OaModalCard>
 
         <!-- 允许发起人自选追加 (2026-11-16): 审批/抄送同构复用, 独立于来源 —— 配置成员在前,
              自选成员按序其后 (依次=链尾顺延 / 或签·会签=并入同级集合); 切来源不清本开关;
              刀①: 单人节点不显示 (勾上就不再是单人) -->
-        <div
+        <OaModalCard
           v-if="!isSingleMode(local.mode)"
-          class="rounded-[8px] border border-line/70 px-3 py-2"
+          title="自选追加规则"
         >
           <label class="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-ink">
             <input
@@ -528,10 +556,9 @@ function condHint(c: FlowConditionInput): string {
                型=不限 不写范围键, 有型必配值 (serializeFlowTree 型值成对闸) -->
           <div
             v-if="local.allowAppend"
-            class="mt-2 space-y-2 border-t border-line/70 pt-2"
+            class="mt-3 space-y-2.5 border-t border-line/70 pt-3"
           >
-            <div>
-              <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">追加范围</label>
+            <OaFormField label="追加范围">
               <OaSelect
                 :model-value="String(local.appendScopeKind ?? 0)"
                 class="w-full"
@@ -539,7 +566,7 @@ function condHint(c: FlowConditionInput): string {
                 :options="scopeKindOpts"
                 @update:model-value="onAppendScopeKindPick(local, $event)"
               />
-            </div>
+            </OaFormField>
             <p
               v-if="local.appendScopeKind === INITIATOR_KINDS.dept && deptError"
               class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
@@ -575,209 +602,80 @@ function condHint(c: FlowConditionInput): string {
               不限 = 发起人可从全员中自选
             </p>
           </div>
-        </div>
+        </OaModalCard>
 
         <!-- 申请人自选范围 (切片 D): 仅 source=申请人自选展开; 型下拉 + 值控件随型复用同三份候选;
              0 = 不限 不写范围键, 1/2/3 有型必配值 (serializeFlowTree 型值成对闸) -->
-        <div
+        <OaModalCard
           v-if="local.source === NODE_SOURCES.applicantChoice"
-          class="rounded-[8px] border border-line/70 px-3 py-2"
+          title="申请人自选范围"
         >
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">自选范围</label>
-            <OaSelect
-              :model-value="String(local.choiceScopeKind ?? 0)"
+          <div class="space-y-2.5">
+            <OaFormField label="自选范围">
+              <OaSelect
+                :model-value="String(local.choiceScopeKind ?? 0)"
+                class="w-full"
+                size="md"
+                :options="scopeKindOpts"
+                @update:model-value="onChoiceScopeKindPick(local, $event)"
+              />
+            </OaFormField>
+            <p
+              v-if="local.choiceScopeKind === INITIATOR_KINDS.dept && deptError"
+              class="rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+              role="alert"
+            >
+              部门列表加载失败：{{ deptError }}
+            </p>
+            <MultiSelect
+              v-else-if="local.choiceScopeKind === INITIATOR_KINDS.dept"
+              v-model="local.choiceScopeValues"
               class="w-full"
-              size="md"
-              :options="scopeKindOpts"
-              @update:model-value="onChoiceScopeKindPick(local, $event)"
+              :options="deptOpts"
+              placeholder="打字搜索部门（含下级）"
             />
+            <MultiSelect
+              v-else-if="local.choiceScopeKind === INITIATOR_KINDS.tag"
+              v-model="local.choiceScopeValues"
+              class="w-full"
+              :options="empTagOpts"
+              placeholder="打字搜索员工标签"
+            />
+            <MultiSelect
+              v-else-if="local.choiceScopeKind === INITIATOR_KINDS.members"
+              v-model="local.choiceScopeValues"
+              class="w-full"
+              :options="memberOpts"
+              placeholder="打字搜索成员"
+            />
+            <p
+              v-if="local.choiceScopeKind == null"
+              class="text-[11.5px] text-ink-3"
+            >
+              不限 = 发起人可从全员中自选
+            </p>
           </div>
-          <p
-            v-if="local.choiceScopeKind === INITIATOR_KINDS.dept && deptError"
-            class="mt-2 rounded-[8px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-            role="alert"
-          >
-            部门列表加载失败：{{ deptError }}
-          </p>
-          <MultiSelect
-            v-else-if="local.choiceScopeKind === INITIATOR_KINDS.dept"
-            v-model="local.choiceScopeValues"
-            class="mt-2 w-full"
-            :options="deptOpts"
-            placeholder="打字搜索部门（含下级）"
-          />
-          <MultiSelect
-            v-else-if="local.choiceScopeKind === INITIATOR_KINDS.tag"
-            v-model="local.choiceScopeValues"
-            class="mt-2 w-full"
-            :options="empTagOpts"
-            placeholder="打字搜索员工标签"
-          />
-          <MultiSelect
-            v-else-if="local.choiceScopeKind === INITIATOR_KINDS.members"
-            v-model="local.choiceScopeValues"
-            class="mt-2 w-full"
-            :options="memberOpts"
-            placeholder="打字搜索成员"
-          />
-          <p
-            v-if="local.choiceScopeKind == null"
-            class="mt-2 text-[11.5px] text-ink-3"
-          >
-            不限 = 发起人可从全员中自选
-          </p>
-        </div>
+        </OaModalCard>
       </template>
 
       <!-- 条件分支: 单分支聚焦编辑 (点哪条列头编辑哪条; 增删分支走画布) -->
-      <template v-else>
-        <div
-          v-if="focusedBranch"
-          class="rounded-[10px] border border-line p-3"
-        >
-          <div class="flex items-center gap-2">
-            <input
-              v-model="focusedBranch.branch.name"
-              class="inp h-8 iw-m text-[12.5px]"
-              maxlength="50"
-              placeholder="分支名"
-            >
-            <span class="ml-auto text-[11.5px] text-ink-3">优先级 {{ focusedBranch.index + 1 }}（= 位置，自动编号）</span>
-          </div>
-          <div class="mt-2 space-y-2">
-            <div
-              v-for="(c, ci) in focusedBranch.branch.conditions"
-              :key="ci"
-              class="rounded-[8px] border border-line/70 px-2.5 py-2"
-            >
-              <div class="flex flex-wrap items-center gap-2">
-                <OaSelect
-                  :model-value="c.dim"
-                  class="iw-s"
-                  size="sm"
-                  :options="dimSelectOpts"
-                  @update:model-value="onDimPick(c, $event)"
-                />
-                <!-- 集合维: 部门 / 假种多选 (MultiSelect 统一件; 假种选项接字典) -->
-                <MultiSelect
-                  v-if="c.dim === CONDITION_DIMS.dept"
-                  v-model="c.values"
-                  class="w-auto min-w-0 flex-1"
-                  :options="deptOpts"
-                  placeholder="打字搜索部门"
-                />
-                <MultiSelect
-                  v-else-if="c.dim === CONDITION_DIMS.leaveType"
-                  v-model="c.values"
-                  class="w-auto min-w-0 flex-1"
-                  :options="leaveOpts"
-                  placeholder="打字搜索假期类型"
-                />
-                <!-- 员工标签维 (刀2): 多选标签 id (与后端判定同一份 hros_emp_label_rel 绑定,
-                     停用标签行不过滤 —— 绑了停用标签的在途单仍应命中) -->
-                <MultiSelect
-                  v-else-if="c.dim === CONDITION_DIMS.empTag"
-                  v-model="c.values"
-                  class="w-auto min-w-0 flex-1"
-                  :options="empTagOpts"
-                  placeholder="打字搜索员工标签"
-                />
-                <!-- 发起人维 (刀2 发起范围重构): 类型下拉 + 随型别值控件 —— 第一层分支配此维
-                     即构成发起准入 (树外发起人被拒); 部门含下级与 dept 维同祖先链口径,
-                     标签同 empTag, 成员 = sys_user id 多值 OR -->
-                <template v-else-if="c.dim === CONDITION_DIMS.initiator">
-                  <OaSelect
-                    :model-value="String(c.initiatorKind ?? INITIATOR_KINDS.dept)"
-                    class="iw-s"
-                    size="sm"
-                    :options="initiatorKindOpts"
-                    @update:model-value="onInitiatorKindPick(c, $event)"
-                  />
-                  <MultiSelect
-                    v-if="c.initiatorKind === INITIATOR_KINDS.dept"
-                    v-model="c.values"
-                    class="w-auto min-w-0 flex-1"
-                    :options="deptOpts"
-                    placeholder="打字搜索部门（含下级）"
-                  />
-                  <MultiSelect
-                    v-else-if="c.initiatorKind === INITIATOR_KINDS.tag"
-                    v-model="c.values"
-                    class="w-auto min-w-0 flex-1"
-                    :options="empTagOpts"
-                    placeholder="打字搜索员工标签"
-                  />
-                  <MultiSelect
-                    v-else
-                    v-model="c.values"
-                    class="w-auto min-w-0 flex-1"
-                    :options="memberOpts"
-                    placeholder="打字搜索成员"
-                  />
-                </template>
-                <!-- 数值维: 算子 + 值 (+介于上界) -->
-                <template v-else>
-                  <OaSelect
-                    :model-value="String(c.op)"
-                    class="iw-s"
-                    size="sm"
-                    :options="opOpts"
-                    @update:model-value="onOpPick(c, $event)"
-                  />
-                  <input
-                    v-model.number="c.value"
-                    class="inp h-8 iw-s text-[12.5px]"
-                    type="number"
-                    :step="c.dim === CONDITION_DIMS.amount ? '0.01' : '0.5'"
-                    min="0"
-                    :placeholder="c.dim === CONDITION_DIMS.amount ? '金额' : '小时'"
-                  >
-                  <input
-                    v-if="c.op === DURATION_OP_BETWEEN"
-                    v-model.number="c.value2"
-                    class="inp h-8 iw-s text-[12.5px]"
-                    type="number"
-                    :step="c.dim === CONDITION_DIMS.amount ? '0.01' : '0.5'"
-                    min="0"
-                    placeholder="上界"
-                  >
-                </template>
-                <!-- 集合维多值 = OR 语义 (值集内任一命中即满足), 行内灰字点明 -->
-                <span
-                  v-if="dimIsSetValued(c.dim) && c.values.length > 1"
-                  class="text-[11px] text-ink-3"
-                >满足任一</span>
-                <button
-                  v-oa-tip="'删除条件'"
-                  class="icon-btn ml-auto"
-                  @click="focusedBranch.branch.conditions.splice(ci, 1)"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <p
-                v-if="condHint(c)"
-                class="mt-1 text-[11px] text-ink-3"
-              >
-                命中口径：{{ condHint(c) }}{{ dimIsSetValued(c.dim) ? '' : conditionDimText(c.dim) === '金额' ? '（元）' : '' }}
-              </p>
-            </div>
-          </div>
-          <button
-            class="btn xs mt-2"
-            @click="addCondition(focusedBranch.branch)"
-          >
-            <Plus class="mr-1 h-3 w-3" />加条件
-          </button>
-        </div>
-        <p
-          v-else
-          class="text-[12.5px] text-ink-3"
-        >
-          该分支已在画布上被删除
-        </p>
-      </template>
+      <FlowBranchCondCard
+        v-else
+        :focused-branch="focusedBranch"
+        :dim-select-opts="dimSelectOpts"
+        :dept-opts="deptOpts"
+        :leave-opts="leaveOpts"
+        :emp-tag-opts="empTagOpts"
+        :member-opts="memberOpts"
+        :initiator-kind-opts="initiatorKindOpts"
+        :op-opts="opOpts"
+        :on-dim-pick="onDimPick"
+        :on-initiator-kind-pick="onInitiatorKindPick"
+        :on-op-pick="onOpPick"
+        :add-condition="addCondition"
+        @update-branch-name="(name) => { if (focusedBranch) focusedBranch.branch.name = name }"
+        @remove-condition="(ci) => focusedBranch?.branch.conditions.splice(ci, 1)"
+      />
     </div>
 
     <template #footer>

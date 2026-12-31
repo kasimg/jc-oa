@@ -9,8 +9,10 @@ import com.jc.oa.hros.attendance.mapper.AttendanceGroupMemberMapper;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +46,23 @@ public class AttendanceShouldDaysQuery {
      */
     @Transactional(readOnly = true)
     public List<ShouldDaysRow> shouldDaysOfMonth(LocalDate monthStart, LocalDate monthEnd) {
+        List<AttendanceGroupMemberEntity> members = memberMapper.selectList(
+                Wrappers.<AttendanceGroupMemberEntity>lambdaQuery());
+        Set<Long> groupIds = new LinkedHashSet<>();
+        for (AttendanceGroupMemberEntity member : members) {
+            if (member.getGroupId() != null) {
+                groupIds.add(member.getGroupId());
+            }
+        }
         Map<Long, AttendanceGroupEntity> groups = new LinkedHashMap<>();
+        if (!groupIds.isEmpty()) {
+            for (AttendanceGroupEntity group : groupMapper.selectBatchIds(groupIds)) {
+                groups.put(group.getId(), group);
+            }
+        }
         List<ShouldDaysRow> rows = new ArrayList<>();
-        for (AttendanceGroupMemberEntity member : memberMapper.selectList(
-                Wrappers.<AttendanceGroupMemberEntity>lambdaQuery())) {
-            AttendanceGroupEntity group = groups.computeIfAbsent(member.getGroupId(), groupMapper::selectById);
+        for (AttendanceGroupMemberEntity member : members) {
+            AttendanceGroupEntity group = groups.get(member.getGroupId());
             if (group != null) {
                 rows.add(new ShouldDaysRow(member.getEmployeeId(),
                         shouldDaysOf(group, member.getEmployeeId(), monthStart, monthEnd)));

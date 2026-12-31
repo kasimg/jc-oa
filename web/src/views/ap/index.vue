@@ -7,6 +7,8 @@ import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { AlertTriangle, Check, Download, FileDown, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import KvGrid from '@/components/KvGrid.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import type { KvRow } from '@/components/KvGrid.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
@@ -495,74 +497,79 @@ useFilterRail(computed(() => {
       v-if="markOpen"
       :open="true"
       size="sm"
+      module="finance"
       :title="markFrom === 'bulk' ? '批量标记支付成功' : '标记付款结果'"
       :dirty="markDirty"
       :busy="markSaving"
       @close="markIds = []"
     >
-      <div class="mt-4 flex items-start gap-2.5 rounded-[10px] bg-warn-soft px-4 py-3 text-[13.5px] leading-[1.8] text-ink">
-        <AlertTriangle class="mt-[5px] h-[16px] w-[16px] shrink-0 text-warn" />
-        <div>
-          本次将标记 <b class="text-warn">{{ markPlan.ok.length }}</b> 笔、合计 <b class="text-warn">{{ money(markPlan.total) }}</b> 元为已付：
-          <div
-            v-for="g in markPlan.byKind"
-            :key="g.kind"
-            class="mt-0.5 text-[12.5px] text-ink-2"
-          >
-            · {{ g.kind }} {{ g.count }} 笔 {{ money(g.amount) }}
+      <div class="space-y-3">
+        <OaModalCard tone="accent">
+          <div class="flex items-start gap-2.5 text-[13.5px] leading-[1.8] text-ink">
+            <AlertTriangle class="mt-[5px] h-[16px] w-[16px] shrink-0 text-warn" />
+            <div>
+              本次将标记 <b class="text-warn">{{ markPlan.ok.length }}</b> 笔、合计 <b class="text-warn">{{ money(markPlan.total) }}</b> 元为已付：
+              <div
+                v-for="g in markPlan.byKind"
+                :key="g.kind"
+                class="mt-0.5 text-[12.5px] text-ink-2"
+              >
+                · {{ g.kind }} {{ g.count }} 笔 {{ money(g.amount) }}
+              </div>
+              <div class="mt-1 text-[12.5px] leading-[1.7] text-ink-2">
+                标记后金额与明细一律不变。
+              </div>
+            </div>
           </div>
-          <div class="mt-1 text-[12.5px] leading-[1.7] text-ink-2">
-            标记后金额与明细一律不变。
-          </div>
-        </div>
-      </div>
-      <div
-        v-if="markPlan.bad.length"
-        class="mt-3 flex items-start gap-2.5 rounded-[10px] bg-panel-2 px-4 py-3 text-[13px] leading-[1.7] text-ink-2"
-      >
-        <AlertTriangle class="mt-[5px] h-[16px] w-[16px] shrink-0 text-ink-3" />
-        <div>
-          <b class="text-ink">另有 {{ markPlan.bad.length }} 笔不满足前置，本次不处理：</b>
-          <div
-            v-for="x in markPlan.bad"
-            :key="x.row.id"
-            class="mt-0.5 text-[12.5px]"
-          >
-            · {{ x.row.id }}（{{ x.row.kind }}）—— {{ x.why }}
-          </div>
-        </div>
-      </div>
-      <template v-if="markSingleReim">
-        <!-- 前置键值明细 8 项(SRC :591): 原站在这步把明细摊开, 财务对着明细标结果而不是盲标 -->
-        <div class="mt-4">
-          <KvGrid :sections="[{ items: markSingleKv }]" />
-        </div>
-        <div class="mt-3 flex items-center gap-2">
-          <code class="flex-1 rounded-[6px] bg-panel-2 px-[10px] py-2 font-mono text-[13px] font-semibold text-ink">{{ markSingleReim.payNote }}</code>
-          <button
-            class="btn sm shrink-0"
-            type="button"
-            @click="copyPayNote(markSingleReim.payNote)"
-          >
-            复制备注
-          </button>
-        </div>
-      </template>
-      <div class="mt-4">
-        <div class="mb-1.5 text-[13px] font-semibold text-ink-2">
-          说明（可选）
-        </div>
-        <input
-          v-model="markNote"
-          class="h-[36px] w-full rounded-[8px] border border-line bg-panel px-3 text-[13px] text-ink outline-none focus:border-accent"
+        </OaModalCard>
+        <div
+          v-if="markPlan.bad.length"
+          class="flex items-start gap-2.5 rounded-[10px] bg-panel-2 px-4 py-3 text-[13px] leading-[1.7] text-ink-2"
         >
+          <AlertTriangle class="mt-[5px] h-[16px] w-[16px] shrink-0 text-ink-3" />
+          <div>
+            <b class="text-ink">另有 {{ markPlan.bad.length }} 笔不满足前置，本次不处理：</b>
+            <div
+              v-for="x in markPlan.bad"
+              :key="x.row.id"
+              class="mt-0.5 text-[12.5px]"
+            >
+              · {{ x.row.id }}（{{ x.row.kind }}）—— {{ x.why }}
+            </div>
+          </div>
+        </div>
+        <OaModalCard v-if="markSingleReim">
+          <!-- 前置键值明细 8 项(SRC :591): 原站在这步把明细摊开, 财务对着明细标结果而不是盲标 -->
+          <KvGrid :sections="[{ items: markSingleKv }]" />
+          <div class="mt-3 flex items-center gap-2">
+            <code class="flex-1 rounded-[6px] bg-panel-2 px-[10px] py-2 font-mono text-[13px] font-semibold text-ink">{{ markSingleReim.payNote }}</code>
+            <button
+              class="btn sm shrink-0"
+              type="button"
+              @click="copyPayNote(markSingleReim.payNote)"
+            >
+              复制备注
+            </button>
+          </div>
+        </OaModalCard>
+        <OaModalCard>
+          <OaFormField
+            label="说明（可选）"
+            :error="markErr"
+          >
+            <input
+              v-model="markNote"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
+        </OaModalCard>
       </div>
-      <div
+      <template
         v-if="markErr"
-        class="mt-3 text-[12.5px] font-semibold text-down"
+        #footer-hint
       >
-        {{ markErr }}
-      </div>
+        <span class="text-down">{{ markErr }}</span>
+      </template>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

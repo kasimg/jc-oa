@@ -41,8 +41,19 @@ public final class SupplierAccountDiffSupport {
         List<Map<?, ?>> oldRows = parseOldRows(current.get(SupplierConstants.ACCOUNTS));
         OldIndex idx = indexOld(oldRows);
         Set<Map<?, ?>> matched = new HashSet<>();
-        diffIncoming(p.accounts(), idx, matched, out);
+        diffIncoming(normalizeLegacySingle(p.accounts()), idx, matched, out);
         appendRemoved(oldRows, matched, out);
+    }
+
+    /** 与 SupplierAccountWriteService.normalizeDefaults 同口径: 单账户缺省 def 视为默认, 免误报「是→否」 */
+    private static List<SupplierProfileRequest.Account> normalizeLegacySingle(
+            List<SupplierProfileRequest.Account> rows) {
+        if (rows.size() == 1 && rows.get(0).def() == null) {
+            SupplierProfileRequest.Account a = rows.get(0);
+            return List.of(new SupplierProfileRequest.Account(a.id(), a.bank(), a.bankNo(),
+                    a.acct(), a.holder(), Boolean.TRUE, a.remark()));
+        }
+        return rows;
     }
 
     private static final class OldIndex {

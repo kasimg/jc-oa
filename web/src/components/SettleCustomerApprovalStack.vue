@@ -5,6 +5,8 @@ import { computed } from 'vue'
 import { Ban, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import ProjSettleInitModal from '@/components/ProjSettleInitModal.vue'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
@@ -128,28 +130,38 @@ defineEmits<{
     :busy="saving"
     @close="$emit('closeReject')"
   >
-    <div class="mt-1 text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ rejectTarget.id }} · {{ rejectTarget.supplierName || rejectTarget.sup }}
+    </template>
+
+    <div class="space-y-3">
+      <div class="rounded-[8px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-ink-2">
+        {{ rejectTarget.state === APPLY_STATES.done
+          ? '这张申请会从「已结算」退回给发起人，改完要重新走一遍全部审批节点。'
+          : '驳回一律回到发起人（PM），不退回上一节点。' }}
+      </div>
+
+      <OaModalCard>
+        <OaFormField
+          label="意见"
+          required
+          :error="rejectMsg"
+        >
+          <OaTextarea
+            v-model="rejectNote"
+            :placeholder="rejectTarget.state === APPLY_STATES.done ? '如：数量与客户口径不一致' : '如：付款方式改为月末全付'"
+          />
+        </OaFormField>
+      </OaModalCard>
     </div>
-    <div class="mt-4 rounded bg-warn-soft px-4 py-3 text-[13px] leading-[1.7] text-ink-2">
-      {{ rejectTarget.state === APPLY_STATES.done
-        ? '这张申请会从「已结算」退回给发起人，改完要重新走一遍全部审批节点。'
-        : '驳回一律回到发起人（PM），不退回上一节点。' }}
-    </div>
-    <div class="mt-4 text-[12.5px] font-semibold text-ink-2">
-      意见 <span class="text-down">*</span>
-    </div>
-    <OaTextarea
-      v-model="rejectNote"
-      class="mt-1.5"
-      :placeholder="rejectTarget.state === APPLY_STATES.done ? '如：数量与客户口径不一致' : '如：付款方式改为月末全付'"
-    />
-    <div
+
+    <template
       v-if="rejectMsg"
-      class="mt-2 text-[12.5px] font-semibold text-down"
+      #footer-hint
     >
-      {{ rejectMsg }}
-    </div>
+      <span class="font-semibold text-down">{{ rejectMsg }}</span>
+    </template>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

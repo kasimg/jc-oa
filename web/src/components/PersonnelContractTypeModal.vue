@@ -5,6 +5,8 @@
 import { computed, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { CONTRACT_TYPES, changeContractType, ensureContractBoot, type ContractRow } from '@/data/personnelContract'
@@ -50,6 +52,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="调整合同类型"
     :dirty="isDirty"
     :busy="busy"
@@ -58,17 +61,19 @@ async function save(): Promise<void> {
     <template #subtitle>
       合同 {{ row?.contractNo }}（{{ row?.empName }}）当前类型「{{ row?.contractTypeTitle || '—' }}」。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">新合同类型<span class="text-down">*</span></label>
+    <OaModalCard>
+      <OaFormField
+        label="新合同类型"
+        required
+      >
         <OaSelect
           v-model="typeId"
           class="w-full"
           size="md"
           :options="typeSelectOptions"
         />
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

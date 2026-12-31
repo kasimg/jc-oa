@@ -16,7 +16,10 @@ public enum ReimErrorCode implements ErrorCode {
     FORM_INVALID("REIM-0004", "表单校验失败"),
 
     /** REIM-0007 单号查重重试耗尽 (BXM+8 位 32 连撞 = 系统级异常, 走 envelope 不裸 500) */
-    CODE_RETRY_EXHAUSTED("REIM-0007", "单号生成冲突重试耗尽");
+    CODE_RETRY_EXHAUSTED("REIM-0007", "单号生成冲突重试耗尽"),
+
+    /** REIM-0008 报销单当前状态不允许打款 (并发打款或重复提交打款拦截) */
+    STATE_INVALID("REIM-0008", "报销单当前状态不允许打款");
 
     private final String code;
     private final String message;

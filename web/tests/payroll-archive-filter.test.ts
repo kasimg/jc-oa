@@ -205,9 +205,9 @@ describe('PayrollArchivePanel 人员筛选', () => {
 
     const monthInp = m.host.querySelector<HTMLInputElement>('input[type="month"]')
     if (!monthInp) throw new Error('月份框不存在')
-    // 换月必须换到「非当月」：默认月 = 当月，写死月份会随日期失效
-    const other = new Date()
-    other.setMonth(other.getMonth() - 1)
+    // 换月必须换到「非当月」：默认月 = 当月，写死月份会随日期失效；固定取 1 号避免 31 日回退上月溢出（如 12/31 → 11/31 → 12/1）
+    const now = new Date()
+    const other = new Date(now.getFullYear(), now.getMonth() - 1, 1)
     const otherMonth = `${other.getFullYear()}-${String(other.getMonth() + 1).padStart(2, '0')}`
     const otherMonthNum = String(other.getMonth() + 1)
     monthInp.value = otherMonth

@@ -99,4 +99,30 @@ public class PermissionService {
                 .distinct()
                 .toList();
     }
+
+    /** 批量反查: 直接挂载指定启用菜单权限点的角色 ID 集合 (供 UserPointsService.holdersOf 批量判定) */
+    @Transactional(readOnly = true)
+    public Set<Long> roleIdsWithPerm(String perm) {
+        if (perm == null || perm.isBlank()) {
+            return Set.of();
+        }
+        List<SysMenuEntity> menus = sysMenuMapper.selectList(
+                Wrappers.<SysMenuEntity>lambdaQuery()
+                        .eq(SysMenuEntity::getPerms, perm)
+                        .and(w -> w.isNull(SysMenuEntity::getStatus).or().eq(SysMenuEntity::getStatus, 0)));
+        if (menus.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> menuIds = new HashSet<>();
+        for (SysMenuEntity menu : menus) {
+            menuIds.add(menu.getId());
+        }
+        List<SysRoleMenuEntity> roleMenus = sysRoleMenuMapper.selectList(
+                Wrappers.<SysRoleMenuEntity>lambdaQuery().in(SysRoleMenuEntity::getMenuId, menuIds));
+        Set<Long> roleIds = new HashSet<>();
+        for (SysRoleMenuEntity rm : roleMenus) {
+            roleIds.add(rm.getRoleId());
+        }
+        return roleIds;
+    }
 }

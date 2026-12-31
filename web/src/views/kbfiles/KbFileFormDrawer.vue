@@ -10,6 +10,8 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Download, Eye, Paperclip, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import DictQuickAdd from '@/components/DictQuickAdd.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import KbFileAssignFields from '@/components/KbFileAssignFields.vue'
@@ -37,6 +39,10 @@ const emit = defineEmits<{ done: [] }>()
 
 const titleInp = ref<HTMLInputElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
+const secBasicOpen = ref(true)
+const secAssignOpen = ref(true)
+const titleErr = ref('')
+const catErr = ref('')
 /** 多文件顺序传进度 (FX8 口径): 空串=闲, '2/5'=正在传第 2 个 */
 const upProg = ref('')
 
@@ -58,6 +64,7 @@ const visibleDeptNodes = computed<OrgDeptNode[]>(() => kbVisibleDeptNodes(
 ))
 const visibleDeptIds = computed(() => deptTreeIds(visibleDeptNodes.value))
 const assignEmptyText = computed(() => (props.editId ? '上传人未挂部门，暂无可选部门' : '当前账号未挂部门，暂无可选部门'))
+const basicErrCount = computed(() => (titleErr.value ? 1 : 0) + (catErr.value ? 1 : 0))
 const { isDirty, refill } = useFormDirty(
   () => ({
     title: form.title, cat: form.cat, note: form.note, files: [...files.value],
@@ -103,6 +110,10 @@ let assignToken = 0
 watch(open, (o) => {
   if (!o) return
   reset()
+  titleErr.value = ''
+  catErr.value = ''
+  secBasicOpen.value = true
+  secAssignOpen.value = true
   upProg.value = ''
   savedId.value = props.editId
   assign.deptIds = []
@@ -131,19 +142,25 @@ watch(open, (o) => {
 const {
   err: formErr, saving, run: doSave, reset,
 } = useDialogForm({
-  // 必填前置: 行内红字 + toast (ArSettleFileModal 同款双出口); title ≤200 照后端 KbFileSaveRequest 口径
+  // ADR 0025: 前端校验落字段下方红字 + 折叠卡头红标 + 底栏 #footer-hint, 不重复弹 toast
   validate: () => {
+    titleErr.value = ''
+    catErr.value = ''
     if (!form.title.trim()) {
-      toast('请填写标题', 'err')
+      titleErr.value = '请填写标题'
+      secBasicOpen.value = true
       void nextTick(() => titleInp.value?.focus())
       return '请填写标题'
     }
     if (form.title.trim().length > 200) {
-      toast('标题最长 200 字', 'err')
+      titleErr.value = '标题最长 200 字'
+      secBasicOpen.value = true
+      void nextTick(() => titleInp.value?.focus())
       return '标题最长 200 字'
     }
     if (!form.cat) {
-      toast('请选择类目', 'err')
+      catErr.value = '请选择类目'
+      secBasicOpen.value = true
       return '请选择类目'
     }
     return ''
@@ -209,6 +226,7 @@ async function onFiles(e: Event): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     :title="editId ? '编辑规章制度' : '上传规章制度'"
     :dirty="isDirty"
     :busy="saving"
@@ -218,100 +236,114 @@ async function onFiles(e: Event): Promise<void> {
       单个不超过 {{ MAX_FILE_MB }}MB · 支持 pdf / 图片 / office 文档
     </template>
 
-    <div class="pt-2">
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">标题<span class="text-down">*</span></label>
-      <input
-        ref="titleInp"
-        v-model="form.title"
-        placeholder="如：2026 年差旅报销制度"
-        maxlength="200"
-        class="inp h-9 w-full text-[13px]"
-      >
-    </div>
-    <div class="mt-4">
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类目<span class="text-down">*</span></label>
-      <!-- 换装 OaSelect (2026-11-05 统一刀): 原「请选择」是 disabled 占位项 → 走 placeholder, 不落空值槽 (必填判据 !form.cat 不变); 候选吃字典留搜索 -->
-      <OaSelect
-        v-model="form.cat"
-        class="w-full"
-        size="md"
-        placeholder="请选择"
-        :options="catOptions"
-      />
-      <DictQuickAdd
-        code="kbfileCat"
-        @added="form.cat = $event"
-      />
-      <div
-        v-if="!catOptions.length"
-        class="mt-1 text-[11.5px] leading-[1.6] text-ink-3"
-      >
-        类目字典（kbfileCat）尚未配置
-      </div>
-    </div>
-    <div class="mt-4">
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">说明</label>
-      <OaTextarea
-        v-model="form.note"
-        placeholder="选填 —— 用途、版本、适用范围等"
-      />
-    </div>
-    <div class="mt-4">
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">附件</label>
-      <button
-        class="btn sm"
-        :disabled="!!upProg"
-        @click="addAttach"
-      >
-        <Paperclip class="h-[13px] w-[13px]" /> {{ upProg ? `上传中 ${upProg}…` : '添加附件' }}
-      </button>
-      <input
-        ref="input"
-        type="file"
-        multiple
-        class="hidden"
-        :accept="ACCEPT_ATTR"
-        @change="onFiles"
-      >
-      <div
-        v-for="(f, i) in files"
-        :key="`${f.path}-${i}`"
-        class="mt-2 flex items-center justify-between rounded-[9px] border border-line px-3 py-2 text-[12.5px]"
-      >
-        <span class="min-w-0 flex-1 truncate text-ink">{{ f.name }} <span class="text-ink-3">· {{ fileSize(f.size) }}</span></span>
-        <a
-          v-if="previewLink(f)"
-          class="btn sm shrink-0"
-          :href="previewLink(f)"
-          target="_blank"
-          rel="noopener"
+    <OaModalCard
+      v-model:expanded="secBasicOpen"
+      title="基本资料与附件"
+      :error-count="basicErrCount"
+    >
+      <div class="space-y-3.5">
+        <OaFormField
+          label="标题"
+          required
+          :error="titleErr"
         >
-          <Eye class="h-[13px] w-[13px]" /> 预览
-        </a>
-        <a
-          v-if="downloadLink(f)"
-          class="btn sm shrink-0"
-          :href="downloadLink(f)"
-          target="_blank"
-          rel="noopener"
+          <input
+            ref="titleInp"
+            v-model="form.title"
+            placeholder="如：2026 年差旅报销制度"
+            maxlength="200"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="类目"
+          required
+          :error="catErr"
         >
-          <Download class="h-[13px] w-[13px]" /> 下载
-        </a>
-        <button
-          class="icon-btn"
-          :disabled="!!upProg"
-          @click="files.splice(i, 1)"
-        >
-          <X class="h-[14px] w-[14px]" />
-        </button>
+          <!-- 换装 OaSelect (2026-11-05 统一刀): 原「请选择」是 disabled 占位项 → 走 placeholder, 不落空值槽 (必填判据 !form.cat 不变); 候选吃字典留搜索 -->
+          <OaSelect
+            v-model="form.cat"
+            class="w-full"
+            size="md"
+            placeholder="请选择"
+            :options="catOptions"
+          />
+          <DictQuickAdd
+            code="kbfileCat"
+            @added="form.cat = $event"
+          />
+          <div
+            v-if="!catOptions.length"
+            class="mt-1 text-[11.5px] leading-[1.6] text-ink-3"
+          >
+            类目字典（kbfileCat）尚未配置
+          </div>
+        </OaFormField>
+        <OaFormField label="说明">
+          <OaTextarea
+            v-model="form.note"
+            placeholder="选填 —— 用途、版本、适用范围等"
+          />
+        </OaFormField>
+        <OaFormField label="附件">
+          <button
+            class="btn sm"
+            :disabled="!!upProg"
+            @click="addAttach"
+          >
+            <Paperclip class="h-[13px] w-[13px]" /> {{ upProg ? `上传中 ${upProg}…` : '添加附件' }}
+          </button>
+          <input
+            ref="input"
+            type="file"
+            multiple
+            class="hidden"
+            :accept="ACCEPT_ATTR"
+            @change="onFiles"
+          >
+          <div
+            v-for="(f, i) in files"
+            :key="`${f.path}-${i}`"
+            class="mt-2 flex items-center justify-between rounded-[9px] border border-line px-3 py-2 text-[12.5px]"
+          >
+            <span class="min-w-0 flex-1 truncate text-ink">{{ f.name }} <span class="text-ink-3">· {{ fileSize(f.size) }}</span></span>
+            <a
+              v-if="previewLink(f)"
+              class="btn sm shrink-0"
+              :href="previewLink(f)"
+              target="_blank"
+              rel="noopener"
+            >
+              <Eye class="h-[13px] w-[13px]" /> 预览
+            </a>
+            <a
+              v-if="downloadLink(f)"
+              class="btn sm shrink-0"
+              :href="downloadLink(f)"
+              target="_blank"
+              rel="noopener"
+            >
+              <Download class="h-[13px] w-[13px]" /> 下载
+            </a>
+            <button
+              class="icon-btn"
+              :disabled="!!upProg"
+              @click="files.splice(i, 1)"
+            >
+              <X class="h-[14px] w-[14px]" />
+            </button>
+          </div>
+        </OaFormField>
       </div>
-    </div>
-    <div class="mt-5 border-t border-line pt-3">
-      <div class="text-[12.5px] font-semibold text-ink">
-        下载分配
-      </div>
-      <div class="mt-1 text-[11.5px] leading-[1.6] text-ink-3">
-        已选部门（含下级）、角色、员工须同时满足才可预览/下载；全部不选时仅上传人与管理员可见/可下载
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secAssignOpen"
+      title="下载分配"
+      desc="部门（含下级）/ 角色 / 员工须同时满足"
+    >
+      <div class="mb-2 text-[11.5px] leading-[1.6] text-ink-3">
+        全部不选时仅上传人与管理员可见/可下载
       </div>
       <KbFileAssignFields
         v-model:dept-ids="assign.deptIds"
@@ -320,13 +352,8 @@ async function onFiles(e: Event): Promise<void> {
         :nodes="visibleDeptNodes"
         :empty-text="assignEmptyText"
       />
-    </div>
-    <div
-      v-if="formErr"
-      class="mt-2 text-[12.5px] font-semibold text-down"
-    >
-      {{ formErr }}
-    </div>
+    </OaModalCard>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -343,6 +370,12 @@ async function onFiles(e: Event): Promise<void> {
           <Save class="h-[14px] w-[14px]" /> {{ saving ? '保存中…' : '保存' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="formErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ formErr }}</span>
     </template>
   </Drawer>
 </template>

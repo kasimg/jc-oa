@@ -55,25 +55,26 @@ describe('T2 · 提交链 filter 静默丢弃清零 (定案 2, 不留静默通�
 
 describe('T2 · 组件接线 (聚合报全 + toast + 聚焦首缺)', () => {
   // 2026-12-16 回旧版平铺: 判定单源换成 flatPricingMissing (biz/pricing) + stageOverlap, 缺客户环节先拦
-  it('新建弹窗在 projBaseMissing 之后接客户环节必选 + flatPricingMissing: join「；」聚合 + toast err', () => {
+  it('新建弹窗在 projBaseMissing 之后接客户环节必选 + flatPricingMissing: join「；」聚合 (前端校验不弹 toast)', () => {
     const src = read('src/components/ProjNewModal.vue')
     expect(src).toContain("err.value = '请先选择客户环节'")
     expect(src).toContain('nextTick(() => stagePick.value?.focus())')
     expect(src).toContain('const rowMissing = flatPricingMissing(rows, nameOf)')
     expect(src).toContain("err.value = rowMissing.join('；')")
-    expect(src).toContain("toast(err.value, 'err')")
   })
 
-  it('维护抽屉同款接线 (同文案/同判定单源), 两处平铺判定不许分叉', () => {
+  it('维护抽屉同款接线 (同文案/同判定单源), 两处共享 ProjPricingWorkspace 且允许预设重叠', () => {
     const src = read('src/components/ProjEditDrawer.vue')
     expect(src).toContain("err.value = '请先选择客户环节'")
     expect(src).toContain('const rowMissing = flatPricingMissing(rows, nameOf)')
-    expect(src).toContain('stageOverlap(form.customerStages, PRICING_CONFIG.customerStages)')
+    expect(src).not.toContain('stageOverlap(')
+    expect(src).toContain('<ProjPricingWorkspace')
   })
 })
 
 describe('T2 · 三层必填 label 加红 * (照基础信息区 text-down 惯例, 定案 1)', () => {
   it('新建弹窗 客户环节 挂 *', () => {
-    expect(read('src/components/ProjNewModal.vue')).toContain('客户环节 <span class="text-down">*</span></label>')
+    const src = read('src/components/ProjNewModal.vue')
+    expect(src).toMatch(/label="客户环节"[\s\S]{0,40}required/)
   })
 })

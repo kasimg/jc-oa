@@ -177,6 +177,48 @@ class ReadGateParityTest {
         assertThat(tabsHidden.get("projects")).containsExactly("ar");
     }
 
+    @Test
+    @DisplayName("ReadGate 懒算: SCOPE_ALL/无身份/supplier/非 projectScopeKeys 零调用 ProjectRowsSource, 连带键仅调一次")
+    void lazyVisibleProjectsSkipsProjectRowsSourceWhenUnneeded() {
+        PermissionPolicy policy = new PermissionPolicy("""
+                {"readAcl":{
+                    "customers":{"readRoles":["*"],"denyBases":["employee"],"scope":"all"},
+                    "projects":{"readRoles":["*"],"denyBases":[],"scope":"mine"},
+                    "contracts":{"readRoles":["*"],"denyBases":[],"scope":"mine"},
+                    "urgeLogs":{"readRoles":["*"],"denyBases":[],"scope":"mine"},
+                    "messages":{"readRoles":["*"],"denyBases":[],"scope":"serverFiltered"}},
+                 "writeAcl":{},"fieldAcl":{},"moneyExempt":[],
+                 "projectScopeKeys":["contracts"]}""");
+        BootstrapNarrower narrower = new BootstrapNarrower(policy);
+        Map<String, Object> tables = tables();
+        int[] calls = {0};
+        ProjectRowsSource countingSource = () -> {
+            calls[0]++;
+            return cast(tables.get("projects"));
+        };
+        ReadGate gate = new ReadGate(narrower, countingSource);
+
+        RoleView admin = view("admin", "all", null);
+        RoleView pm = view("pm", "mine", "赵一凡");
+        RoleView supplier = view("supplier", "self", null);
+
+        // 短路场景: 零调用 ProjectRowsSource
+        gate.page("contracts", tables.get("contracts"), admin, ParityOut::new);
+        gate.page("customers", tables.get("customers"), pm, ParityOut::new);
+        gate.page("messages", tables.get("messages"), pm, ParityOut::new);
+        gate.page("projects", tables.get("projects"), pm, ParityOut::new);
+        gate.page("urgeLogs", List.of(), pm, ParityOut::new);
+        gate.page("contracts", tables.get("contracts"), supplier, ParityOut::new);
+        gate.page("contracts", tables.get("contracts"), null, ParityOut::new);
+        assertThat(calls[0]).as("短路场景应零调用 ProjectRowsSource").isZero();
+
+        // 真正依赖项目可见集裁行的场景: 按需加载恰好一次
+        ParityOut pmContracts = gate.page("contracts", tables.get("contracts"), pm, ParityOut::new);
+        assertThat(calls[0]).as("连带裁行场景应仅调用一次 ProjectRowsSource").isEqualTo(1);
+        assertThat(cast(pmContracts.rows())).hasSize(1);
+        assertThat(castMap(cast(pmContracts.rows()).get(0)).get("id")).isEqualTo("K1");
+    }
+
     // ---------- 夹具 ----------
 
     /** 覆盖行裁分支的 tables (Map 行, 行值形状只影响字节可比不影响判定) */

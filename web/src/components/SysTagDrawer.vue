@@ -6,6 +6,7 @@
 import { computed, ref, watch } from 'vue'
 import { Plus, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { PROJECTS } from '@/data/projects'
 import { SUPPLIERS } from '@/data/suppliers'
@@ -51,7 +52,6 @@ function dropTag(i: number): void {
   const why = tagRemoveWhy(r.was, usage.value)
   if (why) {
     err.value = why
-    toast(why, 'err')
     return
   }
   trows.value.splice(i, 1)
@@ -62,7 +62,6 @@ async function save(): Promise<void> {
   const next = tagsNext(trows.value)
   if (typeof next === 'string') {
     err.value = next
-    toast(next, 'err')
     return
   }
   const renames = tagRenames(trows.value)
@@ -102,13 +101,14 @@ async function save(): Promise<void> {
   <Drawer
     v-if="open && cat"
     :open="open"
+    module="system"
     :title="`维护标签：${cat}`"
     size="sm"
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="py-4">
-      <div class="mb-1.5 mt-4 flex items-center gap-2.5">
+    <OaModalCard>
+      <div class="mb-1.5 flex items-center gap-2.5">
         <span class="w-[140px] shrink-0 text-[12.5px] font-semibold text-ink-2">标识符</span>
         <span class="flex-1 text-[12.5px] font-semibold text-ink-2">名称</span>
         <span class="w-[74px] shrink-0" />
@@ -151,13 +151,14 @@ async function save(): Promise<void> {
       >
         <Plus class="h-[14px] w-[14px]" /> 新增标签
       </button>
-      <div
-        v-if="err"
-        class="mt-3 text-[12.5px] text-down"
-      >
-        {{ err }}
-      </div>
-    </div>
+    </OaModalCard>
+
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
 
     <template #footer>
       <div class="flex items-center justify-end gap-2">

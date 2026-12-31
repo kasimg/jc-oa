@@ -40,13 +40,13 @@ describe('样式统一刀5 守卫 (切片1)', () => {
     expect(bareTagFiles(files, 'textarea', 'src/components/OaTextarea.vue')).toEqual(BARE_TEXTAREA_BASELINE)
   })
 
-  it('全仓 .vue 禁裸 <fieldset> (仅 OaFieldGroup.vue 自身豁免, 基线恒空)', () => {
-    expect(bareTagFiles(files, 'fieldset', 'src/components/OaFieldGroup.vue')).toEqual(BARE_FIELDSET_BASELINE)
+  it('全仓 .vue 禁裸 <fieldset> (零豁免, OaFieldGroup 已退场, 基线恒空)', () => {
+    expect(bareTagFiles(files, 'fieldset', '')).toEqual(BARE_FIELDSET_BASELINE)
   })
 
   it('MultiSelect 唯一档能力钉: option disabled + quickAdd 脚本/底项', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/components/MultiSelect.vue'), 'utf8')
-    expect(src).toMatch(/options\?: \(string \| \{ v: string, t: string, disabled\?: boolean \}\)\[\]/)
+    expect(src).toMatch(/options\?: \(string \| \{ v: string, t: string, disabled\?: boolean, name\?: string, detail\?: string \}\)\[\]/)
     expect(src).toMatch(/quickAdd\?: \{ text\?: string, act: \(q: string\) => Promise<void> \}/)
     expect(src).toMatch(/const canQuickAdd = computed/)
     expect(src).toMatch(/async function doQuickAdd\(\): Promise<void>/)
@@ -62,11 +62,10 @@ describe('样式统一刀5 守卫 (切片1)', () => {
       { name: 'A.vue', src: '<template>\n  <textarea v-model="x" />\n</template>' },
       { name: 'B.vue', src: '<template>\n  <fieldset><legend>x</legend></fieldset>\n</template>' },
       { name: 'src/components/OaTextarea.vue', src: '<textarea v-model="x" />' },
-      { name: 'src/components/OaFieldGroup.vue', src: '<fieldset>x</fieldset>' },
-      { name: 'C.vue', src: '<OaTextarea v-model="x" /><OaFieldGroup legend="x" />' },
+      { name: 'C.vue', src: '<OaTextarea v-model="x" />' },
     ]
     expect(bareTagFiles(fixture, 'textarea', 'src/components/OaTextarea.vue')).toEqual(['A.vue'])
-    expect(bareTagFiles(fixture, 'fieldset', 'src/components/OaFieldGroup.vue')).toEqual(['B.vue'])
+    expect(bareTagFiles(fixture, 'fieldset', '')).toEqual(['B.vue'])
   })
 })
 

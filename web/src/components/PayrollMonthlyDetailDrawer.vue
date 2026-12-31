@@ -9,6 +9,7 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { Lock, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -124,6 +125,7 @@ async function saveColumn(itemId: string): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="finance"
     title="计薪单详情"
     :dirty="isDirty"
     :busy="busyItem !== ''"
@@ -146,8 +148,11 @@ async function saveColumn(itemId: string): Promise<void> {
       没有读到这张计薪单，可能已被删除；关闭后从列表重新点开
     </div>
 
-    <template v-else>
-      <div class="mt-3 flex flex-wrap items-center gap-2 text-[12.5px]">
+    <div
+      v-else
+      class="space-y-3"
+    >
+      <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
         <span class="text-[15px] font-bold text-ink">{{ detail.employeeName }}</span>
         <span class="text-ink-3">{{ detail.groupName }}</span>
         <span class="text-ink-3">{{ detail.statYear }} 年 {{ detail.statMonth }} 月</span>
@@ -163,135 +168,138 @@ async function saveColumn(itemId: string): Promise<void> {
       </div>
 
       <!-- 三项合计 (计算前恒 0) -->
-      <div class="mt-4 grid grid-cols-3 gap-2">
-        <div class="rounded-[10px] border border-line px-3 py-2.5">
-          <div class="text-[11.5px] text-ink-3">
-            应发合计
+      <OaModalCard tone="accent">
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <div class="text-[11.5px] text-ink-3">
+              应发合计
+            </div>
+            <div class="mt-1 text-[15px] font-bold text-ink">
+              {{ money(detail.grossAmount) }}
+            </div>
           </div>
-          <div class="mt-1 text-[15px] font-bold text-ink">
-            {{ money(detail.grossAmount) }}
+          <div>
+            <div class="text-[11.5px] text-ink-3">
+              个税代扣
+            </div>
+            <div class="mt-1 text-[15px] font-bold text-down">
+              {{ money(detail.taxAmount) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[11.5px] text-ink-3">
+              实发合计
+            </div>
+            <div class="mt-1 text-[15px] font-bold text-up">
+              {{ money(detail.netAmount) }}
+            </div>
           </div>
         </div>
-        <div class="rounded-[10px] border border-line px-3 py-2.5">
-          <div class="text-[11.5px] text-ink-3">
-            个税代扣
-          </div>
-          <div class="mt-1 text-[15px] font-bold text-down">
-            {{ money(detail.taxAmount) }}
-          </div>
-        </div>
-        <div class="rounded-[10px] border border-line px-3 py-2.5">
-          <div class="text-[11.5px] text-ink-3">
-            实发合计
-          </div>
-          <div class="mt-1 text-[15px] font-bold text-up">
-            {{ money(detail.netAmount) }}
-          </div>
-        </div>
-      </div>
+      </OaModalCard>
 
       <!-- 逐列明细 -->
-      <OaTable
-        v-model:page="colPage"
-        v-model:page-size="colPageSize"
-        :cap="false"
-        class="mt-4"
-        :cols="colCols"
-        :rows="detail.columns"
-        :row-key="(c: MonthlyCol) => c.itemId"
-        :empty-text="colEmpty"
-      >
-        <template #cell-item="{ row }">
-          <div class="font-semibold text-ink">
-            {{ row.itemName }}
-            <div
-              v-if="row.basis"
-              class="mt-0.5 text-[11.5px] font-normal text-ink-3"
-            >
-              {{ row.basis }}
-            </div>
-            <!-- 结构化依据明细 (D 刀 §2.8: 超量绩效逐任务「量×价=额」/ 固定绩效带出逐任务「固定额」, 最小列表化) -->
-            <div
-              v-if="row.breakdown?.length"
-              class="mt-0.5 space-y-0.5 text-[11.5px] font-normal text-ink-3"
-            >
+      <OaModalCard tone="table">
+        <OaTable
+          v-model:page="colPage"
+          v-model:page-size="colPageSize"
+          :cap="false"
+          :cols="colCols"
+          :rows="detail.columns"
+          :row-key="(c: MonthlyCol) => c.itemId"
+          :empty-text="colEmpty"
+        >
+          <template #cell-item="{ row }">
+            <div class="font-semibold text-ink">
+              {{ row.itemName }}
               <div
-                v-for="(b, i) in row.breakdown"
-                :key="i"
+                v-if="row.basis"
+                class="mt-0.5 text-[11.5px] font-normal text-ink-3"
               >
-                {{ breakdownLine(b) }}
+                {{ row.basis }}
+              </div>
+              <!-- 结构化依据明细 (D 刀 §2.8: 超量绩效逐任务「量×价=额」/ 固定绩效带出逐任务「固定额」, 最小列表化) -->
+              <div
+                v-if="row.breakdown?.length"
+                class="mt-0.5 space-y-0.5 text-[11.5px] font-normal text-ink-3"
+              >
+                <div
+                  v-for="(b, i) in row.breakdown"
+                  :key="i"
+                >
+                  {{ breakdownLine(b) }}
+                </div>
+              </div>
+              <div
+                v-if="row.warning"
+                class="mt-0.5 text-[11.5px] font-normal text-warn"
+              >
+                {{ row.warning }}
               </div>
             </div>
-            <div
-              v-if="row.warning"
-              class="mt-0.5 text-[11.5px] font-normal text-warn"
-            >
-              {{ row.warning }}
-            </div>
-          </div>
-        </template>
-        <template #cell-kind="{ row }">
-          <span
-            v-if="!row.editable || overrideCol(row)"
-            class="badge mute"
-          >
-            <Lock class="mr-1 inline h-3 w-3" />{{ row.valueKindText }}
-          </span>
-          <template v-else>
-            {{ row.valueKindText }}
           </template>
-        </template>
-        <template #cell-amount="{ row }">
-          <!-- 引擎列只显金额；固定列改金额、算出来的列改人工覆盖值（锁定态整列置灰） -->
-          <div
-            v-if="row.editable && !locked()"
-            class="ml-auto flex iw-l items-center justify-end gap-1.5"
-          >
+          <template #cell-kind="{ row }">
             <span
-              v-if="overrideCol(row)"
-              class="text-ink-3"
-            >{{ money(row.amount) }} · 覆盖</span>
-            <input
-              v-model="drafts[row.itemId]"
-              class="inp h-8 iw-s text-right text-[12.5px]"
-              :placeholder="String(row.amount)"
-              type="number"
-              min="0"
+              v-if="!row.editable || overrideCol(row)"
+              class="badge mute"
             >
-            <button
-              class="btn xs blue"
-              :disabled="busyItem === row.itemId || !draftText(row.itemId).trim()"
-              @click="saveColumn(row.itemId)"
+              <Lock class="mr-1 inline h-3 w-3" />{{ row.valueKindText }}
+            </span>
+            <template v-else>
+              {{ row.valueKindText }}
+            </template>
+          </template>
+          <template #cell-amount="{ row }">
+            <!-- 引擎列只显金额；固定列改金额、算出来的列改人工覆盖值（锁定态整列置灰） -->
+            <div
+              v-if="row.editable && !locked()"
+              class="ml-auto flex iw-l items-center justify-end gap-1.5"
             >
-              保存
-            </button>
-          </div>
-          <div
-            v-else
-            class="flex flex-col items-end gap-0.5"
-          >
-            <span class="text-ink">{{ money(row.amount) }}</span>
-            <span
-              v-if="baseLocked(row) && !locked()"
-              class="text-[11.5px] text-ink-3"
-            >基准值项：数值取自「薪资档案」表格，计算时按档案现值刷新</span>
-          </div>
-        </template>
-      </OaTable>
+              <span
+                v-if="overrideCol(row)"
+                class="text-ink-3"
+              >{{ money(row.amount) }} · 覆盖</span>
+              <input
+                v-model="drafts[row.itemId]"
+                class="inp h-8 iw-s text-right text-[12.5px]"
+                :placeholder="String(row.amount)"
+                type="number"
+                min="0"
+              >
+              <button
+                class="btn xs blue"
+                :disabled="busyItem === row.itemId || !draftText(row.itemId).trim()"
+                @click="saveColumn(row.itemId)"
+              >
+                保存
+              </button>
+            </div>
+            <div
+              v-else
+              class="flex flex-col items-end gap-0.5"
+            >
+              <span class="text-ink">{{ money(row.amount) }}</span>
+              <span
+                v-if="baseLocked(row) && !locked()"
+                class="text-[11.5px] text-ink-3"
+              >基准值项：数值取自「薪资档案」表格，计算时按档案现值刷新</span>
+            </div>
+          </template>
+        </OaTable>
+      </OaModalCard>
 
       <p
         v-if="locked()"
-        class="mt-3 rounded-[10px] border border-line bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
+        class="rounded-[10px] border border-line bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
       >
         该月已确认锁定：改值与重算都会被服务端拒绝。
       </p>
       <p
         v-else-if="detail.attUnconfirmed"
-        class="mt-3 rounded-[10px] border border-line bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
+        class="rounded-[10px] border border-line bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
       >
         考勤月报尚未确认，考勤类扣款项按现值参与计算；考勤侧确认后重新计算，本单扣款与合计可能变化。
       </p>
-    </template>
+    </div>
 
     <template #footer>
       <div class="flex justify-end">

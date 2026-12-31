@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.jc.oa.common.base.OaTime;
@@ -76,7 +77,11 @@ public class PayrollPayWriteService {
         batch.setTemplateId(confirmed.get(0).getTemplateId());
         batch.setStatus(PayrollPayBatchStatusEnum.PENDING.code());
         batch.setRemark(OaTexts.text(OaTexts.trim(req.remark())));
-        batchMapper.insert(batch);
+        try {
+            batchMapper.insert(batch);
+        } catch (DuplicateKeyException ex) {
+            throw PayrollErrorCode.PAY_BATCH_NAME_INVALID.of(name, ex);
+        }
         insertSlips(batch, confirmed);
         opLog.record(PayrollOpModuleEnum.PAY_BATCH, PayrollOpActionEnum.CREATE, name,
                 String.format(PayrollConstants.OP_DETAIL_PERIOD_PEOPLE, req.statYear(), req.statMonth(),
@@ -108,16 +113,23 @@ public class PayrollPayWriteService {
     /** 直发 (1 待发放 → 3 已发放; 2 审批中/3 已发放/4 拒绝拒 SAL-1082); 刀9 审批通道另接 */
     @Transactional
     public void pay(PayrollIdRequest req) {
-        PayrollPayBatchEntity batch = requireBatch(req.id());
+        PayrollPayBatchEntity batch = requireBatchForUpdate(req.id());
         batchScope.checkCoversAll(slipsOf(batch.getId()), PayrollPayslipEntity::getEmployeeId);
         if (batch.getStatus() == null || batch.getStatus() != PayrollPayBatchStatusEnum.PENDING.code()) {
             throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
                     PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
         }
-        batch.setStatus(PayrollPayBatchStatusEnum.PAID.code());
-        batch.setPayDate(LocalDate.now(OaTime.ZONE));
-        PayrollZoneSqlSupport.updateById(batchMapper, batch, PayrollPayBatchEntity::getId,
-                PayrollPayBatchEntity::getZone);
+        int updated = batchMapper.update(null, PayrollZoneSqlSupport.update(
+                Wrappers.<PayrollPayBatchEntity>lambdaUpdate()
+                        .eq(PayrollPayBatchEntity::getId, batch.getId())
+                        .eq(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.PENDING.code())
+                        .set(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.PAID.code())
+                        .set(PayrollPayBatchEntity::getPayDate, LocalDate.now(OaTime.ZONE)),
+                PayrollPayBatchEntity::getZone));
+        if (updated != 1) {
+            throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
+                    PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
+        }
         opLog.record(PayrollOpModuleEnum.PAY_BATCH, PayrollOpActionEnum.PAY,
                 OaTexts.text(batch.getName()), OaConstants.EMPTY);
     }
@@ -125,17 +137,26 @@ public class PayrollPayWriteService {
     /** 删除批 (1 待发放 / 4 审批拒绝可删; 批行随批逻辑删) */
     @Transactional
     public void delete(PayrollIdRequest req) {
-        PayrollPayBatchEntity batch = requireBatch(req.id());
+        PayrollPayBatchEntity batch = requireBatchForUpdate(req.id());
         batchScope.checkCoversAll(slipsOf(batch.getId()), PayrollPayslipEntity::getEmployeeId);
-        if (batch.getStatus() != null && batch.getStatus() != PayrollPayBatchStatusEnum.PENDING.code()
-                && batch.getStatus() != PayrollPayBatchStatusEnum.REJECTED.code()) {
+        if (batch.getStatus() == null || (batch.getStatus() != PayrollPayBatchStatusEnum.PENDING.code()
+                && batch.getStatus() != PayrollPayBatchStatusEnum.REJECTED.code())) {
             throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
                     PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
         }
         payslipMapper.delete(PayrollZoneSqlSupport.query(Wrappers.<PayrollPayslipEntity>lambdaQuery()
                 .eq(PayrollPayslipEntity::getBatchId, batch.getId()), PayrollPayslipEntity::getZone));
-        PayrollZoneSqlSupport.deleteById(batchMapper, PayrollPayBatchEntity::getId,
-                PayrollPayBatchEntity::getZone, batch.getId());
+        int deleted = batchMapper.delete(PayrollZoneSqlSupport.query(
+                Wrappers.<PayrollPayBatchEntity>lambdaQuery()
+                        .eq(PayrollPayBatchEntity::getId, batch.getId())
+                        .in(PayrollPayBatchEntity::getStatus,
+                                PayrollPayBatchStatusEnum.PENDING.code(),
+                                PayrollPayBatchStatusEnum.REJECTED.code()),
+                PayrollPayBatchEntity::getZone));
+        if (deleted != 1) {
+            throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
+                    PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
+        }
         opLog.record(PayrollOpModuleEnum.PAY_BATCH, PayrollOpActionEnum.DELETE,
                 OaTexts.text(batch.getName()), OaConstants.EMPTY);
     }
@@ -194,9 +215,12 @@ public class PayrollPayWriteService {
         }
     }
 
-    private PayrollPayBatchEntity requireBatch(String rawId) {
+    private PayrollPayBatchEntity requireBatchForUpdate(String rawId) {
         return PayrollErrorCode.PAY_BATCH_NOT_FOUND.require(
-                PayrollZoneSqlSupport.selectById(batchMapper, PayrollPayBatchEntity::getId,
-                        PayrollPayBatchEntity::getZone, factory.requireId(rawId)));
+                batchMapper.selectOne(PayrollZoneSqlSupport.query(
+                        Wrappers.<PayrollPayBatchEntity>lambdaQuery()
+                                .eq(PayrollPayBatchEntity::getId, factory.requireId(rawId))
+                                .last(OaConstants.SQL_FOR_UPDATE),
+                        PayrollPayBatchEntity::getZone)));
     }
 }

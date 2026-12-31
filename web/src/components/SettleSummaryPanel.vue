@@ -197,7 +197,7 @@ function onAct(row: SettleSummaryRow, key: string): void {
       :cols="cols"
       :rows="rows"
       :row-key="(r: SettleSummaryRow) => r.key"
-      :row-class="(r: SettleSummaryRow) => (r.kind === 'group' ? 'bg-panel-2' : '')"
+      :row-class="(r: SettleSummaryRow) => (r.kind === 'group' ? 'bg-panel-2' : (r.kind === 'source' ? 'bg-page/60' : ''))"
       :empty-text="loading ? '加载中…' : '本月暂无结算数据'"
       @act="onAct"
     >
@@ -209,8 +209,16 @@ function onAct(row: SettleSummaryRow, key: string): void {
             class="badge warn ml-2"
           >未归类</span>
         </template>
+        <template v-else-if="row.kind === 'source'">
+          <span class="pl-3 font-medium text-ink-2">{{ row.sourceLabel || row.name }}</span>
+          <span class="ml-2 text-[11px] text-ink-3">来源小计</span>
+        </template>
         <template v-else>
-          <span class="pl-4">{{ row.stage || '—' }}</span>
+          <span class="pl-6">{{ row.stage || '—' }}</span>
+          <span
+            v-if="row.sourceLabel"
+            class="ml-2 text-[11px] text-ink-3"
+          >{{ row.sourceLabel }}</span>
         </template>
       </template>
       <template #expand="{ row }">

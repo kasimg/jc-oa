@@ -10,6 +10,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { GripVertical, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { matchOption } from '@/biz/selectSearch'
@@ -127,26 +129,31 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="finance"
     :title="form.id ? '编辑计薪模板' : '新建计薪模板'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">模板名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 销售提成工资表"
+    <div class="space-y-3">
+      <OaModalCard>
+        <OaFormField
+          label="模板名称"
+          required
         >
-      </div>
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 销售提成工资表"
+          >
+        </OaFormField>
+      </OaModalCard>
 
-      <section>
-        <div class="mb-1.5 text-[12.5px] font-semibold text-ink">
-          已选列（{{ form.itemIds.length }}）
-        </div>
+      <OaModalCard
+        :title="`已选列（${form.itemIds.length}）`"
+        :palette-index="0"
+      >
         <p
           v-if="!form.itemIds.length"
           class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
@@ -183,13 +190,15 @@ async function save(): Promise<void> {
             </button>
           </li>
         </ul>
-      </section>
+      </OaModalCard>
 
-      <section>
-        <div class="mb-1.5 flex items-center justify-between">
-          <span class="text-[12.5px] font-semibold text-ink">可加入的项目</span>
+      <OaModalCard
+        title="可加入的项目"
+        :palette-index="1"
+      >
+        <template #header-extra>
           <span class="text-[11.5px] text-ink-3">启用中 {{ candidates.length }} 项</span>
-        </div>
+        </template>
         <div class="mb-2 flex gap-2">
           <OaSearch
             v-model="q"
@@ -235,7 +244,7 @@ async function save(): Promise<void> {
             </label>
           </li>
         </ul>
-      </section>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

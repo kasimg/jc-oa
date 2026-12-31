@@ -114,7 +114,7 @@ describe('T4 · 成功零反馈补齐抽核', () => {
     expect(pricing).toContain("'价格区间已删除')")
     expect(pricing).toMatch(/toast\(pricingWriteError\(e\), 'err'\)/g)
     const custMap = read('src/components/CustMapPanel.vue')
-    expect(custMap).toContain("toast('PDF 全称必填', 'err')")
+    expect(custMap).toContain("fErr.value.pdf = 'PDF 全称必填'")
     expect(custMap).toContain("toast('该 PDF 全称已有映射', 'err')")
     expect(custMap).toContain("toast(mapIdx.value < 0 ? '映射已添加' : '映射已更新')")
   })

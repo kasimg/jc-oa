@@ -291,6 +291,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       :open="true"
       :title="detail ? `${exceptionCategoryText(detail)} · ${detail.docNo || detail.key}` : '对账异常详情'"
       size="lg"
+      module="finance"
       @close="closeDetail"
     >
       <template #subtitle>

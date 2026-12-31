@@ -6,6 +6,8 @@ import { ArrowLeft, Plus, Save, Trash2, Wrench, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -203,7 +205,7 @@ async function confirmDelete(): Promise<void> {
         <div
           v-for="plan in BASE_PLANS"
           :key="plan.id"
-          class="card card-pad space-y-2.5 bg-page/50"
+          class="space-y-2.5 rounded-[10px] border border-line-2 bg-bg p-3.5"
         >
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -266,7 +268,7 @@ async function confirmDelete(): Promise<void> {
       <!-- 视图 2：新建/编辑周期计划 -->
       <div
         v-else-if="mode === 'form'"
-        class="space-y-3.5"
+        class="space-y-2.5"
       >
         <button
           type="button"
@@ -276,55 +278,68 @@ async function confirmDelete(): Promise<void> {
           <ArrowLeft class="h-3.5 w-3.5" />返回计划列表
         </button>
 
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">考勤组<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="planForm.groupId"
-            class="w-full"
-            size="md"
-            :options="groupOpts"
-            placeholder="请选择排班制考勤组…"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计划名称<span class="text-down">*</span></label>
-          <input
-            v-model="planForm.name"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-          >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">生效周起始日期<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="planForm.startDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">周序列（周一 ~ 周日）</label>
-          <div class="grid grid-cols-7 gap-1.5">
-            <div
-              v-for="wd in WORKDAY_OPTIONS"
-              :key="wd.code"
+        <OaModalCard>
+          <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+            <OaFormField
+              label="考勤组"
+              required
+              span="full"
             >
-              <span class="mb-1 block text-center text-[11px] text-ink-3">{{ wd.label }}</span>
               <OaSelect
-                :model-value="planForm.shiftSeq[wd.code - 1] ?? ''"
+                v-model="planForm.groupId"
                 class="w-full"
-                size="sm"
-                :options="shiftSeqOpts"
-                @update:model-value="(v: string) => { planForm.shiftSeq[wd.code - 1] = v === '' ? null : v }"
+                size="md"
+                :options="groupOpts"
+                placeholder="请选择排班制考勤组…"
               />
-            </div>
+            </OaFormField>
+            <OaFormField
+              label="计划名称"
+              required
+            >
+              <input
+                v-model="planForm.name"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="100"
+              >
+            </OaFormField>
+            <OaFormField
+              label="生效周起始日期"
+              required
+            >
+              <OaDateField
+                v-model="planForm.startDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField
+              label="周序列（周一 ~ 周日）"
+              span="full"
+            >
+              <div class="grid grid-cols-7 gap-1.5">
+                <div
+                  v-for="wd in WORKDAY_OPTIONS"
+                  :key="wd.code"
+                >
+                  <span class="mb-1 block text-center text-[11px] text-ink-3">{{ wd.label }}</span>
+                  <OaSelect
+                    :model-value="planForm.shiftSeq[wd.code - 1] ?? ''"
+                    class="w-full"
+                    size="sm"
+                    :options="shiftSeqOpts"
+                    @update:model-value="(v: string) => { planForm.shiftSeq[wd.code - 1] = v === '' ? null : v }"
+                  />
+                </div>
+              </div>
+            </OaFormField>
           </div>
-        </div>
+        </OaModalCard>
       </div>
 
       <!-- 视图 3：铺排周期计划 -->
       <div
         v-else
-        class="space-y-4"
+        class="space-y-2.5"
       >
         <button
           type="button"
@@ -334,19 +349,22 @@ async function confirmDelete(): Promise<void> {
           <ArrowLeft class="h-3.5 w-3.5" />返回计划列表
         </button>
 
-        <p class="text-[13px] leading-[1.8] text-ink-2">
-          将按「{{ runTarget?.name ?? '' }}」自 {{ runTarget?.startDate ?? '' }} 起铺排未来 {{ runWeeks }} 周排班。
-        </p>
-        <div class="flex items-center gap-2">
-          <label class="text-[12.5px] text-ink-2">铺排周数</label>
-          <OaSelect
-            class="iw-s"
-            size="sm"
-            :options="attendanceRunWeeksOpts"
-            :model-value="String(runWeeks)"
-            @update:model-value="(v: string) => { runWeeks = Number(v) }"
-          />
-        </div>
+        <OaModalCard tone="accent">
+          <p class="text-[13px] leading-[1.7] text-ink-2">
+            将按「{{ runTarget?.name ?? '' }}」自 {{ runTarget?.startDate ?? '' }} 起铺排未来 {{ runWeeks }} 周排班。
+          </p>
+        </OaModalCard>
+        <OaModalCard>
+          <OaFormField label="铺排周数">
+            <OaSelect
+              class="iw-s"
+              size="sm"
+              :options="attendanceRunWeeksOpts"
+              :model-value="String(runWeeks)"
+              @update:model-value="(v: string) => { runWeeks = Number(v) }"
+            />
+          </OaFormField>
+        </OaModalCard>
       </div>
 
       <template

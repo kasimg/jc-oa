@@ -5,6 +5,8 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -45,6 +47,7 @@ const groupSelectOpts = computed(() => [
 ])
 
 watch(() => props.editRow, (row) => {
+  formErr.value = ''
   if (row) {
     Object.assign(form, {
       id: row.id, name: row.name, code: row.code,
@@ -86,31 +89,33 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑职级' : '新增职级'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职级名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 高级工程师"
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="职级名称"
+          required
+          span="full"
+          :error="formErr === 'name' ? '必填' : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 高级工程师"
+          >
+        </OaFormField>
+        <OaFormField
+          label="所属通道"
+          required
+          :hint="!ORG_JOB_CHANNELS.length ? '还没有通道' : ''"
         >
-          必填
-        </p>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属通道<span class="text-down">*</span></label>
           <OaSelect
             v-model="form.channelId"
             class="w-full"
@@ -119,15 +124,8 @@ async function save(): Promise<void> {
             placeholder="请选择通道"
             @update:model-value="onChannelChange"
           />
-          <p
-            v-if="!ORG_JOB_CHANNELS.length"
-            class="mt-1 text-[11.5px] text-warn"
-          >
-            还没有通道
-          </p>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属分组</label>
+        </OaFormField>
+        <OaFormField label="所属分组">
           <OaSelect
             v-model="form.groupId"
             class="w-full"
@@ -135,11 +133,12 @@ async function save(): Promise<void> {
             :disabled="!form.channelId || !groupOptions.length"
             :options="groupSelectOpts"
           />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职等<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="职等"
+          required
+          hint="1~100，数值越大层级越高"
+        >
           <input
             v-model.number="form.grade"
             class="inp h-9 w-full text-[13px]"
@@ -147,29 +146,27 @@ async function save(): Promise<void> {
             min="1"
             max="100"
           >
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            1~100，数值越大层级越高
-          </p>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">职级编码</label>
+        </OaFormField>
+        <OaFormField label="职级编码">
           <input
             v-model="form.code"
             class="inp h-9 w-full text-[13px]"
             maxlength="30"
             placeholder="如 P5，可留空"
           >
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">排序值</label>
-        <input
-          v-model.number="form.sort"
-          class="inp h-9 w-full text-[13px]"
-          type="number"
+        </OaFormField>
+        <OaFormField
+          label="排序值"
+          span="full"
         >
+          <input
+            v-model.number="form.sort"
+            class="inp h-9 w-full text-[13px]"
+            type="number"
+          >
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

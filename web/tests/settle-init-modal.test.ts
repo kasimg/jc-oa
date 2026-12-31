@@ -778,9 +778,11 @@ describe('修改重提形态（传 exist）', () => {
       await m.click('添加供应商')
       expect(m.text()).toContain('供应商 1')
       expect(m.text()).toContain('供应商 2')
-      // 第一家青蓝 (accent), 第二家青绿 (up)
-      expect(m.el.innerHTML).toContain('bg-accent')
-      expect(m.el.innerHTML).toContain('bg-up')
+      // ADR 0025: 供应商多卡按有序低饱和色盘轮转区分（3.5px 左色条）
+      const cards = [...m.el.querySelectorAll<HTMLElement>('.rounded-\\[10px\\].border.border-line-2.bg-bg')]
+        .filter((c) => c.style.borderLeftWidth === '3.5px')
+      expect(cards.length).toBeGreaterThanOrEqual(2)
+      expect(new Set(cards.map((c) => c.style.borderLeftColor)).size).toBeGreaterThanOrEqual(2)
       const tfoots = [...m.el.querySelectorAll('tfoot')]
       expect(tfoots).toHaveLength(2)
       for (const tf of tfoots) {

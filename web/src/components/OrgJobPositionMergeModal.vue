@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Merge, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { ORG_JOB_POSITIONS, mergeJobPositions, type OrgJobPositionRow } from '@/data/org'
@@ -48,33 +50,37 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="合并职务"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
-      <div class="rounded-[10px] border border-warn/30 bg-warn-soft px-3.5 py-3 text-[12.5px] leading-[1.8] text-ink-2">
-        源职务「{{ srcRow?.name || '—' }}」<strong class="text-down">将被删除</strong>，目标职务保留；此操作不可撤销。
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">源职务</label>
-        <input
-          class="inp h-9 w-full text-[13px]"
-          :value="srcRow ? `${srcRow.name}${srcRow.serialNo ? `（${srcRow.serialNo}）` : ''}` : '—'"
-          disabled
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">目标职务<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="destId"
-          class="w-full"
-          size="md"
-          :options="destSelectOpts"
-        />
-      </div>
+    <div class="rounded-[10px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.8] text-ink-2">
+      源职务「{{ srcRow?.name || '—' }}」<strong class="text-down">将被删除</strong>，目标职务保留；此操作不可撤销。
     </div>
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField label="源职务">
+          <input
+            class="inp h-9 w-full text-[13px]"
+            :value="srcRow ? `${srcRow.name}${srcRow.serialNo ? `（${srcRow.serialNo}）` : ''}` : '—'"
+            disabled
+          >
+        </OaFormField>
+        <OaFormField
+          label="目标职务"
+          required
+        >
+          <OaSelect
+            v-model="destId"
+            class="w-full"
+            size="md"
+            :options="destSelectOpts"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

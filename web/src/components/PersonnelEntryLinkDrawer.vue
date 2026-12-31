@@ -139,6 +139,7 @@ watch(open, (v) => {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="入职登记链接"
     @close="open = false"
   >

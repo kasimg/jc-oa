@@ -2,6 +2,7 @@ package com.jc.oa.system.sysadmin.service;
 
 import static com.jc.oa.common.base.OaConstants.EMPTY;
 
+import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.system.SystemConstants;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.permission.PermissionConstants;
@@ -136,32 +137,19 @@ public class SysadminRoleQuery {
         return dedup(union);
     }
 
-    /**
-     * 数据范围基线 code (载体权威; 载体缺失时预置角色或 key 命中基线目录者回落 role_key)。
-     * V192 基线五档 (gm/pdirector/odirector/bdirector/pm) 已去预置 —— 基线身份由 key 决定,
-     * 与 is_preset 解耦: 载体缺失时若按非预置掉 employee 档, 字段 ACL/数据范围随之漂移
-     * (集成实测 ProjectDomainReadEndpointTest 计价行 ap 被掩)。
-     */
+    /** 数据范围基线 code (载体权威; 载体缺失时预置角色或 key 命中基线目录者回落 role_key)。 */
     public String baseOf(SysRoleEntity role) {
         String base = store.roleCarrier(role.getId()).base();
         if (base != null && !base.isBlank()) {
             return base;
         }
         boolean baselineKey = SysadminConstants.BASES.stream().anyMatch(b -> b.code().equals(role.getRoleKey()));
-        if (Boolean.TRUE.equals(role.getIsPreset()) || baselineKey) {
-            return role.getRoleKey();
-        }
-        return SystemConstants.BASE_EMPLOYEE;
+        return Boolean.TRUE.equals(role.getIsPreset()) || baselineKey ? role.getRoleKey() : SystemConstants.BASE_EMPLOYEE;
     }
 
-    /**
-     * 建号默认数据域档 (governance §12; 2026-11-01 缺陷 F7): 角色基线 scope = all
-     * (business/pdirector/bdirector/gm/odirector/hr/finance/admin) → 档 1 全部; 其余
-     * (employee/pm/supplier 及挂 employee 基线的 approval_staff 等) → 档 5 仅个人 (最小权限方向)。
-     */
+    /** 建号默认数据域档: 角色基线 scope=all → 档 1 全部; 其余 → 档 5 仅个人。 */
     public int defaultDataScopeOf(SysRoleEntity role) {
-        String scope = SysadminConstants.baseOf(baseOf(role)).scope();
-        return PermissionConstants.SCOPE_ALL.equals(scope)
+        return PermissionConstants.SCOPE_ALL.equals(SysadminConstants.baseOf(baseOf(role)).scope())
                 ? OrgScopeConstants.SCOPE_ALL : OrgScopeConstants.SCOPE_OWN;
     }
 
@@ -184,9 +172,8 @@ public class SysadminRoleQuery {
         boolean preset = Boolean.TRUE.equals(role.getIsPreset());
         return new RoleRow(baseOf(role), role.getRoleKey(), OaTexts.text(role.getRemark()),
                 role.getName(), preset ? null : parentKey, own, ownReportDeptIds(role), preset,
-                isEnabled(role), 1, users,
-                inherited, children, toResolved(role, dedup(concat(inherited, own)),
-                        parentKey == null ? EMPTY : parentKey));
+                isEnabled(role), 1, users, inherited, children,
+                toResolved(role, dedup(concat(inherited, own)), parentKey == null ? EMPTY : parentKey));
     }
 
     private Resolved toResolved(SysRoleEntity role, List<String> union, String parentKey) {
@@ -203,26 +190,17 @@ public class SysadminRoleQuery {
                 pageKeys.add(point.substring(5));
             }
         }
-        // 无前缀的 can 形载体点 (report.settle.* / attendance.monthly.seal 等) 直出前端 can:
-        // 否则写闸经 sys_role_menu 能过、前端 hasPoint 却被判无权限而藏钮。
         addRawCanPoints(union, can);
         if (admin) {
             can.addAll(SysadminConstants.ADMIN_EXTRA_CAN);
         }
-        List<String> pageOnly = new ArrayList<>();
-        for (String page : pageKeys) {
-            if (!menuKeys.contains(page)) {
-                pageOnly.add(page);
-            }
-        }
-        List<String> menus = admin ? List.of(SystemConstants.WILDCARD)
-                : projectMenus(concat(menuKeys, pageOnly));
+        List<String> pageOnly = pageKeys.stream().filter(p -> !menuKeys.contains(p)).toList();
+        List<String> menus = admin ? List.of(SystemConstants.WILDCARD) : projectMenus(concat(menuKeys, pageOnly));
         BaseRow base = SysadminConstants.baseOf(baseOf(role));
         return new Resolved(role.getRoleKey(), base.code(), role.getName(), base.money(), base.scope(),
                 dedup(can), menus, parentKey, isEnabled(role), Boolean.TRUE.equals(role.getIsPreset()));
     }
 
-    /** 无前缀 can 形点 (canonical can key, 非 grp/menu/page/act 目录键) 归入 can 轨 */
     private static void addRawCanPoints(List<String> union, List<String> can) {
         for (String point : union) {
             if (!isCatalogPrefixed(point)) {
@@ -232,13 +210,10 @@ public class SysadminRoleQuery {
     }
 
     private static boolean isCatalogPrefixed(String point) {
-        return point.startsWith(SystemConstants.ACT_PREFIX)
-                || point.startsWith(SystemConstants.MENU_PREFIX)
-                || point.startsWith(SystemConstants.PAGE_PREFIX)
-                || point.startsWith(SystemConstants.GRP_PREFIX);
+        return point.startsWith(SystemConstants.ACT_PREFIX) || point.startsWith(SystemConstants.MENU_PREFIX)
+                || point.startsWith(SystemConstants.PAGE_PREFIX) || point.startsWith(SystemConstants.GRP_PREFIX);
     }
 
-    /** 两代菜单键投影 (增量式: 旧键原样保留 —— 门户 my-* 等既有消费方不破, 同时补发现 web IA 键) */
     private static List<String> projectMenus(List<String> keys) {
         List<String> projected = new ArrayList<>(keys);
         for (String key : keys) {
@@ -250,7 +225,7 @@ public class SysadminRoleQuery {
         return dedup(projected);
     }
 
-    /** 每角色挂载账号数: 一期单选下每人恰一行绑定 (换绑物理重建, 见 SysadminUserService.bindRole) */
+    /** 每角色挂载账号数 */
     @Transactional(readOnly = true)
     public Map<Long, Integer> userCountByRole() {
         Map<Long, Integer> counts = new LinkedHashMap<>();
@@ -258,17 +233,44 @@ public class SysadminRoleQuery {
         return counts;
     }
 
-    /** userId → 有效 roleId (正常恰一行; 若历史脏出多行则取最大 id 行为准) */
+    /** 用户-角色绑定行 (按 link id 升序, 同 userId 末位即有效 roleId) */
+    public record RoleLink(Long userId, Long roleId) { }
+
+    /** userId → 有效 roleId (若历史脏出多行则取最大 id 行为准) */
     @Transactional(readOnly = true)
     public Map<Long, Long> effectiveRoleByUser() {
-        Map<Long, SysUserRoleEntity> latest = new LinkedHashMap<>();
+        Map<Long, Long> byUser = new LinkedHashMap<>();
+        userRoleLinksOrdered().forEach(link -> byUser.put(link.userId(), link.roleId()));
+        return byUser;
+    }
+
+    /** 按单 userId 定点查询有效 roleId (多行脏数据时取最大 id) */
+    @Transactional(readOnly = true)
+    public Long effectiveRoleIdOf(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        List<SysUserRoleEntity> links = sysUserRoleMapper.selectList(Wrappers.<SysUserRoleEntity>lambdaQuery()
+                .eq(SysUserRoleEntity::getUserId, userId).orderByDesc(SysUserRoleEntity::getId)
+                .last(OaConstants.SQL_LIMIT_ONE));
+        return links.isEmpty() ? null : links.get(0).getRoleId();
+    }
+
+    /** 按主键定点查询单个角色 */
+    @Transactional(readOnly = true)
+    public SysRoleEntity roleById(Long roleId) {
+        return roleId == null ? null : sysRoleMapper.selectById(roleId);
+    }
+
+    /** 全量用户-角色绑定 (按 link id 升序; 返回具名 record 列表满足 ArchUnit 禁返回 Map 约束) */
+    @Transactional(readOnly = true)
+    public List<RoleLink> userRoleLinksOrdered() {
+        List<RoleLink> out = new ArrayList<>();
         for (SysUserRoleEntity link : sysUserRoleMapper.selectList(
                 Wrappers.<SysUserRoleEntity>lambdaQuery().orderByAsc(SysUserRoleEntity::getId))) {
-            latest.put(link.getUserId(), link);
+            out.add(new RoleLink(link.getUserId(), link.getRoleId()));
         }
-        Map<Long, Long> byUser = new LinkedHashMap<>();
-        latest.forEach((userId, link) -> byUser.put(userId, link.getRoleId()));
-        return byUser;
+        return out;
     }
 
     /** roleId → roleKey (一次读全表, 供账号行 role 列) */

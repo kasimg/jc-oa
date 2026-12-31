@@ -6,6 +6,8 @@
 import { computed, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { findAdminAsset, receiveAdminAsset } from '@/data/adminasset'
@@ -64,30 +66,34 @@ async function confirm(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     title="领用资产"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产</label>
-        <input
-          class="inp h-9 w-full text-[13px]"
-          :value="assetName"
-          disabled
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField label="资产">
+          <input
+            class="inp h-9 w-full text-[13px]"
+            :value="assetName"
+            disabled
+          >
+        </OaFormField>
+        <OaFormField
+          label="领用员工"
+          required
         >
+          <OaSelect
+            v-model="employeeId"
+            class="w-full"
+            size="md"
+            :options="employeeSelectOptions"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">领用员工<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeSelectOptions"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

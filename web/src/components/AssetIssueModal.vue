@@ -7,6 +7,8 @@ import { reactive, ref, shallowRef, watch } from 'vue'
 import { UserPlus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -51,53 +53,55 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     title="手动分配资产"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产</label>
-        <div class="text-[13px] text-ink-2">
-          <span class="font-mono">{{ asset?.id }}</span>「{{ asset?.name }}」
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">使用人<span class="text-down">*</span></label>
-        <input
-          v-model="form.who"
-          class="inp h-9 w-full text-[13px]"
-          :disabled="isPublic"
-          :placeholder="isPublic ? '公共设备不落到人' : '使用人姓名（手填）'"
-          data-test="asset-issue-who"
-          @keyup.enter="save"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField label="资产">
+          <div class="text-[13px] text-ink-2">
+            <span class="font-mono">{{ asset?.id }}</span>「{{ asset?.name }}」
+          </div>
+        </OaFormField>
+        <OaFormField
+          label="使用人"
+          required
         >
-        <label class="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-ink">
           <input
-            v-model="isPublic"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-            data-test="asset-issue-public"
+            v-model="form.who"
+            class="inp h-9 w-full text-[13px]"
+            :disabled="isPublic"
+            :placeholder="isPublic ? '公共设备不落到人' : '使用人姓名（手填）'"
+            data-test="asset-issue-who"
+            @keyup.enter="save"
           >
-          公共设备（空调等，不落到人；持有人记为「{{ ASSET_HOLDERS.public }}」）
-        </label>
+          <label class="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+            <input
+              v-model="isPublic"
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+              data-test="asset-issue-public"
+            >
+            公共设备（空调等，不落到人；持有人记为「{{ ASSET_HOLDERS.public }}」）
+          </label>
+        </OaFormField>
+        <OaFormField label="领用日期">
+          <OaDateField
+            v-model="form.issueOn"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.note"
+            placeholder="选填 —— 例如配发用途"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">领用日期</label>
-        <OaDateField
-          v-model="form.issueOn"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.note"
-          placeholder="选填 —— 例如配发用途"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

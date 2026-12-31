@@ -21,3 +21,9 @@ spring:
     locations: classpath:db/migration
     # 多分支并行各自落 migration, 合并后低号补落是常态 (V52→V59→V60 让号链, V59 field_acl 晚于 V60 daily 合入), 放行乱序补落; checksum/description 一致性校验不受影响
     out-of-order: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

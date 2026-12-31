@@ -21,7 +21,13 @@ public final class SecurityConstants {
             "/api/portal/invite-info",
             "/api/portal/activate"};
 
-    /** permit 名单 (D 线禁改清单; SecurityConfig.requestMatchers 整组引用) */
+    /** dev 环境专用文档放行路径 (staging/prod 关闭且不匿名放行) */
+    public static final String[] DEV_DOC_PATHS = {
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/swagger-ui.html"};
+
+    /** permit 名单 (SecurityConfig.requestMatchers 整组引用) */
     public static final String[] PERMIT_PATHS = {
             PING_PATH,
             "/api/auth/login",
@@ -31,11 +37,7 @@ public final class SecurityConstants {
             // D-sup 先例: 入职登记表候选人自助填报, 一次性 token 即凭证 (匿名打开链接无会话)
             "/api/portal/entry/**",
             "/error",
-            "/v3/api-docs/**",
-            "/swagger-ui/**",
-            "/swagger-ui.html",
-            "/favicon.ico",
-            "/test-only/**"};
+            "/favicon.ico"};
 
     /** 首登强制改密期的 403 文案 */
     public static final String MUST_CHANGE_PASSWORD_TEXT = "请先修改初始密码";

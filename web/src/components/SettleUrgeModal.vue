@@ -6,6 +6,8 @@
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { urgeNoteSeed, urgePreview } from '@/data/settles'
@@ -83,51 +85,47 @@ const canSend = computed(() => !pending.value && !previewErr.value
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ month }} · 未完成 {{ row?.undone.length ?? 0 }} 张
-    </div>
+    </template>
 
-    <div class="mt-5">
-      <div class="text-[13px] font-semibold text-ink">
-        催促说明
-      </div>
-      <OaTextarea
-        v-model="note"
-        class="mt-2"
-      />
-    </div>
+    <div class="space-y-3">
+      <OaModalCard>
+        <OaFormField label="催促说明">
+          <OaTextarea v-model="note" />
+        </OaFormField>
+      </OaModalCard>
 
-    <div
-      v-if="preview"
-      data-test="urge-preview"
-      class="mt-4 rounded-[9px] border border-accent/25 bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
-      :class="pending ? 'opacity-60' : ''"
-    >
-      <div class="text-[11.5px] text-ink-3">
-        发给 {{ row?.pm }} 的站内消息
-      </div>
-      <div
-        data-test="urge-preview-title"
-        class="mt-1 font-semibold text-ink"
+      <OaModalCard
+        v-if="preview"
+        tone="accent"
+        data-test="urge-preview"
+        :body-class="`px-3.5 py-3 text-[12.5px] leading-[1.7] text-ink-2 ${pending ? 'opacity-60' : ''}`"
       >
-        {{ preview.title }}
-      </div>
-      <div
-        data-test="urge-preview-body"
-        class="mt-1"
-      >
-        {{ preview.body }}
-      </div>
+        <div class="text-[11.5px] text-ink-3">
+          发给 {{ row?.pm }} 的站内消息
+        </div>
+        <div
+          data-test="urge-preview-title"
+          class="mt-1 font-semibold text-ink"
+        >
+          {{ preview.title }}
+        </div>
+        <div
+          data-test="urge-preview-body"
+          class="mt-1"
+        >
+          {{ preview.body }}
+        </div>
+      </OaModalCard>
     </div>
 
-    <!-- 出错留在弹窗里说（SRC aerr 同位：alert err 在页脚上方）—— 弹窗是覆盖层，
-           父页那条表内消息条被自己挡住等于没说。预览阶段的拒因 (没东西可催/找不到账号) 同一行说。 -->
-    <p
+    <template
       v-if="previewErr || error"
-      class="mt-4 text-[12.5px] text-danger"
+      #footer-hint
     >
-      {{ previewErr || error }}
-    </p>
+      <span class="font-semibold text-down">{{ previewErr || error }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

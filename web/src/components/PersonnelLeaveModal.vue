@@ -7,6 +7,8 @@ import { reactive, ref, watch } from 'vue'
 import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -60,6 +62,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="办理离职"
     :dirty="isDirty"
     :busy="busy"
@@ -68,53 +71,59 @@ async function submit(): Promise<void> {
     <template #subtitle>
       为员工「{{ row?.empName }}」发起离职单。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职类型<span class="text-down">*</span></label>
-          <OaSelect
-            :model-value="numToV(form.leaveType)"
-            class="w-full"
-            size="md"
-            :options="leaveTypeOpts"
-            @update:model-value="onLeaveType"
-          />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="离职类型"
+            required
+          >
+            <OaSelect
+              :model-value="numToV(form.leaveType)"
+              class="w-full"
+              size="md"
+              :options="leaveTypeOpts"
+              @update:model-value="onLeaveType"
+            />
+          </OaFormField>
+          <OaFormField
+            label="离职原因"
+            required
+          >
+            <OaSelect
+              :model-value="numToV(form.leaveReason)"
+              class="w-full"
+              size="md"
+              :options="leaveReasonOpts"
+              @update:model-value="onLeaveReason"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">离职原因<span class="text-down">*</span></label>
-          <OaSelect
-            :model-value="numToV(form.leaveReason)"
-            class="w-full"
-            size="md"
-            :options="leaveReasonOpts"
-            @update:model-value="onLeaveReason"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">原因说明</label>
-        <input
-          v-model="form.leaveReasonDesc"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="200"
-          placeholder="可留空"
+        <OaFormField label="原因说明">
+          <input
+            v-model="form.leaveReasonDesc"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="200"
+            placeholder="可留空"
+          >
+        </OaFormField>
+        <OaFormField
+          label="最后工作日"
+          required
         >
+          <OaDateField
+            v-model="form.leaveDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">最后工作日<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.leaveDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

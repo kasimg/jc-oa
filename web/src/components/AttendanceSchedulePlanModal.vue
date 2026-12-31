@@ -7,6 +7,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -92,72 +94,75 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑周期计划' : '新建周期计划'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">考勤组<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.groupId"
-          class="w-full"
-          size="md"
-          :options="groupSelectOpts"
-          placeholder="请选择排班班制考勤组…"
-        />
-        <p
-          v-if="!scheduledGroups.length"
-          class="mt-1 text-[11.5px] text-down"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="考勤组"
+          required
+          :error="!scheduledGroups.length ? '还没有排班班制考勤组' : ''"
         >
-          还没有排班班制考勤组
-        </p>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">计划名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 早晚班两周轮"
+          <OaSelect
+            v-model="form.groupId"
+            class="w-full"
+            size="md"
+            :options="groupSelectOpts"
+            placeholder="请选择排班班制考勤组…"
+          />
+        </OaFormField>
+        <OaFormField
+          label="计划名称"
+          required
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">生效周起始日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.startDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">周序列（周一 ~ 周日）</label>
-        <div class="grid grid-cols-7 gap-1.5">
-          <div
-            v-for="wd in WORKDAY_OPTIONS"
-            :key="wd.code"
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 早晚班两周轮"
           >
-            <span class="mb-1 block text-center text-[11px] text-ink-3">{{ wd.label }}</span>
-            <OaSelect
-              :model-value="form.shiftSeq[wd.code - 1] ?? ''"
-              class="w-full"
-              size="sm"
-              :options="shiftSeqOpts"
-              :aria-label="`周${wd.label}班次`"
-              @update:model-value="setShift(wd.code - 1, $event)"
-            />
-          </div>
-        </div>
-      </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-        <input
-          v-model="form.enabled"
-          type="checkbox"
-          class="h-4 w-4 accent-accent"
+        </OaFormField>
+        <OaFormField
+          label="生效周起始日期"
+          required
         >
-        启用（停用的计划不出现在铺排候选里）
-      </label>
-    </div>
+          <OaDateField
+            v-model="form.startDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="周序列（周一 ~ 周日）">
+          <div class="grid grid-cols-7 gap-1.5">
+            <div
+              v-for="wd in WORKDAY_OPTIONS"
+              :key="wd.code"
+            >
+              <span class="mb-1 block text-center text-[11px] text-ink-3">{{ wd.label }}</span>
+              <OaSelect
+                :model-value="form.shiftSeq[wd.code - 1] ?? ''"
+                class="w-full"
+                size="sm"
+                :options="shiftSeqOpts"
+                :aria-label="`周${wd.label}班次`"
+                @update:model-value="setShift(wd.code - 1, $event)"
+              />
+            </div>
+          </div>
+        </OaFormField>
+        <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <input
+            v-model="form.enabled"
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+          >
+          启用（停用的计划不出现在铺排候选里）
+        </label>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

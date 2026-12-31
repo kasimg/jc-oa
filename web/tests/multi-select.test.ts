@@ -11,7 +11,7 @@ import MultiSelect from '@/components/MultiSelect.vue'
 import { vOaTip } from '@/components/oaTip'
 
 type PickerProps = {
-  options?: (string | { v: string, t: string, disabled?: boolean })[]
+  options?: (string | { v: string, t: string, disabled?: boolean, name?: string, detail?: string })[]
   placeholder?: string
   disabled?: boolean
   emptyText?: string
@@ -84,6 +84,41 @@ async function compose(el: HTMLElement, pinyin: string): Promise<HTMLInputElemen
   await nextTick()
   return inp
 }
+/** 模拟真实布局 (jsdom 无排版): clientWidth 返回当前可用宽, 元素矩形宽按文本长度估算;
+ *  测试只断言用户可见结果 (可见标签/余数), 不关心组件用何种测宽实现 */
+function fakeLayout(initialWidth: number): { setWidth: (w: number) => Promise<void>; restore: () => void } {
+  const proto = HTMLElement.prototype
+  const origRect = proto.getBoundingClientRect
+  const hadRect = Object.prototype.hasOwnProperty.call(proto, 'getBoundingClientRect')
+  const desc = Object.getOwnPropertyDescriptor(proto, 'clientWidth')
+  let width = initialWidth
+  Object.defineProperty(proto, 'clientWidth', {
+    configurable: true,
+    get() { return width },
+  })
+  proto.getBoundingClientRect = function (): DOMRect {
+    const own = (this as HTMLElement).getAttribute?.('data-m') ?? ''
+    const childData = [...(this as HTMLElement).querySelectorAll?.('[data-m]') ?? []]
+      .map((x) => x.getAttribute('data-m') ?? '').join('')
+    const text = (own || (this as HTMLElement).textContent || childData).replace(/\s+/g, '')
+    const w = text.startsWith('+') ? 24 : text.length * 12 + 16
+    return { width: w, height: 20, top: 0, left: 0, right: w, bottom: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+  }
+  return {
+    async setWidth(w: number) {
+      width = w
+      window.dispatchEvent(new Event('resize'))
+      await nextTick()
+      await nextTick()
+    },
+    restore() {
+      if (desc) Object.defineProperty(proto, 'clientWidth', desc)
+      else Reflect.deleteProperty(proto, 'clientWidth')
+      if (hadRect) proto.getBoundingClientRect = origRect
+      else Reflect.deleteProperty(proto, 'getBoundingClientRect')
+    },
+  }
+}
 
 describe('MultiSelect', () => {
   it('面板默认关着，点框体才开', async () => {
@@ -151,33 +186,19 @@ describe('MultiSelect', () => {
     el.remove()
   })
 
-  it('chip 排在框内、显示名取 options 的 t，点 × 移除', async () => {
+  it('chip 排在框内、显示名取 options 的 t（非人员保留原名），点 × 移除', async () => {
     const { el, picked } = mountPicker({ options: [{ v: 'zhoumin', t: '周敏（商务）' }, '林川'] })
     await openPanel(el)
     await clickOpt(el, 0)
     await clickOpt(el, 1)
-    // 单行档默认只露首标签 +「+1」; 名称仍取 options 的 t
-    expect(chips(el)).toEqual(['周敏（商务）×'])
-    expect(more(el)).toBe('+1')
+    // 宽度足够 (jsdom 无布局约束) 时全部显示, 不留 +N; 非人员不删括号里的业务名
+    expect(chips(el)).toEqual(['周敏（商务）×', '林川×'])
+    expect(more(el)).toBe('')
     el.querySelector('.x-tag')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     expect(picked.value).toEqual(['林川'])
     expect(chips(el)).toEqual(['林川×'])
-    expect(more(el)).toBe('') // 只剩一项, 不渲染「+0」
-    el.remove()
-  })
-
-  it('单行移除首项后, 下一项成首标签、计数随之更新', async () => {
-    const { el, picked } = mountPicker({ options: names })
-    picked.value = ['周敏', '林川', '陈锐']
-    await nextTick()
-    expect(chips(el)).toEqual(['周敏×'])
-    expect(more(el)).toBe('+2')
-    el.querySelector('.x-tag')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await nextTick()
-    expect(picked.value).toEqual(['林川', '陈锐'])
-    expect(chips(el)).toEqual(['林川×'])
-    expect(more(el)).toBe('+1')
+    expect(more(el)).toBe('')
     el.remove()
   })
 
@@ -314,32 +335,224 @@ describe('MultiSelect', () => {
     d.el.remove()
   })
 
-  it('默认单行（2026-11-16 翻默认）：只露首标签+「+N」、悬停 oa-tip 看全串；:single-line="false" 折行全显', async () => {
-    const s = mountPicker({ options: names })
+  it('默认单行：宽度足够时显示全部已选、不留 +N；悬停姓名只显本人详情而非整串；:single-line="false" 默认多行全显', async () => {
+    const s = mountPicker({ options: [
+      { v: '周敏', t: '周敏 #1', name: '周敏', detail: '周敏 · 商务部 · 账号 #1' },
+      { v: '林川', t: '林川 #2', name: '林川', detail: '林川 · 技术部 · 账号 #2' },
+      { v: '陈锐', t: '陈锐 #3', name: '陈锐', detail: '陈锐 · 行政部 · 账号 #3' },
+    ] })
     s.picked.value = ['周敏', '林川', '陈锐']
     await nextTick()
-    expect(s.el.querySelector('.ppk')?.classList.contains('ppk-one')).toBe(true)
-    expect(chips(s.el)).toEqual(['周敏×']) // 只露首标签
-    expect(more(s.el)).toBe('+2') // N = picked.length - 1
-    // 原生 title 禁 (oaTip 唯一悬浮实现), 悬停走指令浮层 .oa-tip
-    expect(s.el.querySelector('.ppk-chips')?.hasAttribute('title')).toBe(false)
-    s.el.querySelector('.ppk-chips')?.dispatchEvent(new MouseEvent('mouseenter'))
-    await new Promise((r) => setTimeout(r, 140)) // OA_TIP_DELAY=80ms 真实等待 (同失焦计时先例, 不伪造计时器)
-    expect(document.querySelector('.oa-tip')?.textContent).toBe('周敏、林川、陈锐') // 悬浮仍是全量
-    s.el.querySelector('.ppk-chips')?.dispatchEvent(new MouseEvent('mouseleave'))
+    expect(chips(s.el)).toEqual(['周敏×', '林川×', '陈锐×'])
+    expect(more(s.el)).toBe('')
+    // 悬停姓名只看本人详情, 不拼成整串
+    const firstName = s.el.querySelector('.ppk-name')
+    expect(firstName?.hasAttribute('title')).toBe(false)
+    firstName?.dispatchEvent(new MouseEvent('mouseenter'))
+    await new Promise((r) => setTimeout(r, 140)) // OA_TIP_DELAY=80ms 真实等待
+    expect(document.querySelector('.oa-tip')?.textContent).toBe('周敏 · 商务部 · 账号 #1')
+    firstName?.dispatchEvent(new MouseEvent('mouseleave'))
     expect(document.querySelector('.oa-tip')).toBeFalsy()
     s.el.remove()
 
     const m = mountPicker({ options: names, singleLine: false })
     m.picked.value = ['周敏', '林川', '陈锐']
     await nextTick()
-    expect(m.el.querySelector('.ppk')?.classList.contains('ppk-one')).toBe(false)
-    expect(chips(m.el)).toEqual(['周敏×', '林川×', '陈锐×']) // 折行全显
+    expect(chips(m.el)).toEqual(['周敏×', '林川×', '陈锐×'])
     expect(more(m.el)).toBe('')
-    m.el.querySelector('.ppk-chips')?.dispatchEvent(new MouseEvent('mouseenter'))
-    await new Promise((r) => setTimeout(r, 140))
-    expect(document.querySelector('.oa-tip')).toBeFalsy() // 折行全显着, 不需要悬停兜底
     m.el.remove()
+  })
+})
+
+describe('MultiSelect 多选显示方式 (2026-12-31 统一刀)', () => {
+  it('两个框同屏独立切换：切换保留已选/顺序/搜索词/勾选态与面板, 收起再展开沿用, 重建回默认', async () => {
+    const a = mountPicker({ options: names })
+    const b = mountPicker({ options: names })
+    try {
+      a.picked.value = ['周敏', '林川']
+      b.picked.value = ['陈锐']
+      await nextTick()
+      await openPanel(a.el)
+      await type(a.el, '林')
+      expect(optTexts(a.el)).toEqual(['林川'])
+      const modes = (el: HTMLElement): HTMLButtonElement[] =>
+        [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      expect(modes(a.el).map((x) => x.textContent?.trim())).toEqual(['单行显示', '多行显示'])
+      expect(modes(a.el)[0]?.getAttribute('aria-checked')).toBe('true')
+      // 切到多行: 面板不关, 搜索词/已选/顺序/筛选命中不动
+      modes(a.el)[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(a.el.querySelector('.oa-pop')).toBeTruthy()
+      expect((a.el.querySelector('.ppk-inp') as HTMLInputElement).value).toBe('林')
+      expect(optTexts(a.el)).toEqual(['林川'])
+      expect(a.picked.value).toEqual(['周敏', '林川'])
+      expect(modes(a.el)[1]?.getAttribute('aria-checked')).toBe('true')
+      expect(chips(a.el)).toEqual(['周敏×', '林川×'])
+      // 另一个框仍保持自己的默认单行
+      await openPanel(b.el)
+      expect(modes(b.el)[0]?.getAttribute('aria-checked')).toBe('true')
+      // 收起再展开沿用本次选择 (a 仍多行)
+      await openPanel(a.el)
+      await openPanel(a.el)
+      expect(modes(a.el)[1]?.getAttribute('aria-checked')).toBe('true')
+      a.app.unmount()
+      a.el.remove()
+      // 组件销毁重建恢复字段默认 (单行)
+      const again = mountPicker({ options: names })
+      try {
+        await openPanel(again.el)
+        expect(modes(again.el)[0]?.getAttribute('aria-checked')).toBe('true')
+      } finally {
+        again.app.unmount()
+        again.el.remove()
+      }
+    } finally {
+      a.el.remove()
+      b.app.unmount()
+      b.el.remove()
+    }
+  })
+
+  it('人员标签只显姓名、多 ID 同名可分别查看与移除；非人员保留原名；历史缺项保留原值', async () => {
+    const { el, picked } = mountPicker({ options: [
+      { v: 'u1', t: '张三 #1', name: '张三', detail: '张三 · 技术部 · 账号 #1' },
+      { v: 'u2', t: '张三 #2', name: '张三', detail: '张三 · 行政部 · 账号 #2' },
+      { v: 'ind', t: '制造业（已停用）' },
+    ] })
+    picked.value = ['u1', 'u2', 'ind', 'missing']
+    await nextTick()
+    expect(chips(el)).toEqual(['张三×', '张三×', '制造业（已停用）×', 'missing×'])
+    const names = el.querySelectorAll('.ppk-name')
+    names[0]?.dispatchEvent(new MouseEvent('mouseenter'))
+    await new Promise((r) => setTimeout(r, 140))
+    expect(document.querySelector('.oa-tip')?.textContent).toBe('张三 · 技术部 · 账号 #1')
+    names[0]?.dispatchEvent(new MouseEvent('mouseleave'))
+    names[1]?.dispatchEvent(new MouseEvent('mouseenter'))
+    await new Promise((r) => setTimeout(r, 140))
+    expect(document.querySelector('.oa-tip')?.textContent).toBe('张三 · 行政部 · 账号 #2')
+    names[1]?.dispatchEvent(new MouseEvent('mouseleave'))
+    // 移除第一位同名, 只移除目标 ID
+    el.querySelector('.x-tag')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(picked.value).toEqual(['u2', 'ind', 'missing'])
+    expect(chips(el)).toEqual(['张三×', '制造业（已停用）×', 'missing×'])
+  })
+
+  it('单行按实际宽度尽量多显 +「+N」；加宽后计数消失；悬停 +N 列全部已选且随增删同步', async () => {
+    const layout = fakeLayout(160)
+    const { el, picked, app } = mountPicker({ options: names })
+    try {
+      picked.value = ['周敏', '林川', '陈锐']
+      await nextTick()
+      await nextTick()
+      // 160 宽: 放得下前两项 + 余数
+      expect(chips(el)).toEqual(['周敏×', '林川×'])
+      expect(more(el)).toBe('+1')
+      // 悬停「+N」展示全部已选项 (含框内已显示项), 按已选顺序
+      el.querySelector('.ppk-more')?.dispatchEvent(new MouseEvent('mouseenter'))
+      await nextTick()
+      const rows = (): string[] =>
+        [...el.querySelectorAll('.ppk-more-row')].map((r) => r.textContent?.trim() ?? '')
+      expect(rows()).toEqual(['周敏', '林川', '陈锐'])
+      // 增删后名单与余数同步
+      picked.value = [...picked.value, '赵六', '孙七', '钱八']
+      await nextTick()
+      await nextTick()
+      expect(rows()).toHaveLength(6)
+      expect(rows()[5]).toBe('钱八')
+      expect(more(el)).toBe('+4')
+      el.querySelector('.x-tag')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      await nextTick()
+      expect(picked.value).toEqual(['林川', '陈锐', '赵六', '孙七', '钱八'])
+      expect(rows()[0]).toBe('林川')
+      expect(more(el)).toBe('+3')
+      // 放宽到全部放得下: 计数消失, 全部标签可见
+      await layout.setWidth(1000)
+      expect(chips(el)).toEqual(['林川×', '陈锐×', '赵六×', '孙七×', '钱八×'])
+      expect(more(el)).toBe('')
+      // 再缩窄: 至少保留一项 + 余数, 不让余数被挤掉
+      await layout.setWidth(90)
+      expect(chips(el)).toEqual(['林川×'])
+      expect(more(el)).toBe('+4')
+    } finally {
+      layout.restore()
+      app.unmount()
+      el.remove()
+    }
+  })
+
+  it('多行显示换行展示全部标签且不显示 +N；切回单行按当前宽度折叠', async () => {
+    const layout = fakeLayout(160)
+    const { el, picked, app } = mountPicker({ options: names })
+    try {
+      picked.value = ['周敏', '林川', '陈锐']
+      await openPanel(el)
+      await nextTick()
+      await nextTick()
+      expect(chips(el)).toEqual(['周敏×', '林川×'])
+      expect(more(el)).toBe('+1')
+      const modeBtns = [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+      modeBtns[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      await nextTick()
+      expect(chips(el)).toEqual(['周敏×', '林川×', '陈锐×'])
+      expect(more(el)).toBe('')
+      modeBtns[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      await nextTick()
+      expect(chips(el)).toEqual(['周敏×', '林川×'])
+      expect(more(el)).toBe('+1')
+    } finally {
+      layout.restore()
+      app.unmount()
+      el.remove()
+    }
+  })
+
+  it('切到多行后搜索/连续勾选/筛选全选/键盘/中文输入法/禁用候选行为照旧', async () => {
+    const { el, picked } = mountPicker({ options: ['周敏', '林川', { v: 'dis', t: '陈锐', disabled: true }] })
+    await openPanel(el)
+    const modeBtns = (): HTMLButtonElement[] =>
+      [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+    modeBtns()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    // 搜索筛选 + 连续勾选/取消不关面板
+    await type(el, '林')
+    expect(optTexts(el)).toEqual(['林川'])
+    await clickOpt(el, 0)
+    expect(picked.value).toEqual(['林川'])
+    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    await clickOpt(el, 0)
+    expect(picked.value).toEqual([])
+    // 筛选后批量全选/取消全选（disabled 不入）
+    await type(el, '')
+    await clickBar(el, 0)
+    expect(picked.value).toEqual(['周敏', '林川'])
+    await clickBar(el, 0)
+    expect(picked.value).toEqual([])
+    // 键盘方向键跳过 disabled + 回车勾选
+    await key(el, 'ArrowDown')
+    await key(el, 'Enter')
+    expect(picked.value).toEqual(['林川'])
+    // 中文输入法组词期退格不删已选、回车不加项; 落字后 disabled 候选灰显不可选
+    const inp = await compose(el, 'lin')
+    await key(el, 'Backspace')
+    expect(picked.value).toEqual(['林川'])
+    await key(el, 'Enter')
+    expect(picked.value).toEqual(['林川'])
+    inp.value = '陈'
+    inp.dispatchEvent(new CompositionEvent('compositionend', { data: '陈' }))
+    await nextTick()
+    expect(optTexts(el)).toEqual(['陈锐'])
+    await key(el, 'Enter')
+    expect(picked.value).toEqual(['林川'])
+    await clickOpt(el, 0)
+    expect(picked.value).toEqual(['林川'])
+    // 切回单行仍保留已选
+    modeBtns()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(chips(el)).toContain('林川×')
   })
 })
 

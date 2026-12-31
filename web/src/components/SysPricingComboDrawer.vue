@@ -7,6 +7,8 @@ import { computed, nextTick, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import SysPricingFactorDrawer from '@/components/SysPricingFactorDrawer.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -21,6 +23,7 @@ const busy = shallowRef(false)
 /** 字段级红字闸 (2026-11-14): 存错字段键, 空串 = 通过 */
 const formErr = shallowRef('')
 const nameInp = shallowRef<HTMLInputElement | null>(null)
+const errText = computed(() => (formErr.value === 'name' ? '模板名称为必填' : formErr.value === 'factorCodes' ? '因子组合至少选一个' : ''))
 
 interface ComboForm {
   name: string
@@ -97,50 +100,57 @@ async function save(): Promise<void> {
       模板定义维度组合（引用若干因子，不含取值）；被项目一级明细引用后因子集锁定。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <p
+    <div class="space-y-3">
+      <OaModalCard
         v-if="locked"
-        class="text-[12px] font-semibold text-ink-2"
+        tone="accent"
+        body-class="px-3.5 py-2.5 text-[12px] font-semibold text-ink-2"
       >
         默认模板已锁定，不可修改或删除（PRJ-0064）。
-      </p>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">模板名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="60"
-          :disabled="locked"
-          placeholder="如 数据类型×单位"
-        >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
-        >
-          模板名称为必填
-        </p>
-      </div>
+      </OaModalCard>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">因子组合<span class="text-down">*</span></label>
-        <MultiSelect
-          v-model="form.factorCodes"
-          class="w-full"
-          :options="factorOpts"
-          :disabled="locked"
-          placeholder="打字搜索因子，可多选"
-          empty-text="因子池暂无因子"
-          :quick-add="locked ? undefined : factorQuickAdd"
-        />
-        <p
-          v-if="formErr === 'factorCodes'"
-          class="mt-1 text-[12px] text-down"
-        >
-          因子组合至少选一个
-        </p>
-      </div>
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="模板名称"
+            required
+            :error="formErr === 'name' ? '模板名称为必填' : ''"
+          >
+            <input
+              ref="nameInp"
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="60"
+              :disabled="locked"
+              placeholder="如 数据类型×单位"
+            >
+          </OaFormField>
+
+          <OaFormField
+            label="因子组合"
+            required
+            :error="formErr === 'factorCodes' ? '因子组合至少选一个' : ''"
+          >
+            <MultiSelect
+              v-model="form.factorCodes"
+              class="w-full"
+              :options="factorOpts"
+              :disabled="locked"
+              placeholder="打字搜索因子，可多选"
+              empty-text="因子池暂无因子"
+              :quick-add="locked ? undefined : factorQuickAdd"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
     </div>
+
+    <template
+      v-if="errText"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ errText }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

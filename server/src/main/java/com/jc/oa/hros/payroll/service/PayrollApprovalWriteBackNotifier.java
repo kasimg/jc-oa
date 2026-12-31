@@ -1,5 +1,6 @@
 package com.jc.oa.hros.payroll.service;
 
+import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.base.handler.OaJsonb;
@@ -76,20 +77,27 @@ public class PayrollApprovalWriteBackNotifier implements ApprovalWritebackHandle
         }
         if (ApprovalTypeEnum.SALARY_PAY.code() == event.formType()) {
             Long batchId = batchIdOf(event.ext());
-            PayrollPayBatchEntity batch = PayrollZoneSqlSupport.selectById(payBatchMapper,
-                    PayrollPayBatchEntity::getId, PayrollPayBatchEntity::getZone, batchId);
+            PayrollPayBatchEntity batch = lockBatch(batchId);
             if (batch == null) {
                 throw PayrollErrorCode.PAY_BATCH_MISSING.of(batchId);
             }
+            requireApproving(batch);
             // 审批人数据范围必须覆盖整批 (整批操作, SAL-1097), 拒在批置已发放之前
             batchScope.checkCoversAll(payslipMapper.selectList(
                     PayrollZoneSqlSupport.query(Wrappers.<PayrollPayslipEntity>lambdaQuery()
                             .eq(PayrollPayslipEntity::getBatchId, batch.getId()), PayrollPayslipEntity::getZone)),
                     PayrollPayslipEntity::getEmployeeId);
-            batch.setStatus(PayrollPayBatchStatusEnum.PAID.code());
-            batch.setPayDate(LocalDate.now(OaTime.ZONE));
-            PayrollZoneSqlSupport.updateById(payBatchMapper, batch, PayrollPayBatchEntity::getId,
-                    PayrollPayBatchEntity::getZone);
+            int updated = payBatchMapper.update(null, PayrollZoneSqlSupport.update(
+                    Wrappers.<PayrollPayBatchEntity>lambdaUpdate()
+                            .eq(PayrollPayBatchEntity::getId, batch.getId())
+                            .eq(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.APPROVING.code())
+                            .set(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.PAID.code())
+                            .set(PayrollPayBatchEntity::getPayDate, LocalDate.now(OaTime.ZONE)),
+                    PayrollPayBatchEntity::getZone));
+            if (updated != 1) {
+                throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
+                        PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
+            }
         }
     }
 
@@ -100,17 +108,42 @@ public class PayrollApprovalWriteBackNotifier implements ApprovalWritebackHandle
         }
         PayrollZoneHolder.callCross(() -> {
             Long batchId = batchIdOf(event.ext());
-            PayrollPayBatchEntity batch = PayrollZoneSqlSupport.selectById(payBatchMapper,
-                    PayrollPayBatchEntity::getId, PayrollPayBatchEntity::getZone, batchId);
+            PayrollPayBatchEntity batch = lockBatch(batchId);
             if (batch == null) {
                 log.warn(PayrollConstants.PAY_BATCH_MISSING_WARN, batchId);
                 return null;
             }
-            batch.setStatus(PayrollPayBatchStatusEnum.REJECTED.code());
-            PayrollZoneSqlSupport.updateById(payBatchMapper, batch, PayrollPayBatchEntity::getId,
-                    PayrollPayBatchEntity::getZone);
+            requireApproving(batch);
+            int updated = payBatchMapper.update(null, PayrollZoneSqlSupport.update(
+                    Wrappers.<PayrollPayBatchEntity>lambdaUpdate()
+                            .eq(PayrollPayBatchEntity::getId, batch.getId())
+                            .eq(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.APPROVING.code())
+                            .set(PayrollPayBatchEntity::getStatus, PayrollPayBatchStatusEnum.REJECTED.code()),
+                    PayrollPayBatchEntity::getZone));
+            if (updated != 1) {
+                throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
+                        PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
+            }
             return null;
         });
+    }
+
+    private PayrollPayBatchEntity lockBatch(Long batchId) {
+        if (batchId == null) {
+            return null;
+        }
+        return payBatchMapper.selectOne(PayrollZoneSqlSupport.query(
+                Wrappers.<PayrollPayBatchEntity>lambdaQuery()
+                        .eq(PayrollPayBatchEntity::getId, batchId)
+                        .last(OaConstants.SQL_FOR_UPDATE),
+                PayrollPayBatchEntity::getZone));
+    }
+
+    private static void requireApproving(PayrollPayBatchEntity batch) {
+        if (batch.getStatus() == null || batch.getStatus() != PayrollPayBatchStatusEnum.APPROVING.code()) {
+            throw PayrollErrorCode.PAY_BATCH_STATUS_INVALID.of(
+                    PayrollPayBatchStatusEnum.textOf(batch.getStatus()));
+        }
     }
 
     /** ext → 档案草稿 (100/101 通过落版; 值域闸在 save 链复用, 脏载荷显式炸) */

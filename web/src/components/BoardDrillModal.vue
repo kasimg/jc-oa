@@ -143,6 +143,7 @@ function closeSup(): void {
     :open="open"
     :title="title"
     size="lg"
+    module="finance"
     @close="emit('close')"
   >
     <template #subtitle>
@@ -213,6 +214,7 @@ function closeSup(): void {
     :open="true"
     :title="`供应商明细：${supProj.name}`"
     size="lg"
+    module="finance"
     z-index="z-[60]"
     @close="closeSup"
   >

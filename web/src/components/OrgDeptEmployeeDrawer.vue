@@ -6,6 +6,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -119,43 +121,45 @@ const empCols: OaCol<OrgDeptEmployeeRow>[] = [
   <Drawer
     :open="open"
     size="lg"
+    module="hr"
     :title="`部门员工${department ? ` · ${department.name}` : ''}`"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-4">
-      <p
-        v-if="loadError"
-        class="rounded-[10px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
-        role="alert"
-      >
-        员工列表加载失败：{{ loadError }}
-      </p>
-      <template v-else>
-        <!-- 批量调动卡 sticky 置顶 (抽屉内滚刀): 勾选跨页翻动时动作条恒定可见, 勾完人不必滚动找钮;
-             bg-panel 不透明防表格行从卡后穿透 -->
-        <div class="sticky top-0 z-10 rounded-[10px] border border-line bg-panel px-3.5 py-3">
-          <div class="mb-2 text-[12.5px] font-semibold text-ink">
-            批量调动（已选 {{ selected.length }} 人）
-          </div>
+    <p
+      v-if="loadError"
+      class="rounded-[10px] border border-down/30 bg-down-soft px-3 py-2 text-[12.5px] text-down"
+      role="alert"
+    >
+      员工列表加载失败：{{ loadError }}
+    </p>
+    <template v-else>
+      <div class="sticky top-0 z-10 bg-bg pb-1">
+        <OaModalCard :title="`批量调动（已选 ${selected.length} 人）`">
           <div class="flex flex-wrap items-end gap-3">
-            <label class="min-w-[240px] flex-1 text-[12px] text-ink-2">
-              <span class="mb-1 block">目标部门<span class="text-down">*</span></span>
+            <OaFormField
+              label="目标部门"
+              required
+              class="min-w-[240px] flex-1"
+              :error="optionsError ? `目标部门加载失败：${optionsError}` : ''"
+            >
               <OaSelect
                 v-model="destId"
                 class="w-full"
                 size="md"
                 :options="destSelectOpts"
               />
-            </label>
-            <label class="iw-m text-[12px] text-ink-2">
-              <span class="mb-1 block">生效日期</span>
+            </OaFormField>
+            <OaFormField
+              label="生效日期"
+              class="iw-m"
+            >
               <OaDateField
                 v-model="taskDate"
                 class="h-9 w-full text-[13px]"
               />
-            </label>
+            </OaFormField>
             <button
               class="btn primary sm"
               type="button"
@@ -165,30 +169,23 @@ const empCols: OaCol<OrgDeptEmployeeRow>[] = [
               {{ busy ? '调动中…' : '调动所选' }}
             </button>
           </div>
-          <p
-            v-if="optionsError"
-            class="mt-1 text-[11.5px] text-down"
-            role="alert"
-          >
-            目标部门加载失败：{{ optionsError }}
-          </p>
-        </div>
+        </OaModalCard>
+      </div>
 
-        <div class="overflow-hidden rounded-[10px] border border-line">
-          <OaTable
-            v-model:page="empPage"
-            v-model:page-size="empPageSize"
-            v-model:selected="selected"
-            :cap="false"
-            selectable
-            :cols="empCols"
-            :rows="rows"
-            :row-key="(r: OrgDeptEmployeeRow) => r.id"
-            :empty-text="empEmpty"
-          />
-        </div>
-      </template>
-    </div>
+      <OaModalCard tone="table">
+        <OaTable
+          v-model:page="empPage"
+          v-model:page-size="empPageSize"
+          v-model:selected="selected"
+          :cap="false"
+          selectable
+          :cols="empCols"
+          :rows="rows"
+          :row-key="(r: OrgDeptEmployeeRow) => r.id"
+          :empty-text="empEmpty"
+        />
+      </OaModalCard>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

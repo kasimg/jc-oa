@@ -259,4 +259,38 @@ describe('假期方案弹窗 · 年假适用范围', () => {
     })
     app.unmount()
   })
+
+  it('非年假: 分配员工默认多行、标签只显姓名; 切单行后保存的员工标识/日期/年度天数不变', async () => {
+    const row = schemaRow({
+      id: '9', leaveType: 3, leaveTypeText: '婚假', name: '婚假方案',
+      expiryMode: 3, expiryModeText: '起止日期', autoGrant: false,
+      seniorityTiers: [], employeeIds: ['u1', 'u2'], employeeNames: ['张三', '李四'],
+      startDate: '2026-12-20', endDate: '2027-01-09',
+      yearDays: [{ year: 2026, days: 5 }, { year: 2027, days: 2.5 }], daysTotal: 7.5,
+    })
+    const { el, app } = await mountModal({ editRow: row })
+    const chipTexts = (): string[] => [...el.querySelectorAll<HTMLElement>('.ppk-chip')]
+      .map((c) => (c.textContent ?? '').replace(/\s+/g, ''))
+    expect(chipTexts()).toEqual(['张三×', '李四×'])
+    el.querySelector('.ppk')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    const modeBtns = (): HTMLButtonElement[] =>
+      [...el.querySelectorAll<HTMLButtonElement>('.oa-pop-mode button')]
+    expect(modeBtns()[1]?.getAttribute('aria-checked')).toBe('true')
+    modeBtns()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(modeBtns()[0]?.getAttribute('aria-checked')).toBe('true')
+    expect(el.querySelector('.oa-pop')).toBeTruthy()
+    expect(chipTexts()).toEqual(['张三×', '李四×'])
+    saveBtn(el)?.click()
+    await settle()
+    expect(saveMock).toHaveBeenCalledTimes(1)
+    expect(saveMock.mock.calls[0]?.[0]).toMatchObject({
+      id: '9', leaveType: 3,
+      employeeIds: ['u1', 'u2'],
+      startDate: '2026-12-20', endDate: '2027-01-09',
+      yearDays: [{ year: 2026, days: 5 }, { year: 2027, days: 2.5 }],
+    })
+    app.unmount()
+  })
 })

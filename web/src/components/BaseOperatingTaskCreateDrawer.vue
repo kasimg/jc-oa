@@ -7,6 +7,8 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Banner from '@/components/Banner.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -159,121 +161,136 @@ async function save(): Promise<void> {
       按项目执行计价明细建任务（允许同项目×同基地×同明细建多条任务，可分别标明是否计算绩效）
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <Banner
-        v-if="loadErr"
-        tone="down"
-        :text="loadErr"
-      />
+    <Banner
+      v-if="loadErr"
+      tone="down"
+      :text="loadErr"
+    />
 
-      <div v-if="!editRow && projectCode">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          执行基地<span class="text-down">*</span>
-        </label>
-        <OaSelect
-          v-model="form.baseId"
-          class="w-full"
-          size="md"
-          placeholder="选择已启用基地经营核算的基地"
-          :options="baseOpts"
-          @update:model-value="reloadOptions"
-        />
-      </div>
-
-      <div v-if="!editRow">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          执行计价明细<span class="text-down">*</span>
-        </label>
-        <OaSelect
-          v-model="form.pricingDetailId"
-          class="w-full"
-          size="md"
-          placeholder="选择项目执行计价明细"
-          :options="detailOpts"
-        />
-        <p
-          v-if="!projectCode && !details.length && !loadErr"
-          class="mt-1 text-[12px] text-warn"
+    <OaModalCard title="任务归属与口径">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          v-if="!editRow && projectCode"
+          label="执行基地"
+          required
+          span="full"
         >
-          当前基地暂无已挂载的项目执行计价明细，需由商务在项目计价配置中挂载本基地
-        </p>
-      </div>
+          <OaSelect
+            v-model="form.baseId"
+            class="w-full"
+            size="md"
+            placeholder="选择已启用基地经营核算的基地"
+            :options="baseOpts"
+            @update:model-value="reloadOptions"
+          />
+        </OaFormField>
 
-      <div
-        v-else
-        class="rounded-[9px] border border-line bg-surface-2 px-3 py-2 text-[12.5px] text-ink-2"
-      >
-        <div>项目：{{ editRow.projectName }}（{{ editRow.projectCode }}）</div>
-        <div class="mt-0.5">
-          执行计价明细：{{ editRow.comboText || '—' }}
+        <OaFormField
+          v-if="!editRow"
+          label="执行计价明细"
+          required
+          span="full"
+        >
+          <OaSelect
+            v-model="form.pricingDetailId"
+            class="w-full"
+            size="md"
+            placeholder="选择项目执行计价明细"
+            :options="detailOpts"
+          />
+          <p
+            v-if="!projectCode && !details.length && !loadErr"
+            class="mt-1 text-[12px] text-warn"
+          >
+            当前基地暂无已挂载的项目执行计价明细，需由商务在项目计价配置中挂载本基地
+          </p>
+        </OaFormField>
+
+        <div
+          v-else
+          class="col-span-full rounded-[9px] border border-line bg-page/55 px-3 py-2 text-[12.5px] text-ink-2"
+        >
+          <div>项目：{{ editRow.projectName }}（{{ editRow.projectCode }}）</div>
+          <div class="mt-0.5">
+            执行计价明细：{{ editRow.comboText || '—' }}
+          </div>
         </div>
-      </div>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          绩效口径<span class="text-down">*</span>
-        </label>
-        <OaSelect
-          :model-value="form.calcPerf ? 'true' : 'false'"
-          class="w-full"
-          size="md"
-          :options="calcPerfOpts"
-          @update:model-value="form.calcPerf = ($event === 'true')"
-        />
-      </div>
-
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          任务名称 <span class="font-normal text-ink-3">(可空，默认「项目名×基地名」)</span>
-        </label>
-        <input
-          v-model="form.title"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="如：语音转写一组"
+        <OaFormField
+          label="绩效口径"
+          required
+          span="full"
         >
+          <OaSelect
+            :model-value="form.calcPerf ? 'true' : 'false'"
+            class="w-full"
+            size="md"
+            :options="calcPerfOpts"
+            @update:model-value="form.calcPerf = ($event === 'true')"
+          />
+        </OaFormField>
       </div>
+    </OaModalCard>
 
-      <div v-if="!editRow">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          任务负责人 <span class="font-normal text-ink-3">(组长，负责成员、核对与量结)</span>
-        </label>
-        <OaSelect
-          v-model="form.leaderEmpId"
-          class="w-full"
-          size="md"
-          :options="leaderOpts"
-        />
-        <p
-          v-if="selectedLeader?.externalSupport"
-          class="mt-1 text-[12px] text-warn"
+    <OaModalCard title="任务详情与负责人">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="任务名称"
+          hint="可空，默认「项目名×基地名」"
         >
-          {{ selectedLeader.supportWarning }}
-        </p>
-      </div>
+          <input
+            v-model="form.title"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="如：语音转写一组"
+          >
+        </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          预估量 <span class="font-normal text-ink-3">(仅参考，不设上限)</span>
-        </label>
-        <input
-          v-model="form.estQty"
-          type="number"
-          min="0"
-          step="0.01"
-          class="inp h-9 w-full text-[13px]"
-          placeholder="可不填"
+        <OaFormField
+          label="预估量"
+          hint="仅参考，不设上限"
         >
-      </div>
+          <input
+            v-model="form.estQty"
+            type="number"
+            min="0"
+            step="0.01"
+            class="inp h-9 w-full text-[13px]"
+            placeholder="可不填"
+          >
+        </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          :rows="3"
-          placeholder="任务说明或注意事项"
-        />
+        <OaFormField
+          v-if="!editRow"
+          label="任务负责人"
+          hint="组长，负责成员、核对与量结"
+          span="full"
+        >
+          <OaSelect
+            v-model="form.leaderEmpId"
+            class="w-full"
+            size="md"
+            :options="leaderOpts"
+          />
+          <p
+            v-if="selectedLeader?.externalSupport"
+            class="mt-1 text-[12px] text-warn"
+          >
+            {{ selectedLeader.supportWarning }}
+          </p>
+        </OaFormField>
+
+        <OaFormField
+          label="备注"
+          span="full"
+        >
+          <OaTextarea
+            v-model="form.remark"
+            :rows="3"
+            placeholder="任务说明或注意事项"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

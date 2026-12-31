@@ -12,6 +12,8 @@ import { Plus, TriangleAlert, X } from 'lucide-vue-next'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import KvGrid from '@/components/KvGrid.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
@@ -71,9 +73,8 @@ async function add(): Promise<void> {
   if (!p || saving.value) return
   err.value = ''
   if (!addOpen.sel) {
-    // 前置校验零反馈改 toast (T1); 行内红字同句保留, 聚焦回到选人框
+    // 必填落字段下方与底栏红字，聚焦回到选人框
     err.value = '请选择要添加的成员'
-    toast(err.value, 'err')
     nextTick(() => addSel.value?.focus())
     return
   }
@@ -175,21 +176,27 @@ async function confirmDrop(): Promise<void> {
       :busy="saving"
       @close="addOpen.open = false"
     >
-      <div>
-        <OaSelect
-          ref="addSel"
-          v-model="addOpen.sel"
-          class="mt-5 w-full"
-          size="md"
-          :options="memberOpts"
-        />
-        <div
-          v-if="err && addOpen.open"
-          class="mt-2 text-[12.5px] font-semibold text-down"
+      <OaModalCard>
+        <OaFormField
+          label="选择成员"
+          required
+          :error="err && addOpen.open ? err : ''"
         >
-          {{ err }}
-        </div>
-      </div>
+          <OaSelect
+            ref="addSel"
+            v-model="addOpen.sel"
+            class="w-full"
+            size="md"
+            :options="memberOpts"
+          />
+        </OaFormField>
+      </OaModalCard>
+      <template #footer-hint>
+        <span
+          v-if="err && addOpen.open"
+          class="text-[12.5px] font-semibold text-down"
+        >{{ err }}</span>
+      </template>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

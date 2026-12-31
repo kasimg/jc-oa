@@ -9,6 +9,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -138,6 +140,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑 Offer 草稿' : '签发 Offer'"
     :dirty="isDirty"
     :busy="busy"
@@ -146,83 +149,106 @@ async function save(): Promise<void> {
     <template #subtitle>
       发送后内容不可再改（需撤回重签）。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">候选人<span class="text-down">*</span></label>
-        <input
-          v-if="editRow"
-          class="inp h-9 w-full text-[13px]"
-          :value="`${editRow.candidateName}（编辑不换人，换人须撤回重签）`"
-          disabled
-        >
-        <template v-else>
-          <OaSelect
-            v-if="!manualId"
-            v-model="candidateSelectValue"
-            class="w-full"
-            size="md"
-            :options="candidateSelectOptions"
-          />
-          <input
-            v-else
-            v-model="manualCandidateId"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="20"
-            placeholder="候选人 id（数字）"
+    <div class="space-y-3">
+      <OaModalCard
+        title="候选人与薪资"
+        :palette-index="0"
+      >
+        <div class="space-y-3.5">
+          <OaFormField
+            label="候选人"
+            required
           >
-          <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
             <input
-              v-model="manualId"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
+              v-if="editRow"
+              class="inp h-9 w-full text-[13px]"
+              :value="`${editRow.candidateName}（编辑不换人，换人须撤回重签）`"
+              disabled
             >
-            直接填候选人 id
-          </label>
-        </template>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">薪资文案<span class="text-down">*</span></label>
-        <input
-          v-model="form.salaryText"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="给候选人看的一句话，如 月薪 12000 × 13 薪"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">薪资金额（月）<span class="text-down">*</span></label>
-        <input
-          v-model="form.salaryAmount"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="20"
-          inputmode="decimal"
-          placeholder="数字，0~999999.99，最多两位小数"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">预计入职日<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.entryDate"
-            class="h-9 w-full text-[13px]"
-          />
+            <template v-else>
+              <OaSelect
+                v-if="!manualId"
+                v-model="candidateSelectValue"
+                class="w-full"
+                size="md"
+                :options="candidateSelectOptions"
+              />
+              <input
+                v-else
+                v-model="manualCandidateId"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="20"
+                placeholder="候选人 id（数字）"
+              >
+              <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-3">
+                <input
+                  v-model="manualId"
+                  type="checkbox"
+                  class="h-4 w-4 accent-accent"
+                >
+                直接填候选人 id
+              </label>
+            </template>
+          </OaFormField>
+          <OaFormField
+            label="薪资文案"
+            required
+          >
+            <input
+              v-model="form.salaryText"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="给候选人看的一句话，如 月薪 12000 × 13 薪"
+            >
+          </OaFormField>
+          <OaFormField
+            label="薪资金额（月）"
+            required
+          >
+            <input
+              v-model="form.salaryAmount"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+              inputmode="decimal"
+              placeholder="数字，0~999999.99，最多两位小数"
+            >
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">Offer 有效期<span class="text-down">*</span></label>
-          <OaDateField
-            v-model="form.validUntil"
-            class="h-9 w-full text-[13px]"
-          />
+      </OaModalCard>
+      <OaModalCard
+        title="日期与备注"
+        :palette-index="1"
+      >
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="预计入职日"
+              required
+            >
+              <OaDateField
+                v-model="form.entryDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField
+              label="Offer 有效期"
+              required
+            >
+              <OaDateField
+                v-model="form.validUntil"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="备注">
+            <OaTextarea
+              v-model="form.remark"
+              maxlength="500"
+              placeholder="发放说明、审批口径等（可空）"
+            />
+          </OaFormField>
         </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-          placeholder="发放说明、审批口径等（可空）"
-        />
-      </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

@@ -32,7 +32,7 @@ const CASES: Array<{
     openTag: [':title="`推进状态：${p.state} → 已终止`"'],
     body: [
       '项目将被标记为「已终止」，不可再推进。',
-      '终止原因 <span class="text-down">*</span>',
+      'label="终止原因"',
       'placeholder="后续对账、结算都要靠它解释这个项目为什么停在这儿"',
       'v-model="termReason"',
       '{{ termErr }}',
@@ -83,7 +83,7 @@ const CASES: Array<{
       '受影响供应商：{{ rejectRows.map((r) => r.supplierName || supName(r.sup)).join(\'、\') }}', // 2026-12-21 批: 列受影响供应商
       '这张申请会从「已结算」退回给发起人，改完要<b class="text-ink">重新走一遍</b>全部审批节点。',
       '<b class="text-ink">驳回一律回到发起人（PM）</b>，不退回上一节点。',
-      '意见 <span class="text-down">*</span>',
+      'label="意见"',
       'v-model="rejectNote"',
       '如：数量与客户口径不一致',
       '如：付款方式改为月末全付',
@@ -107,7 +107,7 @@ const CASES: Array<{
     openTag: [':title="reqActTitle"'],
     body: [
       '驳回后主档保持不变。',
-      '驳回原因 <span class="text-down">*</span>',
+      'label="驳回原因"',
       'v-model="reqReason"',
       'maxlength="500"',
       'placeholder="如：营业执照已过期，请补一季度新的材料"',

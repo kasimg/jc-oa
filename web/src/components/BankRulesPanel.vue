@@ -7,6 +7,8 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { BANK_ACCOUNTS, PARSE_RULES, saveRule, toggleRule, type ParseRule } from '@/data/banks'
@@ -120,51 +122,50 @@ function clearRuleFilter(): void {
       @reset="clearRuleFilter"
     />
 
-    <!-- ═══ 解析规则弹窗 (K6: 自绘居中壳收编 Drawer, 多字段表单走缺省 md) ═══ -->
+    <!-- ═══ 解析规则弹窗 (预设1无头细框白卡) ═══ -->
     <Drawer
       v-if="ruleModal"
       :open="true"
       :title="ruleForm.id ? '编辑解析规则' : '新增解析规则'"
+      module="finance"
       :dirty="isDirty"
       @close="ruleModal = false"
     >
-      <div>
-        <div class="mt-4 space-y-3.5">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">规则名称<span class="text-down">*</span></label>
+      <OaModalCard>
+        <div class="space-y-3">
+          <OaFormField
+            label="规则名称"
+            required
+            :error="ruleErr === 'name' ? '规则名称必填' : ''"
+          >
             <input
               ref="ruleNameInp"
               v-model="ruleForm.name"
               class="inp h-9 w-full text-[13px]"
             >
-            <p
-              v-if="ruleErr === 'name'"
-              class="mt-1 text-[12px] text-down"
-            >
-              规则名称必填
-            </p>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">格式</label>
+          </OaFormField>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <OaFormField label="格式">
               <OaSelect
                 v-model="ruleForm.format"
                 class="w-full"
                 size="md"
                 :options="formatOpts"
               />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">表头行</label>
+            </OaFormField>
+            <OaFormField label="表头行">
               <input
                 v-model.number="ruleForm.headerRows"
                 type="number"
                 class="inp h-9 w-full text-[13px]"
               >
-            </div>
+            </OaFormField>
           </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">适用账户<span class="text-down">*</span></label>
+          <OaFormField
+            label="适用账户"
+            required
+            :error="ruleErr === 'account' ? '适用账户必填' : ''"
+          >
             <OaSelect
               ref="ruleAcctInp"
               v-model="ruleForm.account"
@@ -173,13 +174,7 @@ function clearRuleFilter(): void {
               :options="accountOpts"
               placeholder="请选择"
             />
-            <p
-              v-if="ruleErr === 'account'"
-              class="mt-1 text-[12px] text-down"
-            >
-              适用账户必填
-            </p>
-          </div>
+          </OaFormField>
           <label class="flex items-center gap-2 text-[12.5px]">
             <input
               v-model="ruleForm.enabled"
@@ -189,7 +184,7 @@ function clearRuleFilter(): void {
             启用这条规则
           </label>
         </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -205,6 +200,12 @@ function clearRuleFilter(): void {
             <Save class="h-4 w-4" /> 保存
           </button>
         </div>
+      </template>
+      <template
+        v-if="ruleErr"
+        #footer-hint
+      >
+        <span class="text-down">{{ ruleErr === 'name' ? '规则名称必填' : '适用账户必填' }}</span>
       </template>
     </Drawer>
   </div>

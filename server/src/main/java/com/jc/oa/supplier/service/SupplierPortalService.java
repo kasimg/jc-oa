@@ -159,25 +159,23 @@ public class SupplierPortalService {
     }
 
     /** 失败计数落库: 账号不存在不计数 (无行可计, 也不给枚举者「账号存在」的信号);
-     */
+     *  已存在账号在事务内 FOR UPDATE 锁定目标行后重读累计并判锁, 防止并发丢次。 */
     private void registerFailure(PortalAccount user) {
         if (user == null) {
             return;
         }
-        int wrong = user.pwdWrongCount() == null ? 1 : user.pwdWrongCount() + 1;
-        boolean lock = wrong >= portalProps.maxWrongCount();
-        if (lock) {
+        SysPortalAccountWriteService.FailureOutcome outcome = portalAccounts.recordLoginFailureLocked(
+                user.id(), portalProps.maxWrongCount(), portalProps.lockMinutes(), OaTime.now());
+        if (outcome == SysPortalAccountWriteService.FailureOutcome.LOCKED_NOW) {
             log.warn(SupplierConstants.WARN_PORTAL_LOCKED, portalProps.maxWrongCount(),
                     portalProps.lockMinutes(), user.id());
         }
-        portalAccounts.recordLoginFailure(user.id(), lock ? 0 : wrong,
-                lock ? OaTime.now().plusMinutes(portalProps.lockMinutes()) : null);
     }
 
-    /** token 三态: 不存在/已用/过期 → SUP-0003 (契约 §2 逐字) */
+    /** token 三态 (行锁版): 事务内 FOR UPDATE 锁定邀约记录后复核未核销/未过期; 不存在/已用/过期 → SUP-0003 */
     private SupInviteEntity requireValidToken(String token) {
-        SupInviteEntity invite = inviteMapper.selectOne(Wrappers.<SupInviteEntity>lambdaQuery()
-                .eq(SupInviteEntity::getToken, token == null ? EMPTY : OaTexts.trim(token)));
+        SupInviteEntity invite = inviteMapper.selectByTokenForUpdate(
+                token == null ? EMPTY : OaTexts.trim(token));
         if (invite == null || invite.getUsedAt() != null || invite.getExpiresAt() == null
                 || !invite.getExpiresAt().isAfter(OaTime.now())) {
             throw SupplierErrorCode.TOKEN_INVALID.of();

@@ -99,9 +99,11 @@ final class BootstrapGoldenFace1Fixture implements BootstrapGoldenFaceFixture {
                     TIMESTAMPTZ '2026-09-01 08:00:00+08', now(), false)
                 """, t.adminId);
         t.jdbc.update("""
-                insert into sup_framework_agreement (supplier_id, agreement_no, legacy_origin)
-                values (980, 'FA2-AG-01', true)
+                insert into sup_framework_agreement (id, supplier_id, agreement_no, legacy_origin)
+                OVERRIDING SYSTEM VALUE
+                values (980001, 980, 'FA2-AG-01', true)
                 """);
+        t.resetSequence("sup_framework_agreement");
         t.resetSequence("sup_supplier");
         t.jdbc.update("""
                 insert into sup_contact (supplier_id, name, phone, contact_role, is_main, user_id,

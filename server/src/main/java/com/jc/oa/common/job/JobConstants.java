@@ -31,6 +31,8 @@ public final class JobConstants {
 
     /** 引擎线程池大小 (任务个位数, 3 足够且不会把库打满) */
     public static final int POOL_SIZE = 3;
+    /** 停机等待在途任务收尾上限 (秒) */
+    public static final long SHUTDOWN_WAIT_SECONDS = 10L;
 
     /** 扫描周期: 每分钟对齐 0 秒扫一轮 */
     public static final String SCAN_CRON = "0 * * * * *";
@@ -64,6 +66,8 @@ public final class JobConstants {
     /** 日志文案模板 (String.format) */
     public static final String LOG_ROUND = "定时任务轮次: 到期 %d, 执行 %d, 跳过 %d, 错过 %d, 失败 %d";
     public static final String LOG_HANDLER_FAIL = "定时任务失败 job=%s key=%s: %s";
+    public static final String LOG_SHUTDOWN_TIMEOUT = "定时任务线程池等待 {}s 后仍有在途任务, 执行强制中断";
+    public static final String LOG_SHUTDOWN_INTERRUPTED = "定时任务线程池等待停机时被中断, 执行强制中断: {}";
     public static final String LOG_REGISTRY_READY = "定时任务注册表就绪: {} 个 Handler 与 sys_job 一一对应";
     public static final String LOG_DUPLICATE_KEY = "JobHandler key 重复: %s";
     public static final String LOG_NO_HANDLER = "sys_job 有行但无对应 Handler (启动拒): %s";

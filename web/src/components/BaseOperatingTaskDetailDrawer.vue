@@ -9,6 +9,7 @@ import Banner from '@/components/Banner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
@@ -356,36 +357,35 @@ async function onChildChanged(): Promise<void> {
         v-else-if="activeTab === 'members'"
         class="flex min-h-0 flex-1 flex-col gap-3"
       >
-        <div
-          v-if="canOperate && running"
-          class="card card-pad space-y-2"
-        >
-          <div class="flex flex-wrap items-center gap-2">
-            <OaSelect
-              v-model="pickedEmpId"
-              class="min-w-[260px] flex-1"
-              size="md"
-              :options="memberCandidateOpts"
+        <OaModalCard v-if="canOperate && running">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <OaSelect
+                v-model="pickedEmpId"
+                class="min-w-[260px] flex-1"
+                size="md"
+                :options="memberCandidateOpts"
+              />
+              <input
+                v-model="joinDate"
+                type="date"
+                class="inp h-9 w-[150px] text-[12.5px]"
+              >
+              <button
+                class="btn primary"
+                :disabled="!pickedEmpId || memberBusy"
+                @click="addMember"
+              >
+                <UserPlus class="h-4 w-4" /> 添加成员
+              </button>
+            </div>
+            <Banner
+              v-if="selectedCandidate?.externalSupport"
+              tone="warn"
+              :text="`${selectedCandidate.empName} 属于${selectedCandidate.ownBaseName || '总部/其他组织'}：${selectedCandidate.supportWarning}`"
             />
-            <input
-              v-model="joinDate"
-              type="date"
-              class="inp h-9 w-[150px] text-[12.5px]"
-            >
-            <button
-              class="btn primary"
-              :disabled="!pickedEmpId || memberBusy"
-              @click="addMember"
-            >
-              <UserPlus class="h-4 w-4" /> 添加成员
-            </button>
           </div>
-          <Banner
-            v-if="selectedCandidate?.externalSupport"
-            tone="warn"
-            :text="`${selectedCandidate.empName} 属于${selectedCandidate.ownBaseName || '总部/其他组织'}：${selectedCandidate.supportWarning}`"
-          />
-        </div>
+        </OaModalCard>
 
         <ListPane
           v-model:page="memberPage"
@@ -413,11 +413,11 @@ async function onChildChanged(): Promise<void> {
       <!-- 3. 历次量结版本与逐人逐日原始产量快照 -->
       <div
         v-else
-        class="min-h-0 flex-1 space-y-3 overflow-y-auto"
+        class="min-h-0 flex-1 space-y-3"
       >
         <div
           v-if="!detail.settles.length"
-          class="card py-10 text-center text-[13px] text-ink-3"
+          class="rounded-[10px] border border-line-2 bg-bg py-10 text-center text-[13px] text-ink-3"
         >
           暂无量结记录；各月可独立量结与随时解锁重结，零产量任务免量结默认按 0 计
         </div>
@@ -425,7 +425,7 @@ async function onChildChanged(): Promise<void> {
         <section
           v-for="sv in detail.settles"
           :key="sv.id"
-          class="card overflow-hidden"
+          class="rounded-[10px] border border-line-2 bg-bg"
         >
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
             <div class="flex items-center gap-2 text-[13px]">

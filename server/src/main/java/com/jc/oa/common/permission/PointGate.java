@@ -29,6 +29,11 @@ public class PointGate {
         return roles.current().base();
     }
 
+    /** 当前会话是否为供应商门户身份 (判据单源 RoleView.supplierSession) */
+    public boolean supplierSession() {
+        return roles.current().supplierSession();
+    }
+
     /** 当前会话持有 required 中任一点即真; admin 基线恒真 */
     public boolean holds(String... required) {
         if (PermissionConstants.ADMIN.equals(base())) {

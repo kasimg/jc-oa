@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,15 @@ public class AttendanceMonthlyNotifyWriteService {
      * 换 sys_message 上的显式动作标记表。
      */
     private final Map<String, Long> deliveredAt = new ConcurrentHashMap<>();
+    private LongSupplier clock = System::currentTimeMillis;
+
+    void useClock(LongSupplier clock) {
+        this.clock = clock;
+    }
+
+    int deliveredKeyCount() {
+        return deliveredAt.size();
+    }
 
     /** 发送确认邀请: 指定名单 (null/空 = 该月全部月行员工; groupId 非空 = 只取该考勤组当月月行) */
     @Transactional
@@ -70,7 +80,8 @@ public class AttendanceMonthlyNotifyWriteService {
         List<AttendanceMonthlyEntity> monthlies = monthlyRows(year, month, groupId, employeeIds);
         monthLock.requireMonthOpen(year, month, monthlies);
         String key = idempotentKey(year, month, template, groupId, employeeIds);
-        long now = System.currentTimeMillis();
+        long now = clock.getAsLong();
+        pruneExpired(now);
         Long last = deliveredAt.get(key);
         if (last != null && now - last < AttendanceArchiveConstants.NOTIFY_IDEMPOTENT_SECONDS * 1000L) {
             log.info(AttendanceArchiveConstants.LOG_NOTIFY_IDEMPOTENT, year, month, template.key(),
@@ -80,6 +91,11 @@ public class AttendanceMonthlyNotifyWriteService {
         int sent = deliver(receiversOf(monthlies, onlyUnconfirmed), template, year, month);
         deliveredAt.put(key, now);
         return sent;
+    }
+
+    private void pruneExpired(long now) {
+        long expireBefore = now - AttendanceArchiveConstants.NOTIFY_IDEMPOTENT_SECONDS * 1000L;
+        deliveredAt.entrySet().removeIf(entry -> entry.getValue() <= expireBefore);
     }
 
     /**

@@ -7,6 +7,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Plus, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -339,29 +341,34 @@ async function save(keepOpen = false): Promise<void> {
   <Drawer
     :open="open"
     :size="drawerSize"
+    module="hr"
     :title="creating ? '添加在职员工' : '编辑员工'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-5">
+    <div class="space-y-3">
       <!-- 个人信息 -->
-      <section>
-        <h3 class="mb-2 text-[13px] font-bold text-ink">
-          个人信息
-        </h3>
+      <OaModalCard
+        title="个人信息"
+        :palette-index="0"
+      >
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">姓名<span class="text-down">*</span></label>
+          <OaFormField
+            label="姓名"
+            required
+          >
             <input
               v-model="form.empName"
               class="inp h-9 w-full text-[13px]"
               maxlength="50"
               placeholder="如 张三"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">性别<span class="text-down">*</span></label>
+          </OaFormField>
+          <OaFormField
+            label="性别"
+            required
+          >
             <OaSelect
               :model-value="numToV(form.sex)"
               class="w-full"
@@ -369,60 +376,54 @@ async function save(keepOpen = false): Promise<void> {
               :options="sexOpts"
               @update:model-value="onSex"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">手机号</label>
+          </OaFormField>
+          <OaFormField label="手机号">
             <input
               v-model="form.mobile"
               class="inp h-9 w-full text-[13px]"
               maxlength="20"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">邮箱</label>
+          </OaFormField>
+          <OaFormField label="邮箱">
             <input
               v-model="form.email"
               class="inp h-9 w-full text-[13px]"
               maxlength="100"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">帐号</label>
+          </OaFormField>
+          <OaFormField label="帐号">
             <input
               v-model="form.account"
               class="inp h-9 w-full text-[13px]"
               maxlength="50"
               placeholder="登录/企微账号，可留空"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">座位号</label>
+          </OaFormField>
+          <OaFormField label="座位号">
             <input
               v-model="form.seatNo"
               class="inp h-9 w-full text-[13px]"
               maxlength="50"
             >
-          </div>
+          </OaFormField>
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 任职信息 -->
-      <section>
-        <h3 class="mb-2 text-[13px] font-bold text-ink">
-          任职信息
-        </h3>
+      <OaModalCard
+        title="任职信息"
+        :palette-index="1"
+      >
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工号</label>
+          <OaFormField label="工号">
             <input
               v-model="form.empNo"
               class="inp h-9 w-full text-[13px]"
               maxlength="30"
               placeholder="可留空；未删员工内唯一"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">用工性质</label>
+          </OaFormField>
+          <OaFormField label="用工性质">
             <OaSelect
               :model-value="numToV(form.workType)"
               class="w-full"
@@ -430,34 +431,30 @@ async function save(keepOpen = false): Promise<void> {
               :options="workTypeOpts"
               @update:model-value="onWorkType"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">部门</label>
+          </OaFormField>
+          <OaFormField label="部门">
             <OaSelect
               v-model="form.departmentId"
               class="w-full"
               size="md"
               :options="deptOptions"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位</label>
+          </OaFormField>
+          <OaFormField label="岗位">
             <OaSelect
               v-model="form.positionId"
               class="w-full"
               size="md"
               :options="positionOptions"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">拟入职日期</label>
+          </OaFormField>
+          <OaFormField label="拟入职日期">
             <OaDateField
               v-model="form.hireDate"
               class="h-9 w-full text-[13px]"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">试用期月数</label>
+          </OaFormField>
+          <OaFormField label="试用期月数">
             <OaSelect
               :model-value="numToV(form.probationMonths)"
               class="w-full"
@@ -465,7 +462,7 @@ async function save(keepOpen = false): Promise<void> {
               :options="probationOpts"
               @update:model-value="onProbationMonths"
             />
-          </div>
+          </OaFormField>
           <template v-if="!creating">
             <div>
               <div class="mb-1.5 flex items-center justify-between">
@@ -509,14 +506,14 @@ async function save(keepOpen = false): Promise<void> {
             </div>
           </template>
         </div>
-      </section>
+      </OaModalCard>
 
-      <!-- 四段头 (刀5: ToolRow 退役换 div 壳照 InitModal 弹窗先例, 段头/钮/词面原样; 四段同构) -->
       <!-- 教育经历 -->
-      <section v-if="creating">
-        <h3 class="text-[13px] font-bold text-ink">
-          教育经历
-        </h3>
+      <OaModalCard
+        v-if="creating"
+        title="教育经历"
+        :palette-index="2"
+      >
         <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
           <button
             class="btn xs"
@@ -574,13 +571,14 @@ async function save(keepOpen = false): Promise<void> {
             placeholder="专业"
           >
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 工作经历 -->
-      <section v-if="creating">
-        <h3 class="text-[13px] font-bold text-ink">
-          工作经历
-        </h3>
+      <OaModalCard
+        v-if="creating"
+        title="工作经历"
+        :palette-index="3"
+      >
         <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
           <button
             class="btn xs"
@@ -636,13 +634,14 @@ async function save(keepOpen = false): Promise<void> {
             placeholder="工作描述"
           >
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 紧急联系人 -->
-      <section v-if="creating">
-        <h3 class="text-[13px] font-bold text-ink">
-          紧急联系人
-        </h3>
+      <OaModalCard
+        v-if="creating"
+        title="紧急联系人"
+        :palette-index="4"
+      >
         <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
           <button
             class="btn xs"
@@ -689,13 +688,14 @@ async function save(keepOpen = false): Promise<void> {
             placeholder="住址"
           >
         </div>
-      </section>
+      </OaModalCard>
 
       <!-- 家庭成员 -->
-      <section v-if="creating">
-        <h3 class="text-[13px] font-bold text-ink">
-          家庭成员
-        </h3>
+      <OaModalCard
+        v-if="creating"
+        title="家庭成员"
+        :palette-index="5"
+      >
         <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
           <button
             class="btn xs"
@@ -742,15 +742,19 @@ async function save(keepOpen = false): Promise<void> {
             placeholder="住址"
           >
         </div>
-      </section>
+      </OaModalCard>
 
-      <section>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="500"
-        />
-      </section>
+      <OaModalCard
+        title="备注"
+        :palette-index="creating ? 6 : 2"
+      >
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+          />
+        </OaFormField>
+      </OaModalCard>
     </div>
 
     <template #footer>

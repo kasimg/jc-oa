@@ -1,6 +1,6 @@
 // 结算聚合纯规则 (2026-12-18 刀; 2026-12-30 拆分已结算/待结算/含待结算合计防歧义):
 // 组头/执行环节行摊平 + 列模型 (商务/PM 两分支)。只 import data 类型, 不取值 (A1)。
-import { centsAdd, moneyDiff } from '@/biz/money'
+import { centsAdd, centsSum, moneyDiff } from '@/biz/money'
 import type {
   SettleBizSummary,
   SettleProjectSummary,
@@ -13,8 +13,10 @@ import type {
 
 export interface SettleSummaryRow {
   key: string
-  kind: 'group' | 'stage'
+  kind: 'group' | 'source' | 'stage'
   groupId: string
+  sourceId: string
+  sourceLabel: string
   name: string
   stage: string
   supplierAmount: number
@@ -77,6 +79,8 @@ export function summaryRowsOf(summary: SettleSummary | SettleProjectSummary, biz
       key: gKey,
       kind: 'group',
       groupId: g.customerStageId,
+      sourceId: '',
+      sourceLabel: '',
       name: gName,
       stage: '',
       supplierAmount: gSupplier,
@@ -88,16 +92,52 @@ export function summaryRowsOf(summary: SettleSummary | SettleProjectSummary, biz
       supplierLines: [],
       customerLines: [],
     })
+    // 同组内按来源聚合小计: 同一 sourceId 下有多个执行环节时先输出一行来源小计
+    const sourceCounts = new Map<string, number>()
     for (const st of g.stages) {
+      if (st.sourceId) sourceCounts.set(st.sourceId, (sourceCounts.get(st.sourceId) ?? 0) + 1)
+    }
+    const emittedSource = new Set<string>()
+    for (const st of g.stages) {
+      const sourceId = st.sourceId ?? ''
+      const sourceLabel = st.sourceLabel ?? ''
+      if (sourceId && (sourceCounts.get(sourceId) ?? 0) > 1 && !emittedSource.has(sourceId)) {
+        emittedSource.add(sourceId)
+        const peers = g.stages.filter((x) => x.sourceId === sourceId)
+        const srcSup = centsSum(peers.map((x) => Number(x.supplierAmount) || 0))
+        const srcPend = centsSum(peers.map((x) => Number(x.pendingAmount) || 0))
+        const srcCust = !bizData || !entered
+          ? null
+          : centsSum(peers.map((x) => Number((x as SettleSummaryStageBiz).customerAmount) || 0))
+        out.push({
+          key: `src:${g.customerStageId}:${sourceId}`,
+          kind: 'source',
+          groupId: g.customerStageId,
+          sourceId,
+          sourceLabel,
+          name: sourceLabel || sourceId,
+          stage: '',
+          supplierAmount: srcSup,
+          pendingAmount: srcPend,
+          supplierAllAmount: centsAdd(srcSup, srcPend),
+          customerAmount: srcCust,
+          diff: srcCust === null ? null : Number(moneyDiff(srcCust, srcSup)),
+          customerEntered: entered,
+          supplierLines: [],
+          customerLines: [],
+        })
+      }
       const bst = bizData ? (st as SettleSummaryStageBiz) : null
       const sSupplier = Number(st.supplierAmount) || 0
       const sPending = Number(st.pendingAmount) || 0
       const sCustomer = !bst || !entered ? null : (typeof bst.customerAmount === 'number' ? bst.customerAmount : 0)
       const sDiff = !bst || !entered ? null : (typeof bst.diff === 'number' ? bst.diff : Number(moneyDiff(sCustomer, sSupplier)))
       out.push({
-        key: `s:${g.customerStageId}:${st.stage}`,
+        key: `s:${g.customerStageId}:${sourceId}:${st.stage}`,
         kind: 'stage',
         groupId: g.customerStageId,
+        sourceId,
+        sourceLabel,
         name: st.stage || '—',
         stage: st.stage,
         supplierAmount: sSupplier,

@@ -58,6 +58,7 @@ public final class SystemConstants {
     public static final String ADMIN_NICKNAME = "系统管理员";
     public static final String ERR_ADMIN_PWD_WEAK = "ADMIN_INIT_PASSWORD 不满足密码规则 (≥8 位含字母+数字)";
     public static final String LOG_ADMIN_CREATED = "已创建初始管理员 admin; 一次性密码: {} (仅此一次, 首登强制改密)";
+    public static final String LOG_ADMIN_CREATED_CONFIGURED = "已创建初始管理员 admin (使用 ADMIN_INIT_PASSWORD 环境变量口令, 首登强制改密)";
 
     /** 登录留痕结果词与告警 (AuthService; sys_user_log.detail) */
     public static final String LOGIN_LOCKED = "账号锁定中";

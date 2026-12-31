@@ -13,6 +13,7 @@ defineProps<{ row: WorkReportRow | null }>()
 <template>
   <Drawer
     :open="open"
+    module="personal"
     :title="row ? `${row.periodDate} 的工作汇报` : '工作汇报'"
     size="md"
     @close="open = false"

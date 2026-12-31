@@ -63,22 +63,22 @@ function camel(label) {
 }
 
 function fieldBlock({ label, key, type }) {
-  const head = `      <div>\n        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">${label}<span class="text-down">*</span></label>`
+  const head = `        <OaFormField label="${label}" required>`
   if (type === 'textarea') {
     // 多行文本唯一档 OaTextarea（裸 textarea / rows 由 web/tests/style-unify-d5.test.ts 全量拦）
-    return `${head}\n        <OaTextarea v-model="form.${key}" />\n      </div>`
+    return `${head}\n          <OaTextarea v-model="form.${key}" />\n        </OaFormField>`
   }
   if (type === 'select') {
-    // 下拉唯一锚点 OaSelect（红线 E7 打字框常驻），形状照钦定样板 BankManualModal
-    return `${head}\n        <!-- TODO: options 吃本域选项常量（值/标签分离 {v,t}）；候选数据从 data 层引（红线 A1 禁组件里造业务判定） -->\n        <OaSelect\n          v-model="form.${key}"\n          class="w-full"\n          size="md"\n          :options="[]"\n        />\n      </div>`
+    // 下拉唯一锚点 OaSelect（红线 E7 打字框常驻）
+    return `${head}\n          <!-- TODO: options 吃本域选项常量（值/标签分离 {v,t}）；候选数据从 data 层引（红线 A1 禁组件里造业务判定） -->\n          <OaSelect\n            v-model="form.${key}"\n            class="w-full"\n            size="md"\n            :options="[]"\n          />\n        </OaFormField>`
   }
   if (type === 'date') {
-    // 日期唯一锚点 OaDateField，形状照钦定样板 BankManualModal
-    return `${head}\n        <OaDateField\n          v-model="form.${key}"\n          class="h-9 w-full text-[13px]"\n        />\n      </div>`
+    // 日期唯一锚点 OaDateField
+    return `${head}\n          <OaDateField\n            v-model="form.${key}"\n            class="h-9 w-full text-[13px]"\n          />\n        </OaFormField>`
   }
-  const extra = type === 'number' ? '\n          type="number"\n          min="0"' : ''
+  const extra = type === 'number' ? '\n            type="number"\n            min="0"' : ''
   const model = type === 'number' ? `v-model.number="form.${key}"` : `v-model="form.${key}"`
-  return `${head}\n        <input\n          ${model}${extra}\n          class="inp h-9 w-full text-[13px]"\n        >\n      </div>`
+  return `${head}\n          <input\n            ${model}${extra}\n            class="inp h-9 w-full text-[13px]"\n          >\n        </OaFormField>`
 }
 
 function renderVue(a, fields) {
@@ -90,10 +90,12 @@ function renderVue(a, fields) {
     fields.some((f) => f.type === 'textarea') ? "import OaTextarea from '@/components/OaTextarea.vue'\n" : '',
   ].join('')
   return `<script setup lang="ts">
-// ${a.title} —— 骨架由 tools/gen-modal.mjs 生成（模板单源 web/AGENTS.md）。
+// ${a.title} —— 骨架由 tools/gen-modal.mjs 生成（预设 1 · 清透白卡，ADR 0025）。
 // 表单与栏位自包含，open 由父层按钮控制；写反馈只走 submitWithToast 一个出口（红线 A10）。
 import { reactive, shallowRef } from 'vue'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 ${ctlImports}import { ${a.fn} } from '@/data/${a.mod}'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { submitWithToast } from '@/stores/toast'
@@ -132,9 +134,11 @@ async function save(): Promise<void> {
     <template #subtitle>
       TODO: 一句话说清这栏填什么、填错了会怎样
     </template>
-    <div class="mt-4 space-y-3.5">
+    <OaModalCard>
+      <div class="space-y-3">
 ${fields.map(fieldBlock).join('\n')}
-    </div>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

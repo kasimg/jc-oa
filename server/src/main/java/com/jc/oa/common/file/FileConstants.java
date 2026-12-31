@@ -73,6 +73,25 @@ public final class FileConstants {
     public static final Set<String> CHECKIN_UPLOAD_EXTS = Set.of("jpeg", "jpg", "png");
     // 打卡照片单文件上限已迁 FileProps (oa.upload.checkin-max-file-mb, 同上)
 
+    /** 其余 9 域高危可执行与脚本后缀黑名单 (ADR 0023): 永远优先于白名单 (含 extra-allowed-exts) */
+    public static final Set<String> DENIED_UPLOAD_EXTS = Set.of(
+            "html", "htm", "xhtml", "svg",
+            "js", "mjs", "cjs",
+            "jsp", "jspx", "asp", "aspx", "php", "phtml",
+            "sh", "bash", "bat", "cmd", "ps1",
+            "exe", "dll", "msi", "com", "scr", "vbs",
+            "jar", "war");
+
+    /** 其余 9 域默认宽白名单 (ADR 0023): 常见办公文档/图片/压缩包/音视频/VI 设计源文件 */
+    public static final Set<String> DEFAULT_ALLOWED_UPLOAD_EXTS = Set.of(
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "csv", "txt", "rtf", "md", "wps", "et", "dps",
+            "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic",
+            "zip", "rar", "7z", "tar", "gz",
+            "mp3", "wav", "m4a", "mp4", "mov", "avi",
+            "ai", "psd", "eps", "cdr", "indd", "sketch", "fig", "xd",
+            "dwg", "dxf", "otf", "ttf", "woff", "woff2");
+
     /** 六域业务写点自持 (2026-11-07 域边界从严刀, 照 KBFILE/CHECKIN 自持先例): common 不反向
      *  依赖业务域包, 附件通道自持一份防跨域边; 改点值两处同步 —— 双源校验见 FileBizPointParityTest
      *  (与各域 Constants 对应六值逐字比对, 防漂移)。 */

@@ -30,25 +30,34 @@ describe('接收人候选构造 (2026-12-16 样式收敛: MultiSelect 壳 id 域
     PERSON_ACCOUNTS.splice(0, PERSON_ACCOUNTS.length)
   })
 
-  it('值域 = 账号 id (非显示名), 词面 名（#id）区分重名', () => {
+  it('值域 = 账号 id (非显示名), 候选词面 名（#id）区分重名; 标签姓名与详情也按 ID 各自携带', () => {
     PERSON_ACCOUNTS.push(row('101', '张三'), row('102', '张三'))
     expect(receiverOptions()).toEqual([
-      { v: '101', t: '张三（#101）' },
-      { v: '102', t: '张三（#102）' },
+      { v: '101', t: '张三（#101）', name: '张三', detail: '张三 · 测试部 · 测试岗 · 账号 #101' },
+      { v: '102', t: '张三（#102）', name: '张三', detail: '张三 · 测试部 · 测试岗 · 账号 #102' },
     ])
+  })
+
+  it('档案姓名优先于显示名; 不同显示名补在详情里', () => {
+    PERSON_ACCOUNTS.push({ ...row('103', '三哥'), empName: '张三' })
+    const [opt] = receiverOptions()
+    expect(opt?.name).toBe('张三')
+    expect(opt?.t).toBe('三哥（#103）')
+    expect(opt?.detail).toContain('显示名 三哥')
+    expect(opt?.detail).toContain('账号 #103')
   })
 
   it('keep 兜住池外原值 (配置里已停用账号不许悄悄摘掉), 池内去重', () => {
     PERSON_ACCOUNTS.push(row('101', '张三'))
     expect(receiverOptions(['999', '101'])).toEqual([
-      { v: '999', t: '用户 #999' },
-      { v: '101', t: '张三（#101）' },
+      { v: '999', t: '用户 #999', name: '用户 #999', detail: '用户 #999' },
+      { v: '101', t: '张三（#101）', name: '张三', detail: '张三 · 测试部 · 测试岗 · 账号 #101' },
     ])
   })
 
   it('池未落位显式空池不回落, 仅 keep 原值', () => {
     expect(receiverOptions()).toEqual([])
-    expect(receiverOptions(['7'])).toEqual([{ v: '7', t: '用户 #7' }])
+    expect(receiverOptions(['7'])).toEqual([{ v: '7', t: '用户 #7', name: '用户 #7', detail: '用户 #7' }])
   })
 })
 

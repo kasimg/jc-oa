@@ -301,6 +301,7 @@ useFilterRail(computed(() => {
       :open="mapOpen"
       title="客户名称映射"
       size="md"
+      module="finance"
       @close="mapOpen = false"
     >
       <div>

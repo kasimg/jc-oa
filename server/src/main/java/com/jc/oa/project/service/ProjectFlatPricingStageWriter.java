@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.project.ProjectConstants;
+import com.jc.oa.project.ProjectErrorCode;
 import com.jc.oa.project.entity.PrjCustomerPricingEntity;
 import com.jc.oa.project.entity.PrjPricingEntity;
 import com.jc.oa.project.entity.PrjPricingLineEntity;
@@ -115,6 +116,9 @@ public class ProjectFlatPricingStageWriter {
         for (int i = 0; i < inputs.size(); i++) {
             ProjectFlatPricingValidator.DetailPlan input = inputs.get(i);
             PrjPricingEntity row = matchDetail(input, existing);
+            if (OaTexts.hasText(input.id()) && row == null) {
+                throw ProjectErrorCode.PRICING_NOT_FOUND.of();
+            }
             if (row == null) {
                 row = insertDetail(cp, line, input, i);
                 details.add(row);

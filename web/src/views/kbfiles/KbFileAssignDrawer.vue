@@ -13,6 +13,7 @@ import { computed, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import KbFileAssignFields from '@/components/KbFileAssignFields.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import {
@@ -121,6 +122,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     :title="isBatch ? '批量下载分配' : '下载分配'"
     :dirty="isDirty"
     :busy="busy"
@@ -130,13 +132,15 @@ async function save(): Promise<void> {
       {{ subtitle }}
     </template>
 
-    <KbFileAssignFields
-      v-model:dept-ids="form.deptIds"
-      v-model:role-ids="form.roleIds"
-      v-model:user-ids="form.userIds"
-      :nodes="visibleDeptNodes"
-      empty-text="上传人未挂部门，暂无可选部门"
-    />
+    <OaModalCard>
+      <KbFileAssignFields
+        v-model:dept-ids="form.deptIds"
+        v-model:role-ids="form.roleIds"
+        v-model:user-ids="form.userIds"
+        :nodes="visibleDeptNodes"
+        empty-text="上传人未挂部门，暂无可选部门"
+      />
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

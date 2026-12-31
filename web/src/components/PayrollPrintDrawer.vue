@@ -37,6 +37,7 @@ function doPrint(): void {
   <Drawer
     :open="open"
     size="md"
+    module="finance"
     :title="`打印预览 · ${props.title}`"
     @close="open = false"
   >

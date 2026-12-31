@@ -3,6 +3,8 @@
 import { reactive, ref, shallowRef, watch } from 'vue'
 import { Plus, Trash2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -123,25 +125,33 @@ async function onDelete(row: BaseExpenseCategoryRow): Promise<void> {
       预设 8 项不含自营工资；已被单据引用的分类仅可停用不可物理删除，历史单据保留原分类快照。
     </template>
 
-    <div class="mt-4 space-y-4">
-      <div class="rounded-[10px] border border-line bg-panel-2/40 p-3">
-        <div class="mb-2 text-[12.5px] font-semibold text-ink">
-          {{ form.id ? '修改分类' : '新增分类' }}
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
+    <OaModalCard :title="form.id ? '修改分类' : '新增分类'">
+      <div class="flex flex-wrap items-end gap-2.5">
+        <OaFormField
+          label="分类名称"
+          required
+          class="min-w-[200px] flex-1"
+        >
           <input
             v-model="form.name"
-            class="inp h-9 min-w-[200px] flex-1 text-[13px]"
+            class="inp h-9 w-full text-[13px]"
             maxlength="60"
             placeholder="分类名称（禁止填写“自营工资”）"
           >
+        </OaFormField>
+        <OaFormField
+          label="排序"
+          class="w-[96px]"
+        >
           <input
             v-model="form.sortNum"
-            class="inp h-9 w-[96px] text-[13px]"
+            class="inp h-9 w-full text-[13px]"
             type="number"
             min="1"
             placeholder="排序"
           >
+        </OaFormField>
+        <div class="flex items-center gap-2 pb-0.5">
           <button
             class="btn primary sm"
             :disabled="busy || !form.name.trim()"
@@ -159,7 +169,9 @@ async function onDelete(row: BaseExpenseCategoryRow): Promise<void> {
           </button>
         </div>
       </div>
+    </OaModalCard>
 
+    <OaModalCard tone="table">
       <OaTable
         v-model:page="page"
         v-model:page-size="pageSize"
@@ -195,7 +207,7 @@ async function onDelete(row: BaseExpenseCategoryRow): Promise<void> {
           </div>
         </template>
       </OaTable>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end">

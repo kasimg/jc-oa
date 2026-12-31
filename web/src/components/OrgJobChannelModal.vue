@@ -4,6 +4,8 @@
 import { nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { saveJobChannel } from '@/data/org'
 import { isReqLen } from '@/biz/validators'
@@ -19,6 +21,7 @@ const nameInp = shallowRef<HTMLInputElement | null>(null)
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  formErr.value = ''
   form.name = ''
   form.isGroup = true
 })
@@ -46,37 +49,37 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="新增职级通道"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">通道名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 技术通道"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="通道名称"
+          required
+          :error="formErr === 'name' ? '必填' : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
-        >
-          必填
-        </p>
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 技术通道"
+          >
+        </OaFormField>
+        <label class="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink">
+          <input
+            v-model="form.isGroup"
+            class="h-4 w-4 accent-accent"
+            type="checkbox"
+          >
+          该通道需要分组（通道内再分小组）
+        </label>
       </div>
-      <label class="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink">
-        <input
-          v-model="form.isGroup"
-          class="h-4 w-4 accent-accent"
-          type="checkbox"
-        >
-        该通道需要分组（通道内再分小组）
-      </label>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

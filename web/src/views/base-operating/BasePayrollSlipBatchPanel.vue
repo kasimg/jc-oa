@@ -9,6 +9,8 @@ import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -352,27 +354,23 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       :dirty="isDirty"
       :busy="busy"
     >
-      <div class="space-y-4">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text-[12px] font-medium text-ink-2">计薪年份</label>
+      <OaModalCard title="批次信息">
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField label="计薪年份">
             <OaSelect
               v-model="createForm.statYear"
+              class="w-full"
               :options="yearOptions"
             />
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-medium text-ink-2">计薪月份</label>
+          </OaFormField>
+          <OaFormField label="计薪月份">
             <OaSelect
               v-model="createForm.statMonth"
+              class="w-full"
               :options="monthOptions"
             />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1 block text-[12px] font-medium text-ink-2">批次名称（留空自动生成）</label>
+          </OaFormField>
+          <OaFormField label="批次名称（留空自动生成）">
             <input
               v-model="createForm.name"
               type="text"
@@ -380,9 +378,8 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
               class="inp w-full"
               placeholder="如：2026年11月工资条-第一批"
             >
-          </div>
-          <div>
-            <label class="mb-1 block text-[12px] font-medium text-ink-2">备注</label>
+          </OaFormField>
+          <OaFormField label="备注">
             <input
               v-model="createForm.remark"
               type="text"
@@ -390,91 +387,90 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
               class="inp w-full"
               placeholder="选填"
             >
-          </div>
+          </OaFormField>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard
+        title="已封账候选人"
+        :desc="`已选 ${createForm.employeeIds.length} / 可选 ${eligibleCandidates.length} 人`"
+        tone="table"
+      >
+        <div class="flex flex-wrap items-center justify-end gap-1.5 border-b border-line pb-2.5">
+          <button
+            v-for="g in groupSummaries"
+            :key="g.groupId"
+            type="button"
+            class="btn sm"
+            :disabled="g.eligibleIds.length === 0"
+            @click="selectGroup(g.groupId)"
+          >
+            快选：{{ g.groupName }} ({{ g.eligibleIds.length }})
+          </button>
+          <button
+            type="button"
+            class="btn sm"
+            :disabled="eligibleCandidates.length === 0"
+            @click="selectAllEligible"
+          >
+            全选可选
+          </button>
+          <button
+            type="button"
+            class="btn sm"
+            :disabled="createForm.employeeIds.length === 0"
+            @click="clearSelection"
+          >
+            清空
+          </button>
         </div>
 
-        <div class="space-y-2 rounded-[10px] border border-line bg-surface-2/40 p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[12.5px] font-medium text-ink">
-              已封账候选人（已选 {{ createForm.employeeIds.length }} / 可选 {{ eligibleCandidates.length }} 人）
-            </span>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button
-                v-for="g in groupSummaries"
-                :key="g.groupId"
-                type="button"
-                class="btn sm"
-                :disabled="g.eligibleIds.length === 0"
-                @click="selectGroup(g.groupId)"
-              >
-                快选：{{ g.groupName }} ({{ g.eligibleIds.length }})
-              </button>
-              <button
-                type="button"
-                class="btn sm"
-                :disabled="eligibleCandidates.length === 0"
-                @click="selectAllEligible"
-              >
-                全选可选
-              </button>
-              <button
-                type="button"
-                class="btn sm"
-                :disabled="createForm.employeeIds.length === 0"
-                @click="clearSelection"
-              >
-                清空
-              </button>
-            </div>
-          </div>
+        <div
+          v-if="BASE_SLIP_CANDIDATES.length === 0"
+          class="py-6 text-center text-[12.5px] text-ink-3"
+        >
+          该年月暂无已封账人员（需在月度算薪完成封账锁定）
+        </div>
 
-          <div
-            v-if="BASE_SLIP_CANDIDATES.length === 0"
-            class="py-6 text-center text-[12.5px] text-ink-3"
+        <div
+          v-else
+          class="divide-y divide-line"
+        >
+          <label
+            v-for="c in BASE_SLIP_CANDIDATES"
+            :key="c.employeeId"
+            class="flex items-center justify-between gap-3 px-2 py-2 text-[12.5px]"
+            :class="c.eligible ? 'cursor-pointer hover:bg-surface-2/50' : 'cursor-not-allowed bg-surface-2/30 opacity-65'"
           >
-            该年月暂无已封账人员（需在月度算薪完成封账锁定）
-          </div>
-
-          <div
-            v-else
-            class="max-h-[340px] divide-y divide-line overflow-y-auto rounded-[8px] border border-line bg-panel"
-          >
-            <label
-              v-for="c in BASE_SLIP_CANDIDATES"
-              :key="c.employeeId"
-              class="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]"
-              :class="c.eligible ? 'cursor-pointer hover:bg-surface-2/50' : 'cursor-not-allowed bg-surface-2/30 opacity-65'"
-            >
-              <div class="flex items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  class="h-4 w-4 accent-accent rounded border-line"
-                  :disabled="!c.eligible"
-                  :checked="createForm.employeeIds.includes(c.employeeId)"
-                  @change="toggleEmployee(c)"
-                >
-                <div>
-                  <span class="font-medium text-ink">{{ c.employeeName }}</span>
-                  <span
-                    v-if="c.empNo"
-                    class="ml-1.5 font-mono text-[11.5px] text-ink-3"
-                  >{{ c.empNo }}</span>
-                  <span class="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-2">
-                    {{ c.groupName }} · v{{ c.sealVersion }}
-                  </span>
-                </div>
-              </div>
-              <div class="flex items-center gap-3 text-right">
-                <span class="tabular-nums font-medium text-ink">{{ money(c.netAmount) }}</span>
+            <div class="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-line accent-accent"
+                :disabled="!c.eligible"
+                :checked="createForm.employeeIds.includes(c.employeeId)"
+                @change="toggleEmployee(c)"
+              >
+              <div>
+                <span class="font-medium text-ink">{{ c.employeeName }}</span>
                 <span
-                  v-if="!c.eligible"
-                  class="text-[11px] text-amber-700"
-                >{{ c.ineligibleReason }}</span>
+                  v-if="c.empNo"
+                  class="ml-1.5 font-mono text-[11.5px] text-ink-3"
+                >{{ c.empNo }}</span>
+                <span class="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-2">
+                  {{ c.groupName }} · v{{ c.sealVersion }}
+                </span>
               </div>
-            </label>
-          </div>
+            </div>
+            <div class="flex items-center gap-3 text-right">
+              <span class="font-medium tabular-nums text-ink">{{ money(c.netAmount) }}</span>
+              <span
+                v-if="!c.eligible"
+                class="text-[11px] text-amber-700"
+              >{{ c.ineligibleReason }}</span>
+            </div>
+          </label>
         </div>
-      </div>
+      </OaModalCard>
 
       <template #footer>
         <div class="flex justify-end gap-2">
@@ -504,78 +500,82 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
       :title="`工资条批详情 · ${detail?.name ?? ''}`"
       :busy="busy"
     >
-      <div
-        v-if="detail"
-        class="space-y-4"
-      >
-        <div class="grid grid-cols-4 gap-3 rounded-[10px] border border-line bg-surface-2/40 p-3 text-[12.5px]">
-          <div>
-            <div class="text-ink-3">
-              实发合计
-            </div>
-            <div class="mt-0.5 font-semibold tabular-nums text-accent">
-              {{ money(detail.statistics.netTotal) }}
-            </div>
-          </div>
-          <div>
-            <div class="text-ink-3">
-              已确认
-            </div>
-            <div class="mt-0.5 font-semibold text-up">
-              {{ detail.statistics.confirmedCount }} 人
-            </div>
-          </div>
-          <div>
-            <div class="text-ink-3">
-              有异议
-            </div>
-            <div class="mt-0.5 font-semibold text-down">
-              {{ detail.statistics.disputedCount }} 人
-            </div>
-          </div>
-          <div>
-            <div class="text-ink-3">
-              未确认
-            </div>
-            <div class="mt-0.5 font-semibold text-ink-2">
-              {{ detail.statistics.unconfirmedCount }} 人
-            </div>
-          </div>
-        </div>
-
-        <div class="divide-y divide-line rounded-[10px] border border-line bg-panel">
-          <div
-            v-for="s in detail.slips"
-            :key="s.id"
-            class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[12.5px]"
-          >
+      <template v-if="detail">
+        <OaModalCard tone="accent">
+          <div class="grid grid-cols-4 gap-3 text-[12.5px]">
             <div>
-              <span class="font-medium text-ink">{{ s.employeeName }}</span>
-              <span class="ml-2 text-[11.5px] text-ink-3">{{ s.confirmStatusText }}</span>
-              <div
-                v-if="s.feedbackText"
-                class="mt-1 text-[11.5px] text-down"
-              >
-                员工异议：{{ s.feedbackText }}
+              <div class="text-ink-3">
+                实发合计
+              </div>
+              <div class="mt-0.5 font-semibold tabular-nums text-accent">
+                {{ money(detail.statistics.netTotal) }}
               </div>
             </div>
-            <div class="flex items-center gap-3">
-              <span class="tabular-nums text-ink-2">应发 {{ money(s.grossAmount) }}</span>
-              <span class="tabular-nums text-ink-2">个税 {{ money(s.taxAmount) }}</span>
-              <span class="tabular-nums font-semibold text-ink">实发 {{ money(s.netAmount) }}</span>
-              <button
-                v-if="s.confirmStatus === 2"
-                type="button"
-                class="btn sm"
-                :disabled="busy"
-                @click="markFeedbackHandled(s.id)"
-              >
-                标记已处理
-              </button>
+            <div>
+              <div class="text-ink-3">
+                已确认
+              </div>
+              <div class="mt-0.5 font-semibold text-up">
+                {{ detail.statistics.confirmedCount }} 人
+              </div>
+            </div>
+            <div>
+              <div class="text-ink-3">
+                有异议
+              </div>
+              <div class="mt-0.5 font-semibold text-down">
+                {{ detail.statistics.disputedCount }} 人
+              </div>
+            </div>
+            <div>
+              <div class="text-ink-3">
+                未确认
+              </div>
+              <div class="mt-0.5 font-semibold text-ink-2">
+                {{ detail.statistics.unconfirmedCount }} 人
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </OaModalCard>
+
+        <OaModalCard
+          title="工资条明细"
+          tone="table"
+        >
+          <div class="divide-y divide-line">
+            <div
+              v-for="s in detail.slips"
+              :key="s.id"
+              class="flex flex-wrap items-center justify-between gap-2 px-2 py-2.5 text-[12.5px]"
+            >
+              <div>
+                <span class="font-medium text-ink">{{ s.employeeName }}</span>
+                <span class="ml-2 text-[11.5px] text-ink-3">{{ s.confirmStatusText }}</span>
+                <div
+                  v-if="s.feedbackText"
+                  class="mt-1 text-[11.5px] text-down"
+                >
+                  员工异议：{{ s.feedbackText }}
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="tabular-nums text-ink-2">应发 {{ money(s.grossAmount) }}</span>
+                <span class="tabular-nums text-ink-2">个税 {{ money(s.taxAmount) }}</span>
+                <span class="font-semibold tabular-nums text-ink">实发 {{ money(s.netAmount) }}</span>
+                <button
+                  v-if="s.confirmStatus === 2"
+                  type="button"
+                  class="btn sm"
+                  :disabled="busy"
+                  @click="markFeedbackHandled(s.id)"
+                >
+                  标记已处理
+                </button>
+              </div>
+            </div>
+          </div>
+        </OaModalCard>
+      </template>
     </Drawer>
 
     <ConfirmBox

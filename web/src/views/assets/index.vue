@@ -489,6 +489,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
     <Drawer
       v-if="detail"
       :open="true"
+      module="admin"
       :title="`${detail.id} · ${detail.name}`"
       size="sm"
       @close="detail = null"

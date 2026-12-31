@@ -21,6 +21,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import SupplierResendModal from '@/components/SupplierResendModal.vue'
 import MasterDeleteModal from '@/components/MasterDeleteModal.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import NotifyBadge from '@/components/NotifyBadge.vue'
 import { INVITE_NAME_MSG, SUPPLIERS, ensureSuppliersBoot, inviteSupplier, refreshSuppliers, supStatusConfirm, toggleSupplierStatus, type Supplier } from '@/data/suppliers'
 import { applyMasterDelete } from '@/data/masterDelete'
@@ -619,33 +621,26 @@ function subLine(s: Supplier): string {
         </template>
       </template>
 
-      <div
-        v-if="!inviteDone"
-        class="pt-5"
-      >
-        <label class="text-[12.5px] font-semibold text-ink-2">供应商名称 <span class="text-down">*</span></label>
-        <input
-          v-model="inviteName"
-          class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
-          placeholder="如 杭州某某数据服务有限公司"
-          @input="inviteError = ''"
-          @keyup.enter="genInvite"
+      <OaModalCard v-if="!inviteDone">
+        <OaFormField
+          label="供应商名称"
+          required
+          :error="inviteError"
         >
-        <div
-          v-if="inviteError"
-          class="mt-2 text-[12.5px] font-semibold text-down"
-        >
-          {{ inviteError }}
-        </div>
+          <input
+            v-model="inviteName"
+            class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+            placeholder="如 杭州某某数据服务有限公司"
+            @input="inviteError = ''"
+            @keyup.enter="genInvite"
+          >
+        </OaFormField>
         <div class="mt-4 rounded-sm bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.8] text-ink-2">
           供应商打开<b>一次性邀请链接</b>（7 天有效，链接不含口令），自行设置密码后填报全部信息。
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
-        v-else
-        class="pt-5"
-      >
+      <OaModalCard v-else>
         <div class="flex items-start gap-2.5 rounded-sm bg-up-soft px-4 py-3 text-[12.5px] leading-[1.8] text-up">
           <Check class="mt-[3px] h-4 w-4 shrink-0" />
           <span>主档 {{ inviteId }} 已建，登录账号已开通。把下面这条链接发给对方，对方打开后<b>自设密码</b>并填写自己的信息。</span>
@@ -675,25 +670,33 @@ function subLine(s: Supplier): string {
             </button>
           </div>
         </div>
-        <div class="mt-4">
-          <div class="text-[12.5px] font-semibold text-ink-2">
-            登录账号
-          </div>
+        <OaFormField
+          class="mt-4"
+          label="登录账号"
+        >
           <input
             :value="inviteUser"
             readonly
-            class="inp mt-1.5 h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12.5px]"
+            class="inp h-9 w-full rounded-[9px] bg-panel-2 px-3 font-mono text-[12.5px]"
           >
-        </div>
-      </div>
+        </OaFormField>
+      </OaModalCard>
+
+      <template #footer-hint>
+        <span
+          v-if="inviteError && !inviteDone"
+          class="text-[12.5px] font-semibold text-down"
+        >{{ inviteError }}</span>
+        <span
+          v-else
+          class="text-[12px] text-ink-3"
+        >
+          {{ inviteDone ? '关掉窗口后这条链接不再显示' : '名称不能与已有供应商重复' }}
+        </span>
+      </template>
 
       <template #footer>
-        <div class="flex items-center gap-2">
-          <!-- 左注: 把人要撞的那堵墙写在点钮之前 (F107, SRC SupplierInvite.vue:96) ——
-             查重规则此前只在接口报错后才说得出，而这一句本来就能挡住白跑一次 -->
-          <span class="mr-auto text-[12px] text-ink-3">
-            {{ inviteDone ? '关掉窗口后这条链接不再显示' : '名称不能与已有供应商重复' }}
-          </span>
+        <div class="flex items-center justify-end gap-2">
           <button
             v-if="!inviteDone"
             class="btn"

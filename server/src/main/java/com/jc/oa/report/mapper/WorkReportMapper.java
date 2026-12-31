@@ -43,4 +43,12 @@ public interface WorkReportMapper extends BaseMapper<WorkReportEntity> {
             """)
     List<SubmittedRow> submittedRows(@Param(ReportConstants.PARAM_START) LocalDate start,
             @Param(ReportConstants.PARAM_END) LocalDate end);
+
+    /** 附件相对路径反查关联工作汇报 (ADR 0023 工作汇报附件行级读闸) */
+    @Select("""
+            select * from work_report
+             where deleted = false
+               and attachments @> cast(#{probe} as jsonb)
+            """)
+    List<WorkReportEntity> selectByAttachmentPath(@Param("probe") String probe);
 }

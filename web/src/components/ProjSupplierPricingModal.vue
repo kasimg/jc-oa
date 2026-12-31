@@ -7,6 +7,7 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { Save, TriangleAlert, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import PriceChangeReasonField from '@/components/PriceChangeReasonField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { comboApText, pricingItemsOf } from '@/biz/pricing'
@@ -195,104 +196,102 @@ async function save(): Promise<void> {
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="flex items-start gap-2.5 rounded-sm border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] leading-[1.8] text-warn">
-      <TriangleAlert class="mt-[3px] h-4 w-4 shrink-0" />
-      <span>已有价格区间的条目，在这里改一次就把整条调价历史抹平成一个数了。</span>
-    </div>
+    <div class="space-y-3">
+      <div class="flex items-start gap-2.5 rounded-[8px] border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-warn">
+        <TriangleAlert class="mt-[3px] h-4 w-4 shrink-0" />
+        <span>已有价格区间的条目，在这里改一次就把整条调价历史抹平成一个数了。</span>
+      </div>
 
-    <div>
-      <div
+      <OaModalCard
         v-if="!blocks.length"
-        class="mt-6 rounded-[9px] border border-line px-4 py-5 text-center text-[12.5px] text-ink-3"
+        body-class="px-4 py-6 text-center text-[12.5px] text-ink-3"
       >
         这个项目还没有计价配置，没有可勾选的执行价格条目
-      </div>
-      <div
+      </OaModalCard>
+
+      <OaModalCard
         v-if="blocks.length"
-        class="mt-2 grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px_76px] gap-2 border-b border-line pb-2 text-[12.5px] text-ink-3"
+        tone="table"
       >
-        <span>勾选</span>
-        <span>执行环节</span>
-        <span>数据类型</span>
-        <span>单位</span>
-        <span>队列</span>
-        <span>备注</span>
-        <span class="text-right">执行价（项目）</span>
-        <span>本次执行价（AP）</span>
-        <span class="text-right">已完成量</span>
-      </div>
-      <div
-        v-for="g in blocks"
-        :key="g.key"
-      >
-        <div class="mt-5 flex items-center gap-2">
-          <div class="text-[13px] font-semibold text-ink-2">
-            {{ g.name }}
-          </div>
+        <div class="grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px_76px] gap-2 border-b border-line bg-page/70 px-3.5 py-2 text-[12px] font-semibold text-ink-3">
+          <span>勾选</span>
+          <span>执行环节</span>
+          <span>数据类型</span>
+          <span>单位</span>
+          <span>队列</span>
+          <span>备注</span>
+          <span class="text-right">执行价（项目）</span>
+          <span>本次执行价（AP）</span>
+          <span class="text-right">已完成量</span>
         </div>
         <div
-          v-for="x in g.rows"
-          :key="x.row.key"
-          class="pricing-row mt-3 grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px_76px] items-center gap-2"
+          v-for="g in blocks"
+          :key="g.key"
+          class="border-t border-line first:border-t-0"
         >
-          <input
-            type="checkbox"
-            class="h-4 w-4 accent-accent disabled:cursor-not-allowed disabled:opacity-50"
-            :checked="x.draft.checked"
-            :disabled="x.row.mounted && x.row.unmountLocked && x.draft.checked"
-            :title="x.row.mounted && x.row.unmountLocked ? (x.row.unmountLockReasons.join('、') || '存在未完结结算申请，暂不可取消挂载') : undefined"
-            @change="toggleRow(x.row)"
+          <div class="bg-page/40 px-3.5 py-2 text-[12.5px] font-semibold text-ink-2">
+            {{ g.name }}
+          </div>
+          <div
+            v-for="x in g.rows"
+            :key="x.row.key"
+            class="pricing-row grid grid-cols-[28px_80px_80px_40px_160px_1fr_92px_112px_76px] items-center gap-2 border-t border-line/70 px-3.5 py-2.5"
           >
-          <span
-            class="min-w-0 break-words text-[13px] text-ink"
-            :title="x.row.stage || undefined"
-          >{{ x.row.stage || '—' }}<span
-            v-if="x.row.mounted && x.row.unmountLocked"
-            class="block text-[11.5px] font-normal text-warn"
-          >{{ x.row.unmountLockReasons[0] || '存在未完结结算申请，暂不可取消挂载' }}</span></span>
-          <span
-            class="min-w-0 break-words text-[13px] text-ink"
-            :title="x.row.type || undefined"
-          >{{ x.row.type || '—' }}</span>
-          <span class="text-[13px] text-ink">{{ x.row.unit || '—' }}</span>
-          <span
-            class="min-w-0 break-words text-[13px] text-ink"
-            :title="x.row.queue || undefined"
-          >{{ x.row.queue || '—' }}</span>
-          <span
-            class="min-w-0 truncate text-[13px] text-ink"
-            :title="x.row.remark || undefined"
-          >{{ x.row.remark || '—' }}</span>
-          <span class="text-right text-[13px] font-semibold text-ink">{{ x.row.legacy ? '—' : comboApText(x.row.projectAp) }}</span>
-          <input
-            v-model="x.draft.ap"
-            class="inp h-9 w-full text-[13px]"
-            :class="{ 'border-down': x.draft.checked && !!priceError(x.draft.ap) }"
-            placeholder="留空=价未定"
-            :disabled="!x.draft.checked"
-          >
-          <span class="text-right text-[13px] font-semibold text-ink">{{ x.draft.checked ? x.row.done : '—' }}</span>
+            <input
+              type="checkbox"
+              class="h-4 w-4 accent-accent disabled:cursor-not-allowed disabled:opacity-50"
+              :checked="x.draft.checked"
+              :disabled="x.row.mounted && x.row.unmountLocked && x.draft.checked"
+              :title="x.row.mounted && x.row.unmountLocked ? (x.row.unmountLockReasons.join('、') || '存在未完结结算申请，暂不可取消挂载') : undefined"
+              @change="toggleRow(x.row)"
+            >
+            <span
+              class="min-w-0 break-words text-[13px] text-ink"
+              :title="x.row.stage || undefined"
+            >{{ x.row.stage || '—' }}<span
+              v-if="x.row.mounted && x.row.unmountLocked"
+              class="block text-[11.5px] font-normal text-warn"
+            >{{ x.row.unmountLockReasons[0] || '存在未完结结算申请，暂不可取消挂载' }}</span></span>
+            <span
+              class="min-w-0 break-words text-[13px] text-ink"
+              :title="x.row.type || undefined"
+            >{{ x.row.type || '—' }}</span>
+            <span class="text-[13px] text-ink">{{ x.row.unit || '—' }}</span>
+            <span
+              class="min-w-0 break-words text-[13px] text-ink"
+              :title="x.row.queue || undefined"
+            >{{ x.row.queue || '—' }}</span>
+            <span
+              class="min-w-0 truncate text-[13px] text-ink"
+              :title="x.row.remark || undefined"
+            >{{ x.row.remark || '—' }}</span>
+            <span class="text-right text-[13px] font-semibold text-ink">{{ x.row.legacy ? '—' : comboApText(x.row.projectAp) }}</span>
+            <input
+              v-model="x.draft.ap"
+              class="inp h-9 w-full text-[13px]"
+              :class="{ 'border-down': x.draft.checked && !!priceError(x.draft.ap) }"
+              placeholder="留空=价未定"
+              :disabled="!x.draft.checked"
+            >
+            <span class="text-right text-[13px] font-semibold text-ink">{{ x.draft.checked ? x.row.done : '—' }}</span>
+          </div>
         </div>
-      </div>
+      </OaModalCard>
 
-      <PriceChangeReasonField
-        v-model="state.reason"
-        class="mt-4"
-        placeholder="修改已有执行参考价/区间时必须填写"
-      />
-      <div
-        v-if="inlineErr"
-        class="mt-3 text-[12.5px] font-semibold text-down"
-      >
-        {{ inlineErr }}
-      </div>
-      <div
-        v-if="err.msg"
-        class="mt-3 text-[12.5px] font-semibold text-down"
-      >
-        {{ err.msg }}
-      </div>
+      <OaModalCard>
+        <PriceChangeReasonField
+          v-model="state.reason"
+          placeholder="修改已有执行参考价/区间时必须填写"
+        />
+      </OaModalCard>
     </div>
+
+    <template
+      v-if="inlineErr || err.msg"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ inlineErr || err.msg }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

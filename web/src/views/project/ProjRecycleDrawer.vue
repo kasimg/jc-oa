@@ -4,6 +4,8 @@
 import { RotateCcw, X } from 'lucide-vue-next'
 import { shallowRef } from 'vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -48,26 +50,31 @@ async function confirm(): Promise<void> {
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-1 space-y-2 text-[13px] leading-[1.7] text-ink-2">
-      <p>回到执行中后开启新一轮执行，历史记录保留。</p>
-      <p v-if="times > 0">
-        本项目本月已回到执行中 {{ times }} 次，确认继续？
-      </p>
-    </div>
-    <div class="mt-4">
-      <label class="text-[12.5px] font-semibold text-ink-2">回到原因 <span class="text-down">*</span></label>
-      <OaTextarea
-        v-model="reason"
-        class="mt-1.5"
-        placeholder="例如：本月结算完成，下月继续执行"
-      />
-      <div
-        v-if="err"
-        class="mt-1.5 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
+    <OaModalCard>
+      <div class="space-y-2 text-[13px] leading-[1.7] text-ink-2">
+        <p>回到执行中后开启新一轮执行，历史记录保留。</p>
+        <p v-if="times > 0">
+          本项目本月已回到执行中 {{ times }} 次，确认继续？
+        </p>
       </div>
-    </div>
+      <OaFormField
+        class="mt-4"
+        label="回到原因"
+        required
+        :error="err"
+      >
+        <OaTextarea
+          v-model="reason"
+          placeholder="例如：本月结算完成，下月继续执行"
+        />
+      </OaFormField>
+    </OaModalCard>
+    <template #footer-hint>
+      <span
+        v-if="err"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ err }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

@@ -77,7 +77,7 @@ public class RoleViewService implements RoleViewSource {
         if (userId == null) {
             return NO_ROLE;
         }
-        Long roleId = roleQuery.effectiveRoleByUser().get(userId);
+        Long roleId = roleQuery.effectiveRoleIdOf(userId);
         if (roleId == null) {
             // 无角色 ≠ 无供应商身份: s00xx 门户账号 BP3 起激活 ensureRole 必挂 supplier 角色,
             // 走到此分支 = 漏挂 (手工造号/流程中断), 写闸 bases/points 双不中必 AUTH-403
@@ -89,22 +89,21 @@ public class RoleViewService implements RoleViewSource {
                     EMPTY, supplierScopes.sidCodeOf(userId),
                     RoleView.fieldStatesOf(store.fieldAclBase(SystemConstants.BASE_EMPLOYEE)));
         }
-        for (SysRoleEntity role : roleQuery.ordered()) {
-            if (role.getId().equals(roleId)) {
-                Resolved resolved = roleQuery.resolved(role);
-                // 两层旁挂快照 (FA3 刀 2 基线 / FA4 覆盖, §2.2 旁挂生效态): 随身份装配,
-                // 无进程级缓存, 编辑下一请求生效 (定案「实时合并不缓存」)
-                Map<String, Masked.Mode> baselineStates =
-                        RoleView.fieldStatesOf(store.fieldAclBase(resolved.base()));
-                Map<String, Masked.Mode> overrideStates =
-                        RoleView.fieldStatesOf(store.fieldAclOverride(resolved.code()));
-                return new RoleView(resolved.code(), resolved.base(), resolved.money(),
-                        scopeOf(role, resolved.base()), resolved.can(), nicknameOf(userId),
-                        supplierScopes.sidCodeOf(userId), baselineStates, overrideStates,
-                        roleQuery.effectiveReportDeptIds(role));
-            }
+        SysRoleEntity role = roleQuery.roleById(roleId);
+        if (role == null) {
+            return NO_ROLE;
         }
-        return NO_ROLE;
+        Resolved resolved = roleQuery.resolved(role);
+        // 两层旁挂快照 (FA3 刀 2 基线 / FA4 覆盖, §2.2 旁挂生效态): 随身份装配,
+        // 无进程级缓存, 编辑下一请求生效 (定案「实时合并不缓存」)
+        Map<String, Masked.Mode> baselineStates =
+                RoleView.fieldStatesOf(store.fieldAclBase(resolved.base()));
+        Map<String, Masked.Mode> overrideStates =
+                RoleView.fieldStatesOf(store.fieldAclOverride(resolved.code()));
+        return new RoleView(resolved.code(), resolved.base(), resolved.money(),
+                scopeOf(role, resolved.base()), resolved.can(), nicknameOf(userId),
+                supplierScopes.sidCodeOf(userId), baselineStates, overrideStates,
+                roleQuery.effectiveReportDeptIds(role));
     }
 
     /** data_scope 列 1=全公司; 其余 (5=本人) 按基线目录细分 mine/self; admin 恒 all */

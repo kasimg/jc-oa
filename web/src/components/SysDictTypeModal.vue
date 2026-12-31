@@ -5,6 +5,8 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { saveDictType } from '@/data/system'
 import { toast } from '@/stores/toast'
@@ -29,13 +31,12 @@ watch(() => props.open, (o) => {
 async function save(): Promise<void> {
   if (saving.value) return
   err.value = ''
-  // 必填聚合: 行内红字保留 + 一句 toast err + 聚焦首错 (T2 样板; 编码格式/查重判定仍在数据层单源)
+  // 前端校验落字段下方 + footer-hint, 不弹 toast (ADR 0025)
   const missing: string[] = []
   if (!form.name.trim()) missing.push('字典名称')
   if (!form.code.trim()) missing.push('字典编码')
   if (missing.length) {
     err.value = `请填写：${missing.join('、')}`
-    toast(err.value, 'err')
     nextTick(() => (!form.name.trim() ? nameInp : codeInp).value?.focus())
     return
   }
@@ -57,39 +58,46 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="system"
     title="新建字典类型"
     :dirty="isDirty"
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="mt-5 grid grid-cols-2 gap-4">
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">字典名称 <span class="text-down">*</span></label>
+    <OaModalCard body-class="grid grid-cols-2 gap-4">
+      <OaFormField
+        label="字典名称"
+        required
+        :error="err.includes('字典名称') ? '请填写字典名称' : ''"
+      >
         <input
           ref="nameInp"
           v-model="form.name"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          class="inp h-9 w-full text-[13px]"
           placeholder="如 教育程度"
           aria-label="字典名称"
         >
-      </div>
-      <div>
-        <label class="text-[12.5px] font-semibold text-ink-2">字典编码 <span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        label="字典编码"
+        required
+        :error="err.includes('字典编码') ? '请填写字典编码' : ''"
+      >
         <input
           ref="codeInp"
           v-model="form.code"
-          class="inp mt-1.5 h-9 w-full font-mono text-[13px]"
+          class="inp h-9 w-full font-mono text-[13px]"
           placeholder="如 eduLevel"
           aria-label="字典编码"
         >
-      </div>
-    </div>
-    <div
+      </OaFormField>
+    </OaModalCard>
+    <template
       v-if="err"
-      class="mt-3 text-[12.5px] font-semibold text-down"
+      #footer-hint
     >
-      {{ err }}
-    </div>
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

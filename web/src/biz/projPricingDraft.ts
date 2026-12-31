@@ -1,9 +1,12 @@
 // 项目双侧计价编辑草稿形状与纯构函数 (ProjEditDrawer/ProjNewModal 共用)
+// 可选拆分语义: 客户计价行默认零执行明细; 支持手动添加(预设优先+全局字典)与快捷补齐缺失环节;
+// 稳定 _uid 保证排序/筛选/重排不改变归属。
 import type { ProjPricingBaseMount, ProjPricingDetail, ProjPricingRow, ProjPricingStage, Project } from '@/data/projects'
-import { pricingRowLocked, stageDetails } from '@/biz/pricing'
+import { flatRowsOf, pricingRowLocked, stageDetails } from '@/biz/pricing'
 
 /** 执行计价明细草稿 (src = 读侧回填, 取 id/comboId 与后端单源锁定态) */
 export interface DetailDraft {
+  _uid?: string
   src?: ProjPricingDetail | null
   type: string
   unit: string
@@ -24,7 +27,7 @@ export interface DetailDraft {
   disabled: boolean
 }
 
-/** 执行环节草稿: 每个执行环节默认一条空明细, 可多条 */
+/** 执行环节草稿: 实际配置的执行环节及下属执行计价明细 */
 export interface StageDraft {
   stage: string
   details: DetailDraft[]
@@ -32,6 +35,7 @@ export interface StageDraft {
 
 /** 客户计价行草稿 (客户侧承接报价 + 执行环节明细 + 后端单源锁定态) */
 export interface RowDraft {
+  _uid?: string
   src?: ProjPricingRow | null
   locked?: boolean
   keyLocked?: boolean
@@ -49,16 +53,32 @@ export interface RowDraft {
   stages: StageDraft[]
 }
 
-/** 计价配置块草稿 = 一个选中客户环节 + 块内计价行 (至少一条) */
+/** 计价配置块草稿 = 一个选中客户环节 + 块内计价行 */
 export interface BlockDraft {
   stageId: string
   rows: RowDraft[]
+}
+
+let draftSeq = 1
+export function nextDraftUid(prefix = 'draft'): string {
+  return `${prefix}-${draftSeq++}`
+}
+
+export function ensureRowUid(r: RowDraft): string {
+  if (!r._uid) r._uid = nextDraftUid('cp')
+  return r._uid
+}
+
+function ensureDetailUid(d: DetailDraft): string {
+  if (!d._uid) d._uid = nextDraftUid('ed')
+  return d._uid
 }
 
 function buildDetailDraft(d: ProjPricingDetail | null, row: ProjPricingRow | null, sp: ProjPricingStage | null): DetailDraft {
   const unit = d?.unit ?? row?.unit ?? ''
   const doneFallback = d?.done ?? sp?.done ?? 0
   return {
+    _uid: nextDraftUid('ed'),
     src: d, type: d?.type ?? row?.type ?? '', unit,
     queue: d?.queue ?? row?.queue ?? '', remark: d?.remark ?? row?.remark ?? '',
     ap: d?.ap == null ? (sp?.ap == null ? '' : String(sp.ap)) : String(d.ap),
@@ -77,17 +97,20 @@ function buildDetailDraft(d: ProjPricingDetail | null, row: ProjPricingRow | nul
   }
 }
 
-export function buildStageDrafts(r: ProjPricingRow | null, sts: string[]): StageDraft[] {
-  return sts.map((st) => {
-    const sp = r?.stages.find((x) => x.stage === st) ?? null
-    const details = sp ? stageDetails(r!, sp).map((d) => buildDetailDraft(d, r, sp)) : [buildDetailDraft(null, r, null)]
-    return { stage: st, details: details.length ? details : [buildDetailDraft(null, r, sp)] }
-  })
+/** 从已保存的客户计价行按原样还原执行环节 (绝不按预设自动补齐) */
+export function buildSavedStageDrafts(r: ProjPricingRow): StageDraft[] {
+  return r.stages
+    .map((sp) => {
+      const details = stageDetails(r, sp).map((d) => buildDetailDraft(d, r, sp))
+      return { stage: sp.stage, details }
+    })
+    .filter((s) => s.details.length > 0)
 }
 
-export function buildRowDraft(project: Project | null, r: ProjPricingRow, sts: string[]): RowDraft {
+export function buildRowDraft(project: Project | null, r: ProjPricingRow): RowDraft {
   const fallbackLocked = project ? pricingRowLocked(project, r) : false
   return {
+    _uid: nextDraftUid('cp'),
     src: r, locked: fallbackLocked,
     keyLocked: r.keyLocked !== undefined ? r.keyLocked : false,
     keyLockReasons: r.keyLockReasons ?? [],
@@ -96,17 +119,118 @@ export function buildRowDraft(project: Project | null, r: ProjPricingRow, sts: s
     disabled: r.disabled === true,
     type: r.type, unit: r.unit, queue: r.queue ?? '', ar: r.ar == null ? '' : String(r.ar),
     est: r.est === '' ? '' : String(r.est), people: String(r.people), remark: r.remark ?? '',
-    stages: buildStageDrafts(r, sts),
+    stages: buildSavedStageDrafts(r),
   }
 }
 
-export function buildBlankRow(sts: string[]): RowDraft {
+/** 新建客户计价行: 默认零条执行明细 (可选拆分) */
+export function buildBlankRow(): RowDraft {
   return {
+    _uid: nextDraftUid('cp'),
     src: null, locked: false, keyLocked: false, keyLockReasons: [], deleteLocked: false, deleteLockReasons: [],
     disabled: false,
     type: '', unit: '', queue: '', ar: '', est: '', people: '', remark: '',
-    stages: buildStageDrafts(null, sts),
+    stages: [],
   }
+}
+
+export function buildBlankDetail(): DetailDraft {
+  return {
+    _uid: nextDraftUid('ed'),
+    src: null, type: '', unit: '', queue: '', remark: '', ap: '', doneManual: '', disabled: false,
+  }
+}
+
+/** 从来源客户计价行继承维度生成一条待填参考价的执行明细 */
+export function buildInheritedDetail(row: RowDraft): DetailDraft {
+  return {
+    _uid: nextDraftUid('ed'),
+    src: null,
+    type: row.type,
+    unit: row.unit,
+    queue: row.queue,
+    remark: row.remark,
+    ap: '',
+    doneManual: '',
+    disabled: false,
+  }
+}
+
+/** 客户计价行展示标签 (行号仅用于显示, 归属由 _uid/src.id 保证) */
+export function rowDisplayLabel(row: RowDraft, rowNo: number, stageName: string): string {
+  const dims = [row.type, row.unit, row.queue.trim()].filter(Boolean).join(' / ')
+  return dims ? `#${rowNo} · ${stageName} · ${dims}` : `#${rowNo} · ${stageName}`
+}
+
+/** 手动添加执行环节: 同一来源下不重复建阶段, 重复时提示改用「＋明细」 */
+export function addManualStage(row: RowDraft, stage: string): { ok: boolean; message?: string } {
+  const name = stage.trim()
+  if (!name) return { ok: false, message: '请选择要添加的执行环节' }
+  if (row.stages.some((s) => s.stage === name)) {
+    return { ok: false, message: `该来源行下已存在执行环节「${name}」，如需增加请点击「＋明细」` }
+  }
+  row.stages.push({ stage: name, details: [buildInheritedDetail(row)] })
+  return { ok: true }
+}
+
+/** 快捷补齐: 仅追加目标行尚未添加的预设环节, 不覆盖/不重复/不影响其他来源行 */
+export function quickFillMissingStages(row: RowDraft, presetStages: readonly string[]): number {
+  const existing = new Set(row.stages.map((s) => s.stage))
+  let added = 0
+  for (const raw of presetStages) {
+    const st = raw.trim()
+    if (!st || existing.has(st)) continue
+    row.stages.push({ stage: st, details: [buildInheritedDetail(row)] })
+    existing.add(st)
+    added++
+  }
+  return added
+}
+
+/** 删除一条执行明细: 删空该执行环节时一并移除该环节, 允许客户计价行最终零明细 */
+export function removeDetailFromStage(row: RowDraft, stage: StageDraft, index: number): void {
+  const detail = stage.details[index]
+  if (!detail || detail.deleteLocked === true) return
+  stage.details.splice(index, 1)
+  if (!stage.details.length) {
+    const si = row.stages.indexOf(stage)
+    if (si >= 0) row.stages.splice(si, 1)
+  }
+}
+
+/** 执行环节下拉候选: 本来源行预设优先, 其余全局字典环节在后 */
+export function executionStageOptions(
+  presetStages: readonly string[],
+  dictStages: readonly string[],
+): Array<{ v: string; t: string }> {
+  const out: Array<{ v: string; t: string }> = []
+  const seen = new Set<string>()
+  for (const s of presetStages) {
+    const name = s.trim()
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    out.push({ v: name, t: `${name}（预设）` })
+  }
+  for (const s of dictStages) {
+    const name = s.trim()
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    out.push({ v: name, t: name })
+  }
+  return out
+}
+
+/** 实际配置的执行环节并集 (去重保序; 保存时传给后端/mock 轨的 stages) */
+export function configuredStagesOf(blocks: readonly BlockDraft[]): string[] {
+  const out: string[] = []
+  for (const b of blocks) {
+    for (const r of b.rows) {
+      for (const s of r.stages) {
+        if (s.details.length && !out.includes(s.stage)) out.push(s.stage)
+      }
+    }
+  }
+  return out
 }
 
 /** 收集因修改「计价单位」将被清空执行参考价或价格区间的供应商与基地名称 */
@@ -166,6 +290,37 @@ export function parseDraftNum(v: string): number | null {
   return v.trim() === '' || Number.isNaN(n) ? null : n
 }
 
+export function selectedStageIdsOf(p: Project): string[] {
+  if (p.customerStageIds?.length) return [...p.customerStageIds]
+  return p.customerStageId ? [p.customerStageId] : []
+}
+
+/** 维护弹窗初始化: 既有项目按原样还原 (零明细就保持零明细, 不按预设补齐) */
+export function initEditBlocks(p: Project, ids: string[]): BlockDraft[] {
+  const rows = flatRowsOf(p)
+  return ids.map((id) => {
+    const mine = rows.filter((r) => r.customerStageId === id).map((r) => buildRowDraft(p, r))
+    return { stageId: id, rows: mine.length ? mine : [buildBlankRow()] }
+  })
+}
+
+export function blocksToNewPricingRows(blocks: BlockDraft[], nameOf: (id: string) => string): ProjPricingRow[] {
+  return blocks.flatMap((b) => b.rows.map((r) => ({
+    customerStageId: b.stageId, customerStageName: nameOf(b.stageId),
+    type: r.type, unit: r.unit, queue: r.queue.trim() || undefined, ar: parseDraftNum(r.ar), est: parseDraftNum(r.est) ?? '',
+    people: parseDraftNum(r.people) ?? 0, remark: r.remark.trim() || undefined,
+    stages: r.stages
+      .filter((s) => s.details.length > 0)
+      .map((s) => ({
+        stage: s.stage,
+        details: s.details.map((d) => ({
+          type: d.type, unit: d.unit, queue: d.queue.trim() || null, remark: d.remark.trim() || null,
+          ap: parseDraftNum(d.ap), doneManual: parseDraftNum(d.doneManual) ?? 0,
+        })),
+      })),
+  })))
+}
+
 export function blocksToPricingRows(blocks: BlockDraft[], nameOf: (id: string) => string): ProjPricingRow[] {
   return blocks.flatMap((b) => b.rows.map((r) => ({
     id: r.src?.customerPricingId ?? r.src?.id, customerPricingId: r.src?.customerPricingId ?? r.src?.id,
@@ -173,14 +328,19 @@ export function blocksToPricingRows(blocks: BlockDraft[], nameOf: (id: string) =
     type: r.type, unit: r.unit, queue: r.queue.trim() || undefined, ar: parseDraftNum(r.ar), est: parseDraftNum(r.est) ?? '',
     people: parseDraftNum(r.people) ?? 0, remark: r.remark.trim() || undefined,
     disabled: r.disabled,
-    stages: r.stages.map((s) => ({
-      stage: s.stage,
-      details: s.details.map((d) => ({
-        id: d.src?.id ?? d.src?.comboId ?? undefined, comboId: d.src?.comboId ?? d.src?.id ?? undefined,
-        type: d.type, unit: d.unit, queue: d.queue.trim() || undefined, remark: d.remark.trim() || undefined,
-        ap: parseDraftNum(d.ap), doneManual: parseDraftNum(d.doneManual) ?? 0,
-        disabled: d.disabled,
+    stages: r.stages
+      .filter((s) => s.details.length > 0)
+      .map((s) => ({
+        stage: s.stage,
+        details: s.details.map((d) => {
+          ensureDetailUid(d)
+          return {
+            id: d.src?.id ?? d.src?.comboId ?? undefined, comboId: d.src?.comboId ?? d.src?.id ?? undefined,
+            type: d.type, unit: d.unit, queue: d.queue.trim() || undefined, remark: d.remark.trim() || undefined,
+            ap: parseDraftNum(d.ap), doneManual: parseDraftNum(d.doneManual) ?? 0,
+            disabled: d.disabled,
+          }
+        }),
       })),
-    })),
   })))
 }

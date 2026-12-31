@@ -10,6 +10,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTimeField from '@/components/OaTimeField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { shiftSplitMinutes } from '@/biz/shift-minutes'
@@ -89,119 +91,136 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑班次' : '新建班次'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次名称<span class="text-down">*</span></label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="100"
-          placeholder="如 行政班（做五休二）"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次类型<span class="text-down">*</span></label>
-        <OaChoiceField
-          v-model="shiftTypeModel"
-          type="radio"
-          layout="row"
-          name="shift-type"
-          :options="shiftTypeOpts"
-        />
-      </div>
-
-      <!-- 时刻段: 休息班整块收起 -->
-      <template v-if="form.shiftType === SHIFT_TYPES.work">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">上班时间<span class="text-down">*</span></label>
-            <OaTimeField
-              v-model="form.workStart"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">下班时间<span class="text-down">*</span></label>
-            <OaTimeField
-              v-model="form.workEnd"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">午休开始<span class="text-down">*</span></label>
-            <OaTimeField
-              v-model="form.restStart"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">午休结束<span class="text-down">*</span></label>
-            <OaTimeField
-              v-model="form.restEnd"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
-        <p
-          v-if="splitText"
-          class="rounded-lg bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
-        >
-          {{ splitText }}
-        </p>
-      </template>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">可打卡开始</label>
-          <OaTimeField
-            v-model="form.cardStart"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">可打卡结束</label>
-          <OaTimeField
-            v-model="form.cardEnd"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">迟到宽限（分钟）</label>
-        <input
-          v-model.number="form.graceMinutes"
-          class="inp h-9 w-full text-[13px]"
-          type="number"
-          min="0"
-          max="120"
-        >
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">班次色</label>
-          <input
-            v-model="form.color"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="20"
-            placeholder="如 teal（排班视图标色用）"
+    <div class="space-y-3">
+      <OaModalCard title="基础信息">
+        <div class="space-y-3.5">
+          <OaFormField
+            label="班次名称"
+            required
           >
-        </div>
-        <label class="mt-6 flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-          <input
-            v-model="form.isDefault"
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="如 行政班（做五休二）"
+            >
+          </OaFormField>
+          <OaFormField
+            label="班次类型"
+            required
           >
-          设为默认班次
-        </label>
-      </div>
+            <OaChoiceField
+              v-model="shiftTypeModel"
+              type="radio"
+              layout="row"
+              name="shift-type"
+              :options="shiftTypeOpts"
+            />
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="班次色">
+              <input
+                v-model="form.color"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="20"
+                placeholder="如 teal（排班视图标色用）"
+              >
+            </OaFormField>
+            <label class="mt-6 flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <input
+                v-model="form.isDefault"
+                type="checkbox"
+                class="h-4 w-4 accent-accent"
+              >
+              设为默认班次
+            </label>
+          </div>
+        </div>
+      </OaModalCard>
+
+      <OaModalCard title="时段与宽限">
+        <div class="space-y-3.5">
+          <!-- 时刻段: 休息班整块收起 -->
+          <template v-if="form.shiftType === SHIFT_TYPES.work">
+            <div class="grid grid-cols-2 gap-3">
+              <OaFormField
+                label="上班时间"
+                required
+              >
+                <OaTimeField
+                  v-model="form.workStart"
+                  class="h-9 w-full text-[13px]"
+                />
+              </OaFormField>
+              <OaFormField
+                label="下班时间"
+                required
+              >
+                <OaTimeField
+                  v-model="form.workEnd"
+                  class="h-9 w-full text-[13px]"
+                />
+              </OaFormField>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <OaFormField
+                label="午休开始"
+                required
+              >
+                <OaTimeField
+                  v-model="form.restStart"
+                  class="h-9 w-full text-[13px]"
+                />
+              </OaFormField>
+              <OaFormField
+                label="午休结束"
+                required
+              >
+                <OaTimeField
+                  v-model="form.restEnd"
+                  class="h-9 w-full text-[13px]"
+                />
+              </OaFormField>
+            </div>
+            <p
+              v-if="splitText"
+              class="rounded-lg bg-panel-2 px-3 py-2 text-[12px] text-ink-2"
+            >
+              {{ splitText }}
+            </p>
+          </template>
+
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="可打卡开始">
+              <OaTimeField
+                v-model="form.cardStart"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField label="可打卡结束">
+              <OaTimeField
+                v-model="form.cardEnd"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="迟到宽限（分钟）">
+            <input
+              v-model.number="form.graceMinutes"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              min="0"
+              max="120"
+            >
+          </OaFormField>
+        </div>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

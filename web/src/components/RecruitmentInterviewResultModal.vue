@@ -6,6 +6,8 @@
 import { reactive, ref, watch } from 'vue'
 import { ArrowLeft, Check } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -69,6 +71,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`登记面试结果 · ${interview?.candidateName ?? ''}`"
     :dirty="isDirty"
     :busy="busy"
@@ -77,32 +80,33 @@ async function save(): Promise<void> {
     <template #subtitle>
       候选人 {{ interview?.candidateName }} · {{ interview?.interviewAt }}（{{ interview?.wayText }}）。完成后该面试即定格。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">结果<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="String(form.result)"
-          class="iw-m"
-          size="md"
-          :options="resultOpts"
-          placeholder=""
-          @update:model-value="onResult"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="结果"
+          required
+        >
+          <OaSelect
+            :model-value="String(form.result)"
+            class="iw-m"
+            size="md"
+            :options="resultOpts"
+            placeholder=""
+            @update:model-value="onResult"
+          />
+        </OaFormField>
+        <OaFormField
+          :label="isCancel() ? '取消原因' : '结果意见'"
+          :required="form.result === INTERVIEW_STATUSES.done"
+        >
+          <OaTextarea
+            v-model="form.opinion"
+            maxlength="500"
+            :placeholder="isCancel() ? '为什么取消（可空，留痕在备注位）' : '面试表现与结论（登记「完成」必填）'"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-          {{ isCancel() ? '取消原因' : '结果意见' }}<span
-            v-if="form.result === INTERVIEW_STATUSES.done"
-            class="text-down"
-          >*</span>
-        </label>
-        <OaTextarea
-          v-model="form.opinion"
-          maxlength="500"
-          :placeholder="isCancel() ? '为什么取消（可空，留痕在备注位）' : '面试表现与结论（登记「完成」必填）'"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

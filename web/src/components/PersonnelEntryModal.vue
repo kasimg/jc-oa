@@ -5,6 +5,8 @@ import { reactive, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { confirmEntry, PROBATION_OPTIONS, type PersonnelRow } from '@/data/personnel'
@@ -49,6 +51,7 @@ async function submit(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     title="确认入职"
     :dirty="isDirty"
     :busy="busy"
@@ -57,26 +60,32 @@ async function submit(): Promise<void> {
     <template #subtitle>
       员工「{{ row?.empName }}」当前状态「{{ row?.workStatusText }}」。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">入职日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.hireDate"
-          class="h-9 w-full text-[13px]"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="入职日期"
+          required
+        >
+          <OaDateField
+            v-model="form.hireDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField
+          label="试用期月数"
+          required
+        >
+          <OaSelect
+            :model-value="String(form.probationMonths)"
+            class="w-full"
+            size="md"
+            :options="probationOpts"
+            placeholder=""
+            @update:model-value="onProbationMonths"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">试用期月数<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="String(form.probationMonths)"
-          class="w-full"
-          size="md"
-          :options="probationOpts"
-          placeholder=""
-          @update:model-value="onProbationMonths"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

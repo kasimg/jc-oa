@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { toast } from '@/stores/toast'
@@ -76,6 +78,7 @@ async function save(): Promise<void> {
   <Drawer
     v-if="tpl"
     :open="true"
+    module="system"
     :title="`编辑消息模板： ${tpl.name}`"
     size="md"
     :dirty="isDirty"
@@ -86,66 +89,72 @@ async function save(): Promise<void> {
       {{ tpl.k }} · 消息类型「{{ tpl.type }}」
     </template>
 
-    <div>
-      <div class="mb-4">
-        <label class="text-[12.5px] font-semibold text-ink-2">标题 <span class="text-down">*</span></label>
+    <OaModalCard
+      title="模板文案"
+      body-class="space-y-3.5"
+    >
+      <OaFormField
+        label="标题"
+        required
+        span="full"
+      >
         <input
           v-model="title"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          class="inp h-9 w-full text-[13px]"
         >
-      </div>
-      <div class="mb-5">
-        <label class="text-[12.5px] font-semibold text-ink-2">正文 <span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        label="正文"
+        required
+        span="full"
+      >
         <OaTextarea
           ref="bodyEl"
           v-model="body"
-          class="mt-1.5"
           placeholder="正文，可用下方变量"
         />
-      </div>
+      </OaFormField>
+    </OaModalCard>
 
-      <div class="mb-5">
-        <div class="mb-3 text-[13px] text-ink-2">
-          可用变量
-        </div>
-        <div class="flex flex-wrap gap-x-3 gap-y-2">
-          <button
-            v-for="v in tpl.varContracts"
-            :key="v.name"
-            class="inline-flex h-[28px] cursor-pointer items-center gap-[5px] rounded-[9px] px-[10px] text-[12px] font-semibold text-accent transition-colors hover:bg-panel-2"
-            :title="`${v.label} · ${v.type}`"
-            @click="insert(v.name)"
-          >
-            {{ varToken(v.name) }}
-            <span class="font-normal text-ink-3">{{ v.label }}</span>
-          </button>
-        </div>
+    <OaModalCard title="可用变量">
+      <div class="flex flex-wrap gap-x-3 gap-y-2">
+        <button
+          v-for="v in tpl.varContracts"
+          :key="v.name"
+          class="inline-flex h-[28px] cursor-pointer items-center gap-[5px] rounded-[9px] px-[10px] text-[12px] font-semibold text-accent transition-colors hover:bg-panel-2"
+          :title="`${v.label} · ${v.type}`"
+          @click="insert(v.name)"
+        >
+          {{ varToken(v.name) }}
+          <span class="font-normal text-ink-3">{{ v.label }}</span>
+        </button>
       </div>
+    </OaModalCard>
 
-      <div class="rounded-[10px] bg-panel-2 px-4 py-3.5">
-        <div class="mb-2 text-[13px] text-ink-2">
-          预览
-        </div>
-        <div class="text-[13px] font-semibold text-ink">
-          {{ previewTitle }}
-        </div>
-        <div class="mt-1 text-[13px] leading-[1.7] text-ink-3">
-          {{ previewBody }}
-        </div>
+    <OaModalCard
+      tone="accent"
+      body-class="space-y-1.5"
+    >
+      <div class="text-[12px] font-semibold text-ink-2">
+        预览
       </div>
-      <div
-        v-if="same"
-        class="mt-3 text-[12.5px] font-semibold text-ink-3"
-      >
-        {{ same }}
+      <div class="text-[13px] font-semibold text-ink">
+        {{ previewTitle }}
       </div>
-      <div
-        v-if="err"
-        class="mt-3 text-[12.5px] font-semibold text-down"
-      >
-        {{ err }}
+      <div class="text-[13px] leading-[1.7] text-ink-3">
+        {{ previewBody }}
       </div>
-    </div>
+    </OaModalCard>
+
+    <template
+      v-if="err || same"
+      #footer-hint
+    >
+      <span
+        class="text-[12px] font-semibold"
+        :class="err ? 'text-down' : 'text-ink-3'"
+      >{{ err || same }}</span>
+    </template>
 
     <template #footer>
       <div class="flex items-center justify-end gap-2">

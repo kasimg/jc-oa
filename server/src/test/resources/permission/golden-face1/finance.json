@@ -143,6 +143,14 @@
       "changeReqs" : [ ],
       "logs" : [ ],
       "createdAt" : "2026-09-01 08:00:00",
+      "agreements" : [ {
+        "id" : "980001",
+        "agreementNo" : "FA2-AG-01",
+        "signedOn" : "",
+        "remark" : "",
+        "def" : false,
+        "boundBills" : [ ]
+      } ],
       "deletePending" : false
     } ]
   },

@@ -14,6 +14,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -432,35 +434,40 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     <Drawer
       v-if="editing"
       :open="true"
+      module="finance"
       :title="editing.isNew ? '新增分类' : '重命名分类'"
       size="sm"
       :dirty="editingDirty"
       @close="editing = null"
     >
-      <div class="pt-4">
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">上级</label>
-          <input
-            class="inp mt-1.5 h-9 w-full text-[13px]"
-            disabled
-            :value="editing.pid ? pathOf(editing.pid) : '（一级分类）'"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField label="上级">
+            <input
+              class="inp h-9 w-full text-[13px]"
+              disabled
+              :value="editing.pid ? pathOf(editing.pid) : '（一级分类）'"
+            >
+          </OaFormField>
+          <OaFormField
+            label="名称"
+            required
+            :error="err"
           >
+            <input
+              ref="nameInp"
+              v-model="editing.name"
+              class="inp h-9 w-full text-[13px]"
+            >
+          </OaFormField>
         </div>
-        <div class="mt-4">
-          <label class="text-[12.5px] font-semibold text-ink-2">名称 <span class="text-down">*</span></label>
-          <input
-            ref="nameInp"
-            v-model="editing.name"
-            class="inp mt-1.5 h-9 w-full text-[13px]"
-          >
-          <p
-            v-if="err"
-            class="mt-1 text-[12px] text-down"
-          >
-            {{ err }}
-          </p>
-        </div>
-      </div>
+      </OaModalCard>
+      <template
+        v-if="err"
+        #footer-hint
+      >
+        <span class="text-down">{{ err }}</span>
+      </template>
       <template #footer>
         <div class="flex items-center justify-end gap-2">
           <button
@@ -494,31 +501,33 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     <Drawer
       v-if="hookDlg"
       :open="true"
+      module="finance"
       title="调整单据分类挂点"
       :dirty="hookDirty"
       @close="hookDlg = null"
     >
-      <div class="pt-3">
-        <div
-          v-for="h in COST_HOOKS"
-          :key="h.k"
-          class="mt-4"
-        >
-          <label class="text-[12.5px] font-semibold text-ink-2">{{ h.t }}</label>
-          <OaSelect
-            v-model="hookDlg[h.k]"
-            class="mt-1.5 w-full"
-            size="md"
-            :options="hookSelectOpts"
-          />
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            v-for="h in COST_HOOKS"
+            :key="h.k"
+            :label="h.t"
+          >
+            <OaSelect
+              v-model="hookDlg[h.k]"
+              class="w-full"
+              size="md"
+              :options="hookSelectOpts"
+            />
+          </OaFormField>
         </div>
-        <div
-          v-if="hookErr"
-          class="mt-3 text-[12.5px] font-semibold text-down"
-        >
-          {{ hookErr }}
-        </div>
-      </div>
+      </OaModalCard>
+      <template
+        v-if="hookErr"
+        #footer-hint
+      >
+        <span class="text-down">{{ hookErr }}</span>
+      </template>
       <template #footer>
         <div class="flex items-center justify-end gap-2">
           <button
@@ -541,36 +550,43 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     <Drawer
       v-if="me"
       :open="true"
+      module="finance"
       :title="me.exist ? '编辑备注映射' : '新增备注映射'"
       :dirty="mapDirty"
       @close="me = null"
     >
-      <div class="pt-4">
-        <div>
-          <label class="text-[12.5px] font-semibold text-ink-2">银行流水备注 <span class="text-down">*</span></label>
-          <input
-            v-model="mf.note"
-            class="inp mt-1.5 h-9 w-full text-[13px]"
-            maxlength="40"
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="银行流水备注"
+            required
           >
+            <input
+              v-model="mf.note"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="40"
+            >
+          </OaFormField>
+          <OaFormField
+            label="映射到"
+            required
+          >
+            <OaSelect
+              v-model="mf.node"
+              class="w-full"
+              size="md"
+              :options="leafSelectOpts"
+            />
+          </OaFormField>
+          <div
+            v-if="shadowWarn"
+            class="flex items-start gap-2.5 rounded-sm bg-info-soft px-4 py-3 text-[12.5px] leading-[1.8] text-ink-2"
+          >
+            <Info class="mt-[3px] h-4 w-4 shrink-0 text-accent" />
+            <span>{{ shadowWarn }}</span>
+          </div>
         </div>
-        <div class="mt-4">
-          <label class="text-[12.5px] font-semibold text-ink-2">映射到 <span class="text-down">*</span></label>
-          <OaSelect
-            v-model="mf.node"
-            class="mt-1.5 w-full"
-            size="md"
-            :options="leafSelectOpts"
-          />
-        </div>
-        <div
-          v-if="shadowWarn"
-          class="mt-3 flex items-start gap-2.5 rounded-sm bg-info-soft px-4 py-3 text-[12.5px] leading-[1.8] text-ink-2"
-        >
-          <Info class="mt-[3px] h-4 w-4 shrink-0 text-accent" />
-          <span>{{ shadowWarn }}</span>
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex items-center justify-end gap-2">
           <button

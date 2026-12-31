@@ -4,6 +4,8 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -104,6 +106,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="personal"
     :title="meta.title"
     :dirty="isDirty"
     :busy="busy"
@@ -112,41 +115,53 @@ async function save(): Promise<void> {
     <template #subtitle>
       {{ row ? `${row.code} · ${row.title}` : '—' }}
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div
-        v-if="err"
-        class="rounded-[8px] bg-down-soft px-3 py-2 text-[12.5px] font-semibold text-down"
+    <OaModalCard body-class="space-y-3.5">
+      <OaFormField
+        v-if="reasonKind"
+        label="理由"
+        required
+        span="full"
+        :error="err === '理由不能为空' ? err : ''"
       >
-        {{ err }}
-      </div>
-      <div v-if="reasonKind">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">理由<span class="text-down">*</span></label>
         <OaTextarea
           v-model="form.reason"
           :maxlength="DEMAND_TEXT_MAX"
           :placeholder="meta.placeholder"
         />
-      </div>
+      </OaFormField>
       <template v-else-if="kind === 'finish'">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">处理说明<span class="text-down">*</span></label>
+        <OaFormField
+          label="处理说明"
+          required
+          span="full"
+          :error="err === '处理说明不能为空' ? err : ''"
+        >
           <OaTextarea
             v-model="form.handleNote"
             :maxlength="DEMAND_TEXT_MAX"
             placeholder="做了什么、结果如何（必填）"
           />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工作量档位<span class="text-down">*</span></label>
+        </OaFormField>
+        <OaFormField
+          label="工作量档位"
+          required
+          span="full"
+          :error="err === '请选择工作量档位' ? err : ''"
+        >
           <OaChoiceField
             v-model="form.workload"
             :options="workloadOpts"
             layout="row"
           />
-        </div>
+        </OaFormField>
       </template>
-      <div v-else>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">新受理人<span class="text-down">*</span></label>
+      <OaFormField
+        v-else
+        label="新受理人"
+        required
+        span="full"
+        :error="err === '请选择新受理人' ? err : ''"
+      >
         <OaSelect
           v-model="form.handlerId"
           class="w-full"
@@ -154,8 +169,14 @@ async function save(): Promise<void> {
           :options="personOptions"
           placeholder="请选择新受理人"
         />
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

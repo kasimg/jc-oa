@@ -4,6 +4,8 @@
 import { computed, reactive, watch } from 'vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import PriceChangeReasonField from '@/components/PriceChangeReasonField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { Check, TriangleAlert, X } from 'lucide-vue-next'
@@ -100,131 +102,130 @@ function save(): void {
     :dirty="isDirty"
     @close="emit('close')"
   >
-    <div class="text-[12.5px] text-ink-3">
+    <template #subtitle>
       {{ supName }} · {{ comboLabel }}
-    </div>
+    </template>
 
-    <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4">
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          起始日期 <span class="text-down">*</span>
+    <div class="space-y-4">
+      <OaModalCard>
+        <div class="grid grid-cols-2 gap-x-5 gap-y-4">
+          <OaFormField
+            label="起始日期"
+            required
+          >
+            <OaDateField
+              v-model="state.from"
+              class="h-10 w-full text-[13px]"
+              :class="{ 'border-down': blockErr }"
+            />
+          </OaFormField>
+          <OaFormField
+            label="结束日期"
+            required
+          >
+            <OaDateField
+              v-model="state.to"
+              class="h-10 w-full text-[13px]"
+              :class="{ 'border-down': blockErr }"
+            />
+          </OaFormField>
+          <OaFormField
+            label="执行价 AP"
+            :error="apErr"
+          >
+            <input
+              v-model="state.ap"
+              class="inp h-10 w-full text-right text-[13px]"
+              :class="{ 'border-down': apErr }"
+              placeholder="留空表示价未定"
+            >
+          </OaFormField>
+          <OaFormField
+            label="承接价 AR"
+            :error="arErr"
+          >
+            <input
+              v-model="state.ar"
+              class="inp h-10 w-full text-right text-[13px]"
+              :class="{ 'border-down': arErr }"
+              placeholder="留空表示价未定"
+            >
+          </OaFormField>
         </div>
-        <OaDateField
-          v-model="state.from"
-          class="mt-1.5 h-10 w-full text-[13px]"
-          :class="{ 'border-down': blockErr }"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          结束日期 <span class="text-down">*</span>
-        </div>
-        <OaDateField
-          v-model="state.to"
-          class="mt-1.5 h-10 w-full text-[13px]"
-          :class="{ 'border-down': blockErr }"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          执行价 AP
-        </div>
-        <input
-          v-model="state.ap"
-          class="inp mt-1.5 h-10 w-full text-right text-[13px]"
-          :class="{ 'border-down': apErr }"
-          placeholder="留空表示价未定"
-        >
+
         <div
-          v-if="apErr"
+          v-if="carried.ap && mode === 'add'"
+          class="mt-3 text-[13px] leading-[1.7] text-ink-2"
+        >
+          价已按上一区间带出，改的那个改掉就行；要表示价未定就清空（留空 = 未定，不是 0）。
+        </div>
+
+        <PriceChangeReasonField
+          v-model="state.note"
+          class="mt-4"
+          label="区间备注"
+          placeholder="选填，如：2026 年 Q4 起步价"
+          tall
+        />
+        <PriceChangeReasonField
+          v-model="state.reason"
+          class="mt-4"
+          label="调价原因"
+          placeholder="修改已有报价时必填，如：2026 年 Q4 调价"
+          :error="!!reasonErr"
+          tall
+        />
+        <div
+          v-if="reasonErr"
           class="mt-1 text-[12px] text-down"
         >
-          {{ apErr }}
+          {{ reasonErr }}
         </div>
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          承接价 AR
-        </div>
-        <input
-          v-model="state.ar"
-          class="inp mt-1.5 h-10 w-full text-right text-[13px]"
-          :class="{ 'border-down': arErr }"
-          placeholder="留空表示价未定"
-        >
+
         <div
-          v-if="arErr"
-          class="mt-1 text-[12px] text-down"
+          v-if="alignNote"
+          class="mt-4 text-[12.5px] leading-[1.7] text-warn"
         >
-          {{ arErr }}
+          {{ alignNote }}
         </div>
-      </div>
-    </div>
-
-    <div
-      v-if="carried.ap && mode === 'add'"
-      class="mt-3 text-[13px] leading-[1.7] text-ink-2"
-    >
-      价已按上一区间带出，改的那个改掉就行；要表示价未定就清空（留空 = 未定，不是 0）。
-    </div>
-
-    <PriceChangeReasonField
-      v-model="state.note"
-      class="mt-4"
-      label="区间备注"
-      placeholder="选填，如：2026 年 Q4 起步价"
-      tall
-    />
-    <PriceChangeReasonField
-      v-model="state.reason"
-      class="mt-4"
-      label="调价原因"
-      placeholder="修改已有报价时必填，如：2026 年 Q4 调价"
-      :error="!!reasonErr"
-      tall
-    />
-    <div
-      v-if="reasonErr"
-      class="mt-1 text-[12px] text-down"
-    >
-      {{ reasonErr }}
-    </div>
-
-    <div
-      v-if="alignNote"
-      class="mt-4 text-[12.5px] leading-[1.7] text-warn"
-    >
-      {{ alignNote }}
-    </div>
-    <div
-      v-if="blockErr"
-      class="mt-4 flex items-start gap-2.5 rounded-sm border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] leading-[1.8] text-warn"
-    >
-      <TriangleAlert class="mt-[3px] h-4 w-4 shrink-0" />
-      <span>{{ blockErr }}</span>
-    </div>
-
-    <div class="mt-5 border-t border-line pt-4">
-      <div class="text-[12.5px] text-ink-3">
-        该条目现有区间
-      </div>
-      <div class="mt-2 space-y-1.5">
         <div
-          v-for="(rg, n) in shown"
-          :key="n"
-          class="flex items-center gap-4 rounded-sm bg-panel-2 px-4 py-2 text-[12.5px] text-ink-2"
+          v-if="blockErr"
+          class="mt-4 flex items-start gap-2.5 rounded-sm border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] leading-[1.8] text-warn"
         >
-          <span class="font-mono">{{ rg.from }} ~ {{ rg.to }}</span>
-          <span>
-            执行价 <b class="text-ink">{{ rg.ap == null ? '价未定' : effectiveText(rg.ap) }}</b>
-          </span>
-          <span
-            v-if="mode === 'edit' && n === idx"
-            class="badge warn plain"
-          >正在编辑</span>
+          <TriangleAlert class="mt-[3px] h-4 w-4 shrink-0" />
+          <span>{{ blockErr }}</span>
         </div>
-      </div>
+      </OaModalCard>
+
+      <OaModalCard
+        tone="table"
+        title="该条目现有区间"
+      >
+        <div class="space-y-1.5">
+          <div
+            v-for="(rg, n) in shown"
+            :key="n"
+            class="flex items-center gap-4 rounded-sm bg-panel-2 px-4 py-2 text-[12.5px] text-ink-2"
+          >
+            <span class="font-mono">{{ rg.from }} ~ {{ rg.to }}</span>
+            <span>
+              执行价 <b class="text-ink">{{ rg.ap == null ? '价未定' : effectiveText(rg.ap) }}</b>
+            </span>
+            <span
+              v-if="mode === 'edit' && n === idx"
+              class="badge warn plain"
+            >正在编辑</span>
+          </div>
+        </div>
+      </OaModalCard>
     </div>
+
+    <template #footer-hint>
+      <span
+        v-if="blockErr || apErr || arErr || reasonErr"
+        class="text-[12.5px] font-semibold text-down"
+      >{{ blockErr || apErr || arErr || reasonErr }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

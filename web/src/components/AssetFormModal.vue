@@ -11,6 +11,8 @@ import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import DictQuickAdd from '@/components/DictQuickAdd.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -30,6 +32,9 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ editId: string }>()
 
 const formErr = ref('')
+const secBasicOpen = ref(true)
+const secPurchaseOpen = ref(true)
+const secPlaceOpen = ref(true)
 const codeInp = ref<HTMLInputElement | null>(null)
 const nameInp = ref<HTMLInputElement | null>(null)
 const orgInp = ref<InstanceType<typeof OaSelect> | null>(null)
@@ -72,6 +77,20 @@ const due = computed({
   set: (v: string) => { form[dueKey.value] = v },
 })
 
+const basicErrCount = computed(() => (['code', 'codeLong', 'name', 'org', 'cat'].includes(formErr.value) ? 1 : 0))
+const purchaseErrCount = computed(() => (formErr.value === 'due' ? 1 : 0))
+const firstErrText = computed(() => {
+  switch (formErr.value) {
+    case 'code': return '编号必填'
+    case 'codeLong': return '编号不能超过 32 个字符'
+    case 'name': return '名称必填'
+    case 'org': return '请选择使用部门'
+    case 'cat': return '请选择资产类别'
+    case 'due': return `${dueLabel.value}必填`
+    default: return ''
+  }
+})
+
 /** 换「是否租赁」时把已填的日期挪到对应键上 —— 不然切一下标签, 刚填的日期就凭空消失了 */
 function setLease(v: string): void {
   const from = assetDueKey(formLease.value)
@@ -96,6 +115,9 @@ function setPublic(v: string): void {
 watch(open, (o) => {
   if (!o) return
   formErr.value = ''
+  secBasicOpen.value = true
+  secPurchaseOpen.value = true
+  secPlaceOpen.value = true
   void ensureOrgBoot().catch(() => {}) // 使用部门候选吃组织树 (真轨页面已 boot, 此处兜底直开弹窗场景)
   const a = props.editId ? ASSET_ITEMS.find((x) => x.id === props.editId) : undefined
   if (a) {
@@ -121,7 +143,7 @@ async function submitForm(): Promise<void> {
   // (编辑态锁定; 编号建档后不可改, 后端对编辑分支传 code 也忽略);
   // 编号人工化 (2026-10-20): 新建编号必填、≤32 (列宽同源), 重复由服务端判 (AST-0025 原句折 toast);
   // AS6: 到期时间新建必填、存量编辑不追补 (老资产当初没这一栏, 改个型号不该被卡住)
-  // 走查反馈: 校验错误落字段旁红字并聚焦第一个错字段, 写失败走全局 toast
+  // 走查反馈: 校验错误落字段旁红字并自动展开聚焦第一个错字段, 写失败走全局 toast
   const code = form.code.trim()
   const badCode = !props.editId && !code
   const badCodeLong = !props.editId && code.length > 32
@@ -132,6 +154,8 @@ async function submitForm(): Promise<void> {
   // formErr 存错字段键, 文案在字段旁各写各的
   formErr.value = badCode ? 'code' : badCodeLong ? 'codeLong' : badName ? 'name' : badOrg ? 'org' : badCat ? 'cat' : badDue ? 'due' : ''
   if (formErr.value) {
+    if (basicErrCount.value) secBasicOpen.value = true
+    if (purchaseErrCount.value) secPurchaseOpen.value = true
     nextTick(() => (badCode || badCodeLong ? codeInp : badName ? nameInp : badOrg ? orgInp : badCat ? catInp : dueInp).value?.focus())
     return
   }
@@ -148,204 +172,201 @@ async function submitForm(): Promise<void> {
 <template>
   <Drawer
     :open="open"
+    module="admin"
     :title="editId ? `编辑 · ${editId}` : '资产建档'"
     :dirty="isDirty"
     @close="open = false"
   >
-    <div class="grid grid-cols-2 gap-x-7 gap-y-4 pt-5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产编号<span
-          v-if="!editId"
-          class="text-down"
-        >*</span></label>
-        <input
-          v-if="editId"
-          :value="editId"
-          disabled
-          class="inp h-9 w-full text-[13px]"
+    <OaModalCard
+      v-model:expanded="secBasicOpen"
+      title="基本信息"
+      :error-count="basicErrCount"
+    >
+      <div class="grid grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2">
+        <OaFormField
+          label="资产编号"
+          :required="!editId"
+          :error="formErr === 'code' ? '编号必填' : formErr === 'codeLong' ? '编号不能超过 32 个字符' : ''"
         >
-        <input
-          v-else
-          ref="codeInp"
-          v-model="form.code"
-          placeholder="自拟编号，如 ZGS-0001"
-          class="inp h-9 w-full text-[13px]"
-          data-test="asset-code-input"
+          <input
+            v-if="editId"
+            :value="editId"
+            disabled
+            class="inp h-9 w-full text-[13px]"
+          >
+          <input
+            v-else
+            ref="codeInp"
+            v-model="form.code"
+            placeholder="自拟编号，如 ZGS-0001"
+            class="inp h-9 w-full text-[13px]"
+            data-test="asset-code-input"
+          >
+        </OaFormField>
+        <OaFormField
+          label="使用部门"
+          required
+          :error="formErr === 'org' ? '请选择使用部门' : ''"
         >
-        <p
-          v-if="formErr === 'code'"
-          class="mt-1 text-[12px] text-down"
+          <OaSelect
+            ref="orgInp"
+            v-model="form.org"
+            class="w-full"
+            size="md"
+            :options="orgSelectOpts"
+            placeholder="请选择"
+          />
+        </OaFormField>
+        <OaFormField
+          label="名称"
+          required
+          :error="formErr === 'name' ? '名称必填' : ''"
         >
-          编号必填
-        </p>
-        <p
-          v-if="formErr === 'codeLong'"
-          class="mt-1 text-[12px] text-down"
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            placeholder="如「MacBook Pro 14 寸」"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="资产类别"
+          required
+          :error="formErr === 'cat' ? '请选择资产类别' : ''"
         >
-          编号不能超过 32 个字符
-        </p>
+          <OaSelect
+            ref="catInp"
+            v-model="form.cat"
+            class="w-full"
+            size="md"
+            :disabled="!!editId"
+            :options="catSelectOpts"
+            placeholder="请选择"
+          />
+          <DictQuickAdd
+            v-if="!editId"
+            code="assetCat"
+            @added="onCatAdded"
+          />
+        </OaFormField>
+        <OaFormField label="型号">
+          <input
+            v-model="form.model"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="序列号 SN">
+          <input
+            v-model="form.sn"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">使用部门<span class="text-down">*</span></label>
-        <OaSelect
-          ref="orgInp"
-          v-model="form.org"
-          class="w-full"
-          size="md"
-          :options="orgSelectOpts"
-          placeholder="请选择"
-        />
-        <p
-          v-if="formErr === 'org'"
-          class="mt-1 text-[12px] text-down"
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secPurchaseOpen"
+      title="购置与租期"
+      :error-count="purchaseErrCount"
+    >
+      <div class="grid grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2">
+        <OaFormField label="购入日期">
+          <OaDateField
+            v-model="form.buyOn"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField label="价格（元）">
+          <input
+            v-model.number="form.price"
+            type="number"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="是否租赁"
+          required
         >
-          请选择使用部门
-        </p>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">名称<span class="text-down">*</span></label>
-        <input
-          ref="nameInp"
-          v-model="form.name"
-          placeholder="如「MacBook Pro 14 寸」"
-          class="inp h-9 w-full text-[13px]"
+          <OaSelect
+            :model-value="assetLease(form)"
+            class="w-full"
+            size="md"
+            :options="leaseOpts"
+            @update:model-value="setLease"
+          />
+        </OaFormField>
+        <OaFormField
+          :label="dueLabel"
+          :required="!editId"
+          :error="formErr === 'due' ? `${dueLabel}必填` : ''"
         >
-        <p
-          v-if="formErr === 'name'"
-          class="mt-1 text-[12px] text-down"
+          <OaDateField
+            ref="dueInp"
+            v-model="due"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secPlaceOpen"
+      title="存放与归属"
+    >
+      <div class="grid grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2">
+        <OaFormField label="存放地">
+          <input
+            v-model="form.place"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="使用区域">
+          <input
+            v-model="form.dept"
+            list="asset-dept-pool"
+            autocomplete="off"
+            placeholder="（不限区域）"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="使用项目">
+          <OaSelect
+            v-model="form.project"
+            class="w-full"
+            size="md"
+            :options="projOpts"
+            placeholder="（公共设备，不进项目毛利）"
+          />
+        </OaFormField>
+        <OaFormField label="是否易耗品">
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="consumableOpts"
+            :model-value="form.consumable ? '是' : '否'"
+            data-test="asset-consumable-select"
+            @update:model-value="setConsumable"
+          />
+        </OaFormField>
+        <OaFormField label="是否公共">
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="publicOpts"
+            :model-value="form.isPublic ? '是' : '否'"
+            data-test="asset-public-select"
+            @update:model-value="setPublic"
+          />
+        </OaFormField>
+        <OaFormField
+          label="备注"
+          span="full"
         >
-          名称必填
-        </p>
+          <OaTextarea v-model="form.note" />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">资产类别<span class="text-down">*</span></label>
-        <OaSelect
-          ref="catInp"
-          v-model="form.cat"
-          class="w-full"
-          size="md"
-          :disabled="!!editId"
-          :options="catSelectOpts"
-          placeholder="请选择"
-        />
-        <DictQuickAdd
-          v-if="!editId"
-          code="assetCat"
-          @added="onCatAdded"
-        />
-        <p
-          v-if="formErr === 'cat'"
-          class="mt-1 text-[12px] text-down"
-        >
-          请选择资产类别
-        </p>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">型号</label>
-        <input
-          v-model="form.model"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">序列号 SN</label>
-        <input
-          v-model="form.sn"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">购入日期</label>
-        <OaDateField
-          v-model="form.buyOn"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">价格（元）</label>
-        <input
-          v-model.number="form.price"
-          type="number"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">是否租赁<span class="text-down">*</span></label>
-        <OaSelect
-          :model-value="assetLease(form)"
-          class="w-full"
-          size="md"
-          :options="leaseOpts"
-          @update:model-value="setLease"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ dueLabel }}<span
-          v-if="!editId"
-          class="text-down"
-        >*</span></label>
-        <OaDateField
-          ref="dueInp"
-          v-model="due"
-          class="h-9 w-full text-[13px]"
-        />
-        <p
-          v-if="formErr === 'due'"
-          class="mt-1 text-[12px] text-down"
-        >
-          {{ dueLabel }}必填
-        </p>
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">存放地</label>
-        <input
-          v-model="form.place"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">使用区域</label>
-        <input
-          v-model="form.dept"
-          list="asset-dept-pool"
-          autocomplete="off"
-          placeholder="（不限区域）"
-          class="inp h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">使用项目</label>
-        <OaSelect
-          v-model="form.project"
-          class="w-full"
-          size="md"
-          :options="projOpts"
-          placeholder="（公共设备，不进项目毛利）"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">是否易耗品</label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="consumableOpts"
-          :model-value="form.consumable ? '是' : '否'"
-          data-test="asset-consumable-select"
-          @update:model-value="setConsumable"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">是否公共</label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="publicOpts"
-          :model-value="form.isPublic ? '是' : '否'"
-          data-test="asset-public-select"
-          @update:model-value="setPublic"
-        />
-      </div>
-    </div>
+    </OaModalCard>
+
     <datalist id="asset-dept-pool">
       <option
         v-for="d in deptPool"
@@ -353,12 +374,6 @@ async function submitForm(): Promise<void> {
         :value="d"
       />
     </datalist>
-    <div class="mt-4">
-      <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-      <OaTextarea
-        v-model="form.note"
-      />
-    </div>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -374,6 +389,12 @@ async function submitForm(): Promise<void> {
           <Check class="h-3.5 w-3.5" /> 确定
         </button>
       </div>
+    </template>
+    <template
+      v-if="firstErrText"
+      #footer-hint
+    >
+      <span class="text-down">{{ firstErrText }}</span>
     </template>
   </Drawer>
 </template>

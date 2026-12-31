@@ -6,6 +6,8 @@
 import { computed, nextTick, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
@@ -23,6 +25,11 @@ const busy = shallowRef(false)
 const formErr = shallowRef('')
 const codeInp = shallowRef<HTMLInputElement | null>(null)
 const labelInp = shallowRef<HTMLInputElement | null>(null)
+const errText = computed(() => (
+  formErr.value === 'code' ? '因子标识为必填'
+    : formErr.value === 'label' ? '因子文案为必填'
+      : formErr.value === 'dictType' ? '值域字典为必填' : ''
+))
 
 interface FactorForm {
   code: string
@@ -93,85 +100,83 @@ async function save(): Promise<void> {
       因子标识是组合模板与组合行的引用键，建好后不可改；因子文案与值域字典可改。
     </template>
 
-    <div class="mt-4 space-y-3.5">
-      <p
+    <div class="space-y-3">
+      <OaModalCard
         v-if="locked"
-        class="text-[12px] font-semibold text-ink-2"
+        tone="accent"
+        body-class="px-3.5 py-2.5 text-[12px] font-semibold text-ink-2"
       >
         种子因子已锁定，不可修改或删除（PRJ-0064）。
-      </p>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">因子标识<span class="text-down">*</span></label>
-        <input
-          ref="codeInp"
-          v-model="form.code"
-          class="inp h-9 w-full font-mono text-[13px]"
-          maxlength="40"
-          :disabled="!!row || locked"
-          placeholder="如 data_type"
-        >
-        <p
-          v-if="formErr === 'code'"
-          class="mt-1 text-[12px] text-down"
-        >
-          因子标识为必填
-        </p>
-        <p
-          v-else-if="row"
-          class="mt-1 text-[11.5px] text-ink-3"
-        >
-          标识已冻结，不可修改（PRJ-0053）
-        </p>
-      </div>
+      </OaModalCard>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">因子文案<span class="text-down">*</span></label>
-        <input
-          ref="labelInp"
-          v-model="form.label"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="40"
-          :disabled="locked"
-          placeholder="如 数据类型"
-        >
-        <p
-          v-if="formErr === 'label'"
-          class="mt-1 text-[12px] text-down"
-        >
-          因子文案为必填
-        </p>
-      </div>
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <OaFormField
+            label="因子标识"
+            required
+            :error="formErr === 'code' ? '因子标识为必填' : ''"
+            :hint="row ? '标识已冻结，不可修改（PRJ-0053）' : ''"
+          >
+            <input
+              ref="codeInp"
+              v-model="form.code"
+              class="inp h-9 w-full font-mono text-[13px]"
+              maxlength="40"
+              :disabled="!!row || locked"
+              placeholder="如 data_type"
+            >
+          </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">值域字典<span class="text-down">*</span></label>
-        <OaSelect
-          v-model="form.dictType"
-          class="w-full"
-          size="md"
-          :options="dictTypeOpts"
-          placeholder="选字典"
-          :disabled="locked"
-        />
-        <p
-          v-if="formErr === 'dictType'"
-          class="mt-1 text-[12px] text-down"
-        >
-          值域字典为必填
-        </p>
-      </div>
+          <OaFormField
+            label="因子文案"
+            required
+            :error="formErr === 'label' ? '因子文案为必填' : ''"
+          >
+            <input
+              ref="labelInp"
+              v-model="form.label"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="40"
+              :disabled="locked"
+              placeholder="如 数据类型"
+            >
+          </OaFormField>
 
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">状态</label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="activeOpts"
-          :model-value="String(form.active)"
-          :disabled="locked"
-          @update:model-value="onActive"
-        />
-      </div>
+          <OaFormField
+            label="值域字典"
+            required
+            :error="formErr === 'dictType' ? '值域字典为必填' : ''"
+          >
+            <OaSelect
+              v-model="form.dictType"
+              class="w-full"
+              size="md"
+              :options="dictTypeOpts"
+              placeholder="选字典"
+              :disabled="locked"
+            />
+          </OaFormField>
+
+          <OaFormField label="状态">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="activeOpts"
+              :model-value="String(form.active)"
+              :disabled="locked"
+              @update:model-value="onActive"
+            />
+          </OaFormField>
+        </div>
+      </OaModalCard>
     </div>
+
+    <template
+      v-if="errText"
+      #footer-hint
+    >
+      <span class="font-semibold text-down">{{ errText }}</span>
+    </template>
 
     <template #footer>
       <div class="flex justify-end gap-2">

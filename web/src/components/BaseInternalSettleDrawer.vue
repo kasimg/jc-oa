@@ -9,6 +9,8 @@ import Banner from '@/components/Banner.vue'
 import BaseInternalSettleLineDrawer from '@/components/BaseInternalSettleLineDrawer.vue'
 import BaseInternalSettleLogsDrawer from '@/components/BaseInternalSettleLogsDrawer.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
@@ -365,35 +367,32 @@ async function confirmDelete(): Promise<void> {
       :busy="deleteBusy"
       @close="deleteOpen = false"
     >
-      <div class="mt-3 space-y-3 text-[13px]">
-        <p class="text-ink-2">
-          删除后该明细不再计入月单总额，但月单主表与历次操作留痕将永久保留；若为最后一行，月单状态转为「未结算」。
-        </p>
-        <div
-          v-if="deletingLine"
-          class="rounded-[8px] border border-line bg-surface-2 px-3 py-2 text-[12.5px] text-ink-2"
-        >
-          <div>{{ deletingLine.comboText }}</div>
-          <div class="mt-0.5 tabular-nums">
-            核准量 {{ deletingLine.approvedQty }} · 入账 {{ moneyFormat(deletingLine.lineAmount) }} 元
-          </div>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            删除原因<span class="text-down">*</span>
-          </label>
-          <OaTextarea
-            v-model="deleteForm.reason"
-            placeholder="请填写删除原因（必填，如：归属月份录错）"
-          />
+      <OaModalCard>
+        <div class="space-y-3 text-[13px]">
+          <p class="text-ink-2">
+            删除后该明细不再计入月单总额，但月单主表与历次操作留痕将永久保留；若为最后一行，月单状态转为「未结算」。
+          </p>
           <div
-            v-if="deleteErr"
-            class="mt-1 text-[12px] font-semibold text-down"
+            v-if="deletingLine"
+            class="rounded-[8px] border border-line bg-page/55 px-3 py-2 text-[12.5px] text-ink-2"
           >
-            {{ deleteErr }}
+            <div>{{ deletingLine.comboText }}</div>
+            <div class="mt-0.5 tabular-nums">
+              核准量 {{ deletingLine.approvedQty }} · 入账 {{ moneyFormat(deletingLine.lineAmount) }} 元
+            </div>
           </div>
+          <OaFormField
+            label="删除原因"
+            required
+            :error="deleteErr"
+          >
+            <OaTextarea
+              v-model="deleteForm.reason"
+              placeholder="请填写删除原因（必填，如：归属月份录错）"
+            />
+          </OaFormField>
         </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Receipt, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import SupplierOcrFillButton from '@/components/SupplierOcrFillButton.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -48,6 +50,14 @@ const lSellerName = ref('')
 const lSellerTaxId = ref('')
 const lAttachment = ref<InvoiceAttachmentInput | null>(null)
 const lOcrRaw = ref<Record<string, string>>({})
+const fErr = ref<Record<string, string>>({})
+const secBaseOpen = ref(true)
+const secPartyOpen = ref(true)
+const secBizOpen = ref(true)
+
+const baseErrCount = computed(() => ['invoiceNo', 'issuedOn', 'amount', 'amountExcl'].filter((k) => Boolean(fErr.value[k])).length)
+const bizErrCount = computed(() => ['customer', 'title', 'proj'].filter((k) => Boolean(fErr.value[k])).length)
+
 const { isDirty } = useFormDirty(() => ({
   lInvoiceNo: lInvoiceNo.value,
   lIssuedOn: lIssuedOn.value,
@@ -99,19 +109,26 @@ const {
   err: lErr, saving: lSaving, run: doLaunch, reset: lReset,
 } = useDialogForm({
   validate: () => {
-    if (!lCustomer.value) return '请选择客户'
-    if (!lTitle.value) return '请选择发票抬头'
-    if (!lInvoiceNo.value.trim()) return '请填写发票号码'
-    if (!lIssuedOn.value) return '请填写开票日期'
-    if (!(Number(lAmount.value) > 0)) return '请填写价税合计'
-    if (!lProj.value) return '请选择关联项目'
+    fErr.value = {}
+    if (!lCustomer.value) { fErr.value.customer = '请选择客户'; secBizOpen.value = true; return '请选择客户' }
+    if (!lTitle.value) { fErr.value.title = '请选择发票抬头'; secBizOpen.value = true; return '请选择发票抬头' }
+    if (!lInvoiceNo.value.trim()) { fErr.value.invoiceNo = '请填写发票号码'; secBaseOpen.value = true; return '请填写发票号码' }
+    if (!lIssuedOn.value) { fErr.value.issuedOn = '请填写开票日期'; secBaseOpen.value = true; return '请填写开票日期' }
+    if (!(Number(lAmount.value) > 0)) { fErr.value.amount = '请填写价税合计'; secBaseOpen.value = true; return '请填写价税合计' }
+    if (!lProj.value) { fErr.value.proj = '请选择关联项目'; secBizOpen.value = true; return '请选择关联项目' }
     const excl = asText(lAmountExcl.value)
     const taxAmt = asText(lTaxAmount.value)
     const nums = [excl, taxAmt].filter((v) => v !== '').map(Number)
-    if (nums.some((n) => !Number.isFinite(n) || n < 0)) return '票面金额格式不正确'
+    if (nums.some((n) => !Number.isFinite(n) || n < 0)) {
+      fErr.value.amountExcl = '票面金额格式不正确'
+      secBaseOpen.value = true
+      return '票面金额格式不正确'
+    }
     if (excl !== '' && taxAmt !== ''
       && Math.round((Number(excl) + Number(taxAmt)) * 100) !== Math.round(Number(lAmount.value) * 100)) {
-      return '票面金额不一致：不含税金额 + 税额 必须等于价税合计'
+      fErr.value.amount = '票面金额不一致：不含税金额 + 税额 必须等于价税合计'
+      secBaseOpen.value = true
+      return fErr.value.amount
     }
     return ''
   },
@@ -215,6 +232,10 @@ watch(open, (o) => {
   lAttachment.value = null
   lOcrRaw.value = {}
   ocrKeys.value = new Set()
+  fErr.value = {}
+  secBaseOpen.value = true
+  secPartyOpen.value = true
+  secBizOpen.value = true
   lReset()
 })
 </script>
@@ -223,228 +244,243 @@ watch(open, (o) => {
   <Drawer
     :open="open"
     title="销项发票登记"
+    module="finance"
     :dirty="isDirty"
     :busy="lSaving"
     @close="open = false"
   >
-    <div
-      v-if="canOcr"
-      class="mt-4 flex items-center justify-between gap-3"
+    <OaModalCard
+      v-if="canOcr || lAttachment"
+      tone="accent"
     >
-      <div class="text-[12px] leading-[1.7] text-ink-3">
-        拍或截图发票，自动识别票号 / 开票日期 / 购销双方 / 类型 / 税率 / 金额；识别结果逐项校正后提交
+      <div class="space-y-2 px-3.5 py-2.5">
+        <div
+          v-if="canOcr"
+          class="flex items-center justify-between gap-3"
+        >
+          <div class="text-[12px] leading-[1.6] text-ink-2">
+            拍或截图发票，自动识别票号 / 开票日期 / 购销双方 / 类型 / 税率 / 金额；识别结果逐项校正后提交
+          </div>
+          <SupplierOcrFillButton
+            doc-type="sales-invoice"
+            label="识别发票"
+            biz="ar"
+            @attached="onOcrAttached"
+            @done="onOcrDone"
+          />
+        </div>
+        <div
+          v-if="lAttachment"
+          class="rounded-[8px] border border-accent/20 bg-bg/80 px-3 py-1.5 text-[12px] text-ink-2"
+        >
+          已上传原件：{{ lAttachment.name }}（保存时一并留档）
+        </div>
       </div>
-      <SupplierOcrFillButton
-        doc-type="sales-invoice"
-        label="识别发票"
-        biz="ar"
-        @attached="onOcrAttached"
-        @done="onOcrDone"
-      />
-    </div>
-    <div
-      v-if="lAttachment"
-      class="mt-3 rounded-[8px] border border-line bg-canvas px-3 py-2 text-[12px] text-ink-2"
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secBaseOpen"
+      title="票面与金额"
+      :error-count="baseErrCount"
     >
-      已上传原件：{{ lAttachment.name }}（保存时一并留档）
-    </div>
-    <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4">
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          发票号码<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="lInvoiceNo"
-          aria-label="发票号码"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('invoiceNo')"
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField
+          label="发票号码"
+          required
+          :error="fErr.invoiceNo"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          开票日期<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="lIssuedOn"
-          type="date"
-          aria-label="开票日期"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('issuedOn')"
+          <input
+            v-model="lInvoiceNo"
+            aria-label="发票号码"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('invoiceNo')"
+          >
+        </OaFormField>
+        <OaFormField
+          label="开票日期"
+          required
+          :error="fErr.issuedOn"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          发票类型<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="lType"
-          :class="['mt-1.5 w-full', hit('type')]"
-          size="md"
-          :options="typeOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          税率<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="lTax"
-          :class="['mt-1.5 w-full', hit('tax')]"
-          size="md"
-          :options="taxOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          价税合计（含税）<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="lAmount"
-          type="number"
-          min="0.01"
-          step="0.01"
-          aria-label="价税合计"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('amount')"
+          <input
+            v-model="lIssuedOn"
+            type="date"
+            aria-label="开票日期"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('issuedOn')"
+          >
+        </OaFormField>
+        <OaFormField
+          label="发票类型"
+          required
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          抵扣方式<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="lDeduct"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="deductOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          不含税金额
-        </div>
-        <input
-          v-model="lAmountExcl"
-          type="number"
-          min="0"
-          step="0.01"
-          aria-label="不含税金额"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('amountExcl')"
+          <OaSelect
+            v-model="lType"
+            :class="['w-full', hit('type')]"
+            size="md"
+            :options="typeOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="税率"
+          required
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          税额
-        </div>
-        <input
-          v-model="lTaxAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          aria-label="税额"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('taxAmount')"
+          <OaSelect
+            v-model="lTax"
+            :class="['w-full', hit('tax')]"
+            size="md"
+            :options="taxOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="价税合计（含税）"
+          required
+          :error="fErr.amount"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          购方名称
-        </div>
-        <input
-          v-model="lBuyerName"
-          aria-label="购方名称"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('buyerName')"
+          <input
+            v-model="lAmount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            aria-label="价税合计"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('amount')"
+          >
+        </OaFormField>
+        <OaFormField
+          label="抵扣方式"
+          required
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          购方税号
-        </div>
-        <input
-          v-model="lBuyerTaxId"
-          aria-label="购方税号"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('buyerTaxId')"
+          <OaSelect
+            v-model="lDeduct"
+            class="w-full"
+            size="md"
+            :options="deductOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="不含税金额"
+          :error="fErr.amountExcl"
         >
+          <input
+            v-model="lAmountExcl"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="不含税金额"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('amountExcl')"
+          >
+        </OaFormField>
+        <OaFormField label="税额">
+          <input
+            v-model="lTaxAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="税额"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('taxAmount')"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          销方名称（开票主体）
-        </div>
-        <input
-          v-model="lSellerName"
-          aria-label="销方名称"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('sellerName')"
-        >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          销方税号
-        </div>
-        <input
-          v-model="lSellerTaxId"
-          aria-label="销方税号"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-          :class="hit('sellerTaxId')"
-        >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          客户<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          :model-value="lCustomer"
-          :class="['mt-1.5 w-full', hit('customer')]"
-          size="md"
-          :options="customerOptions"
-          placeholder="（请选择）"
-          @update:model-value="onLCustomer"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          发票抬头<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="lTitle"
-          :class="['mt-1.5 w-full', hit('title')]"
-          size="md"
-          :options="titleSelectOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          关联项目<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="lProj"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="projOptions"
-          :placeholder="lCustomer ? '（请选择）' : '（请选择客户）'"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          约定回款日（可选）
-        </div>
-        <input
-          v-model="lDueOn"
-          type="date"
-          aria-label="约定回款日"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-        >
-      </div>
-    </div>
-    <div
-      v-if="lErr"
-      class="mt-3 text-[12.5px] font-semibold text-down"
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secPartyOpen"
+      title="购销双方"
     >
-      {{ lErr }}
-    </div>
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField label="购方名称">
+          <input
+            v-model="lBuyerName"
+            aria-label="购方名称"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('buyerName')"
+          >
+        </OaFormField>
+        <OaFormField label="购方税号">
+          <input
+            v-model="lBuyerTaxId"
+            aria-label="购方税号"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('buyerTaxId')"
+          >
+        </OaFormField>
+        <OaFormField label="销方名称（开票主体）">
+          <input
+            v-model="lSellerName"
+            aria-label="销方名称"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('sellerName')"
+          >
+        </OaFormField>
+        <OaFormField label="销方税号">
+          <input
+            v-model="lSellerTaxId"
+            aria-label="销方税号"
+            class="inp h-9 w-full text-[13px]"
+            :class="hit('sellerTaxId')"
+          >
+        </OaFormField>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secBizOpen"
+      title="业务归属"
+      :error-count="bizErrCount"
+    >
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField
+          label="客户"
+          required
+          :error="fErr.customer"
+        >
+          <OaSelect
+            :model-value="lCustomer"
+            :class="['w-full', hit('customer')]"
+            size="md"
+            :options="customerOptions"
+            placeholder="（请选择）"
+            @update:model-value="onLCustomer"
+          />
+        </OaFormField>
+        <OaFormField
+          label="发票抬头"
+          required
+          :error="fErr.title"
+        >
+          <OaSelect
+            v-model="lTitle"
+            :class="['w-full', hit('title')]"
+            size="md"
+            :options="titleSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="关联项目"
+          required
+          :error="fErr.proj"
+        >
+          <OaSelect
+            v-model="lProj"
+            class="w-full"
+            size="md"
+            :options="projOptions"
+            :placeholder="lCustomer ? '（请选择）' : '（请选择客户）'"
+          />
+        </OaFormField>
+        <OaFormField label="约定回款日（可选）">
+          <input
+            v-model="lDueOn"
+            type="date"
+            aria-label="约定回款日"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+      </div>
+    </OaModalCard>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -461,6 +497,12 @@ watch(open, (o) => {
           <Receipt class="h-3.5 w-3.5" /> 开票
         </button>
       </div>
+    </template>
+    <template
+      v-if="lErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ lErr }}</span>
     </template>
   </Drawer>
 </template>

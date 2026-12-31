@@ -32,7 +32,6 @@ mybatis-plus:
     # record 构造参数名对齐 SQL 别名 (刀⑤ Mapper Map→具名 record; 依赖 -parameters, boot 默认开)
     arg-name-based-constructor-auto-mapping: true
   type-handlers-package: com.jc.oa.common.base.handler
-  mapper-locations: classpath*:mapper/**/*.xml
   global-config:
     banner: false
     db-config:
@@ -193,12 +192,16 @@ oa:
     personnel-max-file-mb: ${OA_UPLOAD_PERSONNEL_MAX_MB:10}
     # 打卡照片单文件上限 (MB)
     checkin-max-file-mb: ${OA_UPLOAD_CHECKIN_MAX_MB:10}
+    # 其余 9 域宽白名单追加合法后缀 (逗号分隔; 高危可执行/脚本黑名单永远优先)
+    extra-allowed-exts: ${OA_UPLOAD_EXTRA_ALLOWED_EXTS:}
 
-# springdoc = 前端 api/ 层唯一契约源 (技术栈规范 §4.1-1)
+# springdoc = 前端 api/ 层唯一契约源 (技术栈规范 §4.1-1; 默认关闭, 仅 application-dev.yml 启用)
 springdoc:
   api-docs:
+    enabled: false
     path: /v3/api-docs
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
 
 # 日志带 traceId (技术栈规范 §2.7 配套-2: 全局 MDC traceId)

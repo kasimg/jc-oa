@@ -217,7 +217,7 @@ describe('Drawer.vue 关闭路径 (判脏契约 2026-12-22)', () => {
   type ShellProps = { open: boolean, title: string, closeOnBackdrop?: boolean, dirty?: boolean | (() => boolean), busy?: boolean, onClose?: () => void, 'onUpdate:open'?: () => void }
   const mount = (props: ShellProps): { app: App, el: HTMLDivElement } => mountDrawer(props, { default: () => h('div', '内容') })
   const closeBtn = (el: HTMLElement): HTMLButtonElement => {
-    const btn = el.querySelector<HTMLButtonElement>('button.icon-btn')
+    const btn = el.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')
     if (!btn) throw new Error('× 钮未渲染')
     return btn
   }

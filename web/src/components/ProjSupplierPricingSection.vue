@@ -17,6 +17,7 @@ import {
   type SupplierGroupDraft,
   type SupplierItemDraft,
 } from '@/biz/supplierPricingDraft'
+import { getPaletteByOffset, getPaletteToken, useModalPalette } from '@/composables/useModalForm'
 import type { PricingLog } from '@/data/projects'
 import { toast } from '@/stores/toast'
 
@@ -26,9 +27,16 @@ const props = defineProps<{
   pricingLogs: PricingLog[]
   saving: boolean
   focused?: boolean
+  paletteIndex?: number
   hideAr?: boolean
   hideAp?: boolean
 }>()
+
+const modalPalette = useModalPalette()
+const groupToken = computed(() => {
+  const start = modalPalette?.startKey() ?? 'business'
+  return getPaletteToken(getPaletteByOffset(start, props.paletteIndex ?? 0))
+})
 
 const emit = defineEmits<{
   openHistory: [payload: { detailId: string; label: string }]
@@ -99,13 +107,22 @@ function alignHint(rg: StagedRange): string {
   <section
     data-test="sup-pricing-group"
     :data-sup-id="group.supId"
-    class="rounded-[10px] border bg-bg transition-colors"
-    :class="focused ? 'border-accent/60' : 'border-line'"
+    class="relative rounded-[10px] border bg-bg transition-colors"
+    :class="focused ? 'border-accent/60' : 'border-line-2'"
+    :style="{ borderLeftWidth: '3.5px', borderLeftColor: focused ? groupToken.color : groupToken.barSoft }"
   >
     <!-- 供应商分组头 -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-page/60 px-4 py-2.5">
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-tr-[9px] border-b border-line px-4 py-2 transition-colors"
+      :class="focused ? '' : 'bg-page/55'"
+      :style="focused ? { backgroundColor: groupToken.soft } : undefined"
+    >
       <div class="flex min-w-0 items-center gap-2">
-        <span class="truncate text-[13.5px] font-bold text-ink">{{ group.supName }}</span>
+        <span
+          class="h-[7px] w-[7px] shrink-0 rounded-full"
+          :style="{ backgroundColor: groupToken.color }"
+        />
+        <span class="truncate text-[13px] font-bold text-ink">{{ group.supName }}</span>
         <span class="badge plain">已挂 {{ checkedCount }} 项</span>
         <span
           v-if="dirty"

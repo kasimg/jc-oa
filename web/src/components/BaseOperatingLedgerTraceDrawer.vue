@@ -15,9 +15,14 @@ const open = defineModel<boolean>('open', { default: false })
   <Drawer
     v-model:open="open"
     :title="record ? `来源追溯 · ${record.recordTypeText}` : '来源追溯'"
-    :subtitle="record ? `${record.baseName} · ${record.attributionMonth} · ${record.code || record.title}` : ''"
-    width="520px"
+    size="sm"
   >
+    <template
+      v-if="record"
+      #subtitle
+    >
+      {{ record.baseName }} · {{ record.attributionMonth }} · {{ record.code || record.title }}
+    </template>
     <div
       v-if="record"
       class="space-y-4 text-[13px]"

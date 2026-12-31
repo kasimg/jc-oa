@@ -4,6 +4,8 @@
 import { computed, ref, watch } from 'vue'
 import { Pencil, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useDialogForm } from '@/composables/useDialogForm'
@@ -32,6 +34,13 @@ const cSellerName = ref('')
 const cSellerTaxId = ref('')
 const cReason = ref('')
 const orig = ref<Snapshot | null>(null)
+const fErr = ref<Record<string, string>>({})
+const secBaseOpen = ref(true)
+const secPartyOpen = ref(true)
+const secReasonOpen = ref(true)
+
+const baseErrCount = computed(() => ['proj', 'invoiceNo', 'issuedOn', 'amount', 'amountExcl'].filter((k) => Boolean(fErr.value[k])).length)
+const reasonErrCount = computed(() => (fErr.value.reason ? 1 : 0))
 
 interface Snapshot {
   invoiceNo: string
@@ -121,15 +130,20 @@ const {
   err: cErr, saving: cSaving, run: doUpdate, reset: cReset,
 } = useDialogForm({
   validate: () => {
+    fErr.value = {}
     const inv = props.invoice
     if (!inv) return '发票不存在或已删除'
     const cur = current()
-    if (!cur.invoiceNo) return '请填写发票号码'
-    if (!cur.issuedOn) return '请填写开票日期'
-    if (!(cur.amount > 0)) return '请填写价税合计'
-    if (!cur.proj) return '请选择关联项目'
+    if (!cur.invoiceNo) { fErr.value.invoiceNo = '请填写发票号码'; secBaseOpen.value = true; return '请填写发票号码' }
+    if (!cur.issuedOn) { fErr.value.issuedOn = '请填写开票日期'; secBaseOpen.value = true; return '请填写开票日期' }
+    if (!(cur.amount > 0)) { fErr.value.amount = '请填写价税合计'; secBaseOpen.value = true; return '请填写价税合计' }
+    if (!cur.proj) { fErr.value.proj = '请选择关联项目'; secBaseOpen.value = true; return '请选择关联项目' }
     const nums = [cur.amountExcl, cur.taxAmount].filter((v) => v !== '').map(Number)
-    if (nums.some((n) => !Number.isFinite(n) || n < 0)) return '票面金额格式不正确'
+    if (nums.some((n) => !Number.isFinite(n) || n < 0)) {
+      fErr.value.amountExcl = '票面金额格式不正确'
+      secBaseOpen.value = true
+      return '票面金额格式不正确'
+    }
     const payload = payloadOf()
     if (!payload) return '未修改任何字段'
     const base = orig.value
@@ -137,9 +151,15 @@ const {
     const taxTouched = !base || !sameAmount(cur.taxAmount, base.taxAmount)
     if (exclTouched && taxTouched && cur.amountExcl !== '' && cur.taxAmount !== ''
       && Math.round((Number(cur.amountExcl) + Number(cur.taxAmount)) * 100) !== Math.round(cur.amount * 100)) {
-      return '票面金额不一致：不含税金额 + 税额 必须等于价税合计'
+      fErr.value.amount = '票面金额不一致：不含税金额 + 税额 必须等于价税合计'
+      secBaseOpen.value = true
+      return fErr.value.amount
     }
-    if (!cReason.value.trim()) return '更正发票关键字段必须填写原因'
+    if (!cReason.value.trim()) {
+      fErr.value.reason = '更正发票关键字段必须填写原因'
+      secReasonOpen.value = true
+      return fErr.value.reason
+    }
     return ''
   },
   act: () => {
@@ -171,6 +191,10 @@ watch([open, () => props.invoice], ([o]) => {
   cSellerName.value = b.sellerName
   cSellerTaxId.value = b.sellerTaxId
   cReason.value = ''
+  fErr.value = {}
+  secBaseOpen.value = true
+  secPartyOpen.value = true
+  secReasonOpen.value = true
   cReset()
 }, { immediate: true })
 </script>
@@ -179,181 +203,176 @@ watch([open, () => props.invoice], ([o]) => {
   <Drawer
     :open="open"
     :title="invoice ? `更正发票 · ${invoice.no}` : '更正发票'"
+    module="finance"
     :dirty="isDirty"
     :busy="cSaving"
     @close="open = false"
   >
-    <div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          客户（不可换客户）
-        </div>
-        <div class="mt-1.5 flex h-9 items-center rounded-[9px] border border-line bg-canvas px-3 text-[13px] text-ink-2">
-          {{ invoice?.customerShort || invoice?.customer || '—' }}
-        </div>
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          关联项目<span class="text-down">*</span>
-        </div>
-        <OaSelect
-          v-model="cProj"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="projOptions"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          发票号码<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="cInvoiceNo"
-          aria-label="更正发票号码"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+    <OaModalCard
+      v-model:expanded="secBaseOpen"
+      title="票面与金额"
+      :error-count="baseErrCount"
+    >
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField label="客户（不可换客户）">
+          <div class="flex h-9 items-center rounded-[8px] border border-line bg-page/60 px-3 text-[13px] text-ink-2">
+            {{ invoice?.customerShort || invoice?.customer || '—' }}
+          </div>
+        </OaFormField>
+        <OaFormField
+          label="关联项目"
+          required
+          :error="fErr.proj"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          开票日期<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="cIssuedOn"
-          type="date"
-          aria-label="更正开票日期"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          <OaSelect
+            v-model="cProj"
+            class="w-full"
+            size="md"
+            :options="projOptions"
+          />
+        </OaFormField>
+        <OaFormField
+          label="发票号码"
+          required
+          :error="fErr.invoiceNo"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          发票类型
-        </div>
-        <OaSelect
-          v-model="cType"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="typeOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          税率
-        </div>
-        <OaSelect
-          v-model="cTax"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="taxOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          价税合计（含税）<span class="text-down">*</span>
-        </div>
-        <input
-          v-model="cAmount"
-          type="number"
-          min="0.01"
-          step="0.01"
-          aria-label="更正价税合计"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          <input
+            v-model="cInvoiceNo"
+            aria-label="更正发票号码"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField
+          label="开票日期"
+          required
+          :error="fErr.issuedOn"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          抵扣方式
-        </div>
-        <OaSelect
-          v-model="cDeduct"
-          class="mt-1.5 w-full"
-          size="md"
-          :options="deductOpts"
-        />
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          不含税金额
-        </div>
-        <input
-          v-model="cAmountExcl"
-          type="number"
-          min="0"
-          step="0.01"
-          aria-label="更正不含税金额"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          <input
+            v-model="cIssuedOn"
+            type="date"
+            aria-label="更正开票日期"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="发票类型">
+          <OaSelect
+            v-model="cType"
+            class="w-full"
+            size="md"
+            :options="typeOpts"
+          />
+        </OaFormField>
+        <OaFormField label="税率">
+          <OaSelect
+            v-model="cTax"
+            class="w-full"
+            size="md"
+            :options="taxOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="价税合计（含税）"
+          required
+          :error="fErr.amount"
         >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          税额
-        </div>
-        <input
-          v-model="cTaxAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          aria-label="更正税额"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          <input
+            v-model="cAmount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            aria-label="更正价税合计"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="抵扣方式">
+          <OaSelect
+            v-model="cDeduct"
+            class="w-full"
+            size="md"
+            :options="deductOpts"
+          />
+        </OaFormField>
+        <OaFormField
+          label="不含税金额"
+          :error="fErr.amountExcl"
         >
+          <input
+            v-model="cAmountExcl"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="更正不含税金额"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="税额">
+          <input
+            v-model="cTaxAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="更正税额"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          购方名称
-        </div>
-        <input
-          v-model="cBuyerName"
-          aria-label="更正购方名称"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-        >
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secPartyOpen"
+      title="购销双方"
+    >
+      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <OaFormField label="购方名称">
+          <input
+            v-model="cBuyerName"
+            aria-label="更正购方名称"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="购方税号">
+          <input
+            v-model="cBuyerTaxId"
+            aria-label="更正购方税号"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="销方名称（开票主体）">
+          <input
+            v-model="cSellerName"
+            aria-label="更正销方名称"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
+        <OaFormField label="销方税号">
+          <input
+            v-model="cSellerTaxId"
+            aria-label="更正销方税号"
+            class="inp h-9 w-full text-[13px]"
+          >
+        </OaFormField>
       </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          购方税号
-        </div>
-        <input
-          v-model="cBuyerTaxId"
-          aria-label="更正购方税号"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          销方名称（开票主体）
-        </div>
-        <input
-          v-model="cSellerName"
-          aria-label="更正销方名称"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-        >
-      </div>
-      <div>
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          销方税号
-        </div>
-        <input
-          v-model="cSellerTaxId"
-          aria-label="更正销方税号"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
-        >
-      </div>
-      <div class="col-span-2">
-        <div class="text-[12.5px] font-semibold text-ink-2">
-          更正原因<span class="text-down">*</span>
-        </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secReasonOpen"
+      title="更正说明"
+      :error-count="reasonErrCount"
+    >
+      <OaFormField
+        label="更正原因"
+        required
+        :error="fErr.reason"
+      >
         <input
           v-model="cReason"
           aria-label="更正原因"
           placeholder="请说明更正原因（必填，记入业务时间线）"
-          class="inp mt-1.5 h-9 w-full text-[13px]"
+          class="inp h-9 w-full text-[13px]"
         >
-      </div>
-    </div>
-    <div
-      v-if="cErr"
-      class="mt-3 text-[12.5px] font-semibold text-down"
-    >
-      {{ cErr }}
-    </div>
+      </OaFormField>
+    </OaModalCard>
+
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -370,6 +389,12 @@ watch([open, () => props.invoice], ([o]) => {
           <Pencil class="h-3.5 w-3.5" /> 保存更正
         </button>
       </div>
+    </template>
+    <template
+      v-if="cErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ cErr }}</span>
     </template>
   </Drawer>
 </template>

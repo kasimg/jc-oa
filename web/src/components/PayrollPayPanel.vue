@@ -7,6 +7,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -260,138 +262,150 @@ function onBatchAct(row: PayrollPayBatchRow, key: string): void {
     <Drawer
       :open="detailOpen"
       size="lg"
+      module="finance"
       :title="SAL_PAY_BATCH.row ? `发放批 · ${SAL_PAY_BATCH.row.name}` : '发放批'"
       @close="detailOpen = false"
     >
       <div
         v-if="detailLoading"
-        class="mt-4 text-[12.5px] text-ink-3"
+        class="text-[12.5px] text-ink-3"
       >
         正在读取批详情…
       </div>
-      <template v-else-if="SAL_PAY_BATCH.row">
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">
-          <span>
-            状态：
+      <div
+        v-else-if="SAL_PAY_BATCH.row"
+        class="space-y-3"
+      >
+        <OaModalCard tone="accent">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">
+            <span>
+              状态：
+              <span
+                class="badge"
+                :class="payBatchStatusTone(SAL_PAY_BATCH.row.status)"
+              >{{ SAL_PAY_BATCH.row.statusText }}</span>
+            </span>
+            <span>本次发放 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.batchNet) }}</b> 元</span>
+            <span>剩余待发放 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.remainingNet) }}</b> 元</span>
+            <span>总计薪 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.confirmedTotal) }}</b> 元</span>
             <span
-              class="badge"
-              :class="payBatchStatusTone(SAL_PAY_BATCH.row.status)"
-            >{{ SAL_PAY_BATCH.row.statusText }}</span>
-          </span>
-          <span>本次发放 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.batchNet) }}</b> 元</span>
-          <span>剩余待发放 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.remainingNet) }}</b> 元</span>
-          <span>总计薪 <b class="text-ink">{{ money(SAL_PAY_BATCH.row.statistics.confirmedTotal) }}</b> 元</span>
-          <span
-            v-if="SAL_PAY_BATCH.row.payDate"
-          >实发日期 {{ SAL_PAY_BATCH.row.payDate }}</span>
-        </div>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending"
-            class="btn primary h-8"
-            @click="confirmPay"
-          >
-            <CreditCard class="h-3.5 w-3.5" /> 确认发放
-          </button>
-          <button
-            v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending"
-            class="btn ghost h-8"
-            @click="submitApproval"
-          >
-            <Send class="h-3.5 w-3.5" /> 提交发放审批
-          </button>
-          <button
-            class="btn ghost h-8"
-            :disabled="exportBusy"
-            @click="exportBank"
-          >
-            <Download class="h-3.5 w-3.5" />
-            银行代发 CSV
-          </button>
-          <button
-            v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending
-              || SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.rejected"
-            class="btn ghost h-8 text-down"
-            @click="deleteId = SAL_PAY_BATCH.row.id"
-          >
-            <Trash2 class="h-3.5 w-3.5" /> 删除批
-          </button>
-        </div>
-        <OaTable
-          v-model:page="paySlipPage"
-          v-model:page-size="paySlipPageSize"
-          :cap="false"
-          class="mt-3"
-          :cols="paySlipCols"
-          :rows="SAL_PAY_BATCH.row.slips"
-          :row-key="(s: PayrollPaySlipRow) => s.id"
-          empty-text="这个批还没有发放明细"
-        />
-      </template>
+              v-if="SAL_PAY_BATCH.row.payDate"
+            >实发日期 {{ SAL_PAY_BATCH.row.payDate }}</span>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending"
+              class="btn primary h-8"
+              @click="confirmPay"
+            >
+              <CreditCard class="h-3.5 w-3.5" /> 确认发放
+            </button>
+            <button
+              v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending"
+              class="btn ghost h-8"
+              @click="submitApproval"
+            >
+              <Send class="h-3.5 w-3.5" /> 提交发放审批
+            </button>
+            <button
+              class="btn ghost h-8"
+              :disabled="exportBusy"
+              @click="exportBank"
+            >
+              <Download class="h-3.5 w-3.5" />
+              银行代发 CSV
+            </button>
+            <button
+              v-if="SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.pending
+                || SAL_PAY_BATCH.row.status === PAY_BATCH_STATUSES.rejected"
+              class="btn ghost h-8 text-down"
+              @click="deleteId = SAL_PAY_BATCH.row.id"
+            >
+              <Trash2 class="h-3.5 w-3.5" /> 删除批
+            </button>
+          </div>
+        </OaModalCard>
+        <OaModalCard tone="table">
+          <OaTable
+            v-model:page="paySlipPage"
+            v-model:page-size="paySlipPageSize"
+            :cap="false"
+            :cols="paySlipCols"
+            :rows="SAL_PAY_BATCH.row.slips"
+            :row-key="(s: PayrollPaySlipRow) => s.id"
+            empty-text="这个批还没有发放明细"
+          />
+        </OaModalCard>
+      </div>
     </Drawer>
 
     <!-- ──── 建批弹窗 ──── -->
     <Drawer
       :open="createOpen"
       size="sm"
+      module="finance"
       title="创建发放批"
       :dirty="createDirty"
       :busy="createBusy"
       @close="createOpen = false"
     >
-      <div class="mt-4 space-y-3.5">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发放年<span class="text-down">*</span></label>
+      <OaModalCard>
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField
+              label="发放年"
+              required
+            >
+              <input
+                v-model.number="createForm.statYear"
+                type="number"
+                min="1970"
+                max="2100"
+                class="inp h-9 w-full text-[13px]"
+              >
+            </OaFormField>
+            <OaFormField
+              label="发放月"
+              required
+            >
+              <input
+                v-model.number="createForm.statMonth"
+                type="number"
+                min="1"
+                max="12"
+                class="inp h-9 w-full text-[13px]"
+              >
+            </OaFormField>
+          </div>
+          <OaFormField label="发放人员（不选 = 全部已确认单）">
+            <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-[10px] border border-line p-3">
+              <button
+                v-for="e in SAL_EMPLOYEES"
+                :key="e.id"
+                class="badge"
+                :class="createEmployeeIds.includes(e.id) ? 'info' : 'mute'"
+                type="button"
+                @click="toggleEmployee(e.id)"
+              >
+                {{ e.name }}
+              </button>
+              <span
+                v-if="!SAL_EMPLOYEES.length"
+                class="text-[11.5px] text-ink-3"
+              >
+                员工候选加载中或为空
+              </span>
+            </div>
+          </OaFormField>
+          <OaFormField label="备注">
             <input
-              v-model.number="createForm.statYear"
-              type="number"
-              min="1970"
-              max="2100"
+              v-model="createForm.remark"
+              maxlength="200"
               class="inp h-9 w-full text-[13px]"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发放月<span class="text-down">*</span></label>
-            <input
-              v-model.number="createForm.statMonth"
-              type="number"
-              min="1"
-              max="12"
-              class="inp h-9 w-full text-[13px]"
-            >
-          </div>
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">发放人员（不选 = 全部已确认单）</label>
-          <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-[10px] border border-line p-3">
-            <button
-              v-for="e in SAL_EMPLOYEES"
-              :key="e.id"
-              class="badge"
-              :class="createEmployeeIds.includes(e.id) ? 'info' : 'mute'"
-              type="button"
-              @click="toggleEmployee(e.id)"
-            >
-              {{ e.name }}
-            </button>
-            <span
-              v-if="!SAL_EMPLOYEES.length"
-              class="text-[11.5px] text-ink-3"
-            >
-              员工候选加载中或为空
-            </span>
-          </div>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-          <input
-            v-model="createForm.remark"
-            maxlength="200"
-            class="inp h-9 w-full text-[13px]"
-          >
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

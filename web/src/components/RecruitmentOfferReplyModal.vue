@@ -6,6 +6,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ArrowLeft, Check } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { replyRecruitmentOffer, type RecruitmentOfferRow } from '@/data/recruitment'
@@ -51,6 +53,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="`${title} · ${offer?.candidateName ?? ''}`"
     :dirty="isDirty"
     :busy="busy"
@@ -59,16 +62,17 @@ async function save(): Promise<void> {
     <template #subtitle>
       候选人 {{ offer?.candidateName || '—' }} · 薪资「{{ offer?.salaryText || '—' }}」· 发出时间 {{ offer?.sentAt || '—' }}。登记后该 Offer 即定格，不可再改。
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">{{ accept ? '接受意见' : '拒绝动因' }}</label>
-        <OaTextarea
-          v-model="form.opinion"
-          maxlength="500"
-          :placeholder="accept ? '候选人回复留痕（可空）' : '拒绝原因留痕（可空）'"
-        />
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField :label="accept ? '接受意见' : '拒绝动因'">
+          <OaTextarea
+            v-model="form.opinion"
+            maxlength="500"
+            :placeholder="accept ? '候选人回复留痕（可空）' : '拒绝原因留痕（可空）'"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

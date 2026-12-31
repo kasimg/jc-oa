@@ -4,6 +4,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import { parseDec } from '@/biz/decimal'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -83,81 +85,96 @@ async function submit(): Promise<void> {
 <template>
   <Drawer
     v-model:open="open"
+    size="sm"
     title="追加经营微调"
-    subtitle="按「基地 × 归属月 × 支出分类」账外正负冲调（如剔除挂靠人员社保），只追加不覆盖原单与流水"
     :dirty="isDirty"
     :busy="busy"
-    width="520px"
   >
-    <div class="space-y-4">
-      <div class="rounded-[9px] border border-line bg-bg px-3.5 py-2.5 text-[12px] text-ink-2">
-        经营微调记录一旦追加即固化留痕，不可修改或删除；绝不会改写任何基地支出审批原单金额或财务实付流水。
-      </div>
+    <template #subtitle>
+      按「基地 × 归属月 × 支出分类」账外正负冲调（如剔除挂靠人员社保），只追加不覆盖原单与流水
+    </template>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1 block text-[12.5px] font-medium text-ink">所属基地 *</label>
+    <OaModalCard
+      tone="accent"
+      body-class="px-3.5 py-2.5 text-[12px] text-ink-2"
+    >
+      经营微调记录一旦追加即固化留痕，不可修改或删除；绝不会改写任何基地支出审批原单金额或财务实付流水。
+    </OaModalCard>
+
+    <OaModalCard>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="所属基地"
+          required
+        >
           <OaSelect
             v-model="form.baseId"
             placeholder="选择基地"
             :options="baseOptions"
           />
-        </div>
-        <div>
-          <label class="mb-1 block text-[12.5px] font-medium text-ink">归属月 *</label>
+        </OaFormField>
+        <OaFormField
+          label="归属月"
+          required
+        >
           <input
             v-model="form.attributionMonth"
             class="input w-full tabular-nums"
             placeholder="yyyy-MM"
             maxlength="7"
           >
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1 block text-[12.5px] font-medium text-ink">支出分类 *</label>
+        </OaFormField>
+        <OaFormField
+          label="支出分类"
+          required
+        >
           <OaSelect
             v-model="form.categoryId"
             placeholder="选择分类"
             :options="categoryOptions"
           />
-        </div>
-        <div>
-          <label class="mb-1 block text-[12.5px] font-medium text-ink">微调金额（元，支持正负） *</label>
+        </OaFormField>
+        <OaFormField
+          label="微调金额（元，支持正负）"
+          required
+        >
           <input
             v-model="form.amount"
             class="input w-full tabular-nums"
             placeholder="如 -1500.00 或 300.00"
           >
-        </div>
+        </OaFormField>
+        <OaFormField
+          label="微调原因"
+          required
+          span="full"
+        >
+          <OaTextarea
+            v-model="form.reason"
+            :rows="3"
+            placeholder="必填：说明微调依据（如剔除挂靠人员社保、补计跨期费用分摊）"
+          />
+        </OaFormField>
       </div>
-
-      <div>
-        <label class="mb-1 block text-[12.5px] font-medium text-ink">微调原因 *</label>
-        <OaTextarea
-          v-model="form.reason"
-          :rows="3"
-          placeholder="必填：说明微调依据（如剔除挂靠人员社保、补计跨期费用分摊）"
-        />
-      </div>
-    </div>
+    </OaModalCard>
 
     <template #footer>
-      <button
-        class="btn"
-        :disabled="busy"
-        @click="open = false"
-      >
-        <X class="mr-1 h-3.5 w-3.5" /> 取消
-      </button>
-      <button
-        class="btn primary"
-        :disabled="busy"
-        @click="submit"
-      >
-        <Plus class="mr-1 h-3.5 w-3.5" /> 追加微调
-      </button>
+      <div class="flex justify-end gap-2">
+        <button
+          class="btn"
+          :disabled="busy"
+          @click="open = false"
+        >
+          <X class="mr-1 h-3.5 w-3.5" /> 取消
+        </button>
+        <button
+          class="btn primary"
+          :disabled="busy"
+          @click="submit"
+        >
+          <Plus class="mr-1 h-3.5 w-3.5" /> 追加微调
+        </button>
+      </div>
     </template>
   </Drawer>
 </template>

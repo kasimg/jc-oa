@@ -6,6 +6,8 @@ import { reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -153,192 +155,196 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="(props.row ? '编辑' : '添加') + SUB_ROW_LABELS[props.kind]"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <!-- 教育经历 -->
-      <template v-if="props.kind === 'education'">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">毕业院校<span class="text-down">*</span></label>
-          <input
-            v-model="form.school"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-            placeholder="如 浙江大学"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <!-- 教育经历 -->
+        <template v-if="props.kind === 'education'">
+          <OaFormField
+            label="毕业院校"
+            required
           >
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">学历</label>
-            <OaSelect
-              class="w-full"
-              size="md"
-              :options="educationSelectOpts"
-              :model-value="String(form.education ?? '')"
-              @update:model-value="onEducation"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">学位</label>
-            <OaSelect
-              class="w-full"
-              size="md"
-              :options="degreeSelectOpts"
-              :model-value="String(form.degree ?? '')"
-              @update:model-value="onDegree"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">入学时间</label>
-            <OaDateField
-              v-model="form.enrollmentDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">毕业时间</label>
-            <OaDateField
-              v-model="form.graduationDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">专业</label>
-          <input
-            v-model="form.major"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-          >
-        </div>
-      </template>
-
-      <!-- 工作经历 -->
-      <template v-else-if="props.kind === 'work'">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">前公司<span class="text-down">*</span></label>
-          <input
-            v-model="form.companyName"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
-          >
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">前公司部门</label>
             <input
-              v-model="form.departmentName"
+              v-model="form.school"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+              placeholder="如 浙江大学"
+            >
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="学历">
+              <OaSelect
+                class="w-full"
+                size="md"
+                :options="educationSelectOpts"
+                :model-value="String(form.education ?? '')"
+                @update:model-value="onEducation"
+              />
+            </OaFormField>
+            <OaFormField label="学位">
+              <OaSelect
+                class="w-full"
+                size="md"
+                :options="degreeSelectOpts"
+                :model-value="String(form.degree ?? '')"
+                @update:model-value="onDegree"
+              />
+            </OaFormField>
+            <OaFormField label="入学时间">
+              <OaDateField
+                v-model="form.enrollmentDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField label="毕业时间">
+              <OaDateField
+                v-model="form.graduationDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+          </div>
+          <OaFormField label="专业">
+            <input
+              v-model="form.major"
               class="inp h-9 w-full text-[13px]"
               maxlength="100"
             >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">前公司职位</label>
+          </OaFormField>
+        </template>
+
+        <!-- 工作经历 -->
+        <template v-else-if="props.kind === 'work'">
+          <OaFormField
+            label="前公司"
+            required
+          >
             <input
-              v-model="form.positionName"
+              v-model="form.companyName"
               class="inp h-9 w-full text-[13px]"
               maxlength="100"
             >
+          </OaFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <OaFormField label="前公司部门">
+              <input
+                v-model="form.departmentName"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="100"
+              >
+            </OaFormField>
+            <OaFormField label="前公司职位">
+              <input
+                v-model="form.positionName"
+                class="inp h-9 w-full text-[13px]"
+                maxlength="100"
+              >
+            </OaFormField>
+            <OaFormField label="开始日期">
+              <OaDateField
+                v-model="form.startDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
+            <OaFormField label="结束日期">
+              <OaDateField
+                v-model="form.endDate"
+                class="h-9 w-full text-[13px]"
+              />
+            </OaFormField>
           </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">开始日期</label>
-            <OaDateField
-              v-model="form.startDate"
-              class="h-9 w-full text-[13px]"
+          <OaFormField label="工作描述">
+            <OaTextarea
+              v-model="form.workDesc"
+              maxlength="500"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">结束日期</label>
-            <OaDateField
-              v-model="form.endDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工作描述</label>
-          <OaTextarea
-            v-model="form.workDesc"
-            maxlength="500"
-          />
-        </div>
-      </template>
+          </OaFormField>
+        </template>
 
-      <!-- 紧急联系人 / 家庭成员 (字段同形, 落库键不同: contactName / memberName 由 data 层折) -->
-      <template v-else>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">姓名<span class="text-down">*</span></label>
-          <input
-            v-model="form.name"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="50"
+        <!-- 紧急联系人 / 家庭成员 (字段同形, 落库键不同: contactName / memberName 由 data 层折) -->
+        <template v-else>
+          <OaFormField
+            label="姓名"
+            required
           >
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">与本人关系</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="relationshipSelectOpts"
-            :model-value="String(form.relationship ?? '')"
-            @update:model-value="onRelationship"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">联系电话</label>
-          <input
-            v-model="form.mobile"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="20"
+            <input
+              v-model="form.name"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="50"
+            >
+          </OaFormField>
+          <OaFormField label="与本人关系">
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="relationshipSelectOpts"
+              :model-value="String(form.relationship ?? '')"
+              @update:model-value="onRelationship"
+            />
+          </OaFormField>
+          <OaFormField label="联系电话">
+            <input
+              v-model="form.mobile"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="20"
+            >
+          </OaFormField>
+          <OaFormField
+            v-if="props.kind === 'family'"
+            label="出生年月"
           >
-        </div>
-        <div v-if="props.kind === 'family'">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">出生年月</label>
-          <OaDateField
-            v-model="form.birthdayMonth"
-            kind="month"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div v-if="props.kind === 'family'">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">工作单位</label>
-          <input
-            v-model="form.company"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
+            <OaDateField
+              v-model="form.birthdayMonth"
+              kind="month"
+              class="h-9 w-full text-[13px]"
+            />
+          </OaFormField>
+          <OaFormField
+            v-if="props.kind === 'family'"
+            label="工作单位"
           >
-        </div>
-        <div v-if="props.kind === 'family'">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">任职职位</label>
-          <input
-            v-model="form.jobTitle"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="100"
+            <input
+              v-model="form.company"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+            >
+          </OaFormField>
+          <OaFormField
+            v-if="props.kind === 'family'"
+            label="任职职位"
           >
-        </div>
-        <div v-if="props.kind === 'emergency'">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">是否主要联系人</label>
-          <OaSelect
-            class="w-full"
-            size="md"
-            :options="primarySelectOpts"
-            :model-value="form.isPrimary === null ? '' : String(form.isPrimary)"
-            @update:model-value="onPrimary"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">住址</label>
-          <input
-            v-model="form.address"
-            class="inp h-9 w-full text-[13px]"
-            maxlength="200"
+            <input
+              v-model="form.jobTitle"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="100"
+            >
+          </OaFormField>
+          <OaFormField
+            v-if="props.kind === 'emergency'"
+            label="是否主要联系人"
           >
-        </div>
-      </template>
-    </div>
+            <OaSelect
+              class="w-full"
+              size="md"
+              :options="primarySelectOpts"
+              :model-value="form.isPrimary === null ? '' : String(form.isPrimary)"
+              @update:model-value="onPrimary"
+            />
+          </OaFormField>
+          <OaFormField label="住址">
+            <input
+              v-model="form.address"
+              class="inp h-9 w-full text-[13px]"
+              maxlength="200"
+            >
+          </OaFormField>
+        </template>
+      </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">

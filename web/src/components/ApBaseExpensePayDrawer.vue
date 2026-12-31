@@ -8,6 +8,8 @@ import { downloadLink, previewLink } from '@/biz/preview'
 import AttachPicker from '@/components/AttachPicker.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import {
@@ -168,19 +170,20 @@ async function confirmVoid(): Promise<void> {
   <Drawer
     v-model:open="open"
     size="md"
+    module="finance"
     title="基地支出付款详情"
     :dirty="isDirty"
     :busy="busy"
   >
     <p
       v-if="loadError"
-      class="mt-3 rounded-[10px] border border-line bg-panel px-4 py-3 text-[12.5px] text-down"
+      class="rounded-[10px] border border-line bg-panel px-4 py-3 text-[12.5px] text-down"
     >
       {{ loadError }}
     </p>
     <div
       v-else-if="detail"
-      class="mt-3 space-y-4"
+      class="space-y-3"
     >
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-mono text-[13px] font-semibold text-ink">{{ detail.code }}</span>
@@ -204,81 +207,88 @@ async function confirmVoid(): Promise<void> {
         ><Lock class="h-3 w-3" />审批字段冻结</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-3 rounded-[10px] bg-panel-2 p-3 text-[12.5px]">
-        <div>
-          <div class="text-ink-3">
-            审批金额
+      <OaModalCard tone="accent">
+        <div class="grid grid-cols-3 gap-3 text-[12.5px]">
+          <div>
+            <div class="text-ink-3">
+              审批金额
+            </div>
+            <div class="mt-0.5 font-bold tabular-nums text-ink">
+              {{ moneyText(detail.amount) }} 元
+            </div>
           </div>
-          <div class="mt-0.5 font-bold tabular-nums text-ink">
-            {{ moneyText(detail.amount) }} 元
+          <div>
+            <div class="text-ink-3">
+              累计净实付
+            </div>
+            <div class="mt-0.5 font-bold tabular-nums text-ink">
+              {{ moneyText(detail.netPaid) }} 元
+            </div>
+          </div>
+          <div>
+            <div class="text-ink-3">
+              差额（净实付 − 审批）
+            </div>
+            <div
+              class="mt-0.5 font-bold tabular-nums"
+              :class="detail.diffAmount === '0.00' ? 'text-up' : 'text-warn'"
+            >
+              {{ moneyText(detail.diffAmount) }} 元
+            </div>
           </div>
         </div>
-        <div>
-          <div class="text-ink-3">
-            累计净实付
+      </OaModalCard>
+
+      <OaModalCard
+        title="审批信息"
+        :palette-index="0"
+      >
+        <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+          <div>
+            <span class="text-ink-3">分类 / 归属月：</span>
+            <span class="font-semibold text-ink">{{ detail.categoryName }} · {{ detail.attributionMonth }}</span>
           </div>
-          <div class="mt-0.5 font-bold tabular-nums text-ink">
-            {{ moneyText(detail.netPaid) }} 元
+          <div>
+            <span class="text-ink-3">期望付款日：</span>
+            <span class="tabular-nums text-ink-2">{{ detail.expectedPayDate || '—' }}</span>
           </div>
-        </div>
-        <div>
-          <div class="text-ink-3">
-            差额（净实付 − 审批）
+          <div>
+            <span class="text-ink-3">付款主体：</span>
+            <span class="text-ink-2">{{ detail.payerEntity || '—' }}</span>
+          </div>
+          <div>
+            <span class="text-ink-3">收款方：</span>
+            <span class="text-ink-2">{{ detail.payeeName || '—' }}</span>
+          </div>
+          <div class="col-span-2">
+            <span class="text-ink-3">收款银行 · 账号：</span>
+            <span class="break-all text-ink-2">{{ detail.payeeBank || '—' }} · {{ detail.payeeAccount || '—' }}</span>
+          </div>
+          <div class="col-span-2">
+            <span class="text-ink-3">事由：</span>
+            <span class="text-ink">{{ detail.reason || '—' }}</span>
           </div>
           <div
-            class="mt-0.5 font-bold tabular-nums"
-            :class="detail.diffAmount === '0.00' ? 'text-up' : 'text-warn'"
+            v-if="detail.followUpStopped && detail.followUpNote"
+            class="col-span-2 text-ink-3"
           >
-            {{ moneyText(detail.diffAmount) }} 元
+            停止跟进说明：{{ detail.followUpNote }}（{{ detail.followUpAt }}）
+          </div>
+          <div
+            v-if="detail.voided"
+            class="col-span-2 rounded-[8px] bg-down-soft/50 px-3 py-2 text-down"
+          >
+            已作废：{{ detail.voidReason }}（{{ detail.voidedByName }} · {{ detail.voidedAt }}）
           </div>
         </div>
-      </div>
+      </OaModalCard>
 
-      <div class="grid grid-cols-2 gap-x-4 gap-y-2 rounded-[10px] border border-line p-3.5 text-[12.5px]">
-        <div>
-          <span class="text-ink-3">分类 / 归属月：</span>
-          <span class="font-semibold text-ink">{{ detail.categoryName }} · {{ detail.attributionMonth }}</span>
-        </div>
-        <div>
-          <span class="text-ink-3">期望付款日：</span>
-          <span class="tabular-nums text-ink-2">{{ detail.expectedPayDate || '—' }}</span>
-        </div>
-        <div>
-          <span class="text-ink-3">付款主体：</span>
-          <span class="text-ink-2">{{ detail.payerEntity || '—' }}</span>
-        </div>
-        <div>
-          <span class="text-ink-3">收款方：</span>
-          <span class="text-ink-2">{{ detail.payeeName || '—' }}</span>
-        </div>
-        <div class="col-span-2">
-          <span class="text-ink-3">收款银行 · 账号：</span>
-          <span class="break-all text-ink-2">{{ detail.payeeBank || '—' }} · {{ detail.payeeAccount || '—' }}</span>
-        </div>
-        <div class="col-span-2">
-          <span class="text-ink-3">事由：</span>
-          <span class="text-ink">{{ detail.reason || '—' }}</span>
-        </div>
-        <div
-          v-if="detail.followUpStopped && detail.followUpNote"
-          class="col-span-2 text-ink-3"
-        >
-          停止跟进说明：{{ detail.followUpNote }}（{{ detail.followUpAt }}）
-        </div>
-        <div
-          v-if="detail.voided"
-          class="col-span-2 rounded-[8px] bg-down-soft/50 px-3 py-2 text-down"
-        >
-          已作废：{{ detail.voidReason }}（{{ detail.voidedByName }} · {{ detail.voidedAt }}）
-        </div>
-      </div>
-
-      <div
+      <OaModalCard
         v-if="!detail.voided && canPay"
-        class="space-y-3 rounded-[10px] border border-line bg-panel p-3.5"
+        title="追加收付流水（append-only）"
+        :palette-index="1"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[13px] font-bold text-ink">追加收付流水（append-only）</span>
+        <template #header-extra>
           <div class="flex flex-wrap items-center gap-1.5">
             <button
               class="btn sm"
@@ -304,133 +314,133 @@ async function confirmVoid(): Promise<void> {
               <Trash2 class="mr-1 h-3.5 w-3.5" /> 软作废原单
             </button>
           </div>
-        </div>
+        </template>
 
-        <div
-          v-if="followOpen"
-          class="space-y-2 rounded-[8px] border border-line bg-panel-2 p-3"
-        >
-          <div class="text-[12px] text-ink-2">
-            {{ detail.followUpStopped ? '恢复跟进后，若仍有差额将重新进入待办。' : '停止跟进仅针对当前差额；后续追加流水后若仍有差额将自动恢复跟进。' }}
-          </div>
-          <input
-            v-model="followNote"
-            class="inp h-8 w-full text-[12.5px]"
-            maxlength="255"
-            placeholder="跟进说明（可选）"
+        <div class="space-y-3">
+          <div
+            v-if="followOpen"
+            class="space-y-2 rounded-[8px] border border-line bg-panel-2 p-3"
           >
-          <div class="flex justify-end gap-2">
-            <button
-              class="btn sm"
-              :disabled="busy"
-              @click="followOpen = false"
+            <div class="text-[12px] text-ink-2">
+              {{ detail.followUpStopped ? '恢复跟进后，若仍有差额将重新进入待办。' : '停止跟进仅针对当前差额；后续追加流水后若仍有差额将自动恢复跟进。' }}
+            </div>
+            <input
+              v-model="followNote"
+              class="inp h-8 w-full text-[12.5px]"
+              maxlength="255"
+              placeholder="跟进说明（可选）"
             >
-              取消
-            </button>
+            <div class="flex justify-end gap-2">
+              <button
+                class="btn sm"
+                :disabled="busy"
+                @click="followOpen = false"
+              >
+                取消
+              </button>
+              <button
+                class="btn primary sm"
+                :disabled="busy"
+                @click="confirmFollowUp(!detail.followUpStopped)"
+              >
+                确认{{ detail.followUpStopped ? '恢复跟进' : '停止跟进' }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="voidOpen && detail.paymentCount === 0"
+            class="space-y-2 rounded-[8px] border border-down/30 bg-down-soft/30 p-3"
+          >
+            <label class="block text-[12.5px] font-semibold text-down">财务软作废原因（必填；有流水后彻底禁作废）</label>
+            <input
+              v-model="voidReason"
+              class="inp h-8 w-full text-[12.5px]"
+              maxlength="255"
+              placeholder="例如：收款账号有误，退回经办人复制重提"
+            >
+            <div class="flex justify-end gap-2">
+              <button
+                class="btn sm"
+                :disabled="busy"
+                @click="voidOpen = false"
+              >
+                取消
+              </button>
+              <button
+                class="btn danger sm"
+                :disabled="busy"
+                @click="confirmVoid"
+              >
+                确认软作废
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-[12.5px]">
+            <OaFormField label="实际发生日">
+              <OaDateField v-model="payForm.paidOn" />
+            </OaFormField>
+            <OaFormField label="收付金额（正付款 / 负退款冲减）">
+              <input
+                v-model="payForm.amount"
+                class="inp h-9 w-full tabular-nums"
+                placeholder="如 10000.00 或 -500.00"
+              >
+            </OaFormField>
+            <OaFormField label="付款账户">
+              <input
+                v-model="payForm.payAccount"
+                class="inp h-9 w-full"
+                maxlength="120"
+                placeholder="如 工行基本户 8801"
+              >
+            </OaFormField>
+            <OaFormField label="银行/资金流水号（防重）">
+              <input
+                v-model="payForm.serialNo"
+                class="inp h-9 w-full font-mono"
+                maxlength="120"
+                placeholder="唯一流水号"
+              >
+            </OaFormField>
+            <OaFormField
+              label="备注（可选）"
+              :span="2"
+            >
+              <input
+                v-model="payForm.remark"
+                class="inp h-9 w-full"
+                maxlength="500"
+                placeholder="说明付款批次、退款或冲减原因"
+              >
+            </OaFormField>
+            <div class="col-span-2">
+              <AttachPicker
+                v-model="payAttachments"
+                :api-on="apiOn"
+                biz="approval"
+                :limit="10"
+                label="回单 / 凭证附件（可空，至多 10 个）"
+              />
+            </div>
+          </div>
+          <div class="flex justify-end">
             <button
               class="btn primary sm"
               :disabled="busy"
-              @click="confirmFollowUp(!detail.followUpStopped)"
+              @click="submitPayment"
             >
-              确认{{ detail.followUpStopped ? '恢复跟进' : '停止跟进' }}
+              <PlusCircle class="mr-1 h-3.5 w-3.5" /> 登记收付流水
             </button>
           </div>
         </div>
+      </OaModalCard>
 
-        <div
-          v-if="voidOpen && detail.paymentCount === 0"
-          class="space-y-2 rounded-[8px] border border-down/30 bg-down-soft/30 p-3"
-        >
-          <label class="block text-[12.5px] font-semibold text-down">财务软作废原因（必填；有流水后彻底禁作废）</label>
-          <input
-            v-model="voidReason"
-            class="inp h-8 w-full text-[12.5px]"
-            maxlength="255"
-            placeholder="例如：收款账号有误，退回经办人复制重提"
-          >
-          <div class="flex justify-end gap-2">
-            <button
-              class="btn sm"
-              :disabled="busy"
-              @click="voidOpen = false"
-            >
-              取消
-            </button>
-            <button
-              class="btn danger sm"
-              :disabled="busy"
-              @click="confirmVoid"
-            >
-              确认软作废
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5 text-[12.5px]">
-          <div>
-            <label class="mb-1 block text-ink-3">实际发生日</label>
-            <OaDateField v-model="payForm.paidOn" />
-          </div>
-          <div>
-            <label class="mb-1 block text-ink-3">收付金额（正付款 / 负退款冲减）</label>
-            <input
-              v-model="payForm.amount"
-              class="inp h-9 w-full tabular-nums"
-              placeholder="如 10000.00 或 -500.00"
-            >
-          </div>
-          <div>
-            <label class="mb-1 block text-ink-3">付款账户</label>
-            <input
-              v-model="payForm.payAccount"
-              class="inp h-9 w-full"
-              maxlength="120"
-              placeholder="如 工行基本户 8801"
-            >
-          </div>
-          <div>
-            <label class="mb-1 block text-ink-3">银行/资金流水号（防重）</label>
-            <input
-              v-model="payForm.serialNo"
-              class="inp h-9 w-full font-mono"
-              maxlength="120"
-              placeholder="唯一流水号"
-            >
-          </div>
-          <div class="col-span-2">
-            <label class="mb-1 block text-ink-3">备注（可选）</label>
-            <input
-              v-model="payForm.remark"
-              class="inp h-9 w-full"
-              maxlength="500"
-              placeholder="说明付款批次、退款或冲减原因"
-            >
-          </div>
-          <div class="col-span-2">
-            <AttachPicker
-              v-model="payAttachments"
-              :api-on="apiOn"
-              biz="approval"
-              :limit="10"
-              label="回单 / 凭证附件（可空，至多 10 个）"
-            />
-          </div>
-        </div>
-        <div class="flex justify-end">
-          <button
-            class="btn primary sm"
-            :disabled="busy"
-            @click="submitPayment"
-          >
-            <PlusCircle class="mr-1 h-3.5 w-3.5" /> 登记收付流水
-          </button>
-        </div>
-      </div>
-
-      <div class="rounded-[10px] border border-line px-4 py-3">
-        <div class="mb-2 text-[12.5px] font-semibold text-ink">
-          收付流水台账（{{ detail.payments.length }} 笔 · 禁改删）
-        </div>
+      <OaModalCard
+        :title="`收付流水台账（${detail.payments.length} 笔 · 禁改删）`"
+        :palette-index="2"
+      >
         <ul
           v-if="detail.payments.length"
           class="space-y-2 text-[12px]"
@@ -491,15 +501,13 @@ async function confirmVoid(): Promise<void> {
         >
           尚无收付流水
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="detail.logs.length"
-        class="rounded-[10px] border border-line px-4 py-3"
+        title="操作留痕"
+        :palette-index="3"
       >
-        <div class="mb-2 text-[12.5px] font-semibold text-ink">
-          操作留痕
-        </div>
         <ul class="space-y-1.5 text-[12px]">
           <li
             v-for="l in detail.logs"
@@ -518,7 +526,7 @@ async function confirmVoid(): Promise<void> {
             </div>
           </li>
         </ul>
-      </div>
+      </OaModalCard>
     </div>
 
     <template #footer>

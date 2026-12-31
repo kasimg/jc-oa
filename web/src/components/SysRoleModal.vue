@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 // 新建/编辑角色弹窗 (居中) — 对照 docs/shots/sync/sync-ref-sysadmin-new-role.png 与 diff-R09 §二.2
 // 角色标识(=code)服务端自动发号 (R2: role_+类内最小未占用号), 前端灰显预览, 创建后不可改; 继承只支持一级 (有效权限 = 父角色 ∪ 自选)
 // 写动作走 data/sysadmin 的 createRole/updateRole (两轨共用, 组件不裸 mutate 数组)
@@ -69,42 +71,47 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="system"
     :title="role ? `编辑角色 · ${role.name}` : '新建角色'"
     :dirty="isDirty"
     :busy="saving"
     @close="emit('close')"
   >
-    <div class="grid grid-cols-2 gap-x-5 gap-y-4 pt-3">
-      <div>
-        <label class="lbl">角色名称 <span class="text-down">*</span></label>
+    <OaModalCard body-class="grid grid-cols-2 gap-x-5 gap-y-4">
+      <OaFormField
+        label="角色名称"
+        required
+      >
         <input
           v-model="form.name"
-          class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px]"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
         >
-      </div>
-      <div>
-        <label class="lbl">角色标识</label>
+      </OaFormField>
+      <OaFormField label="角色标识">
         <input
           v-model="form.code"
-          class="inp mt-1.5 h-9 w-full rounded-[9px] px-3 text-[13px] disabled:bg-panel-2 disabled:text-ink-3"
+          class="inp h-9 w-full rounded-[9px] px-3 text-[13px] disabled:bg-panel-2 disabled:text-ink-3"
           disabled
         >
-      </div>
-      <div class="col-span-2">
-        <label class="lbl">数据范围基线 <span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        label="数据范围基线"
+        required
+        span="full"
+      >
         <OaSelect
           v-model="form.base"
           class="w-full"
           size="md"
           :options="baseSelectOpts"
         />
-      </div>
+      </OaFormField>
       <!-- 预置角色本身不参与继承, 编辑预置角色时不显示这一栏 (SRC SysAdmin.vue:841, F121) -->
-      <div
+      <OaFormField
         v-if="!role?.preset"
-        class="col-span-2"
+        label="继承父角色"
+        span="full"
       >
-        <label class="lbl">继承父角色</label>
         <OaSelect
           v-model="form.parent"
           class="w-full"
@@ -112,16 +119,17 @@ async function save(): Promise<void> {
           :disabled="isParentOfOthers"
           :options="parentSelectOpts"
         />
-      </div>
-      <div class="col-span-2">
-        <label class="lbl">描述</label>
+      </OaFormField>
+      <OaFormField
+        label="描述"
+        span="full"
+      >
         <OaTextarea
           v-model="form.desc"
-          class="mt-1.5"
           placeholder="这个角色是干什么的"
         />
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex justify-end gap-2">
@@ -142,11 +150,3 @@ async function save(): Promise<void> {
     </template>
   </Drawer>
 </template>
-
-<style scoped>
-.lbl {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
-</style>

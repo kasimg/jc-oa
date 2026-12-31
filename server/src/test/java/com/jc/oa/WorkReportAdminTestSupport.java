@@ -90,7 +90,8 @@ abstract class WorkReportAdminTestSupport extends OaIntegrationTest {
         OaTime.pinForTest(null);
         cleanTables("work_report_remind", "work_report_whitelist", "work_report_log",
                 "work_report_receiver_cfg", "work_report");
-        cleanTables("hros_att_group_member", "hros_att_group", "hros_att_shift", "hros_att_schedule");
+        cleanTables("hros_att_group_member", "hros_att_group", "hros_att_schedule");
+        jdbc.update("delete from hros_att_shift where name like 'wra\\_%'");
         jdbc.update("delete from hros_employee where emp_no like 'WRA-%'");
         jdbc.update("delete from hros_department where serial_no like 'WRA-%'");
         jdbc.update("delete from sys_user_role where role_id in "

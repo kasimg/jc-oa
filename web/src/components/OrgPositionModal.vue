@@ -10,9 +10,12 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
+import { useModalValidationContext } from '@/composables/useModalForm'
 import {
   categoryFlatOptions, deptParentOptions, jobLevelOptions, savePosition, savePositionRole,
   type OrgPositionForm, type OrgPositionRow,
@@ -36,6 +39,13 @@ const busy = ref(false)
 /** 字段级红字闸 (2026-11-14): 存错字段键, 空串 = 通过; 照 OrgDeptModal 先例 */
 const formErr = shallowRef('')
 const nameInp = shallowRef<HTMLInputElement | null>(null)
+const secBasicOpen = ref(true)
+const secDutyOpen = ref(true)
+const secAttrOpen = ref(true)
+const secRoleOpen = ref(true)
+const secLevelOpen = ref(true)
+const secReportOpen = ref(true)
+const modalVal = useModalValidationContext()
 /** 岗位联动角色选项 (通用单选下拉 OaSelect): 空值槽 = 显式清空映射, 其余 值=角色码/标签=角色名 */
 const roleOptions = computed(() => [
   { v: '', t: '清空映射（不联动）' },
@@ -90,6 +100,14 @@ function syncRoleEcho(row: OrgPositionRow): void {
 }
 
 watch([() => props.editRow, () => props.presetDepartmentId, open], ([row]) => {
+  formErr.value = ''
+  modalVal?.clearFirstError()
+  secBasicOpen.value = true
+  secDutyOpen.value = true
+  secAttrOpen.value = true
+  secRoleOpen.value = true
+  secLevelOpen.value = true
+  secReportOpen.value = true
   roleKey.value = ''
   roleKeyAtOpen = ''
   if (row) {
@@ -126,9 +144,12 @@ async function save(): Promise<void> {
   // 超长由 maxlength 拦; 重名/编号重复等查库规则仍由后端原句上屏。
   formErr.value = isReqLen(form.name) ? '' : 'name'
   if (formErr.value) {
+    secBasicOpen.value = true
+    await modalVal?.focusFirstError()
     nextTick(() => nameInp.value?.focus())
     return
   }
+  modalVal?.clearFirstError()
   busy.value = true
   const okMsg = form.id ? '岗位已保存' : '岗位已新建'
   const row = props.editRow
@@ -148,234 +169,218 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="hr"
     :title="form.id ? '编辑岗位' : '新增岗位'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-5">
-      <section>
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          基本信息
-        </h3>
-        <div class="grid grid-cols-2 gap-3.5">
-          <div class="col-span-2">
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位名称<span class="text-down">*</span></label>
-            <input
-              ref="nameInp"
-              v-model="form.name"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="100"
-              placeholder="如 后端开发工程师"
-            >
-            <p
-              v-if="formErr === 'name'"
-              class="mt-1 text-[12px] text-down"
-            >
-              必填
-            </p>
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位编号</label>
-            <input
-              v-model="form.jobTitleNumber"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="30"
-              placeholder="如 BE-DEV"
-            >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位别名</label>
-            <input
-              v-model="form.alias"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="100"
-              placeholder="可留空"
-            >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位类别</label>
-            <OaSelect
-              v-model="form.jobTitleGroupId"
-              class="w-full"
-              size="md"
-              :options="categorySelectOpts"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">所属部门</label>
-            <OaSelect
-              v-model="form.departmentId"
-              class="w-full"
-              size="md"
-              :disabled="!form.id && !!presetDepartmentId"
-              :options="departmentSelectOpts"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">启用日期</label>
-            <OaDateField
-              v-model="form.openDate"
-              class="h-9 w-full text-[13px]"
-            />
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          职责与要求
-        </h3>
-        <div class="space-y-3.5">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位职责</label>
-            <OaTextarea
-              v-model="form.duty"
-              maxlength="500"
-              placeholder="一句话说清这个岗位负责什么"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">学历要求</label>
-            <input
-              v-model="form.educationRequirement"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="200"
-              placeholder="如 本科及以上，可留空"
-            >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">任职要求</label>
-            <OaTextarea
-              v-model="form.jobTitleRequirement"
-              maxlength="1000"
-              placeholder="经验、技能、证书等要求，可留空"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-            <OaTextarea
-              v-model="form.remark"
-              maxlength="500"
-              placeholder="可留空"
-            />
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          岗位属性
-        </h3>
-        <div class="flex flex-wrap gap-5">
-          <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
-            <input
-              v-model="form.isManagement"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >
-            管理岗
-          </label>
-          <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
-            <input
-              v-model="form.isKeyRole"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >
-            关键岗
-          </label>
-          <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
-            <input
-              v-model="form.isDeveloper"
-              type="checkbox"
-              class="h-4 w-4 accent-accent"
-            >
-            研发岗
-          </label>
-        </div>
-      </section>
-
-      <section v-if="canMaintainPostRole">
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          对应系统角色
-        </h3>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">岗位联动角色</label>
+    <OaModalCard
+      v-model:expanded="secBasicOpen"
+      title="基本信息"
+      :error-count="formErr === 'name' ? 1 : 0"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField
+          label="岗位名称"
+          required
+          span="full"
+          :error="formErr === 'name' ? '必填' : ''"
+        >
+          <input
+            ref="nameInp"
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="如 后端开发工程师"
+          >
+        </OaFormField>
+        <OaFormField label="岗位编号">
+          <input
+            v-model="form.jobTitleNumber"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="30"
+            placeholder="如 BE-DEV"
+          >
+        </OaFormField>
+        <OaFormField label="岗位别名">
+          <input
+            v-model="form.alias"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="100"
+            placeholder="可留空"
+          >
+        </OaFormField>
+        <OaFormField label="岗位类别">
           <OaSelect
-            v-model="roleKey"
+            v-model="form.jobTitleGroupId"
             class="w-full"
             size="md"
-            :disabled="!form.id"
-            :options="roleOptions"
-            placeholder="打字搜索角色"
+            :options="categorySelectOpts"
           />
-          <p class="mt-1.5 text-[12px] text-ink-3">
-            {{ form.id ? '绑定账号、花名册编辑、异动确认时按此岗位自动为员工账号赋予对应角色。' : '岗位保存后可设置对应角色。' }}
-          </p>
-        </div>
-      </section>
+        </OaFormField>
+        <OaFormField label="所属部门">
+          <OaSelect
+            v-model="form.departmentId"
+            class="w-full"
+            size="md"
+            :disabled="!form.id && !!presetDepartmentId"
+            :options="departmentSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField label="启用日期">
+          <OaDateField
+            v-model="form.openDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
 
-      <section>
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          职级范围
-        </h3>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">默认职级</label>
-            <OaSelect
-              v-model="form.defaultJobLevelId"
-              class="w-full"
-              size="md"
-              :options="levelSelectOpts"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">最高职级</label>
-            <OaSelect
-              v-model="form.jobLevelTopId"
-              class="w-full"
-              size="md"
-              :options="levelSelectOpts"
-            />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">最低职级</label>
-            <OaSelect
-              v-model="form.jobLevelFloorId"
-              class="w-full"
-              size="md"
-              :options="levelSelectOpts"
-            />
-          </div>
-        </div>
-      </section>
+    <OaModalCard
+      v-model:expanded="secDutyOpen"
+      title="职责与要求"
+    >
+      <div class="space-y-3">
+        <OaFormField label="岗位职责">
+          <OaTextarea
+            v-model="form.duty"
+            maxlength="500"
+            placeholder="一句话说清这个岗位负责什么"
+          />
+        </OaFormField>
+        <OaFormField label="学历要求">
+          <input
+            v-model="form.educationRequirement"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="200"
+            placeholder="如 本科及以上，可留空"
+          >
+        </OaFormField>
+        <OaFormField label="任职要求">
+          <OaTextarea
+            v-model="form.jobTitleRequirement"
+            maxlength="1000"
+            placeholder="经验、技能、证书等要求，可留空"
+          />
+        </OaFormField>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="500"
+            placeholder="可留空"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
 
-      <section>
-        <h3 class="mb-2.5 text-[13px] font-bold text-ink">
-          汇报关系文本
-        </h3>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">上级岗位（文本）</label>
-            <input
-              v-model="form.parentJobTitleText"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="1000"
-              placeholder="可留空"
-            >
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">下级岗位（文本）</label>
-            <input
-              v-model="form.childrenJobTitleText"
-              class="inp h-9 w-full text-[13px]"
-              maxlength="1000"
-              placeholder="可留空"
-            >
-          </div>
-        </div>
-      </section>
-    </div>
+    <OaModalCard
+      v-model:expanded="secAttrOpen"
+      title="岗位属性"
+    >
+      <div class="flex flex-wrap gap-5">
+        <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
+          <input
+            v-model="form.isManagement"
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+          >
+          管理岗
+        </label>
+        <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
+          <input
+            v-model="form.isKeyRole"
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+          >
+          关键岗
+        </label>
+        <label class="flex items-center gap-2 text-[12.5px] text-ink-2">
+          <input
+            v-model="form.isDeveloper"
+            type="checkbox"
+            class="h-4 w-4 accent-accent"
+          >
+          研发岗
+        </label>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-if="canMaintainPostRole"
+      v-model:expanded="secRoleOpen"
+      title="对应系统角色"
+    >
+      <OaFormField
+        label="岗位联动角色"
+        :hint="form.id ? '绑定账号、花名册编辑、异动确认时按此岗位自动为员工账号赋予对应角色。' : '岗位保存后可设置对应角色。'"
+      >
+        <OaSelect
+          v-model="roleKey"
+          class="w-full"
+          size="md"
+          :disabled="!form.id"
+          :options="roleOptions"
+          placeholder="打字搜索角色"
+        />
+      </OaFormField>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secLevelOpen"
+      title="职级范围"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <OaFormField label="默认职级">
+          <OaSelect
+            v-model="form.defaultJobLevelId"
+            class="w-full"
+            size="md"
+            :options="levelSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField label="最高职级">
+          <OaSelect
+            v-model="form.jobLevelTopId"
+            class="w-full"
+            size="md"
+            :options="levelSelectOpts"
+          />
+        </OaFormField>
+        <OaFormField label="最低职级">
+          <OaSelect
+            v-model="form.jobLevelFloorId"
+            class="w-full"
+            size="md"
+            :options="levelSelectOpts"
+          />
+        </OaFormField>
+      </div>
+    </OaModalCard>
+
+    <OaModalCard
+      v-model:expanded="secReportOpen"
+      title="汇报关系文本"
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OaFormField label="上级岗位（文本）">
+          <input
+            v-model="form.parentJobTitleText"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="1000"
+            placeholder="可留空"
+          >
+        </OaFormField>
+        <OaFormField label="下级岗位（文本）">
+          <input
+            v-model="form.childrenJobTitleText"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="1000"
+            placeholder="可留空"
+          >
+        </OaFormField>
+      </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

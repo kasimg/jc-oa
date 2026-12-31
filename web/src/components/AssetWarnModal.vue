@@ -7,6 +7,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import type { OaCol } from '@/components/OaTable.vue'
@@ -25,12 +26,14 @@ const open = defineModel<boolean>('open', { default: false })
 
 const rows = ref<AssetWarnRow[]>([])
 const saving = ref(false)
+const warnErr = ref('')
 const { isDirty } = useFormDirty(() => ({ rows: rows.value }), open)
 
 const cats = computed(() => assetDictRows('assetCat'))
 
 /** 配置页上的行: 字典里每一类一行, 设过值的带值, 没设过的留空 (行键 = 字典行 id, 不是中文名) */
 function openRows(): void {
+  warnErr.value = ''
   const by = new Map(ASSET_WARN.map((x) => [x.assetCat, x]))
   rows.value = cats.value.map((c) => ({ assetCat: c.id, minQty: by.get(c.id)?.minQty ?? null }))
 }
@@ -59,12 +62,16 @@ function inUseCount(cat: string): number {
 
 async function saveWarn(): Promise<void> {
   // number 输入框清空后 v-model.number 落 '' —— 统一归一: 空 = 不预警 (null), 其余取整数
+  warnErr.value = ''
   const payload = rows.value.map((r) => ({
     assetCat: r.assetCat,
     minQty: r.minQty == null || String(r.minQty).trim() === '' ? null : Number(r.minQty),
   }))
   const bad = payload.find((r) => r.minQty != null && (!Number.isInteger(r.minQty) || r.minQty < 0))
-  if (bad) { toast(`「${cats.value.find((c) => c.id === bad.assetCat)?.name ?? bad.assetCat}」的最低值要是不小于 0 的整数件数`, 'err'); return }
+  if (bad) {
+    warnErr.value = `「${cats.value.find((c) => c.id === bad.assetCat)?.name ?? bad.assetCat}」的最低值要是不小于 0 的整数件数`
+    return
+  }
   saving.value = true
   try {
     await saveAssetWarn(payload)
@@ -83,37 +90,42 @@ async function saveWarn(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     title="库存预警设置"
     :dirty="isDirty"
     :busy="saving"
     @close="open = false"
   >
-    <div
+    <OaModalCard
       v-if="!rows.length"
-      class="mt-4 text-[12px] text-ink-3"
+      body-class="text-[12px] text-ink-3"
     >
       字典里还没有「资产类别」。
-    </div>
-    <OaTable
+    </OaModalCard>
+    <OaModalCard
       v-else
-      v-model:page="warnPage"
-      v-model:page-size="warnPageSize"
-      :cap="false"
-      class="mt-4"
-      :cols="warnCols"
-      :rows="rows"
-      :row-key="(r: AssetWarnRow) => r.assetCat"
+      tone="table"
+      body-class="p-2"
     >
-      <template #cell-minQty="{ row }">
-        <input
-          v-model.number="row.minQty"
-          type="number"
-          min="0"
-          placeholder="不设预警"
-          class="inp h-8 w-full text-[13px]"
-        >
-      </template>
-    </OaTable>
+      <OaTable
+        v-model:page="warnPage"
+        v-model:page-size="warnPageSize"
+        :cap="false"
+        :cols="warnCols"
+        :rows="rows"
+        :row-key="(r: AssetWarnRow) => r.assetCat"
+      >
+        <template #cell-minQty="{ row }">
+          <input
+            v-model.number="row.minQty"
+            type="number"
+            min="0"
+            placeholder="不设预警"
+            class="inp h-8 w-full text-[13px]"
+          >
+        </template>
+      </OaTable>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -130,6 +142,12 @@ async function saveWarn(): Promise<void> {
           <Save class="h-3.5 w-3.5" /> {{ saving ? '保存中…' : '保存' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="warnErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ warnErr }}</span>
     </template>
   </Drawer>
 </template>

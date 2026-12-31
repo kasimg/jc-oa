@@ -5,6 +5,7 @@ import com.jc.oa.hros.approval.entity.ApprovalFormEntity;
 import com.jc.oa.hros.approval.entity.ApprovalStepEntity;
 import com.jc.oa.hros.approval.enums.ApprovalNodeKindEnum;
 import com.jc.oa.hros.approval.enums.ApprovalStatusEnum;
+import com.jc.oa.hros.approval.mapper.ApprovalFormMapper;
 import com.jc.oa.hros.approval.service.ApprovalQueryService;
 import com.jc.oa.hros.org.util.OrgIdUtils;
 import java.util.List;
@@ -25,6 +26,16 @@ public final class ApprovalActSupport {
             String rawId) {
         ApprovalFormEntity form = ApprovalErrorCode.FORM_NOT_FOUND.require(
                 queryService.findOrNull(OrgIdUtils.parseOrNull(rawId)));
+        requireRunning(form);
+        return form;
+    }
+
+    /** 单据可动作闸 (行锁版: 事务内先 SELECT ... FOR UPDATE 锁主行再复核审批中) */
+    public static ApprovalFormEntity requireActionableForUpdate(ApprovalFormMapper formMapper,
+            String rawId) {
+        Long id = OrgIdUtils.parseOrNull(rawId);
+        ApprovalFormEntity form = ApprovalErrorCode.FORM_NOT_FOUND.require(
+                id == null ? null : formMapper.selectByIdForUpdate(id));
         requireRunning(form);
         return form;
     }

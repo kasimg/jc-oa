@@ -8,6 +8,8 @@ import { Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -207,38 +209,44 @@ watch(editOpen, (v) => {
       <template #subtitle>
         只填实际完成的量 (可超可欠, 以实际为准); 同天重填覆盖, 已点结月份后端会拒
       </template>
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">填报日期<span class="text-down">*</span></label>
-          <OaDateField v-model="editForm.reportDate" />
-        </div>
-        <div
-          v-if="canMember"
-        >
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">代改对象 (留空 = 自己)</label>
-          <OaSelect
-            v-model="editForm.empId"
-            class="w-full"
-            size="md"
-            :options="empSelectOpts"
-          />
-        </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">
-            完成量 <span
-              v-if="comboText"
-              class="font-normal text-ink-3"
-            >({{ comboText }}; 保底 {{ floorQty }}/日)</span>
-          </label>
-          <input
-            v-model="editForm.qty"
-            type="number"
-            min="0"
-            class="inp h-9 w-full text-[13px]"
-            placeholder="0"
+      <OaModalCard>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <OaFormField
+            label="填报日期"
+            required
           >
+            <OaDateField
+              v-model="editForm.reportDate"
+              class="w-full"
+            />
+          </OaFormField>
+          <OaFormField
+            v-if="canMember"
+            label="代改对象"
+            hint="留空 = 自己"
+          >
+            <OaSelect
+              v-model="editForm.empId"
+              class="w-full"
+              size="md"
+              :options="empSelectOpts"
+            />
+          </OaFormField>
+          <OaFormField
+            label="完成量"
+            :hint="comboText ? `${comboText}; 保底 ${floorQty}/日` : undefined"
+            span="full"
+          >
+            <input
+              v-model="editForm.qty"
+              type="number"
+              min="0"
+              class="inp h-9 w-full text-[13px]"
+              placeholder="0"
+            >
+          </OaFormField>
         </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

@@ -1,10 +1,20 @@
 package com.jc.oa.settle.service;
 
+import com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.SourceIndex;
+import com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.StageKey;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.addLineLessBySource;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.classifyBySource;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.resolveCustomerBucket;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.resolveSupplierBucket;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySourceSupport.fillUniqueStageToCs;
 import com.jc.oa.settle.service.support.SettleCustomerSummarySupport.GroupRow;
 import com.jc.oa.settle.service.support.SettleCustomerSummarySupport.StageAcc;
-import com.jc.oa.settle.service.support.SettleCustomerSummarySupport.StageRow;
 import com.jc.oa.settle.service.support.SettleCustomerSummarySupport.Tree;
-import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.customerTotal;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.appendCustomerLine;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.bizGroup;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.classifyLegacy;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.firstStage;
+import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.pmStages;
 import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.pendingTotal;
 import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.pendingTotalAll;
 import static com.jc.oa.settle.service.support.SettleCustomerSummarySupport.supplierTotal;
@@ -30,11 +40,9 @@ import com.jc.oa.settle.mapping.SettleCustomerMapping;
 import com.jc.oa.settle.mapping.SettleMapping;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -107,36 +115,104 @@ public class SettleCustomerSummaryQueryService {
 
     private Tree build(SettleProjectRefMapper.CustomerProjRef project, String month) {
         Map<Long, SettleProjectRefMapper.CustStageRef> dict =
-                SettleCustomerMapping.stageDict(projectMapper.customerStages());
+                SettleCustomerMapping.stageDict(projectMapper.customerStagesAll());
         List<String> csIds = SettleCustomerMapping.customerStageIds(project.pcss(), project.pcs());
-        Map<String, String> stageToCs = SettleCustomerMapping.stageToCs(csIds, dict);
-        Map<String, StageAcc> acc = supplierAcc(project, month);
+        List<SettleProjectRefMapper.CustPricingSourceRef> cpSources =
+                projectMapper.customerPricingSources(project.pid());
         List<SettleCustomerEntity> headers = customerHeaders(project, month);
+        if (!cpSources.isEmpty()) {
+            return buildBySource(project, month, dict, csIds, cpSources, headers);
+        }
+        Map<String, String> stageToCs = new LinkedHashMap<>();
+        fillUniqueStageToCs(csIds, dict, stageToCs);
+        Map<String, StageAcc> acc = supplierAccLegacy(project, month);
         BigDecimal headerTotal = BigDecimal.ZERO;
         for (SettleCustomerEntity header : headers) {
             headerTotal = headerTotal.add(OaTexts.nvl(header.getAmountTotal()));
-            mergeCustomerLines(header, acc, dict, stageToCs);
+            mergeCustomerLinesLegacy(header, acc, dict, stageToCs);
         }
-        return new Tree(classify(csIds, dict, stageToCs, acc), !headers.isEmpty(), headerTotal);
+        return new Tree(classifyLegacy(csIds, dict, stageToCs, acc), !headers.isEmpty(), headerTotal);
     }
 
-    private Map<String, StageAcc> supplierAcc(SettleProjectRefMapper.CustomerProjRef project, String month) {
-        Map<String, StageAcc> acc = new LinkedHashMap<>();
-        List<SettleApplyEntity> applies = applyMapper.selectList(Wrappers.<SettleApplyEntity>lambdaQuery()
+    /** 双侧计价模型: 严格按可核实的 customerPricingId / combinationRowId 归属, 绝不凭同名环节或当前预设推断 */
+    private Tree buildBySource(SettleProjectRefMapper.CustomerProjRef project, String month,
+            Map<Long, SettleProjectRefMapper.CustStageRef> dict, List<String> csIds,
+            List<SettleProjectRefMapper.CustPricingSourceRef> cpSources,
+            List<SettleCustomerEntity> headers) {
+        SourceIndex index = SourceIndex.build(cpSources, projectMapper.execDetailSources(project.pid()));
+        Map<String, Map<StageKey, StageAcc>> grouped = new LinkedHashMap<>();
+        supplierAccBySource(project, month, index, grouped);
+        BigDecimal headerTotal = BigDecimal.ZERO;
+        for (SettleCustomerEntity header : headers) {
+            headerTotal = headerTotal.add(OaTexts.nvl(header.getAmountTotal()));
+            mergeCustomerLinesBySource(header, index, grouped);
+        }
+        return new Tree(classifyBySource(csIds, dict, index, grouped), !headers.isEmpty(), headerTotal);
+    }
+
+    private void supplierAccBySource(SettleProjectRefMapper.CustomerProjRef project, String month,
+            SourceIndex index, Map<String, Map<StageKey, StageAcc>> grouped) {
+        List<SettleApplyEntity> applies = relevantApplies(project, month);
+        if (applies.isEmpty()) {
+            return;
+        }
+        Map<Long, List<SettleApplyLineEntity>> byApply = loadApplyLines(applies);
+        Map<Long, String> stages = assembler.loadStages();
+        Map<Long, String> supNames = lookup.supplierNames();
+        for (SettleApplyEntity apply : applies) {
+            List<SettleApplyLineEntity> lines = byApply.getOrDefault(apply.getId(), List.of());
+            if (lines.isEmpty()) {
+                addLineLessBySource(SettlePayableSupport.settledApply(apply),
+                        SettlePayableSupport.applyTotal(apply, List.of()), grouped);
+                continue;
+            }
+            for (SettleApplyLineEntity line : lines) {
+                StageAcc sa = resolveSupplierBucket(line, stages.getOrDefault(line.getId(), EMPTY), index, grouped);
+                appendSupplierLine(sa, apply, line, supNames);
+            }
+        }
+    }
+
+    private void mergeCustomerLinesBySource(SettleCustomerEntity header, SourceIndex index,
+            Map<String, Map<StageKey, StageAcc>> grouped) {
+        List<SettleCustomerLineEntity> rows = customerLineMapper.selectList(
+                Wrappers.<SettleCustomerLineEntity>lambdaQuery()
+                        .eq(SettleCustomerLineEntity::getCustomerId, header.getId())
+                        .orderByAsc(SettleCustomerLineEntity::getSortNo)
+                        .orderByAsc(SettleCustomerLineEntity::getId));
+        for (SettleCustomerLineEntity line : rows) {
+            appendCustomerLine(resolveCustomerBucket(line, index, grouped), line);
+        }
+    }
+
+    private List<SettleApplyEntity> relevantApplies(SettleProjectRefMapper.CustomerProjRef project,
+            String month) {
+        return applyMapper.selectList(Wrappers.<SettleApplyEntity>lambdaQuery()
                 .eq(SettleApplyEntity::getProjectId, project.pid())
                 .eq(SettleApplyEntity::getPeriod, month)
                 .between(SettleApplyEntity::getStatus, SettleConstants.APPLY_STATUS_BIZ,
                         SettleConstants.APPLY_STATUS_SETTLED)
                 .orderByAsc(SettleApplyEntity::getId));
-        if (applies.isEmpty()) {
-            return acc;
-        }
+    }
+
+    private Map<Long, List<SettleApplyLineEntity>> loadApplyLines(List<SettleApplyEntity> applies) {
         List<Long> ids = applies.stream().map(SettleApplyEntity::getId).toList();
         Map<Long, List<SettleApplyLineEntity>> byApply = new LinkedHashMap<>();
         for (SettleApplyLineEntity line : lineMapper.selectList(Wrappers.<SettleApplyLineEntity>lambdaQuery()
                 .in(SettleApplyLineEntity::getApplyId, ids).orderByAsc(SettleApplyLineEntity::getId))) {
             byApply.computeIfAbsent(line.getApplyId(), k -> new ArrayList<>()).add(line);
         }
+        return byApply;
+    }
+
+    private Map<String, StageAcc> supplierAccLegacy(SettleProjectRefMapper.CustomerProjRef project,
+            String month) {
+        Map<String, StageAcc> acc = new LinkedHashMap<>();
+        List<SettleApplyEntity> applies = relevantApplies(project, month);
+        if (applies.isEmpty()) {
+            return acc;
+        }
+        Map<Long, List<SettleApplyLineEntity>> byApply = loadApplyLines(applies);
         Map<Long, String> stages = assembler.loadStages();
         Map<Long, String> supNames = lookup.supplierNames();
         for (SettleApplyEntity apply : applies) {
@@ -145,7 +221,9 @@ public class SettleCustomerSummaryQueryService {
                 addLineLessSupplierApply(acc, apply);
             }
             for (SettleApplyLineEntity line : lines) {
-                addSupplierLine(acc, apply, line, stages.getOrDefault(line.getId(), EMPTY), supNames);
+                StageAcc sa = acc.computeIfAbsent(stages.getOrDefault(line.getId(), EMPTY),
+                        k -> new StageAcc());
+                appendSupplierLine(sa, apply, line, supNames);
             }
         }
         return acc;
@@ -162,9 +240,8 @@ public class SettleCustomerSummaryQueryService {
         }
     }
 
-    private void addSupplierLine(Map<String, StageAcc> acc, SettleApplyEntity apply,
-            SettleApplyLineEntity line, String stage, Map<Long, String> supNames) {
-        StageAcc sa = acc.computeIfAbsent(stage, k -> new StageAcc());
+    private void appendSupplierLine(StageAcc sa, SettleApplyEntity apply,
+            SettleApplyLineEntity line, Map<Long, String> supNames) {
         BigDecimal eff = SettleLineStore.finalOf(line);
         if (!SettlePayableSupport.settledApply(apply)) {
             sa.pendingAmount = sa.pendingAmount.add(eff);
@@ -187,7 +264,7 @@ public class SettleCustomerSummaryQueryService {
                 .orderByAsc(SettleCustomerEntity::getId));
     }
 
-    private void mergeCustomerLines(SettleCustomerEntity header, Map<String, StageAcc> acc,
+    private void mergeCustomerLinesLegacy(SettleCustomerEntity header, Map<String, StageAcc> acc,
             Map<Long, SettleProjectRefMapper.CustStageRef> dict, Map<String, String> stageToCs) {
         List<SettleCustomerLineEntity> rows = customerLineMapper.selectList(
                 Wrappers.<SettleCustomerLineEntity>lambdaQuery()
@@ -200,100 +277,8 @@ public class SettleCustomerSummaryQueryService {
                 stage = firstStage(line.getCustomerStageId(), dict);
             }
             StageAcc sa = acc.computeIfAbsent(stage, k -> new StageAcc());
-            BigDecimal amount = SettleCustomerMapping.finalAmount(line);
-            sa.customerAmount = sa.customerAmount.add(amount);
-            Object ar = line.getArPrice() == null ? EMPTY : SettleMapping.decOut(line.getArPrice());
-            sa.customerLines.add(new SettleBizSummaryView.CustomerLine(
-                    OaTexts.text(line.getDataType()), OaTexts.text(line.getUnit()),
-                    SettleMapping.decOut(line.getQty()), ar, SettleMapping.moneyOut(amount),
-                    OaTexts.text(line.getRemark())));
+            appendCustomerLine(sa, line);
         }
-    }
-
-    private static String firstStage(String csId, Map<Long, SettleProjectRefMapper.CustStageRef> dict) {
-        Long cid = OaTexts.longOr(OaTexts.trim(csId), null);
-        SettleProjectRefMapper.CustStageRef row = cid == null ? null : dict.get(cid);
-        List<String> stages = row == null ? List.of()
-                : SettleCustomerMapping.stages(row);
-        return stages.isEmpty() ? EMPTY : stages.get(0);
-    }
-
-    private List<GroupRow> classify(List<String> csIds, Map<Long, SettleProjectRefMapper.CustStageRef> dict,
-            Map<String, String> stageToCs, Map<String, StageAcc> acc) {
-        List<GroupRow> out = new ArrayList<>();
-        for (String csId : csIds) {
-            Long cid = OaTexts.longOr(csId, null);
-            SettleProjectRefMapper.CustStageRef row = cid == null ? null : dict.get(cid);
-            if (row == null) {
-                continue;
-            }
-            List<StageRow> stages = stagesOf(csId, row, stageToCs, acc);
-            if (!stages.isEmpty()) {
-                out.add(new GroupRow(csId, OaTexts.text(row.name()), stages));
-            }
-        }
-        List<StageRow> loose = looseStages(stageToCs, acc);
-        if (!loose.isEmpty()) {
-            out.add(new GroupRow(EMPTY, SettleConstants.UNCLASSIFIED, loose));
-        }
-        return out;
-    }
-    private List<StageRow> stagesOf(String csId, SettleProjectRefMapper.CustStageRef row,
-            Map<String, String> stageToCs, Map<String, StageAcc> acc) {
-        List<StageRow> stages = new ArrayList<>();
-        Set<String> added = new HashSet<>();
-        for (String stage : SettleCustomerMapping.stages(row)) {
-            StageAcc sa = acc.get(stage);
-            if (sa != null && csId.equals(stageToCs.get(stage)) && added.add(stage)) {
-                stages.add(new StageRow(stage, sa));
-            }
-        }
-        for (Map.Entry<String, StageAcc> entry : acc.entrySet()) {
-            if (csId.equals(stageToCs.get(entry.getKey())) && added.add(entry.getKey())) {
-                stages.add(new StageRow(entry.getKey(), entry.getValue()));
-            }
-        }
-        return stages;
-    }
-    private List<StageRow> looseStages(Map<String, String> stageToCs, Map<String, StageAcc> acc) {
-        List<StageRow> loose = new ArrayList<>();
-        for (Map.Entry<String, StageAcc> entry : acc.entrySet()) {
-            if (!stageToCs.containsKey(entry.getKey())) {
-                loose.add(new StageRow(entry.getKey(), entry.getValue()));
-            }
-        }
-        return loose;
-    }
-    private List<SettleProjectSummaryView.Stage> pmStages(List<StageRow> rows) {
-        List<SettleProjectSummaryView.Stage> out = new ArrayList<>();
-        for (StageRow row : rows) {
-            out.add(new SettleProjectSummaryView.Stage(row.stage(),
-                    SettleMapping.moneyOut(row.acc().supplierAmount), row.acc().supplierLines,
-                    SettleMapping.moneyOut(row.acc().pendingAmount)));
-        }
-        return out;
-    }
-    private SettleBizSummaryView.Group bizGroup(GroupRow row, boolean entered) {
-        List<SettleBizSummaryView.Stage> stages = new ArrayList<>();
-        for (StageRow stage : row.stages()) {
-            stages.add(bizStage(stage, entered));
-        }
-        BigDecimal supplier = supplierTotal(row.stages());
-        BigDecimal customer = entered ? customerTotal(row.stages()) : null;
-        return new SettleBizSummaryView.Group(row.id(), row.name(), SettleMapping.moneyOut(supplier),
-                entered ? SettleMapping.moneyOut(customer) : null,
-                entered ? SettleMapping.moneyOut(SettleCustomerMapping.diff(customer, supplier)) : null,
-                stages, SettleMapping.moneyOut(pendingTotal(row.stages())));
-    }
-    private SettleBizSummaryView.Stage bizStage(StageRow row, boolean entered) {
-        StageAcc acc = row.acc();
-        BigDecimal customer = entered ? acc.customerAmount : null;
-        return new SettleBizSummaryView.Stage(row.stage(),
-                SettleMapping.moneyOut(acc.supplierAmount),
-                entered ? SettleMapping.moneyOut(customer) : null,
-                entered ? SettleMapping.moneyOut(SettleCustomerMapping.diff(customer, acc.supplierAmount)) : null,
-                acc.supplierLines, entered ? acc.customerLines : List.of(),
-                SettleMapping.moneyOut(acc.pendingAmount));
     }
 
 }

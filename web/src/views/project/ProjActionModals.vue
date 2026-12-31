@@ -12,6 +12,7 @@ import type { SettleApply } from '@/data/settles'
 defineProps<{
   project: Project
   drawerOpen: boolean
+  drawerFocus?: 'basic' | 'pricing'
   addSupOpen: boolean
   supplierPricingOpen: boolean
   supplierPricingFocusSup: string
@@ -44,6 +45,7 @@ const emit = defineEmits<{
   <ProjEditDrawer
     :open="drawerOpen"
     :project="project"
+    :focus="drawerFocus"
     @close="emit('closeDrawer')"
     @saved="emit('savedDrawer')"
   />

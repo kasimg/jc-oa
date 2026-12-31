@@ -6,6 +6,8 @@
 import { computed, nextTick, ref } from 'vue'
 import { Download, Eye, FileText, Info, Save, Send, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import SupplierOcrFillButton from '@/components/SupplierOcrFillButton.vue'
 import SupplierAgreementFields from '@/components/SupplierAgreementFields.vue'
@@ -425,9 +427,8 @@ function delContact(i: number): void {
     :busy="saving || draftSaving"
     @close="emit('close')"
   >
-    <!-- 原 px-6 py-5: px 随壳 px-8, 顶距 pt-5 照 Z3 suppliers 口径保留, 底距随壳 pb-6 -->
     <div
-      class="pt-5"
+      class="space-y-2.5"
       @input="sweepErr"
       @change="sweepErr"
     >
@@ -435,28 +436,25 @@ function delContact(i: number): void {
              「不进候选 / 不可入项目 / 不参与结算」是甲方拿这条状态当闸门的依据，不是装饰文案 -->
       <div
         v-if="isSupplier"
-        class="mb-4 flex gap-[10px] rounded-[10px] bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
+        class="flex gap-[10px] rounded-[10px] bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.7] text-ink-2"
       >
         <Info class="mt-[3px] h-4 w-4 shrink-0 text-accent" />
         <div>
           单个不超过 {{ MAX_FILE_MB }}MB · 支持 pdf / jpg / png
         </div>
       </div>
-      <!-- 分区渲染 (2026-10-30 分区重构): SUP_SECTIONS 单源, 首区无上边线。有附件的区域附件与
+      <!-- 分区渲染 (2026-10-30 分区重构): SUP_SECTIONS 单源。有附件的区域附件与
            OCR 同区、上传与识别互不强制 (OCR 可选); 联系人/收款账户两 bespoke 区在下方手写 -->
-      <div
-        v-for="(sec, si) in SUP_SECTIONS"
+      <OaModalCard
+        v-for="sec in SUP_SECTIONS"
         :key="sec.title"
-        :class="si === 0 ? '' : 'mt-6 border-t border-line pt-4'"
+        :title="sec.title"
       >
-        <div class="text-[13.5px] font-bold">
-          {{ sec.title }}
-        </div>
         <!-- 区内 OCR 按钮: 商务直改与供应商侧两形态都给; mock 轨无后端识别口整条摘掉;
              国徽面入口随证件类型显隐 (idCardBackShown, 与背面附件格同判) -->
         <div
           v-if="SUP_API_ON && secOcr(sec).length"
-          class="mt-2 flex flex-wrap items-center gap-2"
+          class="mb-2.5 flex flex-wrap items-center gap-2"
         >
           <SupplierOcrFillButton
             v-for="b in secOcr(sec)"
@@ -469,42 +467,38 @@ function delContact(i: number): void {
         </div>
         <div
           v-if="secRows(sec).length"
-          class="mt-2.5 grid gap-x-4 gap-y-3.5 sm:grid-cols-2"
+          class="grid gap-x-4 gap-y-3 sm:grid-cols-2"
         >
           <template
             v-for="f in secRows(sec)"
             :key="f.k"
           >
-            <div
-              :class="FULL_SPANS.has(String(f.k)) ? 'sm:col-span-2' : ''"
+            <OaFormField
+              :label="f.unit ? `${f.label}（${f.unit}）` : f.label"
+              :required="!!f.req"
+              :span="FULL_SPANS.has(String(f.k)) ? 'full' : 1"
+              :error="errMap[String(f.k)] || ''"
               :data-errkey="String(f.k)"
             >
-              <label class="text-[12px] font-semibold text-ink-2">
-                {{ f.label }}<template v-if="f.unit">（{{ f.unit }}）</template>
-                <span
-                  v-if="f.req"
-                  class="text-down"
-                >*</span>
-              </label>
               <!-- 是/否两档, 值域 'true'/'false' 词面串与 draft 存储同型 -->
               <OaSelect
                 v-if="BOOL_KEYS.has(String(f.k))"
                 v-model="draft[String(f.k)]"
-                class="mt-1 w-full"
+                class="w-full"
                 size="sm"
                 :options="boolOpts"
               />
               <OaSelect
                 v-else-if="f.k === 'type'"
                 v-model="draft.type"
-                class="mt-1 w-full"
+                class="w-full"
                 size="sm"
                 :options="supTypeOpts"
               />
               <OaSelect
                 v-else-if="f.k === 'cat'"
                 v-model="draft.cat"
-                class="mt-1 w-full"
+                class="w-full"
                 size="sm"
                 :options="supCatOpts"
               />
@@ -513,7 +507,7 @@ function delContact(i: number): void {
               <OaSelect
                 v-else-if="f.k === 'taxRate'"
                 v-model="draft.taxRate"
-                class="mt-1 w-full"
+                class="w-full"
                 size="sm"
                 :options="taxRateOpts"
               />
@@ -522,7 +516,7 @@ function delContact(i: number): void {
                 v-else-if="f.k === 'idType'"
                 v-model="draft.idType"
                 :class="ocrKeys.has('idType') ? 'ring-1 ring-accent' : ''"
-                class="mt-1 w-full"
+                class="w-full"
                 size="sm"
                 :options="idTypeOpts"
               />
@@ -534,25 +528,18 @@ function delContact(i: number): void {
                 min="0"
                 max="100"
                 step="1"
-                class="inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
+                class="inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
               >
               <input
                 v-else
                 v-model="draft[String(f.k)]"
-                :class="[ocrKeys.has(String(f.k)) ? 'ring-1 ring-accent' : '', 'inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]']"
+                :class="[ocrKeys.has(String(f.k)) ? 'ring-1 ring-accent' : '', 'inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]']"
                 :type="NUM_KEYS.has(String(f.k)) ? 'number' : DATE_KEYS.has(String(f.k)) ? 'date' : 'text'"
                 :min="NUM_KEYS.has(String(f.k)) ? 0 : undefined"
                 :step="NUM_KEYS.has(String(f.k)) ? 1 : undefined"
                 :maxlength="f.k === 'legalIdNo' ? 18 : undefined"
               >
-              <!-- 提交拦截的字段旁红字 (与 toast 并行, 改本格即清, 见 sweepErr) -->
-              <div
-                v-if="errMap[String(f.k)]"
-                class="mt-1 text-[11.5px] leading-[1.6] text-down"
-              >
-                {{ errMap[String(f.k)] }}
-              </div>
-            </div>
+            </OaFormField>
           </template>
         </div>
         <!-- 区内附件 (仅供应商形态; 商务直改不带附件编辑, OCR 按钮不受此限) -->
@@ -563,14 +550,13 @@ function delContact(i: number): void {
             :key="g.k"
             class="mt-3"
           >
-            <label class="text-[12px] font-semibold text-ink-2">
-              {{ g.label }}
-              <span
+            <label class="mb-1 block text-[12px] font-semibold text-ink">
+              {{ g.label }}<span
                 v-if="g.req"
-                class="text-down"
+                class="ml-0.5 text-down"
               >*</span>
             </label>
-            <div class="mt-1.5 rounded-[10px] border border-line bg-panel-2/60 px-3.5 py-3">
+            <div class="rounded-[10px] border border-line bg-page/55 px-3.5 py-3">
               <label
                 class="btn sm shrink-0 cursor-pointer"
                 :class="upProg ? 'pointer-events-none opacity-60' : ''"
@@ -625,28 +611,25 @@ function delContact(i: number): void {
             </div>
           </div>
         </template>
-      </div>
+      </OaModalCard>
 
       <!-- 供应商侧: 联系人(≥2, 每人一个账号) + 唯一收款账户 (原「负责人」语义由联系人承接) -->
       <template v-if="isSupplier">
-        <div
-          class="mt-6 border-t border-line pt-4"
+        <OaModalCard
+          title="联系人"
           data-errkey="contacts"
         >
-          <div class="text-[13.5px] font-bold">
-            联系人
-          </div>
           <!-- 段级红字 (≥2 位 / 重复手机号 / 主对接人数): 落段标题下, 只定位不聚焦 -->
           <div
             v-if="errMap['contacts']"
-            class="mt-1 text-[11.5px] leading-[1.6] text-down"
+            class="mb-2 text-[11.5px] leading-[1.6] text-down"
           >
             {{ errMap['contacts'] }}
           </div>
           <div
             v-for="(c, i) in draftContacts"
             :key="i"
-            class="mt-2.5 rounded-[10px] border border-line px-3 py-2.5"
+            class="mb-2.5 rounded-[10px] border border-line bg-page/45 px-3 py-2.5"
           >
             <div class="flex items-center gap-2">
               <b class="text-[12px]">联系人 {{ i + 1 }}</b>
@@ -658,85 +641,80 @@ function delContact(i: number): void {
                 移除
               </button>
             </div>
-            <div class="mt-1.5 grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
-              <div>
-                <label class="text-[12px] font-semibold text-ink-2">
-                  姓名 <span class="text-down">*</span>
-                </label>
+            <div class="mt-2 grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
+              <OaFormField
+                label="姓名"
+                required
+              >
                 <input
                   v-model="c.name"
-                  class="inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
+                  class="inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
                 >
-              </div>
-              <div>
-                <label class="text-[12px] font-semibold text-ink-2">职务</label>
+              </OaFormField>
+              <OaFormField label="职务">
                 <input
                   v-model="c.title"
-                  class="inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
+                  class="inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
                 >
-              </div>
-              <div :data-errkey="`contacts.${i}.phone`">
-                <label class="text-[12px] font-semibold text-ink-2">
-                  手机号 <span class="text-down">*</span>
-                </label>
+              </OaFormField>
+              <OaFormField
+                label="手机号"
+                required
+                :error="errMap[`contacts.${i}.phone`] || ''"
+                :data-errkey="`contacts.${i}.phone`"
+              >
                 <input
                   v-model="c.phone"
-                  class="inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
+                  class="inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
                 >
-                <!-- 行级红字: 改本格即清 (sweepErr 命中最近的 data-errkey) -->
-                <div
-                  v-if="errMap[`contacts.${i}.phone`]"
-                  class="mt-1 text-[11.5px] leading-[1.6] text-down"
-                >
-                  {{ errMap[`contacts.${i}.phone`] }}
-                </div>
-              </div>
-              <div :data-errkey="`contacts.${i}.email`">
-                <label class="text-[12px] font-semibold text-ink-2">邮箱</label>
+              </OaFormField>
+              <OaFormField
+                label="邮箱"
+                :error="errMap[`contacts.${i}.email`] || ''"
+                :data-errkey="`contacts.${i}.email`"
+              >
                 <input
                   v-model="c.email"
-                  class="inp mt-1 h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
+                  class="inp h-8 w-full rounded-[9px] px-2.5 text-[12.5px]"
                 >
-                <div
-                  v-if="errMap[`contacts.${i}.email`]"
-                  class="mt-1 text-[11.5px] leading-[1.6] text-down"
-                >
-                  {{ errMap[`contacts.${i}.email`] }}
-                </div>
-              </div>
-              <div>
-                <label class="text-[12px] font-semibold text-ink-2">
-                  对接角色 <span class="text-down">*</span>
-                </label>
+              </OaFormField>
+              <OaFormField
+                label="对接角色"
+                required
+              >
                 <OaSelect
                   v-model="c.role"
-                  class="mt-1 w-full"
+                  class="w-full"
                   size="sm"
                   :options="contactRoleOpts"
                   @update:model-value="onContactRole(c, $event)"
                 />
-              </div>
+              </OaFormField>
             </div>
           </div>
           <button
-            class="btn sm mt-2"
+            class="btn sm"
             @click="addContact"
           >
             再加一位联系人
           </button>
-        </div>
+        </OaModalCard>
 
         <!-- 收款账户区: 巨页续拆 2026-11-01 抽出 SupplierAccountFields (对象整体 defineModel 双向,
              errMap 整体传; sweepErr 靠原生 DOM 冒泡跨组件边界仍达父页容器) -->
-        <SupplierAgreementFields
-          v-model="draftAgreements"
-          :original="s.agreements ?? []"
-          :error="errMap.agreements"
-        />
-        <SupplierAccountFields
-          v-model="draftAccounts"
-          :err-map="errMap"
-        />
+        <OaModalCard title="合作协议">
+          <SupplierAgreementFields
+            v-model="draftAgreements"
+            :original="s.agreements ?? []"
+            :error="errMap.agreements"
+          />
+        </OaModalCard>
+        <OaModalCard title="收款账户">
+          <SupplierAccountFields
+            v-model="draftAccounts"
+            :err-map="errMap"
+          />
+        </OaModalCard>
       </template>
     </div>
     <template #footer>

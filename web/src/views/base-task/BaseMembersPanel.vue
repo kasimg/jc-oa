@@ -9,6 +9,8 @@ import { Check, Link, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ListPane from '@/components/ListPane.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -16,6 +18,7 @@ import { baseDeptSubtree, loadBases, saveBaseTaskMember, type BaseMemberRow, typ
 import { ensureOrgBoot } from '@/data/org'
 import { BOOT_ERRORS } from '@/data/helpers'
 import { loadPersonCandidates, PERSON_ARCHIVE } from '@/data/personSource'
+import { personArchiveName, personRowDetail } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 
 const props = defineProps<{
@@ -60,7 +63,15 @@ const peopleOptions = computed(() => {
   return PERSON_ARCHIVE
     .filter((r) => !inTask.has(r.employeeId))
     .filter((r) => !sub || sub.has(r.departmentId))
-    .map((r) => ({ v: r.employeeId, t: r.departmentName ? `${r.empName}（${r.departmentName}）` : r.empName }))
+    .map((r) => {
+      const name = personArchiveName(r)
+      return {
+        v: r.employeeId,
+        t: r.departmentName ? `${r.empName}（${r.departmentName}）` : r.empName,
+        name,
+        detail: personRowDetail(r, name),
+      }
+    })
 })
 
 const peopleEmpty = computed(() => BOOT_ERRORS.personCandidates
@@ -182,28 +193,32 @@ defineExpose({ membersOf, bind })
       <template #subtitle>
         加入日决定固定绩效的折算起点; 一人一任务一行, 退出后可再次加入 (恢复行)
       </template>
-      <div class="mt-4 space-y-3.5">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">加入日</label>
-          <OaDateField v-model="joinDate" />
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            留空 = 今天
-          </p>
+      <OaModalCard>
+        <div class="space-y-3">
+          <OaFormField
+            label="加入日"
+            hint="留空 = 今天"
+          >
+            <OaDateField
+              v-model="joinDate"
+              class="w-full"
+            />
+          </OaFormField>
+          <OaFormField
+            label="选员工"
+            required
+            :hint="subtree ? '候选限定在本基地挂接组织范围内' : '本基地未挂接组织，候选为全部在册员工'"
+          >
+            <MultiSelect
+              v-model="picked"
+              class="w-full"
+              :options="peopleOptions"
+              :empty-text="peopleEmpty"
+              placeholder="搜姓名，可多选"
+            />
+          </OaFormField>
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">选员工<span class="text-down">*</span></label>
-          <MultiSelect
-            v-model="picked"
-            class="w-full"
-            :options="peopleOptions"
-            :empty-text="peopleEmpty"
-            placeholder="搜姓名，可多选"
-          />
-          <p class="mt-1 text-[11.5px] text-ink-3">
-            {{ subtree ? '候选限定在本基地挂接组织范围内' : '本基地未挂接组织，候选为全部在册员工' }}
-          </p>
-        </div>
-      </div>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button
@@ -233,9 +248,11 @@ defineExpose({ membersOf, bind })
       <template #subtitle>
         退出日 = 今天; 已产生的日报与绩效照算入账, 之后不再计酬
       </template>
-      <p class="mt-4 text-[13px] text-ink">
-        确认让 <span class="font-semibold">{{ quitTarget?.empName }}</span> 退出本任务?
-      </p>
+      <OaModalCard tone="accent">
+        <p class="text-[13px] text-ink">
+          确认让 <span class="font-semibold">{{ quitTarget?.empName }}</span> 退出本任务?
+        </p>
+      </OaModalCard>
       <template #footer>
         <div class="flex justify-end gap-2">
           <button

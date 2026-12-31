@@ -6,6 +6,8 @@
 import { computed, ref, watch } from 'vue'
 import { Plus, Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   codedDictNext,
@@ -113,6 +115,7 @@ async function save(): Promise<void> {
   <Drawer
     v-if="open && dict"
     :open="open"
+    module="system"
     :title="`维护字典：${dict.name}`"
     size="sm"
     :dirty="isDirty"
@@ -123,28 +126,26 @@ async function save(): Promise<void> {
       编码 <span class="font-mono">{{ dict.code }}</span>
     </template>
 
-    <div class="py-4">
+    <OaModalCard>
       <!-- 字典名称: 改显示名, 编码冻结 (字典项/审批控件/业务单据全引编码); 与枚举值同一次保存提交 -->
-      <div class="mb-4">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink-2">字典名称</label>
+      <OaFormField
+        label="字典名称"
+        span="full"
+        :error="plusErr"
+      >
         <input
           v-model="dictName"
           class="inp h-9 w-full text-[13px]"
           placeholder="字典名称"
           aria-label="字典名称"
         >
-      </div>
+      </OaFormField>
+    </OaModalCard>
 
-      <p
-        v-if="plusErr"
-        class="mb-3 text-[12px] text-down"
-      >
-        {{ plusErr }}
-      </p>
-
+    <OaModalCard title="枚举值">
       <!-- keyed 字典 (使用部门(原公司) / 资产类别): 英文标识参与资产编号拼接 (生成时快照), 行结构与普通字典同构 -->
       <template v-if="keyed">
-        <div class="mb-1.5 mt-4 flex items-center gap-2.5">
+        <div class="mb-1.5 flex items-center gap-2.5">
           <span class="w-[150px] shrink-0 text-[12.5px] font-semibold text-ink-2">英文标识</span>
           <span class="flex-1 text-[12.5px] font-semibold text-ink-2">名称</span>
           <span class="w-[52px] shrink-0" />
@@ -196,7 +197,7 @@ async function save(): Promise<void> {
         <div
           v-for="(_, i) in vals"
           :key="i"
-          class="mb-2.5 flex items-center gap-2.5"
+          class="mb-2.5 flex items-center gap-2.5 last:mb-0"
         >
           <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-[12px] text-ink-3">{{ i + 1 }}</span>
           <span class="w-[150px] shrink-0 font-mono text-[13px] text-ink-3">{{ dict.keys?.[i] }}</span>
@@ -210,7 +211,7 @@ async function save(): Promise<void> {
 
       <!-- 普通字典: 标识 + 名称。新增时标识必填; 已存标识可改可补填 (CT2 锁解除), 唯不能清空; 名称随时能改 -->
       <template v-else>
-        <div class="mb-1.5 mt-4 flex items-center gap-2.5">
+        <div class="mb-1.5 flex items-center gap-2.5">
           <span class="w-7 shrink-0" />
           <span class="w-[150px] shrink-0 text-[12.5px] font-semibold text-ink-2">标识</span>
           <span class="flex-1 text-[12.5px] font-semibold text-ink-2">名称</span>
@@ -250,7 +251,7 @@ async function save(): Promise<void> {
           <Plus class="h-[14px] w-[14px]" /> 新增枚举值
         </button>
       </template>
-    </div>
+    </OaModalCard>
 
     <template #footer>
       <div class="flex items-center justify-end gap-2">

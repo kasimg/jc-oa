@@ -77,20 +77,35 @@ class RoleViewMemoTest {
         role.setDataScope(1);
         return new SysadminRoleQuery(null, null, null, null) {
             @Override
-            public Map<Long, Long> effectiveRoleByUser() {
+            public Long effectiveRoleIdOf(Long userId) {
                 passes.incrementAndGet();
-                return Map.of(1L, 2L);
+                return Long.valueOf(1L).equals(userId) ? 2L : null;
+            }
+
+            @Override
+            public SysRoleEntity roleById(Long roleId) {
+                return Long.valueOf(2L).equals(roleId) ? role : null;
+            }
+
+            @Override
+            public Map<Long, Long> effectiveRoleByUser() {
+                throw new AssertionError("toView 不应全表扫描 sys_user_role");
             }
 
             @Override
             public List<SysRoleEntity> ordered() {
-                return List.of(role);
+                throw new AssertionError("toView 不应全表扫描 sys_role");
             }
 
             @Override
             public Resolved resolved(SysRoleEntity r) {
                 return new Resolved("pm", "pm", "项目经理", false, "all",
                         List.of(), List.of(), null, true, true);
+            }
+
+            @Override
+            public List<String> effectiveReportDeptIds(SysRoleEntity r) {
+                return List.of();
             }
         };
     }

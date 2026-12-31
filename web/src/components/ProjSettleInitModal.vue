@@ -10,6 +10,8 @@ import ConfirmBox from '@/components/ConfirmBox.vue'
 import SettleBatchItemEditor from '@/components/ProjSettleBatchItemEditor.vue'
 import SettleModalCard from '@/components/SettleModalCard.vue'
 import SettleWideModal from '@/components/SettleWideModal.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -370,46 +372,38 @@ async function write(submit: boolean): Promise<void> {
       <span>上一轮意见：{{ prevNote }}</span>
     </div>
 
-    <!-- 主头同行：左侧项目选择与说明，右侧「添加供应商」 -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5">
-      <div class="flex min-w-[280px] flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div class="flex min-w-[300px] max-w-[520px] flex-1 items-center gap-2">
-          <span class="shrink-0 text-[12.5px] font-semibold text-ink-2">
-            项目 <span class="text-down">*</span>
-          </span>
-          <OaSelect
-            :model-value="state.proj"
-            class="min-w-0 flex-1"
-            size="md"
-            :disabled="lockProj"
-            :options="settleProjOptions"
-            placeholder="请选择项目"
-            @update:model-value="onProjPick"
-          />
+    <!-- 顶部项目选择卡：统一上方标签细灰框白卡，右侧「添加供应商」 -->
+    <OaModalCard body-class="px-3.5 py-2.5">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="min-w-[280px] max-w-[560px] flex-1">
+          <OaFormField
+            label="项目"
+            required
+            :error="!projOpts.length ? noProj : ''"
+            :hint="projOpts.length ? '一批可为多家供应商各立一条明细，逐条填各自的周期与打款口径，一次提交' : ''"
+          >
+            <OaSelect
+              :model-value="state.proj"
+              class="w-full"
+              size="md"
+              :disabled="lockProj"
+              :options="settleProjOptions"
+              placeholder="请选择项目"
+              @update:model-value="onProjPick"
+            />
+          </OaFormField>
         </div>
-        <span
-          v-if="!projOpts.length"
-          class="text-[12px] text-down"
+        <button
+          v-if="!isResubmit"
+          type="button"
+          class="btn shrink-0"
+          :disabled="!state.proj"
+          @click="addItem"
         >
-          {{ noProj }}
-        </span>
-        <span
-          v-else
-          class="text-[12px] text-ink-3"
-        >
-          一批可为多家供应商各立一条明细，逐条填各自的周期与打款口径，一次提交
-        </span>
+          <Plus class="h-[14px] w-[14px]" /> 添加供应商
+        </button>
       </div>
-      <button
-        v-if="!isResubmit"
-        type="button"
-        class="btn shrink-0"
-        :disabled="!state.proj"
-        @click="addItem"
-      >
-        <Plus class="h-[14px] w-[14px]" /> 添加供应商
-      </button>
-    </div>
+    </OaModalCard>
 
     <div
       v-if="state.proj && !bizOwner"

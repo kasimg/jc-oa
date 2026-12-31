@@ -6,6 +6,8 @@ import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import OaChoiceField from '@/components/OaChoiceField.vue'
 import OaDateField from '@/components/OaDateField.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   HOLIDAY_TYPES, HOLIDAY_TYPE_OPTIONS, saveAttendanceHoliday,
@@ -58,39 +60,45 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑节假日' : '新建节假日'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">日期<span class="text-down">*</span></label>
-        <OaDateField
-          v-model="form.holidayDate"
-          class="h-9 w-full text-[13px]"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">类型<span class="text-down">*</span></label>
-        <OaChoiceField
-          v-model="dayTypeModel"
-          type="radio"
-          layout="row"
-          name="holiday-type"
-          :options="dayTypeOpts"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">名称</label>
-        <input
-          v-model="form.name"
-          class="inp h-9 w-full text-[13px]"
-          maxlength="50"
-          placeholder="如 国庆节（选填）"
+    <OaModalCard>
+      <div class="space-y-3">
+        <OaFormField
+          label="日期"
+          required
         >
+          <OaDateField
+            v-model="form.holidayDate"
+            class="h-9 w-full text-[13px]"
+          />
+        </OaFormField>
+        <OaFormField
+          label="类型"
+          required
+        >
+          <OaChoiceField
+            v-model="dayTypeModel"
+            type="radio"
+            layout="row"
+            name="holiday-type"
+            :options="dayTypeOpts"
+          />
+        </OaFormField>
+        <OaFormField label="名称">
+          <input
+            v-model="form.name"
+            class="inp h-9 w-full text-[13px]"
+            maxlength="50"
+            placeholder="如 国庆节（选填）"
+          >
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

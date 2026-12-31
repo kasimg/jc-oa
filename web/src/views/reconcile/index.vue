@@ -460,6 +460,7 @@ useFilterRail(computed<FilterRailConfig>(() => {
       :open="true"
       :title="detail ? `${detail.projectName || detail.proj} · ${detail.month}` : '对账来源下钻'"
       size="lg"
+      module="finance"
       @close="detailOpen = false"
     >
       <template #subtitle>
@@ -474,6 +475,7 @@ useFilterRail(computed<FilterRailConfig>(() => {
       :open="true"
       title="开票主体 / 打款主体独立汇总"
       size="lg"
+      module="finance"
       @close="summaryOpen = false"
     >
       <template #subtitle>

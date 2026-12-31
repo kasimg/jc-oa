@@ -6,6 +6,8 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { Check, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -92,6 +94,7 @@ const unsealBlocked = computed(() => !isAdjust.value && !form.remark.trim())
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="title"
     :dirty="isDirty"
     :busy="busy"
@@ -100,20 +103,27 @@ const unsealBlocked = computed(() => !isAdjust.value && !form.remark.trim())
     <template #subtitle>
       {{ who }} —— {{ isAdjust ? '改一列计数并留痕（旧值/新值/理由），已封账的月报不可直接改' : '整组解封后可重算与补录；解封不清各人确认状态，已结算的调休折钱不回滚' }}
     </template>
-    <div class="mt-4 space-y-3.5">
-      <template v-if="isAdjust">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">改判列<span class="text-down">*</span></label>
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <div
+          v-if="isAdjust"
+          class="grid grid-cols-2 gap-3"
+        >
+          <OaFormField
+            label="改判列"
+            required
+          >
             <OaSelect
               v-model="form.field"
               class="w-full"
               size="md"
               :options="fieldSelectOpts"
             />
-          </div>
-          <div>
-            <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">新值<span class="text-down">*</span></label>
+          </OaFormField>
+          <OaFormField
+            label="新值"
+            required
+          >
             <input
               v-model.number="form.value"
               class="inp h-9 w-full text-[13px]"
@@ -122,18 +132,20 @@ const unsealBlocked = computed(() => !isAdjust.value && !form.remark.trim())
               :step="form.field === 'attendDays' ? '0.001' : '1'"
               :placeholder="`现值 ${currentValue}`"
             >
-          </div>
+          </OaFormField>
         </div>
-      </template>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">理由<span class="text-down">*</span></label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="200"
-          :placeholder="isAdjust ? '如：9 月 12 日迟到系系统时钟误差，经核实免计' : '如：补录 9 月 12 日漏卡后重算'"
-        />
+        <OaFormField
+          label="理由"
+          required
+        >
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="200"
+            :placeholder="isAdjust ? '如：9 月 12 日迟到系系统时钟误差，经核实免计' : '如：补录 9 月 12 日漏卡后重算'"
+          />
+        </OaFormField>
       </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

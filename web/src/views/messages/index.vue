@@ -16,6 +16,8 @@ import type { OaCol } from '@/components/OaTable.vue'
 import PaneRow from '@/components/PaneRow.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
@@ -363,6 +365,7 @@ async function readAll(): Promise<void> {
     <Drawer
       v-if="cur"
       :open="true"
+      module="personal"
       :title="cur.title"
       size="sm"
       @close="cur = null"
@@ -371,11 +374,11 @@ async function readAll(): Promise<void> {
         {{ cur.type }} · {{ cur.at }}
       </template>
 
-      <div class="pt-4">
+      <OaModalCard>
         <p class="text-[13px] leading-[1.8] text-ink-2">
           {{ cur.body }}
         </p>
-      </div>
+      </OaModalCard>
 
       <template #footer>
         <div class="flex items-center justify-end gap-2">
@@ -401,55 +404,63 @@ async function readAll(): Promise<void> {
     <Drawer
       v-if="noticeOpen"
       :open="true"
+      module="personal"
       title="发布公告"
       :dirty="noticeDirty"
       :busy="saving"
       @close="noticeOpen = false"
     >
-      <div class="flex flex-col gap-3 pt-4">
-        <label class="block">
-          <span class="mb-1 block text-[12.5px] text-ink-2">标题 <span class="text-down">*</span></span>
+      <OaModalCard body-class="flex flex-col gap-3">
+        <OaFormField
+          label="标题"
+          required
+          span="full"
+        >
           <input
             v-model="form.title"
-            class="inp w-full"
+            class="inp h-9 w-full text-[13px]"
             placeholder="公告标题"
             @keyup.enter="saveNotice"
           >
-        </label>
+        </OaFormField>
         <div class="grid grid-cols-2 gap-3">
-          <label class="block">
-            <span class="mb-1 block text-[12.5px] text-ink-2">受众 <span class="text-down">*</span></span>
+          <OaFormField
+            label="受众"
+            required
+          >
             <OaSelect
               v-model="form.audience"
               class="w-full"
               size="md"
               :options="audienceOpts"
             />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-[12.5px] text-ink-2">外部渠道</span>
+          </OaFormField>
+          <OaFormField label="外部渠道">
             <OaSelect
               v-model="form.channel"
               class="w-full"
               size="md"
               :options="channelOpts"
             />
-          </label>
+          </OaFormField>
         </div>
-        <label class="block">
-          <span class="mb-1 block text-[12.5px] text-ink-2">内容 <span class="text-down">*</span></span>
+        <OaFormField
+          label="内容"
+          required
+          span="full"
+        >
           <OaTextarea
             v-model="form.body"
             placeholder="公告正文"
           />
-        </label>
-        <p
-          v-if="err"
-          class="text-[12.5px] text-down"
-        >
-          {{ err }}
-        </p>
-      </div>
+        </OaFormField>
+      </OaModalCard>
+      <template
+        v-if="err"
+        #footer-hint
+      >
+        <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+      </template>
 
       <template #footer>
         <div class="flex items-center justify-end gap-2">

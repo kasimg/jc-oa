@@ -12,6 +12,8 @@ import com.jc.oa.common.security.LoginPrincipal;
 import com.jc.oa.common.web.WebConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -72,13 +74,80 @@ public class OpLogWriter {
         return row;
     }
 
-    /** 入账 path + ?query (判定用裸 path, 落库带全量便于对账) */
+    /** 入账 path + ?maskedQuery (判定用裸 path, 落库掩码凭据参数便于安全对账) */
     private static String uriOf(String uri, HttpServletRequest request) {
-        String query = request.getQueryString();
+        String query = maskQuery(request.getQueryString());
         return query == null ? uri : uri + AuditConstants.URI_QUERY_SEP + query;
     }
 
-    /** 参数 JSONB 串: 跳过 servlet 基建类型, multipart 记文件名; 掩码 password 族; 超限截断 */
+    /** 对 queryString 按 key=value 逐项掩码命中凭据关键词的参数值 */
+    static String maskQuery(String query) {
+        if (query == null || query.isEmpty()) {
+            return query;
+        }
+        String[] parts = query.split("&", -1);
+        for (int i = 0; i < parts.length; i++) {
+            int eq = parts[i].indexOf('=');
+            if (eq > 0) {
+                String key = parts[i].substring(0, eq);
+                if (isSensitiveQueryKey(key)) {
+                    parts[i] = key + "=" + AuditConstants.MASK_MARKER;
+                }
+            }
+        }
+        return String.join("&", parts);
+    }
+
+    private static boolean isSensitiveQueryKey(String key) {
+        String lower = safeDecodeQueryKey(key).trim().toLowerCase(Locale.ROOT);
+        for (String sub : AuditConstants.MASK_QUERY_SUBSTRINGS) {
+            if (lower.contains(sub)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String safeDecodeQueryKey(String rawKey) {
+        if (rawKey.indexOf('%') < 0 && rawKey.indexOf('+') < 0) {
+            return rawKey;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(rawKey.length());
+        for (int i = 0; i < rawKey.length(); i++) {
+            char ch = rawKey.charAt(i);
+            if (ch == '+') {
+                out.write(' ');
+            } else if (ch == '%' && i + 2 < rawKey.length()) {
+                int hi = Character.digit(rawKey.charAt(i + 1), 16);
+                int lo = Character.digit(rawKey.charAt(i + 2), 16);
+                if (hi < 0 || lo < 0) {
+                    return rawKey;
+                }
+                out.write((hi << 4) + lo);
+                i += 2;
+            } else if (ch == '%') {
+                return rawKey;
+            } else {
+                out.write((byte) ch);
+            }
+        }
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private static boolean isSensitiveBodyKey(String key) {
+        String lower = key.toLowerCase(Locale.ROOT);
+        if (AuditConstants.MASK_BODY_EXACT_KEYS.contains(lower)) {
+            return true;
+        }
+        for (String sub : AuditConstants.MASK_BODY_SUBSTRINGS) {
+            if (lower.contains(sub)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 参数 JSONB 串: 跳过 servlet 基建类型, multipart 记文件名; 掩码凭据与高敏金融证件键; 超限截断 */
     static String paramsJson(Object[] args) throws JsonProcessingException {
         List<Object> kept = new ArrayList<>();
         if (args != null) {
@@ -110,15 +179,13 @@ public class OpLogWriter {
         return arg;
     }
 
-    /** 递归掩码: 键名 (小写) 含 password/pwd 的值换占位; 数组逐元下钻 */
+    /** 递归掩码: 键名 (小写) 命中凭据或高敏金融证件族的值换占位; 数组逐元下钻 */
     static JsonNode mask(JsonNode node) {
         if (node instanceof ObjectNode obj) {
             List<String> names = new ArrayList<>();
             obj.fieldNames().forEachRemaining(names::add);
             for (String name : names) {
-                String lower = name.toLowerCase(Locale.ROOT);
-                if (lower.contains(AuditConstants.MASK_KEY_PASSWORD)
-                        || lower.contains(AuditConstants.MASK_KEY_PWD)) {
+                if (isSensitiveBodyKey(name)) {
                     obj.put(name, AuditConstants.MASK_MARKER);
                 } else {
                     mask(obj.get(name));

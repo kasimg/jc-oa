@@ -49,6 +49,15 @@ public class BaseExpenseValidator {
         return BaseOperatingErrorCode.EXPENSE_NOT_FOUND.require(expenseMapper.selectById(id));
     }
 
+    /** 加行级排他锁读取基地支出主表（用于备案修改/软作废及付款流水并发互斥） */
+    public BaseOperatingExpenseEntity requireExpenseForUpdate(long id) {
+        BaseOperatingExpenseEntity row = expenseMapper.selectOne(
+                Wrappers.<BaseOperatingExpenseEntity>lambdaQuery()
+                        .eq(BaseOperatingExpenseEntity::getId, id)
+                        .last(com.jc.oa.common.base.OaConstants.SQL_FOR_UPDATE));
+        return BaseOperatingErrorCode.EXPENSE_NOT_FOUND.require(row);
+    }
+
     public BaseOperatingExpenseEntity requireExpenseByApprovalFormId(long approvalFormId) {
         BaseOperatingExpenseEntity row = expenseMapper.selectOne(
                 Wrappers.<BaseOperatingExpenseEntity>lambdaQuery()

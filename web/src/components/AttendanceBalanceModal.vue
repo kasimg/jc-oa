@@ -11,6 +11,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import MultiSelect from '@/components/MultiSelect.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSelect from '@/components/OaSelect.vue'
 import OaTextarea from '@/components/OaTextarea.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
@@ -22,6 +24,7 @@ import { saveAttendanceBalances } from '@/data/attendanceBalanceBatch'
 import {
   ATT_LEAVE_TYPES, LEAVE_CODES, balanceLeaveTypeOptions, loadLeaveTypes,
 } from '@/data/leave'
+import { attendancePersonOption, personDetail } from '@/biz/people'
 import { submitWithToast } from '@/stores/toast'
 import { numOrNull, todayText } from '@/utils/format'
 
@@ -49,11 +52,11 @@ const { isDirty } = useFormDirty(() => ({ ...form, employeeIds: employeeIds.valu
 // 员工候选只列在职 (onDuty 与后端值域单源); 编辑历史账本时员工可能已离职 (不在候选),
 // 保留当前值插到最前, 回显不丢
 const employeeOptions = computed(() => {
-  const list = ATT_EMPLOYEES.filter((e) => onDuty(e.workStatus))
-    .map((e) => ({ v: e.id, t: e.name }))
+  const list = ATT_EMPLOYEES.filter((e) => onDuty(e.workStatus)).map(attendancePersonOption)
   if (form.employeeId && !list.some((o) => o.v === form.employeeId)) {
     const cur = ATT_EMPLOYEES.find((e) => e.id === form.employeeId)
-    list.unshift({ v: form.employeeId, t: cur ? cur.name : form.employeeId })
+    const name = cur ? cur.name : form.employeeId
+    list.unshift({ v: form.employeeId, t: name, name, detail: personDetail(name, [cur?.departmentName]) })
   }
   return list
 })
@@ -132,72 +135,82 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="hr"
     :title="form.id ? '编辑假期额度' : '分配假期额度'"
     :dirty="isDirty"
     :busy="busy"
     @close="open = false"
   >
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">员工<span class="text-down">*</span></label>
-        <MultiSelect
-          v-if="isMulti"
-          v-model="employeeIds"
-          class="w-full"
-          placeholder="搜索员工，可多选"
-          empty-text="在册员工台账还没拉到"
-          :options="employeeOptions"
-        />
-        <OaSelect
-          v-else
-          v-model="form.employeeId"
-          class="w-full"
-          size="md"
-          :options="employeeOptions"
-          placeholder="搜索并选择一名员工"
-        />
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">假期类型<span class="text-down">*</span></label>
-        <OaSelect
-          class="w-full"
-          size="md"
-          :options="leaveTypeSelectOpts"
-          :model-value="String(form.leaveType ?? '')"
-          @update:model-value="onLeaveType"
-        />
-      </div>
-      <div class="flex gap-3">
-        <div class="flex-1">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">年度<span class="text-down">*</span></label>
-          <input
-            v-model="form.year"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            placeholder="如 2026"
+    <OaModalCard>
+      <div class="space-y-3.5">
+        <OaFormField
+          label="员工"
+          required
+        >
+          <MultiSelect
+            v-if="isMulti"
+            v-model="employeeIds"
+            class="w-full"
+            placeholder="搜索员工，可多选"
+            empty-text="在册员工台账还没拉到"
+            :options="employeeOptions"
+          />
+          <OaSelect
+            v-else
+            v-model="form.employeeId"
+            class="w-full"
+            size="md"
+            :options="employeeOptions"
+            placeholder="搜索并选择一名员工"
+          />
+        </OaFormField>
+        <OaFormField
+          label="假期类型"
+          required
+        >
+          <OaSelect
+            class="w-full"
+            size="md"
+            :options="leaveTypeSelectOpts"
+            :model-value="String(form.leaveType ?? '')"
+            @update:model-value="onLeaveType"
+          />
+        </OaFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <OaFormField
+            label="年度"
+            required
           >
-        </div>
-        <div class="flex-1">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">授予天数<span class="text-down">*</span></label>
-          <input
-            v-model.number="form.grantedDays"
-            class="inp h-9 w-full text-[13px]"
-            type="number"
-            min="0"
-            max="366"
-            step="0.5"
+            <input
+              v-model="form.year"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              placeholder="如 2026"
+            >
+          </OaFormField>
+          <OaFormField
+            label="授予天数"
+            required
           >
+            <input
+              v-model.number="form.grantedDays"
+              class="inp h-9 w-full text-[13px]"
+              type="number"
+              min="0"
+              max="366"
+              step="0.5"
+            >
+          </OaFormField>
         </div>
+        <OaFormField label="备注">
+          <OaTextarea
+            v-model="form.remark"
+            maxlength="200"
+            placeholder="选填，最多 200 字"
+          />
+        </OaFormField>
       </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">备注</label>
-        <OaTextarea
-          v-model="form.remark"
-          maxlength="200"
-          placeholder="选填，最多 200 字"
-        />
-      </div>
-    </div>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

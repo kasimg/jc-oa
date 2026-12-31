@@ -113,8 +113,8 @@ describe('ProjEditDrawer: 计价项停用与恢复', () => {
     const project = availProject(`${PREFIX}drawer-1`)
     PROJECTS.push(project)
     const { app, el, state } = await mountDrawer(project)
-    const rowCard = (): HTMLElement => el.querySelector<HTMLElement>('.bg-panel.p-3')!
-    const detailCards = (): HTMLElement[] => [...rowCard().querySelectorAll<HTMLElement>('.rounded-md.border.border-line.bg-panel-2')]
+    const rowCard = (): HTMLElement => el.querySelector<HTMLElement>('[data-testid="proj-pricing-table"] > div > div:not(:first-child)')!
+    const detailCards = (): HTMLElement[] => [...el.querySelectorAll<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')]
     // 历史引用保护: 锁定关键字段只读、不可删除, 但停用入口仍可用
     expect(rowCard().querySelectorAll('input[readonly]').length).toBeGreaterThan(0)
     expect(detailCards()[0]!.querySelectorAll('input[readonly]').length).toBe(2)
@@ -122,7 +122,7 @@ describe('ProjEditDrawer: 计价项停用与恢复', () => {
     btnOf(rowCard(), '停用').click()
     await flush()
     expect(rowCard().textContent).toContain('已停用')
-    expect(rowCard().textContent).toContain('所属客户计价行已停用')
+    expect(el.querySelector('[data-testid="proj-exec-table"]')?.textContent).toContain('父行已停用')
     btnOf(el, '保存').click()
     await flush()
     const saved = PROJECTS.find((x) => x.id === project.id)!

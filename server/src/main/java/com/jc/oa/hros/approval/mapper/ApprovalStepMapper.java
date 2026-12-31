@@ -46,4 +46,17 @@ public interface ApprovalStepMapper extends BaseMapper<ApprovalStepEntity> {
             @Param(ApprovalConstants.STATUS) Integer status,
             @Param(ApprovalConstants.KW) String kw,
             @Param("nameHitIds") List<Long> nameHitIds);
+
+    /** 判断某账号是否出现在指定审批单集合的未删节点链中 (审批人或抄送节点) */
+    @Select("""
+            <script>
+            select count(*) from hros_approval_step
+             where deleted = false
+               and approver_user_id = #{userId}
+               and form_id in
+               <foreach collection='formIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>
+            </script>
+            """)
+    long countParticipantInForms(@Param("formIds") List<Long> formIds,
+            @Param("userId") Long userId);
 }

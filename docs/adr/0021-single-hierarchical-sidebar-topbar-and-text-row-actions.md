@@ -32,7 +32,7 @@
 5. **通用悬浮提示与保留契约**：
    - 侧边栏、筛选栏、顶栏及业务按钮的悬浮提示一律统一走全站通用 `v-oa-tip` 指令，禁止回退浏览器原生 `title`。
    - 在支持勾选的主站列表中，勾选第一行后立即在可视内容区底部居中悬浮显示批量操作栏。滚动时保持可见，清空勾选后消失。列表末行与分页仍可访问，筛选变化按原有规则清除选中项。
-   - 原 ADR 0020 中其余既有契约继续生效：判脏/锁关协议、以及供应商门户/App/公开页不套用主站骨架（仅共用 `OaTable` 随行级按钮同步文案化）；其中原「`Drawer.vue` 三态（`drawer` / `dialog` / `modal`）」条款已由 `docs/adr/0023-high-density-centered-modal-and-voucher-grid-form.md`（高密居中弹窗）取代。
+   - 原 ADR 0020 中其余既有契约继续生效：判脏/锁关协议、以及供应商门户/App/公开页不套用主站骨架（仅共用 `OaTable` 随行级按钮同步文案化）；其中原「`Drawer.vue` 三态（`drawer` / `dialog` / `modal`）」条款已由 `docs/adr/0024-centered-modal-forms-and-sidebar-hierarchy.md`（高密居中弹窗）取代。
 
 ## 备选方案
 

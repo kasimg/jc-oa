@@ -7,6 +7,8 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import AttachPicker from '@/components/AttachPicker.vue'
 import OaDateField from '@/components/OaDateField.vue'
 import OaSelect from '@/components/OaSelect.vue'
@@ -141,6 +143,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="md"
+    module="personal"
     :title="title"
     :dirty="isDirty"
     :busy="busy"
@@ -157,78 +160,105 @@ async function save(): Promise<void> {
         受理人必填指定，提交后由受理人受理
       </template>
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div
-        v-if="err"
-        class="rounded-[8px] bg-down-soft px-3 py-2 text-[12.5px] font-semibold text-down"
+    <OaModalCard
+      title="基本信息与描述"
+      :error-count="(err.startsWith('标题') ? 1 : 0) + (err.startsWith('描述') ? 1 : 0)"
+      body-class="space-y-3.5"
+    >
+      <OaFormField
+        label="标题"
+        required
+        span="full"
+        :error="err.startsWith('标题') ? err : ''"
       >
-        {{ err }}
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">标题<span class="text-down">*</span></label>
         <input
           v-model="form.title"
           class="inp h-9 w-full text-[13px]"
           :maxlength="DEMAND_TITLE_MAX"
           placeholder="一句话说清要做什么"
         >
-      </div>
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">描述<span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        label="描述"
+        required
+        span="full"
+        :error="err.startsWith('描述') ? err : ''"
+      >
         <OaTextarea
           v-model="form.description"
           :maxlength="DEMAND_DESC_MAX"
           placeholder="背景、期望结果、验收口径…"
         />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">分类<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.category"
-            class="w-full"
-            size="md"
-            :options="catOptions"
-            placeholder="请选择分类"
-          />
+      </OaFormField>
+      <AttachPicker
+        v-model="form.attachments"
+        :api-on="DEMAND_API_ON"
+        biz="demand"
+        :limit="DEMAND_ATTACH_MAX"
+      />
+    </OaModalCard>
+
+    <OaModalCard
+      title="分类、日期与指派"
+      :error-count="(err === '请选择分类' ? 1 : 0) + (err === '请选择受理人' ? 1 : 0) + (err === '请选择提交人' ? 1 : 0)"
+      body-class="grid grid-cols-2 gap-3"
+    >
+      <OaFormField
+        label="分类"
+        required
+        :error="err === '请选择分类' ? err : ''"
+      >
+        <OaSelect
+          v-model="form.category"
+          class="w-full"
+          size="md"
+          :options="catOptions"
+          placeholder="请选择分类"
+        />
+      </OaFormField>
+      <OaFormField label="优先级">
+        <OaSelect
+          v-model="prioritySel"
+          class="w-full"
+          size="md"
+          :options="priorityOpts"
+        />
+      </OaFormField>
+      <OaFormField label="期望完成日期">
+        <OaDateField
+          v-model="form.dueDate"
+          class="h-9 w-full text-[13px]"
+        />
+      </OaFormField>
+      <OaFormField
+        v-if="mode !== 'edit'"
+        label="受理人"
+        required
+        :error="err === '请选择受理人' ? err : ''"
+      >
+        <OaSelect
+          v-model="form.handlerId"
+          class="w-full"
+          size="md"
+          :options="personOptions"
+          placeholder="请选择受理人"
+        />
+      </OaFormField>
+      <OaFormField
+        v-else
+        label="受理人"
+      >
+        <div class="flex h-9 items-center text-[13px] text-ink-2">
+          {{ row?.handlerName || '—' }}
         </div>
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">优先级</label>
-          <OaSelect
-            v-model="prioritySel"
-            class="w-full"
-            size="md"
-            :options="priorityOpts"
-          />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">期望完成日期</label>
-          <OaDateField
-            v-model="form.dueDate"
-            class="h-9 w-full text-[13px]"
-          />
-        </div>
-        <div v-if="mode !== 'edit'">
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">受理人<span class="text-down">*</span></label>
-          <OaSelect
-            v-model="form.handlerId"
-            class="w-full"
-            size="md"
-            :options="personOptions"
-            placeholder="请选择受理人"
-          />
-        </div>
-        <div v-else>
-          <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">受理人</label>
-          <div class="flex h-9 items-center text-[13px] text-ink-2">
-            {{ row?.handlerName || '—' }}
-          </div>
-        </div>
-      </div>
-      <div v-if="mode === 'proxy'">
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">提交人<span class="text-down">*</span></label>
+      </OaFormField>
+      <OaFormField
+        v-if="mode === 'proxy'"
+        label="提交人"
+        required
+        span="full"
+        :error="err === '请选择提交人' ? err : ''"
+      >
         <OaSelect
           v-model="form.submitterId"
           class="w-full"
@@ -236,14 +266,14 @@ async function save(): Promise<void> {
           :options="personOptions"
           placeholder="请选择提交人"
         />
-      </div>
-      <AttachPicker
-        v-model="form.attachments"
-        :api-on="DEMAND_API_ON"
-        biz="demand"
-        :limit="DEMAND_ATTACH_MAX"
-      />
-    </div>
+      </OaFormField>
+    </OaModalCard>
+    <template
+      v-if="err"
+      #footer-hint
+    >
+      <span class="text-[12px] font-semibold text-down">{{ err }}</span>
+    </template>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button

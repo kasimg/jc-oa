@@ -50,7 +50,7 @@ describe('pmOptions — 项目负责人候选', () => {
 
   it('keep 把不在池里的原值补在队首 (编辑态不许一保存就悄悄摘掉负责人)', () => {
     const opts = pmOptions(['老周', '管理员'])
-    expect(opts[0]).toEqual({ v: '老周', t: '老周' })
+    expect(opts[0]).toEqual({ v: '老周', t: '老周', name: '老周', detail: '老周' })
     // keep 里已在池中的不重复出现; admin 已出局但 keep 照兜 (显式值, 不悄悄摘)
     expect(opts.map((o) => o.v)).toContain('管理员')
     expect(opts.filter((o) => o.v === '管理员')).toHaveLength(1)
@@ -66,7 +66,7 @@ describe('personIdOptions — 按账号 id 键的人员候选 (2026-12-15 公司
 
   it('keep 兜住不在池里的原 id (停用/离职不悄悄摘), 标签退化「用户 #id」, 去重不重复出现', () => {
     const opts = personIdOptions(['999', '102', '999'])
-    expect(opts[0]).toEqual({ v: '999', t: '用户 #999' })
+    expect(opts[0]).toEqual({ v: '999', t: '用户 #999', name: '用户 #999', detail: '用户 #999' })
     expect(opts.filter((o) => o.v === '999')).toHaveLength(1)
     expect(opts.filter((o) => o.v === '102')).toHaveLength(1)
     expect(opts).toHaveLength(ACC_ROWS.length + 1)
@@ -82,7 +82,7 @@ describe('custBizOptions — 客户商务负责人候选 (UI5 放开全员可选
 
   it('keep 兜住编辑态原值 (原值已不在池里也不许一保存就悄悄摘掉)', () => {
     const opts = custBizOptions(['已调岗'])
-    expect(opts[0]).toEqual({ v: '已调岗', t: '已调岗' })
+    expect(opts[0]).toEqual({ v: '已调岗', t: '已调岗', name: '已调岗', detail: '已调岗' })
     expect(opts).toHaveLength(ACC_ROWS.length + 1)
   })
 })
@@ -122,6 +122,34 @@ describe('assistantOptions — 项目助理候选 (只列「项目助理」角�
 
   it('keep 兜住编辑态原值, 标签仍带角色', () => {
     const opts = assistantOptions(['某助理'])
-    expect(opts[0]).toEqual({ v: '某助理', t: '某助理' })
+    expect(opts[0]).toEqual({ v: '某助理', t: '某助理', name: '某助理', detail: '某助理' })
+  })
+})
+
+describe('人员候选四元组 (2026-12-31 多选显示统一刀)', () => {
+  it('已选标签优先员工档案姓名, 显示名不同时详情补显示名/部门/岗位/账号; 同显示名不同 ID 仍按值区分', () => {
+    const snapshot = PERSON_ACCOUNTS.slice()
+    try {
+      PERSON_ACCOUNTS.splice(0, PERSON_ACCOUNTS.length,
+        { ...accRow('e1', '201', '三哥'), empName: '张三', departmentName: '技术部', jobPositionName: '工程师' },
+        { ...accRow('e2', '202', '三哥'), empName: '张三', departmentName: '行政部', jobPositionName: '主管' },
+      )
+      const byId = personIdOptions()
+      expect(byId.map((o) => o.v)).toEqual(['201', '202'])
+      expect(byId.map((o) => o.name)).toEqual(['张三', '张三'])
+      expect(byId.map((o) => o.t)).toEqual(['三哥', '三哥'])
+      expect(byId[0]?.detail).toContain('张三')
+      expect(byId[0]?.detail).toContain('显示名 三哥')
+      expect(byId[0]?.detail).toContain('技术部')
+      expect(byId[0]?.detail).toContain('账号 #201')
+      expect(byId[1]?.detail).toContain('行政部')
+      expect(byId[1]?.detail).toContain('账号 #202')
+      // 显示名同名的池按名称键不猜档案归属, 保持原显示名
+      const named = pmOptions()
+      expect(named.map((o) => o.v)).toEqual(['三哥'])
+      expect(named[0]?.name).toBe('三哥')
+    } finally {
+      PERSON_ACCOUNTS.splice(0, PERSON_ACCOUNTS.length, ...snapshot)
+    }
   })
 })

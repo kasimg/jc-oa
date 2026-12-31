@@ -180,7 +180,7 @@ describe('Ticket 03 基地挂载与参考价 Web 契约', () => {
     props.open = true
     await flush()
 
-    const detailCard = el.querySelector<HTMLElement>('.rounded-md.border.border-line.bg-panel-2')!
+    const detailCard = el.querySelector<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')!
     expect(detailCard.querySelectorAll('input[readonly]').length).toBe(0)
     expect(detailCard.textContent).toContain('已被基地「镇江基地」挂载')
 
@@ -229,7 +229,7 @@ describe('Ticket 03 基地挂载与参考价 Web 契约', () => {
     app2.mount(el2)
     props2.open = true
     await flush()
-    const detailCard2 = el2.querySelector<HTMLElement>('.rounded-md.border.border-line.bg-panel-2')!
+    const detailCard2 = el2.querySelector<HTMLElement>('[data-testid="proj-exec-table"] > div > div:not(:first-child)')!
     expect(detailCard2.querySelectorAll('input[readonly]').length).toBe(2)
     expect(detailCard2.textContent).toContain('已关联未删除的基地任务')
     app2.unmount()

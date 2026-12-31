@@ -5,6 +5,8 @@
 // 查库/业务类 (同层重名) 由后端唯一事实源裁决, 拒因走 toast 原句上屏。
 import { nextTick, reactive, shallowRef } from 'vue'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useResetOnOpen } from '@/composables/useResetOnOpen'
 import { dirAdd, dirRename, KBFILETREE } from '@/data/kbfiletree'
@@ -66,6 +68,7 @@ async function save(): Promise<void> {
   <Drawer
     :open="open"
     size="sm"
+    module="admin"
     :title="target.id ? '重命名目录' : (target.parentId ? '新增子目录' : '新增根目录')"
     :dirty="isDirty"
     :busy="busy"
@@ -74,9 +77,12 @@ async function save(): Promise<void> {
     <template #subtitle>
       目录名最长 100 字，同级不能重名
     </template>
-    <div class="mt-4 space-y-3.5">
-      <div>
-        <label class="mb-1.5 block text-[12.5px] font-semibold text-ink">目录名称<span class="text-down">*</span></label>
+    <OaModalCard>
+      <OaFormField
+        label="目录名称"
+        required
+        :error="formErr"
+      >
         <input
           ref="nameInp"
           v-model="form.name"
@@ -84,14 +90,8 @@ async function save(): Promise<void> {
           maxlength="100"
           placeholder="如：规章制度"
         >
-        <p
-          v-if="formErr"
-          class="mt-1 text-[12px] text-down"
-        >
-          {{ formErr }}
-        </p>
-      </div>
-    </div>
+      </OaFormField>
+    </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">
         <button
@@ -108,6 +108,12 @@ async function save(): Promise<void> {
           {{ busy ? '保存中…' : '保存' }}
         </button>
       </div>
+    </template>
+    <template
+      v-if="formErr"
+      #footer-hint
+    >
+      <span class="text-down">{{ formErr }}</span>
     </template>
   </Drawer>
 </template>
