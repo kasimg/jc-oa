@@ -33,6 +33,21 @@ public final class AttendanceMonthlyGridSupport {
     private AttendanceMonthlyGridSupport() {
     }
 
+    /** 周期日期轴网格行 (dates = 导出列日期轴, 如 上月21~本月20): 按 LocalDate 对齐, 窗外日期留空 */
+    public static GridRow row(Long employeeId, String employeeName, YearMonth ym,
+            List<LocalDate> dates, List<AttendanceDailyEntity> days,
+            Map<LocalDate, Integer> overtimeByDate, AttendanceMonthlyView monthly) {
+        Map<LocalDate, AttendanceDailyEntity> byDate = days.stream().collect(Collectors.toMap(
+                AttendanceDailyEntity::getWorkDate, Function.identity(), (a, b) -> a));
+        List<String> cells = new ArrayList<>();
+        List<Integer> overtime = new ArrayList<>();
+        for (LocalDate date : dates) {
+            cells.add(dayMark(byDate.get(date)));
+            overtime.add(overtimeByDate.getOrDefault(date, 0));
+        }
+        return new GridRow(employeeId, employeeName, cells, overtime, monthly, remark(days));
+    }
+
     /** 装配一人网格行 (days = 该员工当月日结行, 任意序; overtimeByDay = 入账加班 min 按日 (含休息日), 键 = 几号) */
     public static GridRow row(Long employeeId, String employeeName, YearMonth ym,
             List<AttendanceDailyEntity> days, Map<Integer, Integer> overtimeByDay, AttendanceMonthlyView monthly) {

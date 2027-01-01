@@ -57,10 +57,11 @@ interface AttendanceAdjustLogRow {
 /** 矩阵台账 (reactive 行集; 页签露面/写后重拉) */
 export const ATT_MATRIX = reactive<AttendanceMatrixRow[]>([])
 
-/** 矩阵查询参数 (年/月空串 = 当月; groupId 预留组筛) */
+/** 矩阵查询参数 (年/月空串 = 当月; groupId 必选组筛; 21~20 周期由后端按组判定) */
 interface AttendanceMatrixQuery {
   year: string
   month: string
+  groupId: string
 }
 
 // ──── 行归一化 (照 hub 先例: 后端行按 unknown 收, 逐键落形状, 缺键出空串/null) ────
@@ -113,7 +114,7 @@ function toAdjustLogRow(r: Record<string, unknown>): AttendanceAdjustLogRow {
 // ──── 读: 矩阵 + ▲留痕 ────
 
 /** 记住最近一次查询 (写后重拉单源, 照 hub lastXxxQuery 口径) */
-let lastMatrixQuery: AttendanceMatrixQuery = { year: '', month: '' }
+let lastMatrixQuery: AttendanceMatrixQuery = { year: '', month: '', groupId: '' }
 
 /** 竞态守卫 (连续改年月筛选, 晚到响应丢弃不覆盖新筛选结果) */
 const matrixSeq = reqSeq()
@@ -128,6 +129,8 @@ export async function loadAttendanceMatrix(q: AttendanceMatrixQuery): Promise<vo
   const month = trimText(q.month)
   if (year) params.set('year', year)
   if (month) params.set('month', month)
+  const groupId = trimText(q.groupId)
+  if (groupId) params.set('groupId', groupId)
   const qs = params.toString()
   const shell = unwrap(await get<Envelope<{ rows?: unknown[] }>>(
     `/attendance/matrix${qs ? `?${qs}` : ''}`), '读取考勤矩阵')

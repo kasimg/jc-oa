@@ -14,7 +14,7 @@ import type { OaCellHistoryItem } from '@/components/OaEditableCell.vue'
 import AttendanceAdjustReasonModal from '@/components/AttendanceAdjustReasonModal.vue'
 import AttendanceScheduleCellModal from '@/components/AttendanceScheduleCellModal.vue'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
-import { dailyStatusCellBg } from '@/data/attendance'
+import { ATT_GROUP_OPTIONS, dailyStatusCellBg, loadAttendanceGroupOptions } from '@/data/attendance'
 import { attendanceAdjustValueOpts as adjustOptions, attendanceMonthOpts as MONTH_OPTIONS } from '@/data/filters/attendance'
 import {
   ATT_MATRIX, fetchAttendanceAdjustLogs, loadAttendanceMatrix,
@@ -25,23 +25,33 @@ import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { reqSeq } from '@/utils/reqSeq'
 import { todayText, yearCandidates } from '@/utils/format'
 
-// 年月筛选 (缺省当月; 年下拉近 15 年 = utils yearCandidates 单源 —— 跨年查上月/封账历史是矩阵主场景)
+// 年月+考勤组筛选 (缺省当月/第一个启用组; 像月报一样必须选具体组; 选保密区排班制组时
+// 后端按 21~20 周期窗口返回 days, 列头跨月用 M/D)
 const now = todayText()
-const query = reactive({ year: now.slice(0, 4), month: String(Number(now.slice(5, 7))) })
+const query = reactive({ groupId: '', year: now.slice(0, 4), month: String(Number(now.slice(5, 7))) })
 const YEAR_OPTIONS = yearCandidates(now.slice(0, 4)).map((y) => ({ v: y, t: `${y} 年` }))
+const groupOptions = computed(() => ATT_GROUP_OPTIONS.map((g) => ({
+  v: g.id, t: g.name + (g.enabled ? '' : '（停用）'),
+})))
 
 // 竞态守卫 (连续改年月两发筛选, 晚到 reload 早返回不覆写; data 层另有 matrixSeq 双保险)
 const panelSeq = reqSeq()
 
 async function reload(): Promise<void> {
+  if (!query.groupId) return
   const my = panelSeq.next()
-  await loadAttendanceMatrix({ year: query.year, month: query.month })
+  await loadAttendanceMatrix({ year: query.year, month: query.month, groupId: query.groupId })
   if (!panelSeq.isLatest(my)) return
 }
 // 露面重拉用 length 守卫跳过首启 (D4③): 首启由 onMounted 负责, 防双发
 useKeepAliveRefresh(() => {
   if (ATT_MATRIX.length) void reload().catch(() => {})
 })
+
+function onFilterChange(): void {
+  page.value = 1
+  void reload().catch(() => {})
+}
 
 // ──── 行平铺 + 动态日期列 (当月 1~31; 列集 = 首行 days 快照, 空表折空) ────
 
@@ -57,6 +67,22 @@ const flatRows = computed<MatrixFlatRow[]>(() => ATT_MATRIX.map((r) => {
 }))
 
 const days = computed<AttendanceMatrixDayCell[]>(() => ATT_MATRIX[0]?.days ?? [])
+/** 特殊 21~20 周期列轴 (首日 21 号且末日 20 号 → 跨月周期; 自然月为 1 号~月末) */
+const isCycleAxis = computed(() => {
+  const list = days.value
+  if (list.length < 2) return false
+  return list[0]!.date.slice(8, 10) === '21'
+    && list[list.length - 1]!.date.slice(8, 10) === '20'
+})
+/** 当前窗口提示 (YYYY-MM-DD ~ YYYY-MM-DD) */
+const periodRangeText = computed(() => (days.value.length > 0
+  ? `${days.value[0]!.date} ~ ${days.value[days.value.length - 1]!.date}`
+  : ''))
+
+function dayTitleOf(date: string): string {
+  const day = String(Number(date.slice(8, 10)))
+  return isCycleAxis.value ? `${Number(date.slice(5, 7))}/${day}` : day
+}
 
 /** 行内取格 (列闭包捕日期) */
 function cellOf(row: AttendanceMatrixRow, date: string): AttendanceMatrixDayCell | undefined {
@@ -74,9 +100,9 @@ const cols = computed<OaCol<MatrixFlatRow>[]>(() => {
   ]
   const dayCols: OaCol<MatrixFlatRow>[] = days.value.map((d) => ({
     key: `d-${d.date}`,
-    title: String(Number(d.date.slice(8, 10))),
+    title: dayTitleOf(d.date),
     type: 'editable',
-    width: 'w-12',
+    width: isCycleAxis.value ? 'w-14' : 'w-12',
     filterType: 'enum',
     filterValue: (row) => {
       const cell = cellOf(row, d.date)
@@ -178,11 +204,19 @@ async function loadAdjustHistory(row: AttendanceMatrixRow, date: string): Promis
 const matrixFilter = useTableHeaderFilter<MatrixFlatRow>(
   () => flatRows.value,
   () => cols.value,
-  { topFilterKey: () => [query.year, query.month] },
+  { topFilterKey: () => [query.groupId, query.year, query.month] },
 )
 
-onMounted(() => {
-  void reload().catch(() => {})
+onMounted(async () => {
+  try {
+    await loadAttendanceGroupOptions()
+  } catch {
+    // 候选拉取失败: 组下拉空, 不阻塞空态
+  }
+  if (!query.groupId) {
+    query.groupId = ATT_GROUP_OPTIONS.find((g) => g.enabled)?.id ?? ATT_GROUP_OPTIONS[0]?.id ?? ''
+  }
+  await reload().catch(() => {})
 })
 </script>
 
@@ -204,21 +238,32 @@ onMounted(() => {
       empty-text="该月暂无在职员工"
     >
       <template #top-left>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <OaSelect
+            :model-value="query.groupId"
+            size="md"
+            :options="groupOptions"
+            class="iw-m"
+            @update:model-value="(v: string) => { query.groupId = v; onFilterChange() }"
+          />
           <OaSelect
             :model-value="query.year"
             size="md"
             :options="YEAR_OPTIONS"
             class="iw-s"
-            @update:model-value="(v: string) => { query.year = v; void reload() }"
+            @update:model-value="(v: string) => { query.year = v; onFilterChange() }"
           />
           <OaSelect
             :model-value="query.month"
             size="md"
             :options="MONTH_OPTIONS"
             class="iw-s"
-            @update:model-value="(v: string) => { query.month = v; void reload() }"
+            @update:model-value="(v: string) => { query.month = v; onFilterChange() }"
           />
+          <span
+            v-if="periodRangeText"
+            class="text-[12.5px] text-ink-3"
+          >周期：{{ periodRangeText }}</span>
         </div>
       </template>
 

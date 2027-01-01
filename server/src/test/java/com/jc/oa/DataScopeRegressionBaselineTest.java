@@ -24,9 +24,9 @@ public class DataScopeRegressionBaselineTest extends DataScopeTestSupport {
     private static final Set<String> ALL_SCOPE_ROLES = Set.of(
             "admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance", "hr");
     private static final Set<String> SETTLE_ALL_POINT_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance");
+            "admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance", "hr");
     private static final Set<String> PROJECT_ALL_TAB_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector", "finance");
+            "admin", "gm", "bdirector", "pdirector", "odirector", "finance", "business", "hr");
 
     private static final long SUP_A_ID = 9801L;
     private static final long SUP_B_ID = 9802L;
@@ -121,7 +121,8 @@ public class DataScopeRegressionBaselineTest extends DataScopeTestSupport {
                 .containsExactly(PRJ_AST_CODE);
         assertThat(fixtureValues(getAs("/api/projectTabs?tab=member", cookies.get("admin")), "id", "BL01-P-"))
                 .isEmpty();
-        assertThat(code(getAs("/api/projectTabs?tab=member", cookies.get("employee")))).isEqualTo("PRJ-0067");
+        assertThat(fixtureValues(getAs("/api/projectTabs?tab=member", cookies.get("employee")), "id", "BL01-P-"))
+                .containsExactly(PRJ_MEM_CODE);
     }
 
     private void assertProjectsForRole(String role) {
@@ -129,14 +130,12 @@ public class DataScopeRegressionBaselineTest extends DataScopeTestSupport {
         List<String> ids = fixtureValues(body, "id", "BL01-P-");
         if (PROJECT_ALL_TAB_ROLES.contains(role)) {
             assertThat(ids).containsExactlyInAnyOrder(PRJ_PM_CODE, PRJ_BIZ_CODE, PRJ_MEM_CODE, PRJ_AST_CODE);
-        } else if ("business".equals(role)) {
-            assertThat(ids).containsExactly(PRJ_BIZ_CODE);
         } else if ("pm".equals(role)) {
             assertThat(ids).containsExactly(PRJ_PM_CODE);
         } else if ("pa".equals(role)) {
             assertThat(ids).containsExactly(PRJ_AST_CODE);
-        } else if ("hr".equals(role) || "employee".equals(role)) {
-            assertThat(ids).isEmpty();
+        } else if ("employee".equals(role)) {
+            assertThat(ids).containsExactly(PRJ_MEM_CODE);
         } else if ("supplier".equals(role)) {
             assertThat(ids).containsExactlyInAnyOrder(PRJ_PM_CODE, PRJ_MEM_CODE);
         }
@@ -157,9 +156,7 @@ public class DataScopeRegressionBaselineTest extends DataScopeTestSupport {
     void settleAppliesAndMyTabsBaselineAcross12Roles() {
         for (String role : ALL_12_ROLES) {
             List<String> ids = fixtureValues(getAs("/api/settleApplies", cookies.get(role)), "id", "BL01-SA-");
-            if ("hr".equals(role)) {
-                assertThat(ids).as("hr settleApplies").isEmpty();
-            } else if (ALL_SCOPE_ROLES.contains(role)) {
+            if (ALL_SCOPE_ROLES.contains(role)) {
                 assertThat(ids).containsExactlyInAnyOrder(SA_PM, SA_BIZ, SA_MEM, SA_AST);
             } else if ("pm".equals(role)) {
                 assertThat(ids).containsExactly(SA_PM);
@@ -197,8 +194,12 @@ public class DataScopeRegressionBaselineTest extends DataScopeTestSupport {
             List<String> ids = rows.stream().map(r -> String.valueOf(r.get("id"))).toList();
             if (ALL_SCOPE_ROLES.contains(role)) {
                 assertThat(ids).containsExactlyInAnyOrder(SB_PM, SB_BIZ, SB_MEM, SB_AST, SB_UNLINKED);
-            } else if ("pm".equals(role) || "pa".equals(role) || "employee".equals(role)) {
-                assertThat(ids).isEmpty();
+            } else if ("pm".equals(role)) {
+                assertThat(ids).containsExactly(SB_PM);
+            } else if ("pa".equals(role)) {
+                assertThat(ids).containsExactly(SB_AST);
+            } else if ("employee".equals(role)) {
+                assertThat(ids).containsExactly(SB_MEM);
             } else if ("supplier".equals(role)) {
                 assertThat(ids).containsExactlyInAnyOrder(SB_PM, SB_MEM);
             }

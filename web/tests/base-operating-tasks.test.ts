@@ -246,10 +246,9 @@ describe('基地经营任务 Ticket 04 · data/baseOperatingTasks 契约', () =>
 })
 
 describe('基地经营任务 Ticket 04 · 视图接线与红线检查', () => {
-  it('基地经营主页面接入基地任务页签与面板', () => {
+  it('基地经营主页面已按 ADR-0031 收口为基地门户迁移引导页', () => {
     const page = src('views/base-operating/index.vue')
-    expect(page).toContain('BaseOperatingTaskPanel')
-    expect(page).toContain("key: 'tasks'")
+    expect(page).toContain('BasePortalRedirectView')
   })
 
   it('项目详情页基地任务页签支持基地经营任务入口', () => {

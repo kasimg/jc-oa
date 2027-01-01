@@ -195,6 +195,9 @@ class ArchitectureTest {
             // 基地日报 (V219) 一口: 在册成员自填 + 任务负责人代改 (BaseAccessValidator.
             // requireDailyAuthor + checkDaily 在册/未结月校验是真闸), 与任务中心同口径
             "BaseTaskWriteController#daily",
+            // 基地门户批量领取任务 (ADR 0031 / V490): 员工自助领取进行中任务,
+            // 服务端经 BaseAccessScopeService.requireBaseAccess + ActorUtils.require() 强制 (zone=2, base_id) 隔离
+            "BasePortalTaskController#batchClaim",
             // 客户结算保存 (2026-12-18): NO_GATE_PATHS 登记, 业务闸 requireBizViewer (biz_owners + admin)
             // 在 SettleCustomerWriteService 内判 (供应商会话/非商务 STL-0039), 不新增权限点
             "SettleCustomerController#customerSave",
@@ -210,8 +213,8 @@ class ArchitectureTest {
             // AI 经营查询/敏感金额护栏 (operating-accounts t10) + 项目检索/商务退回 (settle-biz-batch-return):
             // 读口复用 OA ReadGate/PointGate 收窄链; 护栏不写库, NO_GATE 双登记
             "AiController#operatingConfirm", "AiController#projectsResolve", "AiController#settleReturnPreview",
+            "AiAttendanceScheduleController#preview", "AiAttendanceScheduleController#importSchedule",
             "AiController#settleReturnBatch");
-
     /** ⑧ 写闸出口 (红线②): @Post/@Put/@Delete/@PatchMapping 必挂 @RequiresPoint, 豁免仅限上表。 */
     @Test
     void write_endpoints_must_carry_requires_point() {
@@ -262,9 +265,7 @@ class ArchitectureTest {
                 .check(classes);
     }
 
-    /** ⑩ 三件套反向半环 (PR4-4.6): dto 包里带 @PolicyKey 的类必带 @JsonFilter —— 挂了判定键忘挂
-     *  filter = 序列化整链不生效, 静默泄密; 与 ⑨ 合成三件套双向完整。contributor 的 @PolicyKey
-     *  在 controller/service 包, 不在本规则射程。 */
+    /** ⑩ 三件套反向半环 (PR4-4.6): dto 包里带 @PolicyKey 的类必带 @JsonFilter。 */
     @Test
     void policy_keyed_dtos_carry_the_masking_filter() {
         classes().that().areAnnotatedWith(PolicyKey.class)
@@ -275,9 +276,7 @@ class ArchitectureTest {
                 .check(classes);
     }
 
-    /** ⑪ 时间格式单点 (轮2 刀7): DateTimeFormatter.ofPattern 只许 OaTime 共享常量;
-     *  新增格式先进 OaTime 再引用, 禁散建/禁 per-call 重建。
-     *  (原 SysadminFormat.ISO_MILLI 豁免已随 T13 收编 OaTime 摘除, 2026-10-19 方法词表刀3。) */
+    /** ⑪ 时间格式单点 (轮2 刀7): DateTimeFormatter.ofPattern 只许 OaTime 共享常量。 */
     @Test
     void formatter_patterns_only_in_oa_time() {
         // 正条件收集违规 (noClasses + 只写 violated 的自定义条件会被 ArchUnit 反转为恒过)

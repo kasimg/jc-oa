@@ -49,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AttendanceMonthlyQueryService {
 
     private final AttendanceMonthlyMapper monthlyMapper;
+    private final AttendancePeriodService periodService;
     private final AttendanceGroupMemberMapper memberMapper;
     private final AttendanceBaseRefMapper baseRefMapper;
     private final AttendanceQueryService queryService;
@@ -108,8 +109,9 @@ public class AttendanceMonthlyQueryService {
             throw AttendanceErrorCode.EMPLOYEE_NOT_FOUND.of(String.valueOf(employeeId));
         }
         YearMonth ym = YearMonth.of(factory.requireYear(year), factory.requireMonth(month));
-        LocalDate monthStart = ym.atDay(1);
-        LocalDate monthEnd = ym.atEndOfMonth();
+        AttendancePeriodService.PeriodWindow window = periodService.ofEmployee(empV, ym);
+        LocalDate monthStart = window.start();
+        LocalDate monthEnd = window.end();
         AttendanceMonthlyEntity monthly = AttendanceErrorCode.MONTHLY_NOT_FOUND.require(
                 monthlyMapper.selectOne(Wrappers.<AttendanceMonthlyEntity>lambdaQuery()
                         .eq(AttendanceMonthlyEntity::getEmployeeId, empV)
@@ -143,8 +145,9 @@ public class AttendanceMonthlyQueryService {
         if (group == null) {
             return 0;
         }
-        LocalDate from = ym.atDay(1);
-        LocalDate last = clampToToday(ym);
+        AttendancePeriodService.PeriodWindow window = periodService.ofGroup(group, ym);
+        LocalDate from = window.start();
+        LocalDate last = clampToToday(window.end());
         if (last.isBefore(from)) {
             return 0;
         }
@@ -155,12 +158,12 @@ public class AttendanceMonthlyQueryService {
         return countWorkdays(group, employeeId, from, last);
     }
 
-    /** 应出勤统计终点: 未过完的月份只算到今天 */
-    private static LocalDate clampToToday(YearMonth ym) {
+    /** 应出勤统计终点: 未过完的周期只算到今天 */
+    private static LocalDate clampToToday(LocalDate end) {
         LocalDate today = OaTime.today();
-        LocalDate end = ym.atEndOfMonth();
         return end.isAfter(today) ? today : end;
     }
+
 
     /** 入职日晚于月首则以入职日为起点 */
     private static LocalDate clampFrom(AttendanceEmployeeRefMapper.EmployeeRow row, LocalDate from) {

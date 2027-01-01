@@ -1,16 +1,23 @@
 package com.jc.oa.hros.attendance.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.handler.OaJsonb;
+import com.jc.oa.hros.attendance.AttendanceScheduleConstants;
 import com.jc.oa.hros.attendance.entity.AttendanceCardPointEntity;
+import com.jc.oa.hros.attendance.entity.AttendancePunchEntity;
+import com.jc.oa.hros.attendance.entity.AttendanceScheduleEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceCardWifiEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceShiftEntity;
 import com.jc.oa.hros.attendance.enums.AttendanceShiftTypeEnum;
 import com.jc.oa.hros.attendance.mapper.AttendanceEmployeeRefMapper;
+import com.jc.oa.hros.attendance.mapper.AttendancePunchMapper;
+import com.jc.oa.hros.attendance.mapper.AttendanceScheduleMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceCardPointMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceCardWifiMapper;
+import com.jc.oa.hros.attendance.mapper.AttendanceShiftMapper;
 import com.jc.oa.hros.attendance.service.support.AttendanceEmployeeSource;
 import com.jc.oa.hros.attendance.util.AttendanceLeaveUtils;
 import com.jc.oa.hros.attendance.util.AttendanceStageUtils;
@@ -18,6 +25,7 @@ import com.jc.oa.hros.org.util.OrgIdUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,6 +54,11 @@ public class AttendanceCheckinQuery {
     private final AttendanceCardPointMapper cardPointMapper;
     private final AttendanceCardWifiMapper cardWifiMapper;
     private final AttendanceLeaveDurationQuery leaveDurationQuery;
+    private final AttendanceScheduleMapper scheduleMapper;
+    private final AttendancePunchMapper punchMapper;
+    private final AttendancePeriodService periodService;
+    private final AttendanceGroupMonthQueryService groupMonthQueryService;
+    private final AttendanceShiftMapper shiftMapper;
 
     /** 员工身份行 (checkin 自助闸消费; 未绑定 = null 由消费方 require; V303 扩姓名供可疑卡通知) */
     public record EmployeeIdentityRow(long employeeId, int workStatus, Long sysUserId, String employeeName) {
@@ -65,6 +78,16 @@ public class AttendanceCheckinQuery {
             String cardEnd) {
     }
 
+    /** 自助选班可选项 (排班制组配置过滤后的工作班; span 为连写时段词面) */
+    public record SelfShiftOption(Long id, String name, String span) {
+    }
+
+    /** 自助选班状态 (排班制组当天空/本人自选可改选; 已有人工排班/休息班/封账/已有打卡流水 = 不可编辑) */
+    public record SelfShiftState(boolean scheduledGroup, Integer attendanceType, boolean blank,
+            boolean selfSelected, Long selfShiftId, boolean selfEditable,
+            List<SelfShiftOption> selfShiftOptions) {
+    }
+
     /** 打卡点行 (checkin 判定/就近选择/总览拼名消费六列) */
     public record CardPointRow(Long id, String name, String addressName, Integer cardRangeM,
             BigDecimal longitude, BigDecimal latitude) {
@@ -72,6 +95,66 @@ public class AttendanceCheckinQuery {
 
     /** 打卡 WiFi 行 (checkin WiFi 匹配消费三列; V297 一地点多 WiFi) */
     public record CardWifiRow(Long cardPointId, String ssid, String mac) {
+    }
+
+    /**
+     * 自助选班状态: 排班制组当天无有效排班行 = 空 (可自选), 或有效行为本人自选 (source=4)
+     * 且当天无考勤打卡流水 = 可改选/清空; 保密区排班制组周期封账 = 不可编辑; 其他一律不可编辑。
+     */
+    @Transactional(readOnly = true)
+    public SelfShiftState selfShiftState(Long employeeId, LocalDate date) {
+        var member = queryService.memberOfEmployee(employeeId);
+        if (member == null) {
+            return new SelfShiftState(false, null, false, false, null, false, List.of());
+        }
+        AttendanceGroupEntity group = queryService.findGroupOrNull(member.getGroupId());
+        if (group == null) {
+            return new SelfShiftState(false, null, false, false, null, false, List.of());
+        }
+        boolean scheduled = Integer.valueOf(
+                com.jc.oa.hros.attendance.enums.AttendanceGroupTypeEnum.SCHEDULED.code())
+                .equals(group.getAttendanceType());
+        if (!scheduled) {
+            return new SelfShiftState(false, group.getAttendanceType(), false, false, null, false,
+                    List.of());
+        }
+        AttendanceScheduleEntity row = scheduleMapper.selectOne(
+                Wrappers.<AttendanceScheduleEntity>lambdaQuery()
+                        .eq(AttendanceScheduleEntity::getEmployeeId, employeeId)
+                        .eq(AttendanceScheduleEntity::getWorkDate, date)
+                        .last(OaConstants.SQL_LIMIT_ONE));
+        boolean selfSelected = row != null && Integer.valueOf(
+                AttendanceScheduleConstants.SOURCE_SELF).equals(row.getSource());
+        YearMonth label = periodService.labelOfDate(group, date);
+        boolean sealed = periodService.isSpecialGroup(group)
+                && groupMonthQueryService.isSealed(group.getId(), label.getYear(),
+                        label.getMonthValue());
+        long punches = punchMapper.selectCount(Wrappers.<AttendancePunchEntity>lambdaQuery()
+                .eq(AttendancePunchEntity::getEmployeeId, employeeId)
+                .eq(AttendancePunchEntity::getWorkDate, date));
+        boolean editable = !sealed && punches == 0 && (row == null || selfSelected);
+        return new SelfShiftState(true, group.getAttendanceType(), row == null, selfSelected,
+                selfSelected ? row.getShiftId() : null, editable, selfShiftOptionsOf(group));
+    }
+
+    /** 组可自选班次候选: 配置空 = 全部未删工作班; 非空按配置集精确过滤 (配置全失效则空表, fail-closed) */
+    private List<SelfShiftOption> selfShiftOptionsOf(AttendanceGroupEntity group) {
+        List<String> raw = OaJsonb.readStrList(OaTexts.text(group.getSelfShiftIds()));
+        Set<Long> allowed = new LinkedHashSet<>();
+        for (String item : raw) {
+            Long id = OrgIdUtils.parseOrNull(item);
+            if (id != null) {
+                allowed.add(id);
+            }
+        }
+        boolean unrestricted = raw.isEmpty();
+        return shiftMapper.selectList(Wrappers.<AttendanceShiftEntity>lambdaQuery()
+                        .eq(AttendanceShiftEntity::getShiftType, AttendanceShiftTypeEnum.WORK.code())
+                        .orderByAsc(AttendanceShiftEntity::getId)).stream()
+                .filter(s -> unrestricted || allowed.contains(s.getId()))
+                .map(s -> new SelfShiftOption(s.getId(), OaTexts.text(s.getName()),
+                        AttendanceStageUtils.spanText(s)))
+                .toList();
     }
 
     /** 员工身份读口 (EmployeeRow 投影; null = 未绑定, 绑定闸留消费方) */

@@ -61,4 +61,13 @@ public class BaseTaskEntity extends BaseEntity {
 
     /** 是否计算个人项目绩效 (TRUE=计算绩效 / FALSE=不计绩效) */
     private Boolean calcPerf;
+
+    /** 去班组化任务负责人用户/员工 id（V490；为空时兼容回落 leaderEmpId） */
+    private Long ownerUserId;
+
+    /** 去班组化任务负责人姓名快照（V490；为空时兼容回落 leaderName） */
+    private String ownerName;
+
+    /** 关联绩效规则 id（V490；允许留空推迟补入） */
+    private Long perfRuleId;
 }

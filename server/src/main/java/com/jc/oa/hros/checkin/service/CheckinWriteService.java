@@ -3,10 +3,12 @@ package com.jc.oa.hros.checkin.service;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.common.file.FileStore;
+import com.jc.oa.hros.attendance.service.AttendanceCheckinPunchWriteService;
 import com.jc.oa.hros.attendance.service.AttendanceCheckinQuery;
 import com.jc.oa.hros.checkin.CheckinConstants;
 import com.jc.oa.hros.checkin.CheckinErrorCode;
 import com.jc.oa.hros.checkin.dto.CheckinJudgeResult;
+import com.jc.oa.hros.checkin.dto.CheckinShiftSelectRequest;
 import com.jc.oa.hros.checkin.dto.CheckinSignalInput;
 import com.jc.oa.hros.checkin.dto.CheckinVerdictView;
 import com.jc.oa.hros.checkin.enums.CheckinTypeEnum;
@@ -31,6 +33,7 @@ public class CheckinWriteService {
     private final CheckinCaptureService captureService;
     private final CheckinGroupValidator groupValidator;
     private final CheckinRecordWriteService recordTxService;
+    private final AttendanceCheckinPunchWriteService checkinPunchWrite;
     private final FileStore fileStore;
 
     /** 检视: 同一套判定链, 不落表不比对不活检 (人脸/活体段恒 null), 供 App 打卡前预检 */
@@ -38,6 +41,7 @@ public class CheckinWriteService {
     public CheckinVerdictView preview(CheckinSignalInput signal) {
         AttendanceCheckinQuery.EmployeeIdentityRow row = queryService.selfEmployeeRow();
         groupValidator.requireGrouped(row.employeeId());
+        groupValidator.requireShiftSelected(row.employeeId());
         CheckinSignalInput input = requireSignal(signal);
         CheckinTypeEnum type = requireType(input);
         CheckinJudgeResult verdict = recordTxService.judge(row.employeeId(), input, null);
@@ -54,6 +58,7 @@ public class CheckinWriteService {
         AttendanceCheckinQuery.EmployeeIdentityRow row = queryService.selfEmployeeRow();
         // G5 未分组拒 (企微口径): judge 前置, 不进判定不落记录 (无组无班次锚, 判定结论无意义)
         groupValidator.requireGrouped(row.employeeId());
+        groupValidator.requireShiftSelected(row.employeeId());
         CheckinSignalInput signal = parseSignals(signalsJson);
         CheckinTypeEnum type = requireType(signal);
         // 拍照配置化 (2026-11-25): 开关关且无照片 = 空采集跳过; 开关开无照片照走 CHK-1003
@@ -67,6 +72,14 @@ public class CheckinWriteService {
             cleanupOrphanPhotos(cap);
             throw e;
         }
+    }
+
+    /** App 自助选班/清空当天班次 (排班制空日): 身份只认会话, 业务规则在考勤域自选写服务 */
+    @Transactional
+    public void selectShift(CheckinShiftSelectRequest req) {
+        AttendanceCheckinQuery.EmployeeIdentityRow row = queryService.selfEmployeeRow();
+        groupValidator.requireGrouped(row.employeeId());
+        checkinPunchWrite.selectTodayShift(row.employeeId(), req.shiftId());
     }
 
     private void cleanupOrphanPhotos(CheckinCaptureService.Capture cap) {

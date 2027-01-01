@@ -8,6 +8,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { RailSubTab } from '@/layouts/railLayout'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -167,6 +168,35 @@ function clearLeftFilter(): void {
 
 watch(tab, () => void reloadActive())
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value === 'pending') {
+    return {
+      searchEnabled: true,
+      search: pendingKeyword.value,
+      searchPlaceholder: '搜索姓名 / 工号 / 手机…',
+      cols: pendingTable.visibleCols.value,
+      colFilters: pendingTable.colFilters.value,
+      conflictCols: pendingTable.conflictCols.value,
+      facetLoader: pendingTable.facetLoader,
+      priorityCols: ['departmentName', 'positionName', 'leaveDate', 'leaveTypeText', 'approval'],
+      onUpdateColFilters: (next) => { pendingTable.colFilters.value = next },
+      onClearAll: clearPendingFilter,
+    }
+  }
+  return {
+    searchEnabled: true,
+    search: leftKeyword.value,
+    searchPlaceholder: '搜索姓名 / 工号 / 手机…',
+    cols: leftTable.visibleCols.value,
+    colFilters: leftTable.colFilters.value,
+    conflictCols: leftTable.conflictCols.value,
+    facetLoader: leftTable.facetLoader,
+    priorityCols: ['departmentName', 'positionName', 'leaveDate', 'leaveTypeText'],
+    onUpdateColFilters: (next) => { leftTable.colFilters.value = next },
+    onClearAll: clearLeftFilter,
+  }
+}))
+
 // ──── 待离职派生 ────
 
 const today = ref(todayText())
@@ -313,6 +343,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
           v-model:page="pendingTable.page.value"
           v-model:page-size="pendingTable.pageSize.value"
           header-filter
+          :hide-top-bar="hasFilterRail"
           :cols="pendingTable.visibleCols.value"
           :rows="ON_LEAVE_LIST.rows"
           :total="ON_LEAVE_LIST.total"
@@ -367,6 +398,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
           v-model:page="leftTable.page.value"
           v-model:page-size="leftTable.pageSize.value"
           header-filter
+          :hide-top-bar="hasFilterRail"
           :cols="leftTable.visibleCols.value"
           :rows="LEFT_LIST.rows"
           :total="LEFT_LIST.total"

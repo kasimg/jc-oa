@@ -4,9 +4,11 @@
 // 在职用工性质结构、近 12 月入离月报。不做导出/万能表格配置 —— 那是原站高阶报表能力, 本期裁剪。
 import { computed, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import {
   PERSONNEL_STATISTICS, ensureStatisticsBoot, personTotal, resetStatisticsBoot, share, trendTotals,
@@ -89,10 +91,70 @@ const trendCols: OaCol<TrendRow>[] = [
 ]
 const trendHf = useTableHeaderFilter(() => trendPoints.value, () => trendCols)
 const trendFilteredTotals = computed(() => trendTotals(trendHf.filteredRows.value))
+
+type ReportTargetKey = 'dept' | 'status' | 'work' | 'trend'
+const activeReport = shallowRef<ReportTargetKey>('dept')
+
+useFilterRail(computed<FilterRailConfig>(() => ({
+  targets: [
+    {
+      key: 'dept',
+      label: '部门在职人数',
+      shortLabel: '部门',
+      cols: deptCols,
+      colFilters: deptHf.colFilters.value,
+      conflictCols: deptHf.conflictCols.value,
+      facetLoader: deptHf.facetLoader,
+      priorityCols: ['departmentName', 'count', 'share'],
+      onUpdateColFilters: (next) => { deptHf.colFilters.value = next },
+      onClearAll: deptHf.clearColFilters,
+    },
+    {
+      key: 'status',
+      label: '人员状态结构',
+      shortLabel: '状态',
+      cols: statusCols,
+      colFilters: statusHf.colFilters.value,
+      conflictCols: statusHf.conflictCols.value,
+      facetLoader: statusHf.facetLoader,
+      priorityCols: ['workStatusText', 'count', 'share'],
+      onUpdateColFilters: (next) => { statusHf.colFilters.value = next },
+      onClearAll: statusHf.clearColFilters,
+    },
+    {
+      key: 'work',
+      label: '用工性质结构',
+      shortLabel: '用工',
+      cols: workCols,
+      colFilters: workHf.colFilters.value,
+      conflictCols: workHf.conflictCols.value,
+      facetLoader: workHf.facetLoader,
+      priorityCols: ['workTypeText', 'count', 'share'],
+      onUpdateColFilters: (next) => { workHf.colFilters.value = next },
+      onClearAll: workHf.clearColFilters,
+    },
+    {
+      key: 'trend',
+      label: '入离月报',
+      shortLabel: '入离',
+      cols: trendCols,
+      colFilters: trendHf.colFilters.value,
+      conflictCols: trendHf.conflictCols.value,
+      facetLoader: trendHf.facetLoader,
+      priorityCols: ['month', 'hireCount', 'leaveCount', 'net'],
+      onUpdateColFilters: (next) => { trendHf.colFilters.value = next },
+      onClearAll: trendHf.clearColFilters,
+    },
+  ],
+  activeTarget: activeReport.value,
+  onSelectTarget: (key) => { activeReport.value = key as ReportTargetKey },
+})))
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStatistics"
       :retry="ensureStatisticsBoot"

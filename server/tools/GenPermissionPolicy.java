@@ -191,6 +191,23 @@ public final class GenPermissionPolicy {
             // 基地经营微调与经营台账 (V473 ticket 12): 供应商门户整键不发
             Map.entry("baseOperatingAdjustments", List.of("supplier")),
             Map.entry("baseOperatingLedger", List.of("supplier")),
+            // 基地门户 (ADR 0031, V490-V496): 基地门户 16 读键按 (zone=2, base_id) 服务端硬隔离，供应商门户整键不发
+            Map.entry("basePortalContext", List.of("supplier")),
+            Map.entry("basePortalTasks", List.of("supplier")),
+            Map.entry("basePortalAttendanceBoard", List.of("supplier")),
+            Map.entry("basePortalSchedules", List.of("supplier")),
+            Map.entry("basePortalAttendanceMonthly", List.of("supplier")),
+            Map.entry("basePortalApprovalYield", List.of("supplier")),
+            Map.entry("basePortalApprovalTasks", List.of("supplier")),
+            Map.entry("basePortalInternalSettleRef", List.of("supplier")),
+            Map.entry("basePortalPerfLedger", List.of("supplier")),
+            Map.entry("basePortalYieldMonthly", List.of("supplier")),
+            Map.entry("basePortalEmployeeHome", List.of("supplier")),
+            Map.entry("basePortalDashboard", List.of("supplier")),
+            Map.entry("basePortalPerfRules", List.of("supplier")),
+            Map.entry("basePortalPayroll", List.of("supplier")),
+            Map.entry("basePortalExpenses", List.of("supplier")),
+            Map.entry("basePortalOperatingLedger", List.of("supplier")),
             // 需求管理 (V273/V274, 2026-11-19): 内部需求与绩效评价和供应商无关, 门户基线整键不发
             // (demandStats 统计键随切片5 端点落地, 三键同口径)
             Map.entry("demand", List.of("supplier")),
@@ -289,6 +306,14 @@ public final class GenPermissionPolicy {
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates",
             "baseOperatingAdjustments", "baseOperatingLedger",
+            // 基地门户 (ADR 0031, V490-V496): (zone=2, base_id) 与四类角色数据域全在服务端 Service 内裁行
+            "basePortalContext", "basePortalTasks", "basePortalAttendanceBoard",
+            "basePortalSchedules", "basePortalAttendanceMonthly",
+            "basePortalApprovalYield", "basePortalApprovalTasks",
+            "basePortalInternalSettleRef", "basePortalPerfLedger",
+            "basePortalYieldMonthly", "basePortalEmployeeHome",
+            "basePortalDashboard", "basePortalPerfRules",
+            "basePortalPayroll", "basePortalExpenses", "basePortalOperatingLedger",
             // ADR 0027 (工单 03-08): 全面退役 scope=mine, 全部切为 serverFiltered 显式权限点裁行
             "projects", "customers", "customerTabs", "custMap",
             "contracts", "contractTabs", "reimbursements", "reimTabs",
@@ -359,6 +384,9 @@ public final class GenPermissionPolicy {
             // 基地日报 (V219): 在册成员自填 + 任务负责人代改, 当事人业务闸是真闸
             // (BaseAccessValidator.requireDailyAuthor + checkDaily 在册/未结月校验), 照任务中心同口径
             "/api/base/task/daily",
+            // 基地门户批量领取任务 (ADR 0031 / V490): 员工自助领取进行中任务,
+            // 服务端经 BaseAccessScopeService.requireBaseAccess + ActorUtils.require() 强制 (zone=2, base_id) 隔离
+            "/api/base-portal/tasks/batch-claim",
             // 客户结算保存 (2026-12-18): 业务闸 requireBizViewer (biz_owners + admin) 在 service,
             // 不新增权限点; 读口/写口同口径, 供应商会话服务闸拒 STL-0039
             "/api/settle/customer-save",
@@ -388,7 +416,11 @@ public final class GenPermissionPolicy {
             // 业务闸在 AI 层 (ReadGate projects / PointGate settle.reject + 快照与幂等), 非会话写闸面
             "/api/ai/v1/projects/resolve",
             "/api/ai/v1/settle/applies/return-preview",
-            "/api/ai/v1/settle/applies/return-batch");
+            "/api/ai/v1/settle/applies/return-batch",
+            // 排班 Excel 对外导入 (2026-12-30): AI Bearer 链鉴权, 业务闸在 AI 层
+            // PointGate.holds(attendance.schedule.edit), 非会话写闸面
+            "/api/ai/v1/attendance/schedule/preview",
+            "/api/ai/v1/attendance/schedule/import");
 
     /** 写闸单源收供应商基线的端点 (2026-10-20 拍板: 结算单发起只能由供应商在门户发起,
      *  内部不留主动或代发入口, admin 也不例外); 修数/演示造数 = 门户账号或运行期临时授点 */

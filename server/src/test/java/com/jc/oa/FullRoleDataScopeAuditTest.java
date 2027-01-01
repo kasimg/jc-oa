@@ -23,22 +23,15 @@ public class FullRoleDataScopeAuditTest extends DataScopeTestSupport {
             "admin", "gm", "bdirector", "pdirector", "odirector",
             "business", "finance", "hr", "pm", "pa", "employee", "supplier",
             "assetadmin", "approval_staff");
-    private static final Set<String> CONTRACT_ALL_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance", "hr");
-    private static final Set<String> CONTRACT_OWNER_ROLES = Set.of(
-            "admin", "business", "bdirector", "pm", "pa", "employee");
+    private static final Set<String> CONTRACT_ALL_ROLES = Set.of("admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance", "hr");
+    private static final Set<String> CONTRACT_OWNER_ROLES = Set.of("admin", "business", "bdirector", "pm", "pa", "employee", "assetadmin", "approval_staff");
     private static final Set<String> REIM_ALL_ROLES = CONTRACT_ALL_ROLES;
-    private static final Set<String> REIM_MINE_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector",
-            "business", "finance", "hr", "pm", "pa", "employee");
-    private static final Set<String> PROJECT_ALL_TAB_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector", "finance");
-    private static final Set<String> PRICING_HISTORY_ALL_ROLES = Set.of(
-            "admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance");
-    private static final Set<String> ASSET_VIEW_ROLES = Set.of(
-            "admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin");
-    private static final Set<String> COACCT_VIEW_ROLES = Set.of(
-            "finance", "admin", "bdirector", "gm", "odirector");
+    private static final Set<String> REIM_MINE_ROLES = Set.of("admin", "gm", "bdirector", "pdirector", "odirector",
+            "business", "finance", "hr", "pm", "pa", "employee", "assetadmin", "approval_staff");
+    private static final Set<String> PROJECT_ALL_TAB_ROLES = Set.of("admin", "gm", "bdirector", "pdirector", "odirector", "finance", "business", "hr");
+    private static final Set<String> PRICING_HISTORY_ALL_ROLES = Set.of("admin", "gm", "bdirector", "pdirector", "odirector", "business", "finance");
+    private static final Set<String> ASSET_VIEW_ROLES = Set.of("admin", "gm", "bdirector", "odirector", "pdirector", "hr", "assetadmin");
+    private static final Set<String> COACCT_VIEW_ROLES = Set.of("finance", "admin", "bdirector", "gm", "odirector");
     private static final List<String> DERIVED_15_PATHS = List.of(
             "/api/projectForecast", "/api/invoices", "/api/receipts", "/api/receivables", "/api/expenses",
             "/api/finCashExpense", "/api/costs", "/api/pricingHistory", "/api/reconInvoiceDiffs",
@@ -108,12 +101,21 @@ public class FullRoleDataScopeAuditTest extends DataScopeTestSupport {
                     .containsExactlyInAnyOrder(C_PM_NO, C_BIZ_NO, C_MEM_NO, C_AST_NO);
         } else if ("pm".equals(role)) {
             assertThat(nos).containsExactly(C_PM_NO);
+            assertThat(fixtureValues(getAs("/api/contractTabs?tab=owner", session), "no", "HT-FRA-"))
+                    .containsExactly(C_PM_NO);
             assertThat(code(getAs("/api/contractTabs?tab=all", session))).isEqualTo("CUS-0022");
         } else if ("pa".equals(role)) {
             assertThat(nos).containsExactly(C_AST_NO);
+            assertThat(fixtureValues(getAs("/api/contractTabs?tab=owner", session), "no", "HT-FRA-"))
+                    .containsExactly(C_AST_NO);
             assertThat(code(getAs("/api/contractTabs?tab=all", session))).isEqualTo("CUS-0022");
         } else if ("employee".equals(role)) {
             assertThat(nos).containsExactly(C_MEM_NO);
+            assertThat(fixtureValues(getAs("/api/contractTabs?tab=owner", session), "no", "HT-FRA-"))
+                    .containsExactly(C_MEM_NO);
+            assertThat(code(getAs("/api/contractTabs?tab=all", session))).isEqualTo("CUS-0022");
+        } else if ("assetadmin".equals(role) || "approval_staff".equals(role)) {
+            assertThat(nos).isEmpty();
             assertThat(code(getAs("/api/contractTabs?tab=all", session))).isEqualTo("CUS-0022");
         } else {
             assertThat(nos).isEmpty();
@@ -154,10 +156,17 @@ public class FullRoleDataScopeAuditTest extends DataScopeTestSupport {
         } else if ("employee".equals(role)) {
             assertThat(ids).containsExactly(R_MEM_CODE);
             assertThat(code(getAs("/api/reimTabs?tab=all", session))).isEqualTo("REIM-0010");
+        } else if ("assetadmin".equals(role) || "approval_staff".equals(role)) {
+            assertThat(ids).isEmpty();
+            assertThat(code(getAs("/api/reimTabs?tab=all", session))).isEqualTo("REIM-0010");
         } else {
             assertThat(ids).isEmpty();
             assertThat(code(getAs("/api/reimTabs?tab=all", session))).isEqualTo("REIM-0010");
             assertThat(code(getAs("/api/reimTabs?tab=mine", session))).isEqualTo("REIM-0010");
+        }
+        if (Set.of("pm", "pa", "employee").contains(role)) {
+            assertThat(fixtureValues(getAs("/api/reimTabs?tab=mine", session), "id", "BXM-FRA-"))
+                    .containsExactly(ids.get(0));
         }
         String expectedMineCode = REIM_MINE_ROLES.contains(role) ? "OK" : "REIM-0010";
         assertThat(code(getAs("/api/reimTabs?tab=mine", session))).isEqualTo(expectedMineCode);
@@ -183,22 +192,31 @@ public class FullRoleDataScopeAuditTest extends DataScopeTestSupport {
             }
             return;
         }
+        if ("/api/pricingHistory".equals(path) && !PRICING_HISTORY_ALL_ROLES.contains(role) && !"pm".equals(role)) {
+            assertThat(rows).as("role=%s pricingHistory must be denied (rows null)", role).isNull();
+            return;
+        }
+        if ("/api/urgeLogs".equals(path)
+                && Set.of("pm", "pa", "employee", "assetadmin", "approval_staff").contains(role)) {
+            assertThat(rows).as("role=%s urgeLogs must be null (MINE_DROP)", role).isNull();
+            return;
+        }
         assertThat(rows).as("role=%s path=%s rows should be List", role, path).isInstanceOf(List.class);
         if ("/api/projectForecast".equals(path)) {
             List<String> projects = fixtureValues(body, "project", "FRA-P-");
             if (PROJECT_ALL_TAB_ROLES.contains(role)) {
                 assertThat(projects).containsExactlyInAnyOrder(PRJ_PM_CODE, PRJ_BIZ_CODE, PRJ_MEM_CODE, PRJ_AST_CODE);
-            } else if ("business".equals(role)) {
-                assertThat(projects).containsExactly(PRJ_BIZ_CODE);
             } else if ("pm".equals(role)) {
                 assertThat(projects).containsExactly(PRJ_PM_CODE);
             } else if ("pa".equals(role)) {
                 assertThat(projects).containsExactly(PRJ_AST_CODE);
+            } else if ("employee".equals(role)) {
+                assertThat(projects).containsExactly(PRJ_MEM_CODE);
             } else {
                 assertThat(projects).isEmpty();
             }
         }
-        if ("/api/pricingHistory".equals(path) && !PRICING_HISTORY_ALL_ROLES.contains(role)) {
+        if ("/api/pricingHistory".equals(path) && "pm".equals(role)) {
             assertThat(fixtureValues(body, "project", "FRA-P-")).doesNotContain(PRJ_BIZ_CODE);
         }
     }
@@ -239,33 +257,34 @@ public class FullRoleDataScopeAuditTest extends DataScopeTestSupport {
     }
 
     private void seedContracts() {
-        insertContract(9971L, C_PM_NO, "审计合同PM", nicks.get("pm"));
-        insertContract(9972L, C_BIZ_NO, "审计合同商务", nicks.get("business"));
-        insertContract(9973L, C_MEM_NO, "审计合同员工", nicks.get("employee"));
-        insertContract(9974L, C_AST_NO, "审计合同助理", nicks.get("pa"));
+        insertContract(9971L, C_PM_NO, "审计合同PM", nicks.get("pm"), PRJ_PM_CODE);
+        insertContract(9972L, C_BIZ_NO, "审计合同商务", nicks.get("business"), PRJ_BIZ_CODE);
+        insertContract(9973L, C_MEM_NO, "审计合同员工", nicks.get("employee"), PRJ_MEM_CODE);
+        insertContract(9974L, C_AST_NO, "审计合同助理", nicks.get("pa"), PRJ_AST_CODE);
     }
 
-    private void insertContract(long id, String no, String name, String owner) {
+    private void insertContract(long id, String no, String name, String owner, String projectCode) {
         jdbc.update("""
-                insert into cus_contract (id, no, name, kind, customer_id, amount, tax_rate, owner, created_at, updated_at)
-                OVERRIDING SYSTEM VALUE values (?, ?, ?, '单项合同', ?, 10000, 6, ?, now(), now())
-                """, id, no, name, CUST_1_ID, owner);
+                insert into cus_contract (id, no, name, kind, customer_id, amount, tax_rate, owner, project_ids,
+                    created_at, updated_at)
+                OVERRIDING SYSTEM VALUE values (?, ?, ?, '单项合同', ?, 10000, 6, ?, ?::jsonb, now(), now())
+                """, id, no, name, CUST_1_ID, owner, "[\"" + projectCode + "\"]");
     }
 
     private void seedReimbursements() {
-        insertReim(9981L, R_PM_CODE, userIds.get("pm"), nicks.get("pm"));
-        insertReim(9982L, R_BIZ_CODE, userIds.get("business"), nicks.get("business"));
-        insertReim(9983L, R_MEM_CODE, userIds.get("employee"), nicks.get("employee"));
-        insertReim(9984L, R_AST_CODE, userIds.get("pa"), nicks.get("pa"));
+        insertReim(9981L, R_PM_CODE, userIds.get("pm"), nicks.get("pm"), 9961L);
+        insertReim(9982L, R_BIZ_CODE, userIds.get("business"), nicks.get("business"), 9962L);
+        insertReim(9983L, R_MEM_CODE, userIds.get("employee"), nicks.get("employee"), 9963L);
+        insertReim(9984L, R_AST_CODE, userIds.get("pa"), nicks.get("pa"), 9964L);
     }
 
-    private void insertReim(long id, String code, Long uid, String personName) {
+    private void insertReim(long id, String code, Long uid, String personName, long projectId) {
         jdbc.update("""
                 insert into reim_reimbursement (id, code, user_id, person_name, dept, amount,
-                    reason, fee_type, state, invoice_count, ver, created_at, updated_at)
+                    reason, fee_type, state, invoice_count, ver, project_id, created_at, updated_at)
                 OVERRIDING SYSTEM VALUE values (?, ?, ?, ?, '技术部', 100,
-                    '全角色审计', 2, 0, 1, 1, now(), now())
-                """, id, code, uid, personName);
+                    '全角色审计', 2, 0, 1, 1, ?, now(), now())
+                """, id, code, uid, personName, projectId);
     }
 
     private void cleanFixture() {

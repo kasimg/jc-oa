@@ -183,7 +183,7 @@ watch(watchKey, (key) => {
         <span class="text-ink-3">核对依据 v{{ row.basisVersion ?? 1 }}</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-x-4 gap-y-2 rounded-[8px] border border-line bg-canvas px-3 py-2.5">
+      <div class="grid grid-cols-3 gap-x-4 gap-y-2 rounded-[8px] border border-line bg-panel-2 px-3 py-2.5">
         <div>
           <div class="text-[11.5px] text-ink-3">
             发票价税合计
@@ -215,7 +215,7 @@ watch(watchKey, (key) => {
 
       <div
         v-if="row.explanation"
-        class="rounded-[8px] border border-line bg-canvas px-3 py-2"
+        class="rounded-[8px] border border-line bg-panel-2 px-3 py-2"
       >
         <div class="text-[11.5px] text-ink-3">
           差异说明 · {{ row.explainedBy || '—' }} {{ row.explainedAt || '' }}
@@ -227,7 +227,7 @@ watch(watchKey, (key) => {
 
       <div
         v-if="reconHasConfirmed(row) || row.snapshots.length"
-        class="rounded-[8px] border border-line bg-canvas px-3 py-2"
+        class="rounded-[8px] border border-line bg-panel-2 px-3 py-2"
       >
         <div class="font-semibold text-ink">
           财务确认
@@ -244,7 +244,7 @@ watch(watchKey, (key) => {
       <div
         v-for="(snap, si) in row.snapshots"
         :key="snap.trailId || si"
-        class="rounded-[8px] border border-line bg-canvas px-3 py-2.5"
+        class="rounded-[8px] border border-line bg-panel-2 px-3 py-2.5"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-semibold text-ink">
@@ -315,7 +315,7 @@ watch(watchKey, (key) => {
 
       <div
         v-if="row.events.length"
-        class="rounded-[8px] border border-line bg-canvas px-3 py-2"
+        class="rounded-[8px] border border-line bg-panel-2 px-3 py-2"
       >
         <div class="font-semibold text-ink">
           差异历史

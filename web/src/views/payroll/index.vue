@@ -491,6 +491,7 @@ useKeepAliveRefresh(() => {
       <PayrollConfigPanel
         v-show="panelReady && tab === 'config'"
         ref="configPanel"
+        :zone="props.zone"
         :active="sub"
         :subs="CONFIG_SUBS"
         :epoch="panelEpoch"

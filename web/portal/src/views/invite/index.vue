@@ -91,16 +91,18 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <div class="grid min-h-screen place-items-center bg-page px-5 py-8">
-    <div class="w-full max-w-[440px]">
-      <div class="mb-[18px] grid justify-items-center text-center">
+  <div class="relative grid min-h-screen place-items-center overflow-hidden bg-page px-5 py-8">
+    <div class="portal-auth-blob portal-auth-blob-a pointer-events-none absolute -left-[180px] -top-[260px] h-[620px] w-[620px] rounded-full blur-[60px]" />
+    <div class="portal-auth-blob portal-auth-blob-b pointer-events-none absolute -bottom-[240px] -right-[160px] h-[560px] w-[560px] rounded-full blur-[60px]" />
+    <div class="relative z-[var(--z-sticky)] w-full max-w-[392px]">
+      <div class="mb-[22px] grid justify-items-center text-center">
         <img
           src="/logo-lockup.png"
           alt="嘉创科技 GATRON DATA"
-          class="max-w-[168px]"
+          class="max-w-[188px]"
         >
       </div>
-      <div class="rounded-lg border border-line bg-bg px-6 pb-6 pt-7 shadow-md">
+      <div class="rounded-lg border border-line bg-bg px-6 pb-[22px] pt-[26px] shadow-md">
         <div class="flex items-center gap-2.5">
           <div
             class="grid h-9 w-9 shrink-0 place-items-center rounded-[10px]"
@@ -207,7 +209,7 @@ async function submit(): Promise<void> {
             </div>
             <button
               type="submit"
-              class="mt-1 h-[46px] w-full rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent transition-[filter] hover:brightness-[1.07] disabled:opacity-60"
+              class="mt-1 h-[46px] w-full rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent shadow-[0_8px_20px_-12px_var(--color-accent-soft-2)] transition-[filter] hover:brightness-[1.07] disabled:opacity-60"
               :disabled="busy"
             >
               <Check class="mr-1 inline h-4 w-4" />{{ busy ? '提交中…' : activated ? '设置新密码并登录' : '设置密码并开始填写' }}
@@ -229,3 +231,12 @@ async function submit(): Promise<void> {
     </div>
   </div>
 </template>
+
+<style scoped>
+.portal-auth-blob-a {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 70%);
+}
+.portal-auth-blob-b {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent-2) 13%, transparent) 0%, transparent 70%);
+}
+</style>

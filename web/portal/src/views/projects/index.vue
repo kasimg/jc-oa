@@ -190,7 +190,7 @@ const pageSize = shallowRef(20)
             还没有参与任何项目
           </div>
           <div class="mt-1 max-w-[40ch] text-[12.5px] leading-[1.7] text-ink-3">
-            等我方把你加进项目的供应商名单后，这里会列出项目与你的计价明细
+            暂无参与项目
           </div>
         </div>
       </template>

@@ -17,9 +17,6 @@ vi.mock('vue-router', () => ({
 }))
 
 import {
-  OPERATING_BASES,
-} from '@/data/baseOperating'
-import {
   BASE_PAYROLL_ARCHIVES,
   BASE_PAYROLL_GROUP_OPTS,
   BASE_PAYROLL_ITEMS,
@@ -35,7 +32,7 @@ import { CALC_KINDS } from '@/data/payroll-calc-kinds'
 import { PT } from '@/permPoints'
 import { useAuthStore } from '@/stores/auth'
 import BasePayrollMonthlyPanel from '@/views/base-operating/BasePayrollMonthlyPanel.vue'
-import BaseOperatingPage from '@/views/base-operating/index.vue'
+import BasePayrollTab from '@/views/base-operating/BasePayrollTab.vue'
 
 const src = (f: string): string => readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8')
 
@@ -166,18 +163,9 @@ describe('基地薪酬 · 数据层 fail-closed 与契约', () => {
 })
 
 describe('基地薪酬 · 权限门禁与月度算薪界面渲染', () => {
-  it('仅持有 view 权限点时，基地经营页不渲染「基地薪酬」标签；仅持有 payconfirm 时渲染出纳发薪视图', async () => {
-    OPERATING_BASES.splice(0, OPERATING_BASES.length, {
-      id: '10', deptId: '9001', code: 'BASE-001', baseName: '常州基地', status: 1, operatingEnabled: true,
-    })
+  it('仅持有 view 权限点时，BasePayrollTab 不渲染薪酬页签；仅持有 payconfirm 时仅渲染出纳发薪视图，主站入口收口至基地门户', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('/base-operating/bases')) {
-        return new Response(JSON.stringify({
-          code: 'OK',
-          data: { rows: [{ id: '10', deptId: '9001', code: 'BASE-001', baseName: '常州基地', status: 1, operatingEnabled: true }] },
-        }))
-      }
       if (url.includes('/pay-batches')) {
         return new Response(JSON.stringify({ code: 'OK', data: { rows: { total: 0, rows: [] } } }))
       }
@@ -197,12 +185,13 @@ describe('基地薪酬 · 权限门禁与月度算薪界面渲染', () => {
 
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const app = createApp({ render: () => h(BaseOperatingPage) })
+    const app = createApp({ render: () => h(BasePayrollTab, { baseId: '10' }) })
     app.use(pinia)
     app.mount(host)
     await nextTick()
     await new Promise((r) => setTimeout(r, 20))
-    expect(host.textContent).not.toContain('基地薪酬')
+    expect(host.textContent).not.toContain('月度算薪')
+    expect(host.textContent).not.toContain('工资发放批')
     app.unmount()
     host.remove()
 
@@ -215,24 +204,18 @@ describe('基地薪酬 · 权限门禁与月度算薪界面渲染', () => {
     }
     const host2 = document.createElement('div')
     document.body.appendChild(host2)
-    const app2 = createApp({ render: () => h(BaseOperatingPage) })
+    const app2 = createApp({ render: () => h(BasePayrollTab, { baseId: '10' }) })
     app2.use(pinia)
     app2.mount(host2)
     await nextTick()
-    const refreshBtn = Array.from(host2.querySelectorAll('button')).find((b) => b.textContent?.includes('刷新'))
-    refreshBtn?.click()
-    await nextTick()
     await new Promise((r) => setTimeout(r, 30))
-    expect(host2.textContent).toContain('基地薪酬')
     expect(host2.textContent).toContain('工资发放批')
     expect(host2.textContent).not.toContain('月度算薪')
     app2.unmount()
     host2.remove()
 
     const indexSrc = src('views/base-operating/index.vue')
-    expect(indexSrc).toContain("PT['baseoperating.payroll']")
-    expect(indexSrc).toContain("PT['baseoperating.payconfirm']")
-    expect(indexSrc).toContain('BasePayrollTab')
+    expect(indexSrc).toContain('BasePortalRedirectView')
   })
 
   it('BasePayrollMonthlyPanel 展示只读「基地项目绩效」与算薪明细', async () => {

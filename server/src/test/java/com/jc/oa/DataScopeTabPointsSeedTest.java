@@ -50,11 +50,13 @@ public class DataScopeTabPointsSeedTest extends SysadminTestSupport {
             Map.entry("act:settle.record.all", "page:settle"));
 
     private static final Map<String, Set<String>> GRANTS = Map.ofEntries(
-            Map.entry("act:project.tab.pm", Set.of("admin", "pm")),
+            Map.entry("act:project.tab.pm",
+                    Set.of("admin", "pm", "pa", "employee", "assetadmin", "approval_staff")),
             Map.entry("act:project.tab.biz", Set.of("admin", "business")),
-            Map.entry("act:project.tab.member", Set.of("admin")),
-            Map.entry("act:project.tab.assistant", Set.of("admin", "pa")),
-            Map.entry("act:project.tab.all", Set.of("admin", "pdirector", "bdirector", "gm", "odirector", "finance")),
+            Map.entry("act:project.tab.member", Set.of("admin", "pa", "employee", "assetadmin", "approval_staff")),
+            Map.entry("act:project.tab.assistant", Set.of("admin", "pa", "employee", "assetadmin", "approval_staff")),
+            Map.entry("act:project.tab.all", Set.of("admin", "pdirector", "bdirector", "gm", "odirector",
+                    "finance", "business", "hr")),
             Map.entry("act:settle.tab.record",
                     Set.of("admin", "pm", "business", "finance", "pdirector", "bdirector", "gm", "odirector")),
             Map.entry("act:settle.tab.bill",
@@ -62,10 +64,12 @@ public class DataScopeTabPointsSeedTest extends SysadminTestSupport {
             Map.entry("act:settle.tab.urge",
                     Set.of("admin", "business", "finance", "pdirector", "bdirector", "gm", "odirector")),
             Map.entry("act:settle.record.all",
-                    Set.of("admin", "business", "finance", "pdirector", "bdirector", "gm", "odirector")));
+                    Set.of("admin", "business", "finance", "pdirector", "bdirector", "gm", "odirector",
+                            "hr")));
 
     private static final List<String> ROLES = List.of("admin", "business", "pm", "supplier", "finance",
-            "pdirector", "bdirector", "gm", "odirector", "hr", "employee", "pa");
+            "pdirector", "bdirector", "gm", "odirector", "hr", "employee", "pa", "assetadmin",
+            "approval_staff");
 
     @Test
     @DisplayName("V310 + seed §15 双写: 9 个在用点挂点/角色授权/载体 points 一致 (旧月报两签已退役)")

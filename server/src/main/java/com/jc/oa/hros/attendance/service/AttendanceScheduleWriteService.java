@@ -41,6 +41,7 @@ public class AttendanceScheduleWriteService {
     private final AttendanceCalendarService calendarService;
     private final AttendanceQueryService queryService;
     private final AttendancePlanRunValidator planRunValidator;
+    private final AttendanceScheduleWriteValidator writeValidator;
 
     /** 手动设班/清班: 员工现组闸 (排班制) → 逐日 revive (shiftId 空 = 软删清班) */
     @Transactional
@@ -57,6 +58,7 @@ public class AttendanceScheduleWriteService {
         if (shiftId != null) {
             AttendanceErrorCode.SHIFT_NOT_FOUND.require(calendarService.shiftById(shiftId));
         }
+        writeValidator.requirePeriodOpen(queryService.findGroupOrNull(groupId), from, to);
         int count = 0;
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             upsertDay(employeeId, date, shiftId, groupId,
@@ -72,6 +74,7 @@ public class AttendanceScheduleWriteService {
     public void exchangeShift(Long employeeId, LocalDate workDate, Long targetShiftId,
             Long groupId) {
         AttendanceErrorCode.SHIFT_NOT_FOUND.require(calendarService.shiftById(targetShiftId));
+        writeValidator.requirePeriodOpen(queryService.findGroupOrNull(groupId), workDate, workDate);
         upsertDay(employeeId, workDate, targetShiftId, groupId,
                 AttendanceConstants.SCHEDULE_SOURCE_EXCHANGE, false);
     }
@@ -130,6 +133,10 @@ public class AttendanceScheduleWriteService {
         requireScheduledGroupType(group);
         LocalDate monday = plan.getStartDate().minusDays(
                 plan.getStartDate().getDayOfWeek().getValue() - DayOfWeek.MONDAY.getValue());
+        LocalDate planEnd = monday.plusDays(weeks * 7L - 1);
+        writeValidator.requirePeriodOpen(group, monday, planEnd);
+        Long restShiftId = seq.contains(null)
+                ? writeValidator.requirePlanRestShift(group).getId() : null;
         List<Long> memberIds = queryService.membersOf(group.getId()).stream()
                 .map(AttendanceGroupMemberEntity::getEmployeeId)
                 .toList();
@@ -145,7 +152,8 @@ public class AttendanceScheduleWriteService {
             }
             for (int w = 0; w < weeks; w++) {
                 for (int d = 0; d < 7; d++) {
-                    upsertDay(employeeId, monday.plusDays(w * 7L + d), seq.get(d), group.getId(),
+                    Long dayShiftId = seq.get(d) == null ? restShiftId : seq.get(d);
+                    upsertDay(employeeId, monday.plusDays(w * 7L + d), dayShiftId, group.getId(),
                             AttendanceConstants.SCHEDULE_SOURCE_PLAN, true);
                     count++;
                 }
@@ -180,11 +188,10 @@ public class AttendanceScheduleWriteService {
         }
     }
 
-    /** 人工格 (F13): 同键最新一行 (含已清) 来源为手动排班或调换班 */
+    /** 人工格 (F13 扩展): 非周期铺排写入格 (手动/调换班/自助/导入, 含已清行) 铺排不覆盖 */
     private boolean isManualCell(Long employeeId, LocalDate date) {
         Integer latest = scheduleMapper.latestSource(employeeId, date);
-        return latest != null && (latest == AttendanceConstants.SCHEDULE_SOURCE_MANUAL
-                || latest == AttendanceConstants.SCHEDULE_SOURCE_EXCHANGE);
+        return latest != null && latest != AttendanceConstants.SCHEDULE_SOURCE_PLAN;
     }
 
     /** 员工在册 + 在职闸 (排班入口; 查无 ATT-1010 / 非在职 ATT-1079 —— 离职/待入职不发未来排班) */

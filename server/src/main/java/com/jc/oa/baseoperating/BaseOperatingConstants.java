@@ -13,6 +13,39 @@ public final class BaseOperatingConstants {
     public static final String READ_KEY_ROSTER = "baseOperatingRoster";
     /** 域读键: GET /api/base-operating/user-scope（账号基地访问范围配置视图） */
     public static final String READ_KEY_USER_SCOPE = "baseOperatingUserScope";
+    /** 域读键: 基地门户 16 项只读视图（ADR 0031） */
+    public static final String READ_KEY_PORTAL_CONTEXT = "basePortalContext";
+    public static final String READ_KEY_PORTAL_TASKS = "basePortalTasks";
+    public static final String READ_KEY_PORTAL_ATTENDANCE_BOARD = "basePortalAttendanceBoard";
+    public static final String READ_KEY_PORTAL_SCHEDULES = "basePortalSchedules";
+    public static final String READ_KEY_PORTAL_ATTENDANCE_MONTHLY = "basePortalAttendanceMonthly";
+    public static final String READ_KEY_PORTAL_APPROVAL_YIELD = "basePortalApprovalYield";
+    public static final String READ_KEY_PORTAL_APPROVAL_TASKS = "basePortalApprovalTasks";
+    public static final String READ_KEY_PORTAL_INTERNAL_SETTLE_REF = "basePortalInternalSettleRef";
+    public static final String READ_KEY_PORTAL_PERF_LEDGER = "basePortalPerfLedger";
+    public static final String READ_KEY_PORTAL_YIELD_MONTHLY = "basePortalYieldMonthly";
+    public static final String READ_KEY_PORTAL_EMPLOYEE_HOME = "basePortalEmployeeHome";
+    public static final String READ_KEY_PORTAL_DASHBOARD = "basePortalDashboard";
+    public static final String READ_KEY_PORTAL_PERF_RULES = "basePortalPerfRules";
+    public static final String READ_KEY_PORTAL_PAYROLL = "basePortalPayroll";
+    public static final String READ_KEY_PORTAL_EXPENSES = "basePortalExpenses";
+    public static final String READ_KEY_PORTAL_OPERATING_LEDGER = "basePortalOperatingLedger";
+
+    /** 固定 10 项基地支出分类（门户不支持自定义分类） */
+    public static final String SELF_OPERATED_PAYROLL_CATEGORY_NAME = "自营工资支出";
+    public static final String REGULAR_PAYROLL_CATEGORY_NAME = "常规工资支出";
+    public static final java.util.List<String> PORTAL_FIXED_EXPENSE_CATEGORIES = java.util.List.of(
+            "自营工资支出", "常规工资支出", "社保费用", "人力服务费", "办公消耗品",
+            "水电费", "房租", "其他", "税费", "技术服务费");
+    /** 基地门户 Web 端自助打卡权限点（V491 覆盖 V263 限制重新开放） */
+    public static final String POINT_ATTENDANCE_PUNCH_SELF = "attendance.punch.self";
+    /** 基地经营隔离区编码（(zone=2, base_id) 硬隔离） */
+    public static final int PORTAL_ZONE = 2;
+    /** 基地门户角色编码：普通员工 / 任务负责人 / 基地负责人 / 总部兼管 */
+    public static final String PORTAL_ROLE_EMPLOYEE = "employee";
+    public static final String PORTAL_ROLE_TASK_LEADER = "task_leader";
+    public static final String PORTAL_ROLE_BASE_MANAGER = "base_manager";
+    public static final String PORTAL_ROLE_HQ_MULTI = "hq_multi";
     /** 域读键: 基地考勤（考勤组/详情/班次/排班/请假覆盖/计划/矩阵/调整留痕/月报/单人明细） */
     public static final String READ_KEY_ATT_GROUPS = "baseOperatingAttGroups";
     public static final String READ_KEY_ATT_GROUP = "baseOperatingAttGroup";

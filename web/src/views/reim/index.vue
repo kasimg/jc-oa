@@ -7,11 +7,13 @@ import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
-import PageTabs from '@/components/PageTabs.vue'
+import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import ReimDetailDrawer from '@/components/ReimDetailDrawer.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import { useFilterRail } from '@/components/filterRailBridge'
+import { useSubTabs } from '@/components/subTabsBridge'
+import type { RailSubTab } from '@/layouts/railLayout'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
   expNodeName,
@@ -37,6 +39,14 @@ const hasPoint = (p: string): boolean => auth.hasPoint(p)
 const tabDefs = computed(() => visibleReimTabs(hasPoint))
 const activeTab = ref<ReimTabKey | null>(defaultReimTab(hasPoint))
 const activeRows = computed<Reimbursement[]>(() => (activeTab.value ? REIM_TAB_ROWS[activeTab.value] : []))
+
+const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabDefs.value.map((t) => ({
+  name: `reim:${t.key}`,
+  title: t.label,
+  shortLabel: t.label.slice(0, 2),
+  active: activeTab.value === t.key,
+  onSelect: () => { activeTab.value = t.key },
+}))))
 
 watch(tabDefs, (list) => {
   const first = list[0]
@@ -167,102 +177,104 @@ useFilterRail(computed(() => ({
       :retry="reloadReims"
     />
 
-    <PageTabs
+    <OptionalPageTabs
       v-if="tabDefs.length"
+      :enabled="!subTabsInRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col"
       :tabs="tabDefs"
       :active="activeTab ?? ''"
       @select="(k: string) => { activeTab = k as ReimTabKey }"
-    />
-
-    <!-- 报销签: 极简顶栏 + 表头合并排序筛选 (总额合计沿 #foot, 计数归 TablePager) -->
-    <ListPane
-      v-model:search="kw"
-      v-model:col-filters="colFilters"
-      v-model:sort="sort"
-      v-model:page="page"
-      v-model:page-size="pageSize"
-      header-filter
-      hide-top-bar
-      :cols="reimCols"
-      :rows="filtered"
-      :facet-loader="facetLoader"
-      :conflict-cols="conflictCols"
-      :filter-epoch="filterEpoch"
-      :row-key="(r: Reimbursement) => r.id"
-      :row-click="(r: Reimbursement) => openView(r.id)"
-      @reset="resetFilters"
-      @act="onReimAct"
     >
-      <template #empty>
-        <div class="text-ink-2">
-          {{ REIM_EMPTY_TEXT }}
-        </div>
-        <div class="mt-1 text-[12px] text-ink-3">
-          {{ REIM_EMPTY_NOTE }}
-        </div>
-        <button
-          v-if="hasAnyFilter"
-          type="button"
-          class="btn warn mt-2.5"
-          @click="resetFilters"
-        >
-          清空全部筛选
-        </button>
-      </template>
-      <template #cell-proj="{ row }">
-        <!-- 名称不做单独链接: 整行点击开查看抽屉 (rowclick-policy) -->
-        <span
-          v-if="row.proj"
-          class="text-[12.5px] font-semibold text-ink-2"
-        >
-          {{ projOf(row) }}
-        </span>
-        <span
-          v-else
-          class="text-ink-3"
-        >—</span>
-      </template>
-      <template #cell-payNote="{ row }">
-        <div
-          v-if="row.payNote"
-          class="truncate"
-          :title="row.payNote"
-        >
-          <span class="tag-chip">{{ row.payNote }}</span>
-        </div>
-        <span
-          v-else
-          class="text-ink-3"
-        >—</span>
-      </template>
-      <template #cell-state="{ row }">
-        <span class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2">
-          <span
-            class="h-[7px] w-[7px] shrink-0 rounded-full"
-            :class="dotClass(row.state)"
-          />{{ row.state }}
-        </span>
-        <!-- 版本 badge (SRC Reim.vue:317)：重提过的单在同实例上 ver+1，列表一眼看出这是第几版 -->
-        <span
-          v-if="row.ver > 1"
-          class="badge plain ml-1"
-        >{{ verBadge(row.ver) }}</span>
-      </template>
-      <template #foot>
-        <tr>
-          <td
-            colspan="8"
-            class="py-3 font-bold text-ink"
+      <!-- 报销签: 极简顶栏 + 表头合并排序筛选 (总额合计沿 #foot, 计数归 TablePager) -->
+      <ListPane
+        v-model:search="kw"
+        v-model:col-filters="colFilters"
+        v-model:sort="sort"
+        v-model:page="page"
+        v-model:page-size="pageSize"
+        header-filter
+        hide-top-bar
+        :cols="reimCols"
+        :rows="filtered"
+        :facet-loader="facetLoader"
+        :conflict-cols="conflictCols"
+        :filter-epoch="filterEpoch"
+        :row-key="(r: Reimbursement) => r.id"
+        :row-click="(r: Reimbursement) => openView(r.id)"
+        @reset="resetFilters"
+        @act="onReimAct"
+      >
+        <template #empty>
+          <div class="text-ink-2">
+            {{ REIM_EMPTY_TEXT }}
+          </div>
+          <div class="mt-1 text-[12px] text-ink-3">
+            {{ REIM_EMPTY_NOTE }}
+          </div>
+          <button
+            v-if="hasAnyFilter"
+            type="button"
+            class="btn warn mt-2.5"
+            @click="resetFilters"
           >
-            合计
-          </td>
-          <td class="py-3 text-right font-bold text-ink">
-            {{ money(total) }}
-          </td>
-          <td colspan="2" />
-        </tr>
-      </template>
-    </ListPane>
+            清空全部筛选
+          </button>
+        </template>
+        <template #cell-proj="{ row }">
+          <!-- 名称不做单独链接: 整行点击开查看抽屉 (rowclick-policy) -->
+          <span
+            v-if="row.proj"
+            class="text-[12.5px] font-semibold text-ink-2"
+          >
+            {{ projOf(row) }}
+          </span>
+          <span
+            v-else
+            class="text-ink-3"
+          >—</span>
+        </template>
+        <template #cell-payNote="{ row }">
+          <div
+            v-if="row.payNote"
+            class="truncate"
+            :title="row.payNote"
+          >
+            <span class="tag-chip">{{ row.payNote }}</span>
+          </div>
+          <span
+            v-else
+            class="text-ink-3"
+          >—</span>
+        </template>
+        <template #cell-state="{ row }">
+          <span class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2">
+            <span
+              class="h-[7px] w-[7px] shrink-0 rounded-full"
+              :class="dotClass(row.state)"
+            />{{ row.state }}
+          </span>
+          <!-- 版本 badge (SRC Reim.vue:317)：重提过的单在同实例上 ver+1，列表一眼看出这是第几版 -->
+          <span
+            v-if="row.ver > 1"
+            class="badge plain ml-1"
+          >{{ verBadge(row.ver) }}</span>
+        </template>
+        <template #foot>
+          <tr>
+            <td
+              colspan="8"
+              class="py-3 font-bold text-ink"
+            >
+              合计
+            </td>
+            <td class="py-3 text-right font-bold text-ink">
+              {{ money(total) }}
+            </td>
+            <td colspan="2" />
+          </tr>
+        </template>
+      </ListPane>
+    </OptionalPageTabs>
 
     <!-- 查看抽屉 (只读): 2026-10-14 抽出 ReimDetailDrawer, 动作区随写端点退役只剩展示 -->
     <ReimDetailDrawer

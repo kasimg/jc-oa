@@ -2,7 +2,7 @@ package com.jc.oa.report.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaConstants;
-import com.jc.oa.common.base.OaTime;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.SettlePeriod;
 import com.jc.oa.report.dto.ReportSettleMonthView;
 import com.jc.oa.report.entity.ReportSettleAdjustLogEntity;
 import com.jc.oa.report.entity.ReportSettleMonthEntity;
@@ -34,23 +34,26 @@ public class ReportSettleQueryService {
     private final ReportSettleAdjustLogMapper adjustLogMapper;
     private final ReportSettleValidator validator;
 
-    /** 读端点入口 (功能点闸在规则件) */
-    public ReportSettleMonthView monthView(int year, int month) {
+    /** 读端点入口 (功能点闸在规则件; groupId 必选, 周期窗口按组判定) */
+    public ReportSettleMonthView monthView(int year, int month, String groupId) {
         validator.assertViewAllowed();
-        return monthViewAfterWrite(year, month);
+        SettlePeriod period = validator.requirePeriod(groupId, YearMonth.of(year, month));
+        return monthViewAfterWrite(period, year, month);
     }
 
     /** 写后回显 (不再过点闸, 调用方已是写点授权) */
-    public ReportSettleMonthView monthViewAfterWrite(int year, int month) {
-        ReportSettleMonthEntity head = findHeadOrNull(year, month);
+    public ReportSettleMonthView monthViewAfterWrite(SettlePeriod period, int year, int month) {
+        ReportSettleMonthEntity head = findHeadOrNull(period.groupId(), year, month);
         List<ReportSettleRowEntity> rows = head == null ? List.of() : rowsOf(head.getId());
-        return ReportSettleMapping.monthView(head, year, month, isCurrentMonth(year, month),
-                validator.startMonth().toString(), rows, adjustsOf(rows));
+        return ReportSettleMapping.monthView(head, period, year, month,
+                validator.currentMonth(period), validator.startMonth().toString(), rows,
+                adjustsOf(rows));
     }
 
-    /** 月头 (可空语义) */
-    public ReportSettleMonthEntity findHeadOrNull(int year, int month) {
+    /** 组×年月月头 (可空语义; 旧未分组兼容月头不参与按组读) */
+    public ReportSettleMonthEntity findHeadOrNull(long groupId, int year, int month) {
         return monthMapper.selectOne(Wrappers.<ReportSettleMonthEntity>lambdaQuery()
+                .eq(ReportSettleMonthEntity::getAttGroupId, groupId)
                 .eq(ReportSettleMonthEntity::getStatYear, year)
                 .eq(ReportSettleMonthEntity::getStatMonth, month)
                 .last(OaConstants.SQL_LIMIT_ONE));
@@ -81,10 +84,5 @@ public class ReportSettleQueryService {
             out.computeIfAbsent(log.getRowId(), key -> new ArrayList<>()).add(log);
         }
         return out;
-    }
-
-    /** 当月 (只预览, 不能确认/微调) */
-    public boolean isCurrentMonth(int year, int month) {
-        return YearMonth.from(OaTime.today()).equals(YearMonth.of(year, month));
     }
 }

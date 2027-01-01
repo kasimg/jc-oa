@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ArrowLeft, ExternalLink } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { BOOT_ERRORS } from '@/data/helpers'
 import type { OperatingFilters } from '@/data/operating'
 import {
@@ -204,7 +205,7 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
           <span class="text-ink-3">下钻沿用当前统计期间与筛选，不重置为项目全周期</span>
         </div>
 
-        <div class="rounded-[10px] border border-line p-4">
+        <OaModalCard>
           <div class="mb-2 text-[12px] font-bold text-ink-3">
             项目月度对账明细（{{ ledgerRows.length }}）
           </div>
@@ -247,9 +248,9 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
           >
             当前期间与筛选下无对账明细行
           </div>
-        </div>
+        </OaModalCard>
 
-        <div class="rounded-[10px] border border-line p-4">
+        <OaModalCard>
           <div class="mb-2 text-[12px] font-bold text-ink-3">
             供应商应付 / 实付明细（{{ payableRows.length }}）
           </div>
@@ -281,9 +282,9 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
           >
             当前期间与筛选下无供应商应付明细
           </div>
-        </div>
+        </OaModalCard>
 
-        <div class="rounded-[10px] border border-line p-4">
+        <OaModalCard>
           <div class="mb-2 text-[12px] font-bold text-ink-3">
             直接费用明细（{{ expenseRows.length }}）
           </div>
@@ -317,9 +318,9 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
           >
             前往成本管理 <ExternalLink class="h-3 w-3" />
           </RouterLink>
-        </div>
+        </OaModalCard>
 
-        <div class="rounded-[10px] border border-line p-4">
+        <OaModalCard>
           <div class="mb-2 text-[12px] font-bold text-ink-3">
             报销单明细（{{ reimRows.length }}）
           </div>
@@ -345,7 +346,7 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
           >
             前往报销管理 <ExternalLink class="h-3 w-3" />
           </RouterLink>
-        </div>
+        </OaModalCard>
       </template>
 
       <template v-else>
@@ -390,9 +391,8 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
             当前身份无权查看客户侧结算与回款，来源仅展示执行侧单据
           </div>
 
-          <div
+          <OaModalCard
             v-if="detail.customerVisible && detail.settlement"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               客户结算期与计价依据
@@ -412,11 +412,10 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
                 class="badge warn ml-1"
               >待核实</span>
             </div>
-          </div>
+          </OaModalCard>
 
-          <div
+          <OaModalCard
             v-if="detail.invoices"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               销项发票（{{ detail.invoices.count ?? 0 }} 张 · 合计 {{ detail.invoices.total || '0.00' }}）
@@ -436,11 +435,10 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
             >
               当期无销项发票
             </div>
-          </div>
+          </OaModalCard>
 
-          <div
+          <OaModalCard
             v-if="detail.customerVisible && detail.receivables"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               应收单与回款记录
@@ -467,9 +465,9 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
             >
               当期无应收单与回款记录
             </div>
-          </div>
+          </OaModalCard>
 
-          <div class="rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               供应商结算申请 / 结算单 / 付款流水
             </div>
@@ -507,11 +505,10 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
             >
               当期无供应商结算或付款
             </div>
-          </div>
+          </OaModalCard>
 
-          <div
+          <OaModalCard
             v-if="detail.internalBaseSettlements.length"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               基地内部结算（{{ detail.internalBaseSettlements.length }} 基地 · 合计 {{ reconcileMoney(detail.row.internalBaseCost) }}）
@@ -524,11 +521,10 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
               基地 {{ ibs.baseName || ibs.baseId || '—' }} · 归属月 {{ ibs.month || '—' }}
               · 有效明细 {{ ibs.activeLineCount }} 条 · 入账金额 {{ reconcileMoney(ibs.amount) }}
             </div>
-          </div>
+          </OaModalCard>
 
-          <div
+          <OaModalCard
             v-if="bankRows.length"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               银行流水（{{ bankRows.length }}）
@@ -541,9 +537,9 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
               {{ f.date }} · {{ f.dir }} · {{ operatingMoney(String(f.amount ?? '')) }} · 对方 {{ f.payer || '—' }}
               · 摘要 {{ f.summary || '—' }} · 状态 {{ f.state || '—' }}
             </div>
-          </div>
+          </OaModalCard>
 
-          <div class="rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               统一业务时间线（{{ detail.timeline.length }}）
             </div>
@@ -569,7 +565,7 @@ watch(() => [props.metric, effectiveProject.value, effectiveCustomer.value,
             >
               暂无业务时间线
             </div>
-          </div>
+          </OaModalCard>
         </template>
       </template>
     </div>

@@ -150,6 +150,7 @@ public final class ReportConstants {
     public static final String PARAM_KEY = "key";
     public static final String PARAM_REPORT_ID = "reportId";
     public static final String PARAM_REMIND_ID = "remindId";
+    public static final String PARAM_ATT_GROUP_ID = "attGroupId";
     public static final String PARAM_LOCKED_STATUS = "lockedStatus";
     public static final String PARAM_SETTLE_ID = "settleId";
     public static final String PARAM_ROW_ID = "rowId";

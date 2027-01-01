@@ -154,36 +154,12 @@ import static org.assertj.core.api.Assertions.assertThat;
             "payrollReportMonthly", "payrollReportStats", "payrollReportTax", "payrollSelfSlips",
             "payrollSettlements", "payrollSlipBatch", "payrollSlipBatches",
             "payrollSlipFeedbacks", "payrollSlipStats",
-            // 任务中心刀 (2026-10-30): 任务行集读键 (scope=all / denyBases=[supplier]; 收到/发起/全部
-            // 三页签的当事人闸在服务端 TaskQueryService 内做, 闸不裁行)
-            "task",
-            // 工作汇报刀 (V203, 2026-11-03): 汇报行集读键 (scope=all / denyBases=[supplier];
-            // mine/received/today 页面的当事人闸在 WorkReportQueryService 内做, 闸不裁行)
-            "report",
-            // 日报结算刀 (V287, 2026-11-30): 月结算视图读键 (scope=all; 查看点闸在 ReportSettleValidator,
-            // 闸不裁行; 供应商/无点角色由服务闸 REPORT-1019 拒, 旧 stats 已下线)
-            "reportSettle",
-            // 基地开支统计刀 (V219, 2026-11-06): 五键 (scope=all / denyBases=[supplier];
-            // 基地/任务行级裁走 OrgDataScopeService 域内闸 (visibleDeptIdsOrNull), 闸不重复裁;
-            // baseReport 随 D0 开支报表退役 2026-11-10 出清单)
+            // 任务中心/工作汇报/日报结算/基地开支/填报/单格历史/月结预警/看板实付/网格/日级调整/需求管理
+            "task", "report", "reportSettle",
             "baseInfo", "baseTask", "baseTaskView", "baseTaskDaily", "baseTaskSettle",
-            // 填报总览/点结对账刀 (V238, 2026-11-12): 两键 (scope=all / denyBases=[supplier];
-            // 权限 = 任务 leader 闸 requireTaskLeader 在 service, 闸不裁行)
-            "baseFillOverview", "baseSettleRecon",
-            // 单格修改历史 (V239, 2026-11-12): ▲浮层懒加载键 (scope=all / denyBases=[supplier]; leader 闸同上)
-            "baseTaskDailyLog",
-            // 月结事前预警 (V239, 2026-11-12): SAL-1120/1113 同款查询读键 (登录即可读; 行集随组模板裁)
-            "payrollSettleWarn",
-            // 看板后台化刀 (2026-11-07): 实付支出聚合键 (scope=mine, 行带 proj 走 RowProjView 连带裁;
-            // 两腿=流水核销/无单据补认 + 核销合计行, 消费承接 D3②b 的看板/归集两面)
-            "finCashExpense",
-            // 薪资整表网格刀 (C-2, 2026-11-12; 收工漏钉随刀E并集补账): 月度单网格读键 + 行级编辑留痕
-            "payrollMonthlyGrid", "payrollMonthlyEditLog",
-            // 考勤日级调整刀 (刀E, 2026-11-12): 人×日矩阵 + ▲调整留痕 (scope=all / denyBases=[supplier];
-            // 行级裁走 OrgDataScopeService visibleEmployeeIdsOrNull 同 /schedules 口径, 闸不重复裁)
+            "baseFillOverview", "baseSettleRecon", "baseTaskDailyLog", "payrollSettleWarn",
+            "finCashExpense", "payrollMonthlyGrid", "payrollMonthlyEditLog",
             "attendanceMatrix", "attendanceDailyAdjustLogs",
-            // 需求管理刀 (V273/V274, 2026-11-19 切片2/切片5 读端点): 三键 (scope=serverFiltered / denyBases=[supplier];
-            // mine=submitter / assigned=handler / all 与详情当事人闸在 DemandQueryService 内做, 收窄链不裁行)
             "demand", "demandDetail", "demandStats",
             "inquiries", "pricingHistory",
             "baseOperatingBases", "baseOperatingRoster", "baseOperatingUserScope", // ticket 01
@@ -210,7 +186,11 @@ import static org.assertj.core.api.Assertions.assertThat;
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates", // ticket 09
             "baseOperatingAdjustments", "baseOperatingLedger", // ticket 12
-            // ADR 0027 (工单 03/04/06): 客户/合同/报销/结算单四组分签读键
+            "basePortalContext", "basePortalTasks", "basePortalAttendanceBoard", "basePortalSchedules",
+            "basePortalAttendanceMonthly", "basePortalApprovalYield", "basePortalApprovalTasks",
+            "basePortalInternalSettleRef", "basePortalPerfLedger", "basePortalYieldMonthly",
+            "basePortalEmployeeHome", "basePortalDashboard", "basePortalPerfRules",
+            "basePortalPayroll", "basePortalExpenses", "basePortalOperatingLedger", // ADR 0031
             "customerTabs", "contractTabs", "reimTabs", "settleBillTabs"
     };
 
@@ -241,7 +221,11 @@ import static org.assertj.core.api.Assertions.assertThat;
             "baseOperatingPayrollSlipStats", "baseOperatingPayrollPayBatches",
             "baseOperatingPayrollPayBatch", "baseOperatingPayrollPayCandidates",
             "baseOperatingAdjustments", "baseOperatingLedger",
-            // ADR 0027 (工单 03-08): 20 个旧 mine 键 + 客户/映射/四分签读键全部迁至 serverFiltered
+            "basePortalContext", "basePortalTasks", "basePortalAttendanceBoard", "basePortalSchedules",
+            "basePortalAttendanceMonthly", "basePortalApprovalYield", "basePortalApprovalTasks",
+            "basePortalInternalSettleRef", "basePortalPerfLedger", "basePortalYieldMonthly",
+            "basePortalEmployeeHome", "basePortalDashboard", "basePortalPerfRules",
+            "basePortalPayroll", "basePortalExpenses", "basePortalOperatingLedger",
             "projects", "customers", "customerTabs", "custMap",
             "contracts", "contractTabs", "reimbursements", "reimTabs",
             "settleApplies", "settleBills", "settleBillTabs", "urgeLogs",

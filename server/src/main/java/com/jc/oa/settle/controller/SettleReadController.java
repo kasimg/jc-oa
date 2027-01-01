@@ -2,7 +2,9 @@ package com.jc.oa.settle.controller;
 
 import com.jc.oa.common.permission.BootstrapKeys;
 import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.ReadGate;
+import com.jc.oa.common.permission.RoleView;
 import com.jc.oa.common.permission.RoleViewSource;
 import com.jc.oa.common.web.ApiResult;
 import com.jc.oa.settle.dto.MySettleAppliesReadResult;
@@ -81,8 +83,11 @@ public class SettleReadController {
             description = "ReadGate pageByProjectTabs (scope=serverFiltered: 持 act:project.tab.all 全量, "
                     + "否则按项目页签可见范围裁; supplier 走 ReadGate 隔离); 行保持 Map 形")
     public ApiResult<SettleUrgeLogsReadResult> urgeLogs() {
-        return ApiResult.ok(gate.pageByProjectTabs(BootstrapKeys.URGE_LOGS,
-                settleQueryService.urgeLogs(), roles.current(), pointGate,
+        RoleView role = roles.current();
+        Object rows = role != null && !role.supplierSession()
+                && pointGate.holds(ProjectTabScopeRules.TAB_ALL)
+                ? settleQueryService.urgeLogs() : null;
+        return ApiResult.ok(gate.page(BootstrapKeys.URGE_LOGS, rows, role,
                 SettleUrgeLogsReadResult::new));
     }
 }

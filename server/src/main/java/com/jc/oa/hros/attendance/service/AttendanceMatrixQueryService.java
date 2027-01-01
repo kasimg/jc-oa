@@ -60,8 +60,10 @@ public class AttendanceMatrixQueryService {
     private final AttendanceCalendarService calendarService;
     private final AttendanceFactory factory;
     private final OrgDataScopeService dataScope;
+    private final AttendancePeriodService periodService;
 
-    /** 矩阵: year/month 缺省折当月 (严闸 ATT-1035/1036); groupId 可选筛 (非法同未筛); 行序 = 员工 id 升序 */
+    /** 矩阵: year/month 缺省折当月 (严闸 ATT-1035/1036); groupId 可选筛; 选中保密区排班制组时
+     *  日期轴改 21~20 周期窗口; 行序 = 员工 id 升序 */
     public List<AttendanceMatrixRowView> matrix(String year, String month, String groupId) {
         YearMonth ym = YearMonth.of(
                 OaTexts.hasText(year) ? factory.requireYear(year) : OaTime.today().getYear(),
@@ -70,7 +72,8 @@ public class AttendanceMatrixQueryService {
                         Wrappers.<AttendanceGroupMemberEntity>lambdaQuery())
                 .stream().collect(Collectors.toMap(AttendanceGroupMemberEntity::getEmployeeId,
                         AttendanceGroupMemberEntity::getGroupId, (a, b) -> a, LinkedHashMap::new));
-        List<EmployeeRow> employees = resolveRows(OrgIdUtils.parseOrNull(groupId), groupByEmp);
+        Long groupFilter = OrgIdUtils.parseOrNull(groupId);
+        List<EmployeeRow> employees = resolveRows(groupFilter, groupByEmp);
         if (employees.isEmpty()) {
             return List.of();
         }
@@ -78,12 +81,20 @@ public class AttendanceMatrixQueryService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         LocalDate from = ym.atDay(1);
         LocalDate to = ym.atEndOfMonth();
+        AttendanceGroupEntity selectedGroup = groupFilter == null ? null
+                : queryService.findGroupOrNull(groupFilter);
+        if (selectedGroup != null && periodService.isSpecialGroup(selectedGroup)) {
+            AttendancePeriodService.PeriodWindow window = periodService.ofGroup(selectedGroup, ym);
+            from = window.start();
+            to = window.end();
+        }
         MonthCells cells = loadMonthCells(empIds, from, to, ym, groupByEmp);
         Map<Long, AttendanceGroupEntity> groups = groupById(empIds, groupByEmp);
         Map<Long, String> shiftNames = new LinkedHashMap<>();
         List<AttendanceMatrixRowView> rows = new ArrayList<>();
         for (EmployeeRow employee : employees) {
-            rows.add(rowView(employee, ym, cells.dailies.getOrDefault(employee.employeeId(), List.of()),
+            rows.add(rowView(employee, from, to,
+                    cells.dailies.getOrDefault(employee.employeeId(), List.of()),
                     cells.schedules.getOrDefault(employee.employeeId(), Map.of()),
                     cells.adjusts.getOrDefault(employee.employeeId(), Map.of()),
                     cells.locked.contains(employee.employeeId()),
@@ -172,14 +183,34 @@ public class AttendanceMatrixQueryService {
                 .stream().collect(Collectors.groupingBy(AttendanceDailyAdjustEntity::getEmployeeId,
                         Collectors.toMap(AttendanceDailyAdjustEntity::getWorkDate,
                                 Function.identity(), (a, b) -> a, LinkedHashMap::new)));
-        Set<Long> sealedGroups = groupMonthQueryService.sealedGroupIds(ym.getYear(), ym.getMonthValue());
-        Set<Long> locked = empIds.stream()
-                .filter(id -> sealedGroups.contains(groupByEmp.get(id)))
-                .collect(Collectors.toSet());
-        return new MonthCells(dailies, schedules, adjusts, locked);
+        return new MonthCells(dailies, schedules, adjusts,
+                lockedEmployees(empIds, groupByEmp, from, to, ym));
     }
 
-    private AttendanceMatrixRowView rowView(EmployeeRow employee, YearMonth ym,
+    /** 封账锁集: 普通组看该周期标签; 保密区排班制组看与该自然月重叠的周期标签任一封账 */
+    private Set<Long> lockedEmployees(Set<Long> empIds, Map<Long, Long> groupByEmp,
+            LocalDate from, LocalDate to, YearMonth ym) {
+        Set<Long> sealedGroups = groupMonthQueryService.sealedGroupIds(ym.getYear(), ym.getMonthValue());
+        Set<Long> locked = new LinkedHashSet<>();
+        for (Long id : empIds) {
+            Long gid = groupByEmp.get(id);
+            if (gid == null) {
+                continue;
+            }
+            AttendanceGroupEntity group = queryService.findGroupOrNull(gid);
+            boolean lockedNow = periodService.isSpecialGroup(group)
+                    ? periodService.overlapping(group, from, to).stream()
+                            .anyMatch(w -> groupMonthQueryService.isSealed(gid,
+                                    w.label().getYear(), w.label().getMonthValue()))
+                    : sealedGroups.contains(gid);
+            if (lockedNow) {
+                locked.add(id);
+            }
+        }
+        return locked;
+    }
+
+    private AttendanceMatrixRowView rowView(EmployeeRow employee, LocalDate from, LocalDate to,
             List<AttendanceDailyEntity> dailies, Map<LocalDate, AttendanceScheduleEntity> schedules,
             Map<LocalDate, AttendanceDailyAdjustEntity> adjusts, boolean locked,
             AttendanceGroupEntity group, Map<Long, String> shiftNames) {
@@ -187,8 +218,7 @@ public class AttendanceMatrixQueryService {
                 Collectors.toMap(AttendanceDailyEntity::getWorkDate, Function.identity(),
                         (a, b) -> a, LinkedHashMap::new));
         List<AttendanceMatrixDayCell> days = new ArrayList<>();
-        for (int day = 1; day <= ym.lengthOfMonth(); day++) {
-            LocalDate date = ym.atDay(day);
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             AttendanceDailyEntity daily = dailyByDate.get(date);
             AttendanceDailyAdjustEntity adjust = adjusts.get(date);
             AttendanceScheduleEntity schedule = schedules.get(date);

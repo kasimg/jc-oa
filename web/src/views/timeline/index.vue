@@ -9,9 +9,9 @@ import { ArrowRight, RefreshCw, X } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
-import OaDateField from '@/components/OaDateField.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import KvGrid from '@/components/KvGrid.vue'
 import type { KvSectionData } from '@/components/KvGrid.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -192,6 +192,21 @@ useTopbarActions(computed<TopbarActionItem[]>(() => [
 ]))
 
 useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '查询条件',
+  sharedFilters: [
+    {
+      key: 'from',
+      label: '操作时间',
+      kind: 'range',
+      value: filters.from,
+      valueEnd: filters.to,
+      placeholderStart: '开始日期',
+      placeholderEnd: '结束日期',
+      clearable: true,
+      onUpdate: (v) => { filters.from = v; applyFilter() },
+      onUpdateEnd: (v) => { filters.to = v; applyFilter() },
+    },
+  ],
   searchEnabled: true,
   search: kw.value,
   searchPlaceholder: '搜索单据 / 项目 / 操作人 / 说明…',
@@ -214,23 +229,10 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       :retry="() => void reloadTimeline()"
     />
 
-    <div class="mb-2 flex flex-none flex-wrap items-center gap-2">
-      <OaDateField
-        v-model="filters.from"
-        class="inp h-9 w-[140px]"
-      />
-      <span class="text-ink-3">~</span>
-      <OaDateField
-        v-model="filters.to"
-        class="inp h-9 w-[140px]"
-      />
-      <button
-        type="button"
-        class="btn h-9"
-        @click="applyFilter"
-      >
-        查询
-      </button>
+    <div
+      v-if="filters.project || filters.doc"
+      class="mb-2 flex flex-none flex-wrap items-center gap-2"
+    >
       <span
         v-if="filters.project"
         class="inline-flex items-center gap-1 rounded-[8px] border border-accent/25 bg-accent-soft px-2 py-1 text-[12px] font-medium text-accent"
@@ -311,9 +313,8 @@ useFilterRail(computed<FilterRailConfig>(() => ({
           </RouterLink>
         </div>
 
-        <div
+        <OaModalCard
           v-if="detailStatus"
-          class="rounded-[10px] border border-line px-4 py-3"
         >
           <div class="mb-1.5 text-[12px] font-bold text-ink-3">
             状态流转
@@ -323,7 +324,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
             <ArrowRight class="h-3.5 w-3.5 text-ink-3" />
             <span class="badge teal">{{ detailStatus.toStatus || '—' }}</span>
           </div>
-        </div>
+        </OaModalCard>
 
         <div
           v-if="changeViews.length"
@@ -369,7 +370,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
           <div class="text-[12px] font-bold text-ink-3">
             原始凭证及识别结果
           </div>
-          <div class="space-y-3 rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div v-if="attachments.length">
               <div class="mb-1.5 text-[12.5px] font-semibold text-ink-2">
                 附件（{{ attachments.length }}）
@@ -403,7 +404,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
               </div>
               <pre class="whitespace-pre-wrap break-all rounded-[8px] bg-panel-2 p-3 text-[12px] leading-[1.6] text-ink-2">{{ b.text }}</pre>
             </div>
-          </div>
+          </OaModalCard>
         </div>
 
         <div
@@ -411,7 +412,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
           class="space-y-3"
         >
           <KvGrid :sections="snapshotSections" />
-          <div class="space-y-3 rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div v-if="snapshotDocViews.length">
               <div class="mb-1.5 text-[12.5px] font-semibold text-ink-2">
                 关联单据（{{ snapshotDocViews.length }}）
@@ -457,7 +458,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
               </div>
               <pre class="whitespace-pre-wrap break-all rounded-[8px] bg-panel-2 p-3 text-[12px] leading-[1.6] text-ink-2">{{ b.text }}</pre>
             </div>
-          </div>
+          </OaModalCard>
         </div>
       </div>
     </Drawer>

@@ -145,7 +145,7 @@ const reconPageSize = shallowRef(20)
 </script>
 
 <template>
-  <div>
+  <div class="page-bounded">
     <!-- L24 换水失败显式化: 必须在「没找到」空态之前 —— 换水失败时 PROJECTS 空, 不挂条的话
          失败会被下面的空态卡吞成「没找到这个项目」假象 (suppliers 域警示条在壳上) -->
     <DataLoadBanner

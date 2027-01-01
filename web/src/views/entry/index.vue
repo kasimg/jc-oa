@@ -348,7 +348,7 @@ watch(token, () => { void load() }, { immediate: true })
   gap: 12px 14px;
 }
 .entry-row {
-  border: 1px dashed var(--color-line-2, var(--color-line));
+  border: 1px dashed var(--color-line-2);
   border-radius: 9px;
   padding: 12px 14px;
   margin-bottom: 10px;

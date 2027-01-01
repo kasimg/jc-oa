@@ -31,9 +31,14 @@ public final class AiKeyUtils {
 
     /** 明文全文 SHA-256 小写十六进制 (64 位) */
     public static String digest(String rawKey) {
+        return digestBytes(rawKey.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 字节流 SHA-256 小写十六进制 (64 位; 导入文件幂等指纹) */
+    public static String digestBytes(byte[] bytes) {
         try {
             MessageDigest md = MessageDigest.getInstance(DIGEST_ALGO);
-            return HEX.formatHex(md.digest(rawKey.getBytes(StandardCharsets.UTF_8)));
+            return HEX.formatHex(md.digest(bytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 不可用", e);
         }

@@ -5,6 +5,7 @@
 import { ref, watch } from 'vue'
 import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { CARD_POINT_OPTIONS, fetchCardPointOptions } from '@/data/attendanceconfig'
@@ -59,39 +60,41 @@ async function save(): Promise<void> {
     @close="open = false"
   >
     <OaModalCard>
-      <div class="space-y-3">
-        <p class="text-[12px] text-ink-3">
-          勾选本组适用打卡点；全不选 = 跟随全局全部打卡点。所选点下的 WiFi 同步生效。
-        </p>
-        <p
-          v-if="loading"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
-        >
-          加载中…
-        </p>
-        <p
-          v-else-if="!CARD_POINT_OPTIONS.length"
-          class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
-        >
-          暂无打卡点台账
-        </p>
-        <label
-          v-for="p in CARD_POINT_OPTIONS"
-          :key="p.id"
-          class="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-line-2 px-3 py-2"
-        >
-          <input
-            type="checkbox"
-            class="h-4 w-4 accent-accent"
-            :checked="selected.includes(p.id)"
-            @change="toggle(p.id)"
+      <OaFormField
+        label="适用打卡点"
+        hint="勾选本组适用打卡点；全不选 = 跟随全局全部打卡点。所选点下的 WiFi 同步生效。"
+      >
+        <div class="space-y-2">
+          <p
+            v-if="loading"
+            class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
           >
-          <span class="min-w-0 flex-1">
-            <span class="block text-[13px] font-semibold text-ink">{{ p.name }}</span>
-            <span class="block text-[11.5px] text-ink-3">{{ p.addressName }} · {{ p.cardRangeM }} 米</span>
-          </span>
-        </label>
-      </div>
+            加载中…
+          </p>
+          <p
+            v-else-if="!CARD_POINT_OPTIONS.length"
+            class="rounded-[10px] border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3"
+          >
+            暂无打卡点台账
+          </p>
+          <label
+            v-for="p in CARD_POINT_OPTIONS"
+            :key="p.id"
+            class="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-line-2 px-3 py-2"
+          >
+            <input
+              type="checkbox"
+              class="h-4 w-4 accent-accent"
+              :checked="selected.includes(p.id)"
+              @change="toggle(p.id)"
+            >
+            <span class="min-w-0 flex-1">
+              <span class="block text-[13px] font-semibold text-ink">{{ p.name }}</span>
+              <span class="block text-[11.5px] text-ink-3">{{ p.addressName }} · {{ p.cardRangeM }} 米</span>
+            </span>
+          </label>
+        </div>
+      </OaFormField>
     </OaModalCard>
     <template #footer>
       <div class="flex justify-end gap-2">

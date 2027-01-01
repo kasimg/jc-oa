@@ -48,9 +48,9 @@ export function billTabsOf(hasPoint: (point: string) => boolean): { key: BillTab
   return BILL_TAB_DEFS.filter((t) => hasPoint(t.point)).map(({ key, label }) => ({ key, label }))
 }
 
-/** 默认落位首个有权的结算单子页签 */
+/** 默认落位: 持「全部」签落 all，否则首个有权的结算单子页签 (ADR 0028) */
 export function defaultBillTab(tabs: readonly { key: BillTab }[]): BillTab | null {
-  return tabs[0]?.key ?? null
+  return tabs.some((t) => t.key === 'all') ? 'all' : tabs[0]?.key ?? null
 }
 
 /** mock 轨结算单商务签过滤：关联申请所属项目的商务负责人名单命中当前用户 */

@@ -47,7 +47,7 @@ const dailyCols: OaCol<AttendanceDailyRow>[] = [
       v-else-if="detail"
       class="space-y-4"
     >
-      <div class="grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-surface-2/60 p-3 text-[13px] sm:grid-cols-4">
+      <div class="grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-panel-2/60 p-3 text-[13px] sm:grid-cols-4">
         <div><span class="text-ink-3">姓名：</span><strong class="text-ink">{{ detail.monthly.employeeName }}</strong></div>
         <div><span class="text-ink-3">确认人：</span>{{ detail.monthly.confirmedByName || '—' }}</div>
         <div><span class="text-ink-3">确认时间：</span>{{ detail.monthly.confirmedAt || '—' }}</div>

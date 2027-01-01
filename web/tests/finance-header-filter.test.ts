@@ -343,8 +343,9 @@ describe('对账台账 & 异常中心 · 字段 ACL 隐列、多值标签拆分�
     const { el } = await mountView(ReconcileExceptionsPage, '/reconcileexceptions')
     expect(el.querySelector('[data-col-key="party"]')).toBeNull()
 
-    const onlyOpenBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '仅看未关闭')!
-    onlyOpenBtn.click()
+    const onlyOpenSel = el.querySelector('[data-shared-key="onlyOpen"]') as HTMLSelectElement
+    onlyOpenSel.value = 'true'
+    onlyOpenSel.dispatchEvent(new Event('change'))
     await tick()
     expect(bodyRowTexts(el)).toHaveLength(1)
     expect(bodyRowTexts(el)[0]).toContain('INV-1')
@@ -364,6 +365,10 @@ describe('报销管理 & 会计科目 · 合计联动与多值辅助核算拆分
       { id: 'BX-2', ver: 1, person: '李四', account: '', dept: '技术部', proj: '', projName: '', feeType: '项目专项费用', amount: 80, state: '待付款', reason: '设备', month: '2026-11', occurredOn: '2026-11-02', attributionMonth: '2026-11', payNote: '', payAt: '', node: '', rdCat: '', rdProj: '', logs: [], invFiles: [] },
     )
     const { el } = await mountView(ReimPage, '/reim')
+    // ADR 0028: 持「全部」点默认落全部签; 先切「我发起的」再切回「全部」触发拉数 (无 KeepAlive 的挂载无 onActivated)
+    const mineBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '我发起的')
+    mineBtn?.click()
+    await tick()
     const allBtn = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === '全部')
     allBtn?.click()
     await tick()

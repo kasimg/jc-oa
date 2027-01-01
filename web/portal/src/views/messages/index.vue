@@ -50,7 +50,7 @@ async function goHandle(m: Msg): Promise<void> {
 </script>
 
 <template>
-  <div>
+  <div class="page-bounded">
     <div class="flex items-center justify-between gap-4">
       <p class="min-w-0 text-[13px] text-ink-3">
         站内消息一定会发 · 外部渠道可叠加 · 每个人只看得到发给自己的消息
@@ -69,7 +69,7 @@ async function goHandle(m: Msg): Promise<void> {
       :retry="() => { void ensureMsgsBoot() }"
     />
 
-    <div class="mt-5 grid grid-cols-[1fr_380px] items-start gap-4">
+    <div class="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_380px]">
       <div class="card">
         <div class="flex items-center justify-between border-b border-line px-[18px] pb-3 pt-4">
           <span class="text-[15px] font-bold">全部消息</span>

@@ -22,7 +22,8 @@ export function visibleReimTabs(hasPoint: (point: string) => boolean): ReimTabDe
   return REIM_TABS.filter((t) => hasPoint(reimTabPoint(t.key)))
 }
 
-/** 默认报销页签 = 第一个有权限签 (无任何签点 → null) */
+/** 默认报销页签 = 持「全部」点落 all，否则第一个有权限签 (无任何签点 → null; ADR 0028) */
 export function defaultReimTab(hasPoint: (point: string) => boolean): ReimTabKey | null {
-  return visibleReimTabs(hasPoint)[0]?.key ?? null
+  const visible = visibleReimTabs(hasPoint)
+  return visible.some((t) => t.key === 'all') ? 'all' : visible[0]?.key ?? null
 }

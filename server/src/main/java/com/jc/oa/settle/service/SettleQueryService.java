@@ -67,11 +67,11 @@ public class SettleQueryService {
     private final SettleTabScopeSupport tabScope;
     private final SettleBillQuerySupport billSupport;
     // ---------- 键 1: settleApplies ----------
-    /** 聚合/端点共用: 当前会话可见的申请聚合行 (持 record.all 全量, 否则 mine∪pending∪biz; 草稿仅保存人可见 ADR-0022) */
+    /** 聚合/端点共用: 当前会话可见的申请聚合行 (持 record.all 全量, 否则按项目页签可见项目裁行; 草稿仅保存人可见 ADR-0022) */
     public List<SettleApplyView> applies() {
         return viewsOf(scopedApplyRows());
     }
-    /** 当前会话按页签权限点可见的申请行集 (与 mySettleApplies 同源; 供应商会话由 ReadGate self 白名单裁行) */
+    /** 当前会话按项目页签可见项目裁行的申请行集 (与老基线 projectScopeKeys 同口径; 供应商会话由 ReadGate self 白名单裁行) */
     List<SettleApplyEntity> scopedApplyRows() {
         List<SettleApplyEntity> rows = visibleApplyRows();
         RoleView me = roleViews.current();
@@ -81,33 +81,11 @@ public class SettleQueryService {
         if (me.supplierSession() || tabScope.canAccessRecordAll()) {
             return rows;
         }
-        boolean admin = PermissionConstants.ADMIN.equals(me.base());
-        Set<Long> myBizProjects = bizProjectsOf(rows, me.nickname(), admin);
-        Set<Long> bizOwned = bizOwnedProjectIds(rows, me.nickname());
-        Set<Long> accountIds = accountIds();
-        Long actorId = ActorUtils.idOrNull();
-        String meName = SettleSession.currentName();
-        List<SettleApplyEntity> out = new ArrayList<>();
-        for (SettleApplyEntity row : rows) {
-            boolean isMine = SettleMapping.isInitiator(row, actorId, meName, accountIds);
-            boolean isPending = !approveActionsOf(row, me, myBizProjects, admin).isEmpty();
-            boolean isBiz = bizOwned.contains(row.getProjectId());
-            if (isMine || isPending || isBiz) {
-                out.add(row);
-            }
-        }
-        return out;
-    }
-    private Set<Long> bizOwnedProjectIds(List<SettleApplyEntity> rows, String nickname) {
-        List<Long> projectIds = rows.stream().map(SettleApplyEntity::getProjectId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        if (projectIds.isEmpty() || !OaTexts.hasText(nickname)) {
-            return Set.of();
-        }
-        String nick = OaTexts.trim(nickname);
-        Map<Long, Set<String>> owners = bizGate.bizOwnersOf(projectIds);
-        return owners.entrySet().stream().filter(e -> e.getValue().contains(nick))
-                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        Set<String> visibleCodes = tabScope.visibleProjectCodesByTabs(me.nickname());
+        Map<Long, String> projectCodes = lookup.projectCodes();
+        return rows.stream()
+                .filter(row -> visibleCodes.contains(projectCodes.getOrDefault(row.getProjectId(), "")))
+                .toList();
     }
     List<SettleApplyEntity> visibleApplyRows() {
         return draftGuard.filterVisible(applyRows());

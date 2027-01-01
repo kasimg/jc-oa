@@ -478,7 +478,7 @@ onMounted(() => { void reload() })
               <span
                 class="v"
                 data-test="sched-cell"
-              >{{ leaveAt(d)?.leaveTypeText || schedMap.get(d)?.shiftName || '休' }}</span>
+              >{{ leaveAt(d)?.leaveTypeText || schedMap.get(d)?.shiftName || '未排班' }}</span>
               <span
                 v-if="!leaveAt(d) && schedMap.get(d)?.shiftSpan"
                 class="text-[12px] text-ink-3"

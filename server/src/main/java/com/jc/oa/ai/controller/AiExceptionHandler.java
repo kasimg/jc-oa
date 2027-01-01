@@ -24,7 +24,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  */
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = AiController.class)
+@RestControllerAdvice(assignableTypes = {AiController.class, AiAttendanceScheduleController.class})
 public class AiExceptionHandler {
 
     @ExceptionHandler(BizException.class)

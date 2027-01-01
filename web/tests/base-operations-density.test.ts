@@ -293,39 +293,28 @@ describe('工单 10 · 基地管理与基地经营密度改造', () => {
     expect(m3.ctx.detailHeader!.meta.value?.backTo).toBe('/bases')
   })
 
-  it('base-operating/index.vue 接入二级竖栏与权限裁剪，花名册激活筛选栏、其他页签不占用筛选栏', async () => {
+  it('base-operating/index.vue 已按 ADR-0031 收口为基地门户引导页且不占用筛选栏与二级竖栏', async () => {
     routeState.name = 'base-operating'
     routeState.path = '/base-operating'
-    const { ctx } = mountWithBridges(BaseOperating, [PT['baseoperating.view']])
+    const { ctx, host } = mountWithBridges(BaseOperating, [PT['baseoperating.view']])
     await flushPromises()
     await nextTick()
 
-    // 仅 baseoperating.view 不应看到「基地薪酬」
-    const titles = ctx.subTabs!.items.value.map((i) => i.title)
-    expect(titles).toContain('基地花名册')
-    expect(titles).toContain('经营台账')
-    expect(titles).not.toContain('基地薪酬')
-    expect(ctx.topbar!.actions.value.map((i) => i.label)).toContain('刷新')
-    expect(ctx.filterRail!.config.value).not.toBeNull()
-
-    // 切到经营台账后，宿主筛选栏释放
-    const ledgerTab = ctx.subTabs!.items.value.find((i) => i.title === '经营台账')
-    ledgerTab?.onSelect?.()
-    await nextTick()
+    expect(host.textContent).toContain('基地经营')
+    expect(host.textContent).toContain('前往基地门户')
+    expect(ctx.subTabs!.items.value).toEqual([])
     expect(ctx.filterRail!.config.value).toBeNull()
   })
 
-  it('base-daily/index.vue 接入筛选栏与顶栏动作', async () => {
+  it('base-daily/index.vue 已按 ADR-0031 收口为基地门户引导页且不占用筛选栏', async () => {
     routeState.name = 'base-daily'
     routeState.path = '/base-daily'
-    const { ctx } = mountWithBridges(BaseDaily, [])
+    const { ctx, host } = mountWithBridges(BaseDaily, [])
     await flushPromises()
     await nextTick()
 
-    expect(ctx.filterRail!.config.value).not.toBeNull()
-    expect(ctx.filterRail!.config.value?.searchPlaceholder).toContain('任务')
-    expect(ctx.topbar!.actions.value.map((i) => i.label)).toEqual(
-      expect.arrayContaining(['刷新', '保存日报']),
-    )
+    expect(host.textContent).toContain('任务量填报')
+    expect(host.textContent).toContain('前往基地门户')
+    expect(ctx.filterRail!.config.value).toBeNull()
   })
 })

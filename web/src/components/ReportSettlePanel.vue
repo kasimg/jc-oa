@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// 日报结算面板 (V287; 方案档 D15–D19/D28): 月份 → 重算 / 确认 (整月一键) / 取消确认;
+// 日报结算面板 (V287 / V487 按考勤组独立): 考勤组×年/月 → 重算 / 确认 (整组一键) / 取消确认;
 // 一人一行汇总, 迟交/漏交格点开 tip 看日期、次数、金额与历次微调, 并在 tip 里加减次数 + 填原因 (留痕)。
-// 当月只预览 (不能确认/微调); 已确认月冻结 (要改先取消确认, 月度单锁定则拒)。
+// 当前周期只预览 (不能确认/微调); 已确认周期冻结 (要改先取消确认, 月度单锁定则拒)。
 // 契约照 server ReportSettle*View; 写动作全走 submitWithToast, 业务拒因原句上屏。
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { RefreshCw, RotateCcw, CheckCheck } from 'lucide-vue-next'
@@ -14,6 +14,7 @@ import OaSelect from '@/components/OaSelect.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
 import { useFormDirty } from '@/composables/useFormDirty'
+import { ATT_GROUP_OPTIONS, loadAttendanceGroupOptions } from '@/data/attendance'
 import {
   adjustReportSettle, cancelConfirmReportSettle, clampDefaultMonth, confirmReportSettle,
   isBeforeStart, loadReportSettle, recalcReportSettle,
@@ -27,6 +28,7 @@ import { todayText, yearCandidates } from '@/utils/format'
 const auth = useAuthStore()
 const now = new Date()
 const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+const groupId = ref('')
 const year = shallowRef(String(prev.getFullYear()))
 const month = shallowRef(String(prev.getMonth() + 1))
 const yearOptions = yearCandidates(todayText().slice(0, 4), 3, 0)
@@ -34,8 +36,13 @@ const yearOptions = yearCandidates(todayText().slice(0, 4), 3, 0)
 const monthOptions = Array.from({ length: 12 }, (_, i) => ({
   v: String(i + 1), t: `${i + 1} 月`,
 }))
+const groupOptions = computed(() => ATT_GROUP_OPTIONS.map((g) => ({
+  v: g.id, t: g.name + (g.enabled ? '' : '（停用）'),
+})))
 
 const view = shallowRef<ReportSettleMonth | null>(null)
+const periodText = computed(() => (view.value?.periodStart && view.value.periodEnd
+  ? `${view.value.periodStart} ~ ${view.value.periodEnd}` : ''))
 const loading = shallowRef(false)
 const busy = shallowRef(false)
 const keyword = shallowRef('')
@@ -72,17 +79,21 @@ const beforeStart = computed(() => !!view.value
 const editable = computed(() => !!view.value && !view.value.currentMonth && !view.value.confirmed
   && !beforeStart.value)
 
-/** 首次加载夹取默认月 (起算月已到才跳; 未到保持上月 + 未起算说明) */
+/** 首次加载夹取默认月 (起算月已到才跳; 未到保持上月 + 未起算说明); 切人组不改年月 */
 let firstLoad = true
 
 async function refreshMonth(): Promise<void> {
+  if (!groupId.value) {
+    view.value = null
+    return
+  }
   loading.value = true
   try {
     const initial = firstLoad
     firstLoad = false
     const reqYear = Number(year.value)
     const reqMonth = Number(month.value)
-    const loaded = await loadReportSettle(reqYear, reqMonth)
+    const loaded = await loadReportSettle(reqYear, reqMonth, groupId.value)
     view.value = loaded
     if (!initial || !loaded) return
     const target = clampDefaultMonth(reqYear, reqMonth, loaded.startMonth,
@@ -91,7 +102,7 @@ async function refreshMonth(): Promise<void> {
     if (Number(year.value) !== reqYear || Number(month.value) !== reqMonth) return
     year.value = String(target.year)
     month.value = String(target.month)
-    view.value = await loadReportSettle(target.year, target.month)
+    view.value = await loadReportSettle(target.year, target.month, groupId.value)
   } catch {
     view.value = null
   } finally {
@@ -99,10 +110,28 @@ async function refreshMonth(): Promise<void> {
   }
 }
 
-onMounted(() => { void refreshMonth() })
+async function initSettle(): Promise<void> {
+  try {
+    await loadAttendanceGroupOptions()
+  } catch {
+    // 候选拉取失败: 组下拉空, 页面空态
+  }
+  if (!groupId.value) {
+    groupId.value = ATT_GROUP_OPTIONS.find((g) => g.enabled)?.id ?? ATT_GROUP_OPTIONS[0]?.id ?? ''
+  }
+  await refreshMonth()
+}
+
+onMounted(() => { void initSettle() })
 
 function onChange(): void {
   page.value = 1
+  void refreshMonth()
+}
+
+function onGroupChange(): void {
+  page.value = 1
+  tip.value = null
   void refreshMonth()
 }
 
@@ -110,7 +139,7 @@ async function recalc(): Promise<void> {
   if (busy.value || beforeStart.value) return
   busy.value = true
   const ok = await submitWithToast(async () => {
-    view.value = await recalcReportSettle(Number(year.value), Number(month.value))
+    view.value = await recalcReportSettle(Number(year.value), Number(month.value), groupId.value)
   }, '日报结算已重算')
   busy.value = false
   if (ok) await refreshMonth()
@@ -125,7 +154,7 @@ async function confirm(): Promise<void> {
   busy.value = true
   const result = shallowRef<ReportSettleConfirmResult | null>(null)
   const ok = await submitWithToast(async () => {
-    result.value = await confirmReportSettle(Number(year.value), Number(month.value))
+    result.value = await confirmReportSettle(Number(year.value), Number(month.value), groupId.value)
   }, '日报结算已确认')
   busy.value = false
   if (!ok) return
@@ -141,7 +170,7 @@ async function confirmAck(): Promise<void> {
   if (ackBusy.value) return
   ackBusy.value = true
   const ok = await submitWithToast(
-    () => confirmReportSettle(Number(year.value), Number(month.value),
+    () => confirmReportSettle(Number(year.value), Number(month.value), groupId.value,
       { ackLeaveMiss: true, ackChanged: true }),
     '日报结算已确认')
   ackBusy.value = false
@@ -168,7 +197,7 @@ async function cancelConfirm(): Promise<void> {
   if (busy.value || beforeStart.value) return
   busy.value = true
   const ok = await submitWithToast(async () => {
-    view.value = await cancelConfirmReportSettle(Number(year.value), Number(month.value))
+    view.value = await cancelConfirmReportSettle(Number(year.value), Number(month.value), groupId.value)
   }, '已取消确认，可重算/微调后再确认')
   busy.value = false
   if (ok) await refreshMonth()
@@ -254,8 +283,15 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
 
 <template>
   <div class="flex min-h-0 flex-col gap-3">
-    <!-- 工具行: 年/月 + 重算/确认/取消 + 状态徽标 -->
+    <!-- 工具行: 考勤组/年/月 + 周期窗口 + 重算/确认/取消 + 状态徽标 -->
     <div class="flex flex-none flex-wrap items-center gap-2">
+      <OaSelect
+        :model-value="groupId"
+        size="md"
+        :options="groupOptions"
+        class="iw-m"
+        @update:model-value="(v: string) => { groupId = v; onGroupChange() }"
+      />
       <OaSelect
         v-model="year"
         size="md"
@@ -271,10 +307,14 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
         @update:model-value="onChange"
       />
       <span
+        v-if="periodText"
+        class="text-[12.5px] text-ink-3"
+      >周期：{{ periodText }}</span>
+      <span
         v-if="view"
         class="badge"
         :class="beforeStart ? 'mute' : view.confirmed ? 'up' : view.currentMonth ? 'mute' : 'warn'"
-      >{{ beforeStart ? '未起算' : view.currentMonth ? '当月预览' : view.statusText }}</span>
+      >{{ beforeStart ? '未起算' : view.currentMonth ? '当前周期预览' : view.statusText }}</span>
       <span
         v-if="loading"
         class="text-[12.5px] text-ink-3"

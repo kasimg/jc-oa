@@ -155,9 +155,9 @@ const grid = computed<SchedGridRow[]>(() => members.value.map((m) => {
       date: d,
       row: null,
       leave: null,
-      label: '休',
+      label: '—',
       chipCls: 'bg-transparent text-ink-3/60 hover:bg-panel-2 hover:text-ink-2',
-      tip: `${m.employeeName} · ${d} · 休（点击设班）`,
+      tip: `${m.employeeName} · ${d} · 未排班（点击设班）`,
       shiftId: '',
     }
   })
@@ -251,7 +251,7 @@ function toggleBrush(): void {
 async function applyCellShift(employeeId: string, workDate: string, shiftId: string): Promise<boolean> {
   if (cellBusy.value || !props.canWrite) return false
   cellBusy.value = true
-  const okMsg = shiftId ? '排班已保存' : '已设为休'
+  const okMsg = shiftId ? '排班已保存' : '已清空排班'
   const ok = await submitWithToast(
     () => setBaseAttSchedule(props.baseId, employeeId, workDate, shiftId, scheduleQuery()),
     okMsg,
@@ -390,7 +390,7 @@ async function pickPopShift(shiftId: string): Promise<void> {
           @click="brushShiftId = ''"
         >
           <i class="h-2.5 w-2.5 rounded-[3px] border border-line-2 bg-panel-2" />
-          休（清班）
+          清空（未排班）
         </button>
       </div>
 
@@ -418,7 +418,7 @@ async function pickPopShift(shiftId: string): Promise<void> {
           </span>
           <span class="inline-flex items-center gap-1.5">
             <i class="h-2.5 w-2.5 rounded-[3px] border border-line-2 bg-panel-2" />
-            <span>休</span>
+            <span>未排班</span>
           </span>
         </div>
         <span>{{ canWrite ? (brushOn ? '画笔已开启，单击即刷' : '点击任意格子就地设班') : '只读模式' }}</span>
@@ -545,7 +545,7 @@ async function pickPopShift(shiftId: string): Promise<void> {
             :disabled="cellBusy"
             @click="pickPopShift('')"
           >
-            休（该日不排班）
+            清空（未排班）
           </button>
         </div>
       </div>

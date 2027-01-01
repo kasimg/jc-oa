@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.hros.attendance.AttendanceConstants;
+import com.jc.oa.hros.attendance.AttendanceScheduleConstants;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupSpecialDayEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceHolidayEntity;
@@ -86,6 +87,30 @@ public class AttendanceCalendarService {
     @Transactional(readOnly = true)
     public AttendanceShiftEntity shiftById(Long shiftId) {
         return shiftId == null ? null : shiftMapper.selectById(shiftId);
+    }
+
+    /**
+     * 唯一休息班 (排班休位/导入「休息」落显式休息行用): 未删休息班唯一即取;
+     * 多个时取名称精确「休息」或「休息班」的唯一一个; 仍不唯一或一个都没有 = null。
+     */
+    @Transactional(readOnly = true)
+    public AttendanceShiftEntity restShiftOrNull() {
+        List<AttendanceShiftEntity> rests = shiftMapper.selectList(
+                Wrappers.<AttendanceShiftEntity>lambdaQuery()
+                        .eq(AttendanceShiftEntity::getShiftType,
+                                AttendanceShiftTypeEnum.REST.code())
+                        .orderByAsc(AttendanceShiftEntity::getId));
+        if (rests.size() == 1) {
+            return rests.get(0);
+        }
+        if (rests.size() > 1) {
+            List<AttendanceShiftEntity> named = rests.stream()
+                    .filter(s -> s.getName() != null
+                            && (AttendanceScheduleConstants.REST_SHIFT_NAMES.contains(s.getName().trim())))
+                    .toList();
+            return named.size() == 1 ? named.get(0) : null;
+        }
+        return null;
     }
 
     /**

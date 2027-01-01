@@ -240,7 +240,7 @@ async function confirmDelete(): Promise<void> {
 
       <div
         v-if="header"
-        class="flex flex-wrap items-center justify-between gap-3 rounded-[9px] border border-line bg-surface-2 px-4 py-3"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-[9px] border border-line bg-panel-2 px-4 py-3"
       >
         <div class="flex flex-wrap items-center gap-4 text-[13px]">
           <span :class="['badge', internalSettleStatusBadge(header.status)]">

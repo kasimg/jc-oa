@@ -278,25 +278,33 @@ describe('Ticket 09 · 工作汇报提交列表与日报结算表头筛选', () 
   })
 
   it('ReportSettlePanel: 表头数值排序与姓名筛选生效', async () => {
-    getMock.mockResolvedValue(ok({
-      rows: [{
-        year: 2026, month: 3, startMonth: '2026-01', currentMonth: false, confirmed: false,
-        statusText: '待确认',
-        rows: [
-          {
-            rowId: 'r1', employeeId: '1', employeeName: '张三', shouldDays: 20, onTimeDays: 18,
-            lateCount: 2, missCount: 0, adjLate: 0, adjMiss: 0, settleLateCount: 2, settleMissCount: 0,
-            lateAmount: '40', missAmount: '0', totalAmount: '40', pendingCount: 0, unscheduledCount: 0,
-            lateDates: [], missDates: [], adjusts: [],
-          },
-          {
-            rowId: 'r2', employeeId: '2', employeeName: '李四', shouldDays: 20, onTimeDays: 15,
-            lateCount: 1, missCount: 2, adjLate: 0, adjMiss: 0, settleLateCount: 1, settleMissCount: 2,
-            lateAmount: '10', missAmount: '70', totalAmount: '80', pendingCount: 0, unscheduledCount: 0,
-            lateDates: [], missDates: [], adjusts: [],
-          },
-        ],
-      }],
+    const settleView = {
+      year: 2026, month: 3, startMonth: '2026-01', currentMonth: false, confirmed: false,
+      statusText: '待确认',
+      rows: [
+        {
+          rowId: 'r1', employeeId: '1', employeeName: '张三', shouldDays: 20, onTimeDays: 18,
+          lateCount: 2, missCount: 0, adjLate: 0, adjMiss: 0, settleLateCount: 2, settleMissCount: 0,
+          lateAmount: '40', missAmount: '0', totalAmount: '40', pendingCount: 0, unscheduledCount: 0,
+          lateDates: [], missDates: [], adjusts: [],
+        },
+        {
+          rowId: 'r2', employeeId: '2', employeeName: '李四', shouldDays: 20, onTimeDays: 15,
+          lateCount: 1, missCount: 2, adjLate: 0, adjMiss: 0, settleLateCount: 1, settleMissCount: 2,
+          lateAmount: '10', missAmount: '70', totalAmount: '80', pendingCount: 0, unscheduledCount: 0,
+          lateDates: [], missDates: [], adjusts: [],
+        },
+      ],
+    }
+    getMock.mockImplementation((async (rawUrl: unknown) => {
+      if (String(rawUrl) === '/attendance/groups/options') {
+        return ok({
+          rows: [{
+            id: 'g1', name: '总部考勤组', attendanceType: 1, enabled: true, memberCount: 2,
+          }],
+        })
+      }
+      return ok({ rows: [settleView] })
     }) as never)
 
     const host = mountComp(ReportSettlePanel, {}, ['report.settle.view'])

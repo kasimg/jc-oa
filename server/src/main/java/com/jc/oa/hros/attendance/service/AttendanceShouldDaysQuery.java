@@ -7,6 +7,7 @@ import com.jc.oa.hros.attendance.entity.AttendanceGroupMemberEntity;
 import com.jc.oa.hros.attendance.mapper.AttendanceGroupMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceGroupMemberMapper;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,6 +40,7 @@ public class AttendanceShouldDaysQuery {
     private final AttendanceGroupMemberMapper memberMapper;
     private final AttendanceGroupMapper groupMapper;
     private final AttendanceCalendarService calendarService;
+    private final AttendancePeriodService periodService;
 
     /**
      * 全体挂组员工×区间应出勤天数 (整月区间 = 全月应出勤; 未挂组员工不在结果集)。
@@ -80,6 +82,16 @@ public class AttendanceShouldDaysQuery {
                         .last(OaConstants.SQL_LIMIT_ONE));
         AttendanceGroupEntity group = member == null ? null : groupMapper.selectById(member.getGroupId());
         return group == null ? 0 : shouldDaysOf(group, employeeId, start, end);
+    }
+
+    /** 考勤组×周期标签窗口 (普通组自然月; 保密区排班制组上月21~本月20), 薪酬应出勤取数窗口 */
+    @Transactional(readOnly = true)
+    public LocalDate[] periodWindow(Long attendanceGroupId, int year, int month) {
+        AttendanceGroupEntity group = attendanceGroupId == null ? null
+                : groupMapper.selectById(attendanceGroupId);
+        AttendancePeriodService.PeriodWindow window = periodService.ofGroup(group,
+                YearMonth.of(year, month));
+        return new LocalDate[]{window.start(), window.end()};
     }
 
     /** 区间逐日有出勤班次即 1 天 (与日结行生成同判定, 无班次锚/休息班/非出勤日不计) */

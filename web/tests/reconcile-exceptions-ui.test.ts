@@ -209,27 +209,23 @@ describe('对账异常中心列表与筛选', () => {
     searchInput.dispatchEvent(new Event('input'))
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await nextTick()
-    const monthInput = m.host.querySelector('input[placeholder="查询月 YYYY-MM"]') as HTMLInputElement
+    const monthInput = m.host.querySelector('[data-shared-key="month"]') as HTMLInputElement
     monthInput.value = '2027-01'
     monthInput.dispatchEvent(new Event('input'))
-    await nextTick()
-    button(m.host, '查询')!.click()
     await flushPromises()
-    expect(loadReconcileExceptions).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(loadReconcileExceptions).mock.calls[1]?.[0]).toMatchObject({
-      month: '2027-01',
-    })
+    expect(loadReconcileExceptions).lastCalledWith(expect.objectContaining({ month: '2027-01' }))
     // 换查询月后历史未处理事项与处理记录仍在列表 (服务端按非月份口径返回, 前端不裁历史)
     expect(m.host.textContent).toContain('INV-001')
     expect(m.host.textContent).toContain('INV-002')
     expect(m.host.textContent).toContain('SB-009')
-    // 仅看未关闭快捷开关与表头交叉分面联动
-    button(m.host, '仅看未关闭')!.click()
+    // 仅看未关闭开关与表头交叉分面联动
+    const onlyOpen = m.host.querySelector('[data-shared-key="onlyOpen"]') as HTMLSelectElement
+    onlyOpen.value = 'true'
+    onlyOpen.dispatchEvent(new Event('change'))
     await flushPromises()
-    expect(loadReconcileExceptions).toHaveBeenCalledTimes(3)
-    expect(vi.mocked(loadReconcileExceptions).mock.calls[2]?.[0]).toMatchObject({
+    expect(loadReconcileExceptions).lastCalledWith(expect.objectContaining({
       onlyOpen: 'true', month: '2027-01',
-    })
+    }))
     m.unmount()
   })
 })

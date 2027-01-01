@@ -2,6 +2,7 @@
 // 项目月度对账下钻详情内容体 (自 reconcile/index.vue 抽出，保单文件 ≤ 800 行)
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import OaModalCard from '@/components/OaModalCard.vue'
 import {
   reconcileCustomerMoney, reconcileJsonText, reconcileMoney,
   reconcileSettlementText, reconcileStateTone, reconcileVerifyText, reconcileVerifyTone,
@@ -39,7 +40,7 @@ const supplier = computed(() => props.detail?.supplier ?? null)
     </div>
 
     <template v-if="detail && row">
-      <div class="rounded-[10px] border border-line p-4">
+      <OaModalCard>
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           台账口径与金额
         </div>
@@ -63,7 +64,7 @@ const supplier = computed(() => props.detail?.supplier ?? null)
             >{{ reconcileVerifyText(row) }}</span>
           </div>
         </div>
-      </div>
+      </OaModalCard>
 
       <div
         v-if="!detail.customerVisible"
@@ -72,9 +73,8 @@ const supplier = computed(() => props.detail?.supplier ?? null)
         当前身份无客户侧金额查看权限：客户结算期、销项发票与应收回款分节不返回，时间线已按角色裁客户敏感侧。
       </div>
 
-      <div
+      <OaModalCard
         v-if="settlement"
-        class="rounded-[10px] border border-line p-4"
       >
         <div class="mb-2 flex items-center justify-between text-[12px] font-bold text-ink-3">
           <span>客户结算期与计价依据</span>
@@ -118,11 +118,10 @@ const supplier = computed(() => props.detail?.supplier ?? null)
             · 计算依据 <span class="font-mono">{{ reconcileJsonText(ln.calc) }}</span>
           </div>
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="invoices"
-        class="rounded-[10px] border border-line p-4"
       >
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           销项发票与开票主体（{{ invoices.count ?? 0 }} 张 · 合计 {{ invoices.total || '0.00' }} · 开票主体 {{ invoices.invoicingEntityCount || '0' }} 个）
@@ -160,11 +159,10 @@ const supplier = computed(() => props.detail?.supplier ?? null)
         >
           当期无销项发票
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="receivables"
-        class="rounded-[10px] border border-line p-4"
       >
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           应收单与回款记录
@@ -206,11 +204,10 @@ const supplier = computed(() => props.detail?.supplier ?? null)
         >
           当期无应收单与回款记录
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="supplier"
-        class="rounded-[10px] border border-line p-4"
       >
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           供应商结算申请 / 执行明细 / 结算单 / 打款主体 / 付款流水
@@ -290,11 +287,10 @@ const supplier = computed(() => props.detail?.supplier ?? null)
         >
           当期无供应商结算或付款
         </div>
-      </div>
+      </OaModalCard>
 
-      <div
+      <OaModalCard
         v-if="detail.internalBaseSettlements.length"
-        class="rounded-[10px] border border-line p-4"
       >
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           基地内部结算（{{ detail.internalBaseSettlements.length }} 基地 · 合计 {{ reconcileMoney(row.internalBaseCost) }}）
@@ -307,9 +303,9 @@ const supplier = computed(() => props.detail?.supplier ?? null)
           基地 {{ ibs.baseName || ibs.baseId || '—' }} · 归属月 {{ ibs.month || '—' }}
           · 有效明细 {{ ibs.activeLineCount }} 条 · 入账金额 {{ reconcileMoney(ibs.amount) }}
         </div>
-      </div>
+      </OaModalCard>
 
-      <div class="rounded-[10px] border border-line p-4">
+      <OaModalCard>
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           统一业务时间线（{{ detail.timeline.length }}）
         </div>
@@ -336,7 +332,7 @@ const supplier = computed(() => props.detail?.supplier ?? null)
         >
           暂无业务时间线
         </div>
-      </div>
+      </OaModalCard>
     </template>
   </div>
 </template>

@@ -160,7 +160,7 @@ function logout(): void {
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="sticky top-0 z-30 flex h-topbar items-center gap-[14px] border-b border-line bg-page/88 px-[26px] backdrop-blur-md">
+      <header class="sticky top-0 z-[var(--z-chrome)] flex h-topbar items-center gap-[14px] border-b border-line bg-page/88 px-[26px] backdrop-blur-md">
         <RailCollapseBtn
           :rail-hidden="railCollapsed"
           @toggle="toggleRailCollapsed"
@@ -195,7 +195,7 @@ function logout(): void {
                 {{ sup?.name || '供应商' }}
               </div>
             </div>
-            <div class="grid h-[34px] w-[34px] place-items-center rounded-[30%] bg-gradient-to-br from-accent-2 to-accent text-[12.5px] font-semibold text-white">
+            <div class="grid h-[34px] w-[34px] place-items-center rounded-full bg-gradient-to-br from-accent-2 to-accent text-[12.5px] font-semibold text-white">
               {{ session.name.slice(0, 1) }}
             </div>
           </div>

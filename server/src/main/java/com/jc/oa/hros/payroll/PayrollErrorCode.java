@@ -276,7 +276,9 @@ public enum PayrollErrorCode implements ErrorCode {
     /** Excel 导入文件格式非法 */
     IMPORT_FILE_INVALID("SAL-1143", "导入文件格式不正确或无法解析，请上传 .xlsx 或 .xls 文件"),
     /** 月度手填项导入表头未命中可手填列 */
-    MONTHLY_IMPORT_NO_EDITABLE_COLUMNS("SAL-1144", "导入表头未匹配到可手填的个税、补贴或扣款列");
+    MONTHLY_IMPORT_NO_EDITABLE_COLUMNS("SAL-1144", "导入表头未匹配到可手填的个税、补贴或扣款列"),
+    /** 管理区薪酬设置禁止配置排班制考勤组 (排班制只在保密区薪酬管理配置) */
+    SCHEDULED_GROUP_CONFIDENTIAL_ONLY("SAL-1145", "排班制考勤组「{}」只能在保密区薪酬管理中配置");
 
     private final String code;
     private final String message;

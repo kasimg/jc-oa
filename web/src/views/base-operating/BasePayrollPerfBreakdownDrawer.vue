@@ -69,7 +69,7 @@ function dailyCols(detail: BasePerfDetailBreakdown): OaCol<BasePerfDailyRow>[] {
       v-else
       class="space-y-4"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-surface-2/40 px-3.5 py-2.5 text-[12px]">
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-panel-2/40 px-3.5 py-2.5 text-[12px]">
         <div class="flex flex-wrap items-center gap-2">
           <span
             class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium"
@@ -248,7 +248,7 @@ function dailyCols(detail: BasePerfDetailBreakdown): OaCol<BasePerfDailyRow>[] {
       </div>
 
       <!-- 薪资三合计 -->
-      <div class="grid grid-cols-3 gap-3 rounded-[10px] border border-line bg-surface-2/40 p-3 text-[12px]">
+      <div class="grid grid-cols-3 gap-3 rounded-[10px] border border-line bg-panel-2/40 p-3 text-[12px]">
         <div>
           <div class="text-ink-3">
             应发工资

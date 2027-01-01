@@ -6,7 +6,7 @@ export default defineConfigWithVueTs(
   {
     // .vite = dev server 依赖预构建缓存 (gitignore 已圈; 本机起 dev 的 Windows 贡献者会生成, 集成机不起 dev 从未撞过 — 2026-12-16 公司资料分配刀收工实测补)
     // vite 加载 vite.config.ts 时会落 .timestamp-*.mjs 临时文件并马上删；并发跑 lint 时扫到会 ENOENT
-    ignores: ['dist/**', 'portal/dist/**', 'node_modules/**', 'docs/**', 'refer/**', '.vite/**', '**/*.timestamp-*.mjs'],
+    ignores: ['dist/**', 'portal/dist/**', 'base-portal/dist/**', 'node_modules/**', 'docs/**', 'refer/**', '.vite/**', '**/*.timestamp-*.mjs'],
   },
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,

@@ -55,6 +55,7 @@ public class AttendanceBaseOperatingWriteService {
     private final AttendanceReportExportService exportService;
     private final AttendanceExportFileStore exportFileStore;
     private final AttendanceFactory factory;
+    private final AttendanceImplicitGroupSupport implicitGroupSupport;
 
     @Transactional
     public AttendanceGroupDetailView saveGroup(long baseId, AttendanceGroupSaveRequest req) {
@@ -63,7 +64,7 @@ public class AttendanceBaseOperatingWriteService {
                 req.workdays(), req.workdays2(), req.biweekly(), req.enabled(),
                 req.departmentIds(), req.employeeIds(), req.patchCardMonthlyLimit(),
                 req.patchCardDays(), req.confirmDetach(), req.cardPointIds(),
-                String.valueOf(baseId));
+                String.valueOf(baseId), req.selfShiftIds());
         return groupWriteService.save(scoped);
     }
 
@@ -164,5 +165,25 @@ public class AttendanceBaseOperatingWriteService {
 
     public ResponseEntity<Resource> downloadExport(long baseId, String path) throws Exception {
         return exportFileStore.downloadForBase(baseId, path);
+    }
+
+    @Transactional
+    public long ensureImplicitGroup(long baseId, String baseName) {
+        return implicitGroupSupport.ensureImplicitGroup(baseId, baseName);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isImplicitMonthSealed(long baseId, YearMonth ym) {
+        return implicitGroupSupport.isImplicitMonthSealed(baseId, ym);
+    }
+
+    @Transactional
+    public void sealImplicitMonth(long baseId, String baseName, YearMonth ym) {
+        implicitGroupSupport.sealImplicitMonth(baseId, baseName, ym);
+    }
+
+    @Transactional
+    public boolean unsealImplicitMonth(long baseId, YearMonth ym, String reason) {
+        return implicitGroupSupport.unsealImplicitMonth(baseId, ym, reason);
     }
 }

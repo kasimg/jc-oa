@@ -73,19 +73,19 @@ class WorkReportWhitelistFlowTest extends WorkReportAdminTestSupport {
     @DisplayName("白名单豁免: 月度结算整行不出现; 每日提醒跳过白名单员工; 移出后恢复")
     void whitelistExemptsReminderAndSettlement() {
         insertReport(aId, "甲本部门", LocalDate.of(2026, 10, 1), "结算月日报");
-        insertFixedGroup(aEmpId, bEmpId);
+        long groupId = insertFixedGroup(aEmpId, bEmpId);
         assertThat(code(postAs(mgrCookie, READ + "/whitelist/add",
                 Map.of("employeeId", String.valueOf(aEmpId))))).isEqualTo("OK");
 
         YearMonth oct = YearMonth.of(2026, 10);
-        ReportSettleCalculateSupport.CalcResult calc = calculateSupport.calculate(oct,
+        ReportSettleCalculateSupport.CalcResult calc = calculateSupport.calculate(groupId, oct,
                 LocalDateTime.of(2026, 11, 2, 10, 0), LocalTime.of(17, 50));
         assertThat(calc.rows().stream().map(r -> r.getEmployeeId()).toList())
                 .containsExactlyInAnyOrder(bEmpId);
 
         assertThat(code(postAs(mgrCookie, READ + "/whitelist/remove",
                 Map.of("employeeId", String.valueOf(aEmpId))))).isEqualTo("OK");
-        ReportSettleCalculateSupport.CalcResult restored = calculateSupport.calculate(oct,
+        ReportSettleCalculateSupport.CalcResult restored = calculateSupport.calculate(groupId, oct,
                 LocalDateTime.of(2026, 11, 2, 10, 0), LocalTime.of(17, 50));
         assertThat(restored.rows().stream().map(r -> r.getEmployeeId()).toList())
                 .containsExactlyInAnyOrder(aEmpId, bEmpId);

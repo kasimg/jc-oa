@@ -577,6 +577,7 @@ export function planSeqText(seq: (string | null)[]): string {
 export {
   SHIFT_TYPES, SHIFT_TYPE_OPTIONS, ATTENDANCE_GROUP_TYPES, ATTENDANCE_TYPE_OPTIONS,
   attendanceTypeDegraded, HOLIDAY_TYPES, HOLIDAY_TYPE_OPTIONS, SPECIAL_DAY_TYPES,
-  SPECIAL_DAY_TYPE_OPTIONS, mondayOf, addDays, monthDaysOf, shiftMonth, isWeekend, weekdayCharOf,
+  SPECIAL_DAY_TYPE_OPTIONS, mondayOf, addDays, monthDaysOf, cycleDaysOf, cycleRangeText,
+  cycleMonthOfDate, shiftMonth, isWeekend, weekdayCharOf,
 } from './attendanceconfigVocab'
 

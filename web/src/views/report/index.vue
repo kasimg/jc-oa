@@ -5,8 +5,10 @@
 // 状态文案 (workStatusText) 单源在数据层→后端, 视图只映射色档 (照 personnel 页 STATUS_BADGE 先例)。
 // 纯读聚合面: 本页零写动作; 换水失败 DataLoadBanner 显式警示 + 重试, 绝不回落假数据 (红线 G)。
 import { computed, ref } from 'vue'
-import { TrendingDown, TrendingUp, Users } from 'lucide-vue-next'
+import { TrendingDown, TrendingUp } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import ChartCard from '@/components/ChartCard.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { PERSONNEL_STATS, ensureStatsBoot, resetStatsBoot } from '@/data/personnelDashboard'
 import { statusBarClass } from '@/data/personnelRoster'
@@ -57,7 +59,9 @@ function monthLabel(m: string): string {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStats"
       :retry="ensureStatsBoot"
@@ -65,26 +69,22 @@ function monthLabel(m: string): string {
 
     <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
       <!-- 部门在职人数分布 -->
-      <div class="card">
-        <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-          <Users class="h-4 w-4 text-accent" />
-          <span class="text-[15px] font-bold">部门在职人数分布</span>
-        </div>
+      <ChartCard title="部门在职人数分布">
         <div
           v-if="loading"
-          class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+          class="py-10 text-center text-[12.5px] text-ink-3"
         >
           正在读取…
         </div>
         <div
           v-else-if="!PERSONNEL_STATS.deptDistribution.length"
-          class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+          class="py-10 text-center text-[12.5px] text-ink-3"
         >
-          部门维度还没有在职记录，先有人再来看分布。
+          部门维度还没有在职记录。
         </div>
         <div
           v-else
-          class="space-y-3 px-[18px] py-4"
+          class="space-y-3"
         >
           <div
             v-for="d in PERSONNEL_STATS.deptDistribution"
@@ -95,38 +95,33 @@ function monthLabel(m: string): string {
               class="w-[88px] shrink-0 truncate text-[12.5px] text-ink-2"
               :title="d.departmentName"
             >{{ d.departmentName }}</span>
-            <span class="h-2.5 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+            <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
               <span
-                class="block h-full rounded-[3px] bg-accent transition-[width]"
+                class="block h-full rounded-full bg-accent transition-[width]"
                 :style="{ width: deptWidth(d.count) }"
               />
             </span>
             <span class="num w-8 shrink-0 text-right text-[13px] font-semibold">{{ intFmt(d.count) }}</span>
           </div>
         </div>
-      </div>
+      </ChartCard>
 
       <!-- 在职状态占比 -->
-      <div class="card">
-        <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-          <Users class="h-4 w-4 text-accent" />
-          <span class="text-[15px] font-bold">在职状态占比</span>
-        </div>
+      <ChartCard title="在职状态占比">
         <div
           v-if="loading"
-          class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+          class="py-10 text-center text-[12.5px] text-ink-3"
         >
           正在读取…
         </div>
         <div
           v-else-if="!statusTotal"
-          class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+          class="py-10 text-center text-[12.5px] text-ink-3"
         >
           台账里还没有员工档案，占比先空着。
         </div>
         <div
           v-else
-          class="px-[18px] py-4"
         >
           <div class="flex h-2.5 overflow-hidden rounded-[4px] bg-panel-2">
             <span
@@ -157,40 +152,35 @@ function monthLabel(m: string): string {
             人员合计 <b class="num font-semibold text-ink">{{ intFmt(statusTotal) }}</b> 人
           </div>
         </div>
-      </div>
+      </ChartCard>
     </div>
 
     <!-- 近 6 月入职/离职趋势 -->
-    <div class="card">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] pb-3 pt-4">
-        <div class="flex items-center gap-2">
-          <TrendingUp class="h-4 w-4 text-up" />
-          <span class="text-[15px] font-bold">近 6 个月入职 / 离职趋势</span>
-        </div>
-        <div class="flex flex-wrap gap-x-[14px] gap-y-2">
+    <ChartCard title="近 6 个月入职 / 离职趋势">
+      <template #extra>
+        <span class="flex flex-wrap gap-x-[14px] gap-y-2">
           <span class="flex items-center gap-[6px] text-[12px] text-ink-3">
             <i class="h-2 w-2 rounded-[3px] bg-up" />入职
           </span>
           <span class="flex items-center gap-[6px] text-[12px] text-ink-3">
             <i class="h-2 w-2 rounded-[3px] bg-down" />离职
           </span>
-        </div>
-      </div>
+        </span>
+      </template>
       <div
         v-if="loading"
-        class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+        class="py-10 text-center text-[12.5px] text-ink-3"
       >
         正在读取…
       </div>
       <div
         v-else-if="!PERSONNEL_STATS.hireLeaveTrend.length"
-        class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+        class="py-10 text-center text-[12.5px] text-ink-3"
       >
         还没有趋势数据。
       </div>
       <div
         v-else
-        class="px-[18px] pb-4 pt-5"
       >
         <div class="flex h-[200px] items-end gap-6">
           <div
@@ -226,6 +216,6 @@ function monthLabel(m: string): string {
           </span>
         </div>
       </div>
-    </div>
+    </ChartCard>
   </div>
 </template>

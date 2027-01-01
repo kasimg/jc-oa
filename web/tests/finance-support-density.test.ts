@@ -195,7 +195,6 @@ describe('业务时间线 timeline 顶栏动作、侧栏筛选与深链日期条
     expect(hasFilterRail(host)).toBe(true)
     expect(host.textContent).toContain('项目：PRJ-A')
     expect(host.textContent).toContain('单据：CS-001')
-    expect(host.textContent).toContain('查询')
   })
 })
 

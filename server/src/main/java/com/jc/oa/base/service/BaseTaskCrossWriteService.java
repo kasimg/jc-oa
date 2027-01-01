@@ -60,6 +60,28 @@ public class BaseTaskCrossWriteService {
         return entity.getId();
     }
 
+    /** 创建基地门户去班组化任务（ADR 0031 / V490：设置 ownerUserId / ownerName / perfRuleId） */
+    @Transactional
+    public long createPortalTask(long projectId, long baseId, long pricingDetailId, String title,
+            Long ownerUserId, String ownerName, Long perfRuleId, String remark) {
+        BaseTaskEntity entity = new BaseTaskEntity();
+        entity.setBaseId(baseId);
+        entity.setProjectId(projectId);
+        entity.setPricingDetailId(pricingDetailId);
+        entity.setTaskType("OPERATING");
+        entity.setTitle(title);
+        entity.setOwnerUserId(ownerUserId);
+        entity.setOwnerName(OaTexts.text(ownerName));
+        entity.setLeaderEmpId(ownerUserId);
+        entity.setLeaderName(OaTexts.text(ownerName));
+        entity.setPerfRuleId(perfRuleId);
+        entity.setCalcPerf(Boolean.TRUE);
+        entity.setStatus(1);
+        entity.setRemark(OaTexts.blankToNull(OaTexts.trim(remark)));
+        taskMapper.insert(entity);
+        return entity.getId();
+    }
+
     /** 更新基地经营任务 (仅改标题/预估量/是否计算绩效/备注) */
     @Transactional
     public void updateOperatingTask(long taskId, String title, BigDecimal estQty,

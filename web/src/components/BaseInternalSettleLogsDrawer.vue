@@ -85,7 +85,7 @@ const rows = computed(() =>
       <div
         v-for="row in rows"
         :key="row.id"
-        class="rounded-[9px] border border-line bg-surface p-3.5 text-[12.5px]"
+        class="rounded-[9px] border border-line bg-page p-3.5 text-[12.5px]"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -99,7 +99,7 @@ const rows = computed(() =>
           <span class="text-ink-3">原因：</span>{{ row.reason || '—' }}
         </div>
 
-        <div class="mt-2 rounded-[7px] bg-surface-2 px-3 py-2 text-[12px] text-ink-2 space-y-1">
+        <div class="mt-2 rounded-[7px] bg-panel-2 px-3 py-2 text-[12px] text-ink-2 space-y-1">
           <div class="tabular-nums">
             <span class="text-ink-3">月单总额：</span>
             {{ moneyFormat(row.headerTotalBefore) }} 元 → <b class="text-ink">{{ moneyFormat(row.headerTotalAfter) }} 元</b>

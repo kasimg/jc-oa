@@ -5,6 +5,7 @@
 // 写动作全走 coding-write-modal 钦定壳 + submitWithToast; 批量口逐条容错, 失败明细汇总上屏。
 import { computed, onMounted, ref, watch } from 'vue'
 import ListPane from '@/components/ListPane.vue'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { OaCol, OaRowAct } from '@/components/OaTable.vue'
 import PersonnelContractRenewModal from '@/components/PersonnelContractRenewModal.vue'
 import PersonnelContractFinalizeModal from '@/components/PersonnelContractFinalizeModal.vue'
@@ -119,6 +120,19 @@ const {
 })
 seedLabels('status', statusOptions.value.map((s) => [String(s.code), s.label] as const))
 
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
+  searchEnabled: true,
+  search: keyword.value,
+  searchPlaceholder: '搜索合同编号 / 员工…',
+  cols: visibleCols.value,
+  colFilters: colFilters.value,
+  conflictCols: conflictCols.value,
+  facetLoader,
+  priorityCols: ['status', 'contractTypeTitle', 'contractCompanyName', 'endDate'],
+  onUpdateColFilters: (next) => { colFilters.value = next },
+  onClearAll: clearFilter,
+})))
+
 function applyFocus(): void {
   if (props.focusEmployeeId) {
     employeeId.value = props.focusEmployeeId
@@ -220,6 +234,7 @@ function onLedgerAct(row: ContractRow, key: string): void {
       v-model:page-size="pageSize"
       v-model:selected="selected"
       header-filter
+      :hide-top-bar="hasFilterRail"
       :cols="visibleCols"
       :rows="list.rows"
       :total="list.total"

@@ -104,6 +104,7 @@ export interface ShiftOption {
   id: string;
   name: string;
   span: string;
+  shiftType: number;
 }
 
 /** 班次候选（读键 attendanceShiftOptions ["*"] 全员可读，与 web loadShiftOptions 同源；
@@ -114,6 +115,7 @@ export async function fetchShiftOptions(): Promise<ShiftOption[]> {
     id: String(r.id ?? ""),
     name: String(r.name ?? ""),
     span: String(r.span ?? ""),
+    shiftType: Number(r.shiftType ?? 0),
   }));
 }
 // ------------------------------------------------------------ 员工自助月历 store（PR #2 并 main 重贴）

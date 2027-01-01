@@ -2,18 +2,17 @@ package com.jc.oa.hros.attendance.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
-import com.jc.oa.common.base.OaTime;
 import com.jc.oa.hros.attendance.AttendanceArchiveConstants;
 import com.jc.oa.hros.attendance.AttendanceConstants;
 import com.jc.oa.hros.attendance.AttendanceErrorCode;
 import com.jc.oa.hros.attendance.entity.AttendanceMonthlyAdjustLogEntity;
+import com.jc.oa.hros.attendance.entity.AttendanceGroupEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceMonthlyEntity;
 import com.jc.oa.hros.attendance.enums.AttendanceArchiveActionEnum;
 import com.jc.oa.hros.attendance.mapper.AttendanceMonthlyAdjustLogMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceMonthlyMapper;
 import com.jc.oa.hros.attendance.util.AttendanceShiftMinutesUtils;
 import java.math.BigDecimal;
-import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +35,7 @@ public class AttendanceArchiveValidator {
 
     private final AttendanceMonthlyAdjustLogMapper logMapper;
     private final AttendanceMonthlyMapper monthlyMapper;
+    private final AttendancePeriodService periodService;
 
     /** 改判可改列 (与月报视图键同名; 单源 AttendanceArchiveConstants.FIELD_*) */
     private static final Set<String> ADJUSTABLE = Set.of(
@@ -44,9 +44,9 @@ public class AttendanceArchiveValidator {
             AttendanceArchiveConstants.FIELD_MISS_CARD_COUNT, AttendanceArchiveConstants.FIELD_ABSENT_DAYS,
             AttendanceArchiveConstants.FIELD_ATTEND_DAYS, AttendanceArchiveConstants.FIELD_SHOULD_DAYS);
 
-    /** 只封已结束自然月 (V222): 当月/未来月拒 ATT-1094 */
-    public void requireClosedMonth(int year, int month) {
-        if (!YearMonth.of(year, month).isBefore(YearMonth.from(OaTime.today()))) {
+    /** 只封已结束周期: 普通组自然月, 保密区排班制组窗口末日 (本月 20 日) 早于今天 (次日起可封) */
+    public void requireClosedMonth(AttendanceGroupEntity group, int year, int month) {
+        if (!periodService.periodEnded(group, year, month)) {
             throw AttendanceErrorCode.SEAL_MONTH_NOT_CLOSED.of(year, month);
         }
     }

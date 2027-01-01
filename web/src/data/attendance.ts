@@ -24,7 +24,6 @@ import {
 
 /** 域开关 (缺省未设置 VITE_API_DOMAINS = 真 API, 与全仓 C7 口径一致) */
 export const ATTENDANCE_API_ON: boolean = domainOn('attendance')
-
 // ──── 枚举与值域常量 (红线 A3: 状态/枚举标签映射只住 data 层; 码值照后端 enums 实装) ────
 
 /** 考勤组行 (AttendanceGroupView, V144 刀1 改版: 组挂接班次, 时刻列由班次带出; 范围圈定 id 列表编辑回传保成员) */
@@ -48,9 +47,9 @@ export interface AttendanceGroupRow extends AttendancePatchCardConfig {
   scopeEmployeeIds: string[]
   /** 适用打卡点 id 集 (V298; 空 = 跟随全局全量) */
   cardPointIds: string[]
+  selfShiftIds: string[] // V486 可自选班次 id 集 (空=全部工作班, 仅排班制组生效)
   createdAt: string
 }
-
 /** 组成员行 (AttendanceMemberView) */
 export interface AttendanceMemberRow {
   employeeId: string
@@ -221,6 +220,7 @@ export interface AttendanceGroupForm extends AttendancePatchCardInput {
   confirmDetach?: boolean
   /** 适用打卡点 id 集 (V298; 空 = 跟随全局; 编辑须回传保留, 全量覆盖语义) */
   cardPointIds: string[]
+  selfShiftIds: string[] // V486 可自选班次 id 集 (空=全部工作班, 全量覆盖)
 }
 
 /** 分页列表容器 */
@@ -291,6 +291,7 @@ function toGroupRow(r: Record<string, unknown>): AttendanceGroupRow {
     scopeDepartmentIds: (listOf<string>(r.scopeDepartmentIds) ?? []).map((s) => text(s)).filter(Boolean),
     scopeEmployeeIds: (listOf<string>(r.scopeEmployeeIds) ?? []).map((s) => text(s)).filter(Boolean),
     cardPointIds: (listOf<string>(r.cardPointIds) ?? []).map((s) => text(s)).filter(Boolean),
+    selfShiftIds: (listOf<string>(r.selfShiftIds) ?? []).map((s) => text(s)).filter(Boolean),
     createdAt: text(r.createdAt),
   }
 }
@@ -560,6 +561,7 @@ export async function saveAttendanceGroup(form: AttendanceGroupForm): Promise<At
     employeeIds: form.employeeIds,
     confirmDetach: form.confirmDetach || undefined,
     cardPointIds: form.cardPointIds,
+    selfShiftIds: form.selfShiftIds,
   }
   const env = await post<Envelope<Record<string, unknown>>>('/attendance/group/save', body)
   if (env.code === ATTENDANCE_DETACH_UNSETTLED_CODE) {

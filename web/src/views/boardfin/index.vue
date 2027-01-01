@@ -299,136 +299,138 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
 </script>
 
 <template>
-  <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
-  <PageHeader
-    v-if="!hasTopbarActions"
-    title="项目管理"
-  >
-    <button
-      class="btn primary"
-      @click="refresh"
+  <div class="page-bounded">
+    <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="项目管理"
     >
-      <RotateCw class="h-4 w-4" />
-      刷新
-    </button>
-  </PageHeader>
+      <button
+        class="btn primary"
+        @click="refresh"
+      >
+        <RotateCw class="h-4 w-4" />
+        刷新
+      </button>
+    </PageHeader>
 
-  <DataLoadBanner
-    tag="settleUnified"
-    :retry="reloadUnified"
-  />
-  <DataLoadBanner
-    tag="finCash"
-    :retry="reloadCash"
-  />
-
-  <!-- 筛选已迁入左侧 FilterRail（工单 07） -->
-  <KpiStrip :items="finStrip" />
-  <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-    <Info class="h-3.5 w-3.5 shrink-0" />
-    <span>当前口径： {{ applied.from }} ~ {{ applied.to }} · {{ scopeCount }} 个项目</span>
-  </div>
-  <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-    <Info class="h-3.5 w-3.5 shrink-0" />
-    <span>口径边界：{{ BOUNDARY.accrual }} · 其他应付 = 已终审（待付款/已付款）项目报销按费用归属月合计</span>
-  </div>
-
-  <!-- 图卡区 行1: 主 按客户收入 / 次 按项目支出（权责） -->
-  <PaneRow template="split">
-    <ChartCard title="按客户：项目应收">
-      <BarList :rows="custIncRows" />
-    </ChartCard>
-    <ChartCard
-      title="按项目：项目应付"
-      note="供应商应付 + 其他应付"
-    >
-      <BarList :rows="projExpRows" />
-    </ChartCard>
-  </PaneRow>
-
-  <!-- 行2: 按项目经理利润 -->
-  <PaneRow template="full">
-    <ChartCard title="按项目经理：项目结余">
-      <BarList :rows="pmProfitRows" />
-    </ChartCard>
-  </PaneRow>
-
-  <!-- 行3: 支出归集（实付口径）F134：逐项目柱 + 末行非项目（SRC paidRows 同式），与行1「按项目：支出」是两个口径 -->
-  <PaneRow template="full">
-    <ChartCard
-      title="支出总量 · 按项目归集"
-      :note="BOUNDARY.paid"
-    >
-      <BarList
-        :rows="payRows.rows"
-        empty="当前区间还没有已核销的支出"
-      />
-    </ChartCard>
-  </PaneRow>
-
-  <!-- 行4: 利润总量 · 按项目汇总 (左表格子件 + 右双向条形图) -->
-  <PaneRow template="split">
-    <ProfitSummaryTable
-      :rows="profitRows"
-      @pick="goProject"
+    <DataLoadBanner
+      tag="settleUnified"
+      :retry="reloadUnified"
     />
-    <ChartCard
-      title="利润总量 · 按项目"
-    >
-      <BidirBarList
-        class="mt-1"
-        :rows="profitRows"
-      />
-    </ChartCard>
-  </PaneRow>
+    <DataLoadBanner
+      tag="finCash"
+      :retry="reloadCash"
+    />
 
-  <KpiStrip :items="timeStrip" />
-  <PaneRow template="full">
-    <ChartCard
-      :title="`${unitWord}：收入 / 支出 / 当期利润`"
-      :note="basis === FIN_BASES.accrual ? BOUNDARY.accrual : BOUNDARY.paid"
-    >
-      <FinComboChart
-        :income="time.incRows"
-        :expense="time.expRows"
-        :profit="time.profitRows"
-        :basis="basis"
-      />
-    </ChartCard>
-  </PaneRow>
-  <PaneRow template="full">
-    <ChartCard
-      title="各类成本构成"
-      :note="BOUNDARY.paid"
-    >
-      <BarList
-        :rows="costRows"
-        empty="还没有已付款的支出"
-      />
-    </ChartCard>
-  </PaneRow>
+    <!-- 筛选已迁入左侧 FilterRail（工单 07） -->
+    <KpiStrip :items="finStrip" />
+    <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+      <Info class="h-3.5 w-3.5 shrink-0" />
+      <span>当前口径： {{ applied.from }} ~ {{ applied.to }} · {{ scopeCount }} 个项目</span>
+    </div>
+    <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+      <Info class="h-3.5 w-3.5 shrink-0" />
+      <span>口径边界：{{ BOUNDARY.accrual }} · 其他应付 = 已终审（待付款/已付款）项目报销按费用归属月合计</span>
+    </div>
 
-  <!-- F14 现金流口径：支出归集卡 + 在途支出警示条（权责口径不显示） -->
-  <template v-if="basis === FIN_BASES.cash">
+    <!-- 图卡区 行1: 主 按客户收入 / 次 按项目支出（权责） -->
+    <PaneRow template="split">
+      <ChartCard title="按客户：项目应收">
+        <BarList :rows="custIncRows" />
+      </ChartCard>
+      <ChartCard
+        title="按项目：项目应付"
+        note="供应商应付 + 其他应付"
+      >
+        <BarList :rows="projExpRows" />
+      </ChartCard>
+    </PaneRow>
+
+    <!-- 行2: 按项目经理利润 -->
+    <PaneRow template="full">
+      <ChartCard title="按项目经理：项目结余">
+        <BarList :rows="pmProfitRows" />
+      </ChartCard>
+    </PaneRow>
+
+    <!-- 行3: 支出归集（实付口径）F134：逐项目柱 + 末行非项目（SRC paidRows 同式），与行1「按项目：支出」是两个口径 -->
     <PaneRow template="full">
       <ChartCard
-        title="支出归集 · 项目 vs 非项目"
+        title="支出总量 · 按项目归集"
         :note="BOUNDARY.paid"
       >
         <BarList
-          :rows="[
-            { label: '已归集到项目', value: cashPay.toProj },
-            { label: '非项目支出', value: cashPay.nonProj },
-          ]"
+          :rows="payRows.rows"
+          empty="当前区间还没有已核销的支出"
         />
-        <div class="mt-3 flex items-start gap-2 rounded-[8px] bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-warn">
-          <TriangleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" />
-          <span><b>在途支出 {{ money2(pend.amount) }}</b>（报销 {{ pend.reimN }} 笔 / 结算单 {{ pend.billN }} 张 / 工资代付 {{ pend.payrollN }} 笔）</span>
-        </div>
       </ChartCard>
     </PaneRow>
-  </template>
 
-  <!-- 不变区: 历史总量 (口径固定, 不随筛选与时间窗) -->
-  <KpiStrip :items="invStrip" />
+    <!-- 行4: 利润总量 · 按项目汇总 (左表格子件 + 右双向条形图) -->
+    <PaneRow template="split">
+      <ProfitSummaryTable
+        :rows="profitRows"
+        @pick="goProject"
+      />
+      <ChartCard
+        title="利润总量 · 按项目"
+      >
+        <BidirBarList
+          class="mt-1"
+          :rows="profitRows"
+        />
+      </ChartCard>
+    </PaneRow>
+
+    <KpiStrip :items="timeStrip" />
+    <PaneRow template="full">
+      <ChartCard
+        :title="`${unitWord}：收入 / 支出 / 当期利润`"
+        :note="basis === FIN_BASES.accrual ? BOUNDARY.accrual : BOUNDARY.paid"
+      >
+        <FinComboChart
+          :income="time.incRows"
+          :expense="time.expRows"
+          :profit="time.profitRows"
+          :basis="basis"
+        />
+      </ChartCard>
+    </PaneRow>
+    <PaneRow template="full">
+      <ChartCard
+        title="各类成本构成"
+        :note="BOUNDARY.paid"
+      >
+        <BarList
+          :rows="costRows"
+          empty="还没有已付款的支出"
+        />
+      </ChartCard>
+    </PaneRow>
+
+    <!-- F14 现金流口径：支出归集卡 + 在途支出警示条（权责口径不显示） -->
+    <template v-if="basis === FIN_BASES.cash">
+      <PaneRow template="full">
+        <ChartCard
+          title="支出归集 · 项目 vs 非项目"
+          :note="BOUNDARY.paid"
+        >
+          <BarList
+            :rows="[
+              { label: '已归集到项目', value: cashPay.toProj },
+              { label: '非项目支出', value: cashPay.nonProj },
+            ]"
+          />
+          <div class="mt-3 flex items-start gap-2 rounded-[8px] bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-[1.7] text-warn">
+            <TriangleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" />
+            <span><b>在途支出 {{ money2(pend.amount) }}</b>（报销 {{ pend.reimN }} 笔 / 结算单 {{ pend.billN }} 张 / 工资代付 {{ pend.payrollN }} 笔）</span>
+          </div>
+        </ChartCard>
+      </PaneRow>
+    </template>
+
+    <!-- 不变区: 历史总量 (口径固定, 不随筛选与时间窗) -->
+    <KpiStrip :items="invStrip" />
+  </div>
 </template>

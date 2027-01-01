@@ -72,6 +72,39 @@ export function monthDaysOf(yearMonth: string): string[] {
     (_, i) => `${yearMonth}-${String(i + 1).padStart(2, '0')}`)
 }
 
+/** 月度周期标签 (结束月 YYYY-MM) 对应的排班日期列: 上月 21 日 ~ 本月 20 日 (升序) */
+export function cycleDaysOf(yearMonth: string): string[] {
+  const m = /^(\d{4})-(\d{2})$/.exec(yearMonth)
+  if (!m) return []
+  const labelYear = Number(m[1])
+  const labelMonth = Number(m[2])
+  const start = new Date(labelYear, labelMonth - 2, 21)
+  const end = new Date(labelYear, labelMonth - 1, 20)
+  const out: string[] = []
+  for (let d = start; d <= end; d.setDate(d.getDate() + 1)) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+  }
+  return out
+}
+
+/** 周期起止文案 (如 2026-11-21 ~ 2026-12-20) */
+export function cycleRangeText(yearMonth: string): string {
+  const days = cycleDaysOf(yearMonth)
+  return days.length ? `${days[0]} ~ ${days[days.length - 1]}` : yearMonth
+}
+
+/** 自然日所属周期标签 (21 日后归次月, 20 日及前归本月) */
+export function cycleMonthOfDate(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!m) return date.slice(0, 7)
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  if (day <= 20) return `${year}-${String(month).padStart(2, '0')}`
+  const d = new Date(year, month, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 /** yyyy-MM ± n 月 (负数往回; 排班月切换步进用) */
 export function shiftMonth(yearMonth: string, n: number): string {
   const m = /^(\d{4})-(\d{2})$/.exec(yearMonth)

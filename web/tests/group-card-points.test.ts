@@ -16,7 +16,7 @@ const group: AttendanceGroupRow = {
   id: 'g1', name: '总部班', attendanceType: 1, attendanceTypeText: '固定',
   shiftId: 's1', shiftName: '行政班', shiftSpan: '09:00~18:00',
   workdays: [1, 2, 3, 4, 5], workdays2: null, biweekly: false, enabled: true, memberCount: 3,
-  scopeDepartmentIds: ['d1'], scopeEmployeeIds: ['e1'], cardPointIds: ['p1'],
+  scopeDepartmentIds: ['d1'], scopeEmployeeIds: ['e1'], cardPointIds: ['p1'], selfShiftIds: [],
   patchCardMonthlyLimit: null, patchCardDays: null, createdAt: '',
 }
 

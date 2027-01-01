@@ -8,6 +8,8 @@ import { computed, ref, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import type { RailSubTab } from '@/layouts/railLayout'
 import ListPane from '@/components/ListPane.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -148,6 +150,56 @@ const contractCareCols: OaCol<ContractCareRow>[] = [
   { key: 'daysLeft', title: '剩余', filterType: 'num' },
   { key: 'status', title: '状态', type: 'badge', text: (r) => r.statusText, tone: () => 'warn', filterType: 'enum' },
 ]
+const birthdayHf = useTableHeaderFilter(() => CARE_BIRTHDAYS, () => birthdayCols)
+const anniversaryHf = useTableHeaderFilter(() => CARE_ANNIVERSARIES, () => anniversaryCols)
+const probHf = useTableHeaderFilter(() => PROBATIONS, () => probCols)
+const contractHf = useTableHeaderFilter(() => CARE_CONTRACTS, () => contractCareCols)
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => {
+  if (tab.value === 'birthday') {
+    return {
+      cols: birthdayCols,
+      colFilters: birthdayHf.colFilters.value,
+      conflictCols: birthdayHf.conflictCols.value,
+      facetLoader: birthdayHf.facetLoader,
+      priorityCols: ['departmentName', 'nextDate', 'daysLeft'],
+      onUpdateColFilters: (next) => { birthdayHf.colFilters.value = next },
+      onClearAll: birthdayHf.clearColFilters,
+    }
+  }
+  if (tab.value === 'anniversary') {
+    return {
+      cols: anniversaryCols,
+      colFilters: anniversaryHf.colFilters.value,
+      conflictCols: anniversaryHf.conflictCols.value,
+      facetLoader: anniversaryHf.facetLoader,
+      priorityCols: ['departmentName', 'nextDate', 'years', 'daysLeft'],
+      onUpdateColFilters: (next) => { anniversaryHf.colFilters.value = next },
+      onClearAll: anniversaryHf.clearColFilters,
+    }
+  }
+  if (tab.value === 'probation') {
+    return {
+      cols: probCols,
+      colFilters: probHf.colFilters.value,
+      conflictCols: probHf.conflictCols.value,
+      facetLoader: probHf.facetLoader,
+      priorityCols: ['depName', 'positionName', 'dueDate', 'daysLeft'],
+      onUpdateColFilters: (next) => { probHf.colFilters.value = next },
+      onClearAll: probHf.clearColFilters,
+    }
+  }
+  return {
+    cols: contractCareCols,
+    colFilters: contractHf.colFilters.value,
+    conflictCols: contractHf.conflictCols.value,
+    facetLoader: contractHf.facetLoader,
+    priorityCols: ['departmentName', 'contractTypeTitle', 'endDate', 'daysLeft', 'status'],
+    onUpdateColFilters: (next) => { contractHf.colFilters.value = next },
+    onClearAll: contractHf.clearColFilters,
+  }
+}))
+
 const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map((t) => ({
   name: `personnelcare:${t.key}`,
   title: t.label,
@@ -186,11 +238,18 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-if="tab === 'birthday'"
         v-model:page="carePage"
         v-model:page-size="careSize"
+        v-model:col-filters="birthdayHf.colFilters.value"
+        v-model:sort="birthdayHf.sort.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="birthdayCols"
-        :rows="CARE_BIRTHDAYS"
+        :rows="birthdayHf.filteredRows.value"
+        :facet-loader="birthdayHf.facetLoader"
+        :conflict-cols="birthdayHf.conflictCols.value"
+        :filter-epoch="birthdayHf.filterEpoch.value"
         :row-key="careIdOf"
         empty-text="未来 30 天没有在职员工过生日；生日取自员工档案的出生日期，未填则不出行。"
+        @reset="birthdayHf.clearColFilters"
       >
         <template #cell-daysLeft="{ row }">
           <span
@@ -205,11 +264,18 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-else-if="tab === 'anniversary'"
         v-model:page="carePage"
         v-model:page-size="careSize"
+        v-model:col-filters="anniversaryHf.colFilters.value"
+        v-model:sort="anniversaryHf.sort.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="anniversaryCols"
-        :rows="CARE_ANNIVERSARIES"
+        :rows="anniversaryHf.filteredRows.value"
+        :facet-loader="anniversaryHf.facetLoader"
+        :conflict-cols="anniversaryHf.conflictCols.value"
+        :filter-epoch="anniversaryHf.filterEpoch.value"
         :row-key="careIdOf"
         empty-text="未来 30 天没有在职员工的入职周年。"
+        @reset="anniversaryHf.clearColFilters"
       >
         <template #cell-daysLeft="{ row }">
           <span
@@ -224,11 +290,18 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-else-if="tab === 'probation'"
         v-model:page="carePage"
         v-model:page-size="careSize"
+        v-model:col-filters="probHf.colFilters.value"
+        v-model:sort="probHf.sort.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="probCols"
-        :rows="PROBATIONS"
+        :rows="probHf.filteredRows.value"
+        :facet-loader="probHf.facetLoader"
+        :conflict-cols="probHf.conflictCols.value"
+        :filter-epoch="probHf.filterEpoch.value"
         :row-key="probIdOf"
         empty-text="未来 30 天没有试用期员工到应转正日。"
+        @reset="probHf.clearColFilters"
         @act="onProbAct"
       >
         <template #cell-daysLeft="{ row }">
@@ -244,11 +317,18 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-else
         v-model:page="carePage"
         v-model:page-size="careSize"
+        v-model:col-filters="contractHf.colFilters.value"
+        v-model:sort="contractHf.sort.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="contractCareCols"
-        :rows="CARE_CONTRACTS"
+        :rows="contractHf.filteredRows.value"
+        :facet-loader="contractHf.facetLoader"
+        :conflict-cols="contractHf.conflictCols.value"
+        :filter-epoch="contractHf.filterEpoch.value"
         :row-key="careIdOf"
         empty-text="未来 30 天没有执行中合同到期。"
+        @reset="contractHf.clearColFilters"
       >
         <template #cell-daysLeft="{ row }">
           <span

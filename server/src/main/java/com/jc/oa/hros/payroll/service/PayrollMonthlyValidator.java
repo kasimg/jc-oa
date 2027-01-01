@@ -63,7 +63,7 @@ public class PayrollMonthlyValidator {
     /** 日报结算锁定前核对 (V287 SAL-1129/1130): 无 kind 16 列 / 早于起算月跳过;
      *  该月结算未确认拒 SAL-1130; 逐行 kind 16 列实际值 (覆盖取 origAmount) 与已确认结算合计比对,
      *  不一致拒 SAL-1129 列名单 (姓名 列值 X / 结算 Y, 超量截断) */
-    public void checkDailyReportSettled(List<PayrollMonthlyEntity> rows) {
+    public void checkDailyReportSettled(long attGroupId, List<PayrollMonthlyEntity> rows) {
         if (rows.isEmpty() || rows.stream().noneMatch(PayrollMonthlyValidator::hasDailyReportColumn)) {
             return;
         }
@@ -71,10 +71,10 @@ public class PayrollMonthlyValidator {
         if (ym.isBefore(settleQuery.settleStartMonth())) {
             return;
         }
-        if (!settleQuery.settledConfirmed(ym)) {
+        if (!settleQuery.settledConfirmed(attGroupId, ym)) {
             throw PayrollEngineErrorCode.MONTHLY_DAILY_SETTLE_UNCONFIRMED.of();
         }
-        Map<Long, BigDecimal> totals = settleQuery.settleRows(ym).stream()
+        Map<Long, BigDecimal> totals = settleQuery.settleRows(attGroupId, ym).stream()
                 .collect(Collectors.toMap(DailySettleRow::employeeId, DailySettleRow::totalAmount));
         List<String> mismatched = mismatchedRows(rows, totals);
         if (!mismatched.isEmpty()) {

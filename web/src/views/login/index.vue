@@ -105,12 +105,10 @@ function backToLogin(): void {
 <template>
   <div class="relative grid min-h-screen place-items-center overflow-hidden bg-page px-5 py-8">
     <div
-      class="pointer-events-none absolute -left-[180px] -top-[260px] h-[620px] w-[620px] rounded-full blur-[60px]"
-      style="background: radial-gradient(circle, rgba(11, 111, 168, 0.16) 0%, transparent 70%)"
+      class="login-glow-a pointer-events-none absolute -left-[180px] -top-[260px] h-[620px] w-[620px] rounded-full blur-[60px]"
     />
     <div
-      class="pointer-events-none absolute -bottom-[240px] -right-[160px] h-[560px] w-[560px] rounded-full blur-[60px]"
-      style="background: radial-gradient(circle, rgba(14, 92, 126, 0.13) 0%, transparent 70%)"
+      class="login-glow-b pointer-events-none absolute -bottom-[240px] -right-[160px] h-[560px] w-[560px] rounded-full blur-[60px]"
     />
 
     <div class="relative w-full max-w-[392px]">
@@ -131,7 +129,7 @@ function backToLogin(): void {
       <!-- 首登强制改密卡 (仅 API 轨会出现: 后端 must_change_password=true) -->
       <form
         v-if="pwdMode"
-        class="rounded-lg border border-line bg-bg px-6 pb-[22px] pt-[26px] shadow-md"
+        class="card px-6 pb-[22px] pt-[26px] shadow-md"
         @submit.prevent="submitPassword"
       >
         <div class="mb-[14px] rounded-[9px] bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.7] text-ink-2">
@@ -189,7 +187,7 @@ function backToLogin(): void {
 
       <form
         v-else
-        class="rounded-lg border border-line bg-bg px-6 pb-[22px] pt-[26px] shadow-md"
+        class="card px-6 pb-[22px] pt-[26px] shadow-md"
         @submit.prevent="submit"
       >
         <div class="mb-[14px] flex flex-col gap-[6px]">
@@ -239,3 +237,12 @@ function backToLogin(): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.login-glow-a {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 70%);
+}
+.login-glow-b {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent-2) 13%, transparent) 0%, transparent 70%);
+}
+</style>

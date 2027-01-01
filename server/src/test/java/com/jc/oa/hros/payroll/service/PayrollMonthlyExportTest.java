@@ -32,13 +32,13 @@ class PayrollMonthlyExportTest {
     private static final String TEST_TITLE = "2026年12月 月度计薪单 · 测试组";
 
     /** 测试项目集: 命中固定列 + 自定义应发 1 条 + 未匹配扣项 4 条 (宿舍费/旷工/入职折算/离职折算, 不导出)
-     *  + 日报扣款/日报及迟到早退扣款落 Q 列合计; 对应模板 23 固定列 + 1 追加应发列 = 24 金额列 */
+     *  + 日报扣款/全勤奖扣除落 Q 列合计; 对应模板 23 固定列 + 1 追加应发列 = 24 金额列 */
     private static List<PayrollItemEntity> testItems() {
         return List.of(
                 item(1, "基本工资", 1), item(2, "岗位津贴", 1), item(3, "全勤奖", 1),
                 item(4, "养老", 2), item(5, "医疗", 2), item(6, "失业", 2), item(7, "补充医疗", 2),
                 item(8, "公积金", 2), item(9, "全勤补充", 1), item(10, "宿舍费", 2),
-                item(11, "团队策划补贴", 1), item(12, "日报扣款", 2), item(13, "日报及迟到早退扣款", 2),
+                item(11, "团队策划补贴", 1), item(12, "日报扣款", 2), item(13, "全勤奖扣除", 2),
                 item(14, "旷工扣除", 2), item(15, "入职折算扣款", 2), item(16, "离职折算扣款", 2));
     }
 
@@ -148,7 +148,7 @@ class PayrollMonthlyExportTest {
         assertThat(columns.get(10).header()).isEqualTo(PayrollMonthlyExportConstants.EXPORT_HEAD_TEAM_BONUS);
         assertThat(columns.get(10).group()).isEqualTo(PayrollMonthlyExportConstants.EXPORT_GROUP_INCOME);
         assertThat(plan.columnItemIds().get(10)).as("团队策划补贴落 N 列").containsExactly(11L);
-        assertThat(plan.columnItemIds().get(14)).as("Q 列合计日报扣款 + 日报及迟到早退扣款").containsExactly(12L, 13L);
+        assertThat(plan.columnItemIds().get(14)).as("Q 列合计日报扣款 + 全勤奖扣除").containsExactly(12L, 13L);
         assertThat(columns.get(23).header()).isEqualTo(PayrollMonthlyExportConstants.EXPORT_HEAD_NET);
         assertThat(columns.get(23).group()).isNull();
         assertThat(plan.grossCol()).isEqualTo(15);
@@ -163,7 +163,7 @@ class PayrollMonthlyExportTest {
     void unmatchedDeductionItemsAreNotExported() {
         ExportPlan plan = PayrollMonthlyExportService.planOf(testItems());
         assertThat(plan.columns()).extracting(Column::header).doesNotContain(
-                "宿舍费", "日报扣款", "日报及迟到早退扣款", "旷工扣除", "入职折算扣款", "离职折算扣款");
+                "宿舍费", "日报扣款", "全勤奖扣除", "旷工扣除", "入职折算扣款", "离职折算扣款");
         assertThat(plan.columnItemIds().stream().flatMap(List::stream).toList())
                 .doesNotContain(10L, 14L, 15L, 16L).contains(12L, 13L);
         assertThat(plan.columns().stream()
@@ -172,16 +172,18 @@ class PayrollMonthlyExportTest {
     }
 
     @Test
-    @DisplayName("列计划: N 长名候选命中 / Q 列聚合 日报扣款 + 日报及迟到早退扣款")
+    @DisplayName("列计划: N 长名候选命中 / Q 列聚合 日报扣款 + 全勤奖扣除（旧名兼容）")
     void candidateAliasesMatchFixedColumns() {
         ExportPlan team = PayrollMonthlyExportService.planOf(
                 List.of(item(1, "团队策划补贴/项目奖励/证书补贴", 1)));
         assertThat(team.columnItemIds().get(10)).as("N 列完整长名候选").containsExactly(1L);
         ExportPlan both = PayrollMonthlyExportService.planOf(
-                List.of(item(2, "日报扣款", 2), item(3, "日报及迟到早退扣款", 2)));
-        assertThat(both.columnItemIds().get(13)).as("Q 列两项并存合计").containsExactly(2L, 3L);
-        ExportPlan single = PayrollMonthlyExportService.planOf(List.of(item(4, "日报及迟到早退扣款", 2)));
+                List.of(item(2, "日报扣款", 2), item(3, "全勤奖扣除", 2), item(5, "日报及迟到早退扣款", 2)));
+        assertThat(both.columnItemIds().get(13)).as("Q 列三项并存合计 (新名 + 旧名兼容)").containsExactly(2L, 3L, 5L);
+        ExportPlan single = PayrollMonthlyExportService.planOf(List.of(item(4, "全勤奖扣除", 2)));
         assertThat(single.columnItemIds().get(13)).as("Q 列单挂只取其一").containsExactly(4L);
+        ExportPlan legacy = PayrollMonthlyExportService.planOf(List.of(item(6, "日报及迟到早退扣款", 2)));
+        assertThat(legacy.columnItemIds().get(13)).as("Q 列旧名候选兼容未改名区").containsExactly(6L);
     }
 
     @Test
@@ -235,7 +237,7 @@ class PayrollMonthlyExportTest {
             double net = number(sheet, 3, 3 + plan.netCol());
             assertThat(gross).as("R = 引擎应发 1000 + 五险一金 245 (V248 五项均参与应发)").isEqualTo(1245.0);
             assertThat(insurance).as("X = 养老+医疗+失业+补充医疗+公积金, 不含未匹配扣项 50").isEqualTo(245.0);
-            assertThat(number(sheet, 3, 3 + 14)).as("Q = 日报扣款 7 + 日报及迟到早退扣款 3").isEqualTo(10.0);
+            assertThat(number(sheet, 3, 3 + 14)).as("Q = 日报扣款 7 + 全勤奖扣除 3").isEqualTo(10.0);
             assertThat(tax).isEqualTo(10.0);
             assertThat(net).isEqualTo(990.0);
             assertThat(net).as("Z = R − X − Y").isEqualTo(gross - insurance - tax);

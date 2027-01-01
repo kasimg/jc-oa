@@ -1,0 +1,2985 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>JC-OA v4 · 基础组件选型</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1080px;
+        padding: clamp(10px, 2vw, 24px);
+        background: var(--background, #fff);
+        color: var(--foreground, #171717);
+        font:
+          14px/1.55 var(--font-sans, system-ui),
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: none;
+        padding: 0;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid #1688c4;
+        outline-offset: 2px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 4px 0 12px;
+      }
+      h1 {
+        font-size: 20px;
+        letter-spacing: -0.4px;
+      }
+      header p,
+      .hint,
+      footer {
+        color: var(--muted-foreground, #626d73);
+        font-size: 12px;
+      }
+      .find {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border: 1px solid var(--border, #d9dfe4);
+        border-radius: 6px;
+      }
+      .find input {
+        width: 135px;
+        min-width: 0;
+        background: none;
+        border: none;
+        font-size: 13px;
+      }
+      .find:focus-within {
+        border-color: #0b6fa8;
+      }
+      .find input:focus {
+        outline: none;
+      }
+      nav {
+        display: grid;
+        gap: 5px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      nav button,
+      .modes button {
+        padding: 7px 8px;
+        border-radius: 6px;
+        font-size: 13px;
+        border: 1px solid var(--border, #dfe5ea);
+        text-align: left;
+        white-space: nowrap;
+      }
+      nav button b {
+        font:
+          500 11px ui-monospace,
+          monospace;
+        opacity: 0.69;
+        margin-right: 6px;
+      }
+      nav button:hover,
+      .modes button:hover {
+        background: var(--accent, #eff4f7);
+        color: var(--accent-foreground, #103740);
+      }
+      nav .on,
+      nav .on:hover {
+        background: #0b6fa8;
+        color: white;
+        border-color: #0b6fa8;
+      }
+      .modes {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        margin: 12px 0;
+        flex-wrap: wrap;
+      }
+      .modes button {
+        padding: 5px 9px;
+        border-color: transparent;
+        font-size: 12px;
+      }
+      .modes .on {
+        background: #e6f2fa;
+        color: #075483;
+        font-weight: 600;
+      }
+      .modes .hint {
+        margin-left: auto;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 18px 0 4px;
+      }
+      section > p {
+        font-size: 13px;
+        margin-bottom: 10px;
+        color: var(--muted-foreground, #566369);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      article {
+        border: 1px solid var(--border, #dbe2e6);
+        border-radius: var(--radius, 10px);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      h3 {
+        font-size: 14px;
+        padding: 12px 14px 8px;
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      h3 small {
+        font:
+          11px ui-monospace,
+          monospace;
+        color: var(--muted-foreground, #68797e);
+      }
+      h3 span {
+        font: 500 11px/20px system-ui;
+        padding: 0 6px;
+        border-radius: 4px;
+        margin-left: auto;
+      }
+      h3 .base {
+        color: #3f5c66;
+        background: #eaf0f4;
+      }
+      h3 .new {
+        color: #156247;
+        background: #e4f5ef;
+      }
+      h3 .fun {
+        background: #fff0d3;
+        color: #85500b;
+      }
+      article > p {
+        font-size: 12px;
+        color: var(--muted-foreground, #596669);
+        padding: 10px 14px 12px;
+      }
+      footer {
+        margin: 16px 0 5px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border, #dde5e9);
+      }
+      .demo {
+        --b: #0b6fa8;
+        --s: #eaf4fa;
+        --i: #0f2322;
+        --t: #53666b;
+        --l: #d1dbe1;
+        --g: #f0f3f6;
+        --r: #ac3734;
+        --y: #875309;
+        --v: #20654e;
+        --sh: 0 3px 10px #133d4a12;
+        background: #f4f5f7;
+        color: var(--i);
+        color-scheme: light;
+        padding: 16px;
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        gap: 10px;
+        justify-content: center;
+        font:
+          13px/1.45 "HarmonyOS Sans SC",
+          "PingFang SC",
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        container-type: inline-size;
+        min-height: 128px;
+      }
+      .demo :is(input, select, button, .btn) {
+        max-width: 100%;
+      }
+      .row,
+      .btn,
+      .line,
+      .tag,
+      .av,
+      .seg,
+      .chip,
+      .token,
+      .field,
+      .split,
+      .boxline {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .row {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .row > * {
+        min-width: 0;
+      }
+      .line,
+      .boxline {
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .boxline {
+        border-bottom: 1px solid #e6ebee;
+        padding: 9px 0;
+      }
+      .boxline:last-child {
+        border: none;
+      }
+      .btn,
+      input.f,
+      select.f,
+      .field {
+        display: inline-flex;
+        border-radius: 6px;
+        min-height: 34px;
+        border: 1px solid var(--l);
+        background: white;
+        padding: 0 10px;
+        white-space: nowrap;
+        font-weight: 550;
+        justify-content: center;
+        gap: 5px;
+      }
+      .f {
+        width: 100%;
+        min-width: 0;
+      }
+      .field {
+        justify-content: space-between;
+        font-weight: 400;
+      }
+      input.f,
+      select.f {
+        font-weight: 400;
+      }
+      .field input {
+        width: 0;
+        flex: 1;
+        min-width: 30px;
+        border: 0;
+        outline: none;
+        background: none;
+      }
+      .field:focus-within,
+      .f:focus {
+        outline: none;
+        box-shadow: 0 0 0 3px #0b6fa81c;
+        border-color: var(--b);
+      }
+      .demo button:hover {
+        filter: brightness(0.95);
+      }
+      .demo button:active {
+        transform: translateY(1px);
+      }
+      .btn.pr,
+      .pr {
+        background: var(--b);
+        color: white;
+        border-color: var(--b);
+      }
+      .blue,
+      .link {
+        color: var(--b);
+      }
+      .link {
+        font-weight: 550;
+      }
+      .btn.soft,
+      .soft {
+        background: var(--s);
+        color: #085e90;
+        border-color: transparent;
+      }
+      .dash {
+        border: 1px dashed #6a99b2;
+        color: #075e90;
+      }
+      .btn.danger {
+        border-color: #e9bdbb;
+        color: var(--r);
+      }
+      .mut,
+      .demo small {
+        color: var(--t);
+        font-size: 12px;
+      }
+      .red {
+        color: var(--r);
+      }
+      .green {
+        color: var(--v);
+      }
+      .yellow {
+        color: var(--y);
+      }
+      .tag,
+      .chip,
+      .token {
+        display: inline-flex;
+        font-weight: 500;
+        font-size: 12px;
+        min-height: 23px;
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: #e3effa;
+        color: #085985;
+        white-space: nowrap;
+      }
+      .tag.g,
+      .good {
+        color: var(--v);
+        background: #dff3eb;
+      }
+      .tag.r,
+      .err {
+        color: var(--r);
+        background: #fdebea;
+      }
+      .tag.y,
+      .warn {
+        color: var(--y);
+        background: #fff0d6;
+      }
+      .tag.n,
+      .chip {
+        color: #475860;
+        background: #e7edf2;
+      }
+      .chip,
+      .token {
+        border-radius: 30px;
+      }
+      .seg,
+      .split {
+        display: inline-flex;
+        max-width: 100%;
+        gap: 0;
+        align-self: flex-start;
+      }
+      .split .btn:first-child {
+        border-radius: 6px 0 0 6px;
+      }
+      .split .btn:last-child {
+        border-radius: 0 6px 6px 0;
+        border-left: 1px solid #ffffff66;
+        padding: 0 8px;
+      }
+      .seg {
+        background: #e4e9ef;
+        border-radius: 6px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .seg button {
+        padding: 4px 9px;
+        border-radius: 4px;
+        white-space: nowrap;
+        font-size: 12px;
+      }
+      .seg button.on {
+        background: white;
+        color: var(--b);
+        font-weight: 600;
+        box-shadow: 0 1px 3px #0f232227;
+      }
+      .box {
+        border: 1px solid #dde4e9;
+        border-radius: 9px;
+        padding: 11px;
+        background: white;
+      }
+      .pop {
+        box-shadow: var(--sh);
+      }
+      .box > * + * {
+        margin-top: 7px;
+      }
+      .box > .boxline {
+        margin: 0;
+      }
+      .av {
+        display: inline-flex;
+        width: 29px;
+        height: 29px;
+        justify-content: center;
+        border-radius: 50%;
+        background: #ddebf7;
+        color: #365b74;
+        position: relative;
+        font-size: 12px;
+        font-weight: 600;
+        flex: none;
+      }
+      .av:nth-child(even) {
+        background: #d9eee6;
+        color: var(--v);
+      }
+      .stack .av {
+        margin-right: -12px;
+        border: 2px solid white;
+      }
+      .stack {
+        padding-right: 10px;
+      }
+      .chip .av {
+        width: 21px;
+        height: 21px;
+        margin-left: -4px;
+      }
+      .size {
+        font: 650 20px/1.4 system-ui;
+        font-variant-numeric: tabular-nums;
+      }
+      .toast {
+        padding: 10px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+      .dark {
+        background: #163331;
+        color: white;
+      }
+      .demo svg,
+      .find svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.7;
+        vertical-align: middle;
+      }
+      .demo input[type="checkbox"],
+      .demo input[type="radio"] {
+        accent-color: var(--b);
+        width: 16px;
+        height: 16px;
+        margin: 0;
+      }
+      .demo summary {
+        list-style: none;
+      }
+      .demo summary::-webkit-details-marker {
+        display: none;
+      }
+      .demo details[open] > summary {
+        margin-bottom: 7px;
+      }
+      .demo [hidden] {
+        display: none !important;
+      }
+      .demo .bar {
+        height: 6px;
+        overflow: hidden;
+        background: #e1e8ee;
+        border-radius: 5px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--b);
+        border-radius: 5px;
+      }
+      .demo .skeleton {
+        background: linear-gradient(110deg, #e8edf2 30%, #f8fafb 45%, #e8edf2 60%);
+        background-size: 240% 100%;
+        border-radius: 4px;
+        height: 12px;
+        animation: sk 2s infinite linear;
+      }
+      @keyframes sk {
+        to {
+          background-position: -200% 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .demo .skeleton {
+          animation: none;
+        }
+      }
+      .demo .choice {
+        flex: 1;
+        display: flex;
+        cursor: pointer;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 90px;
+      }
+      .choice:has(:checked) {
+        border-color: var(--b);
+        background: var(--s);
+      }
+      .choice small {
+        flex-basis: 100%;
+      }
+      .dategrid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 3px;
+        text-align: center;
+        font-size: 12px;
+      }
+      .dategrid > * {
+        padding: 4px 0;
+        border-radius: 4px;
+      }
+      .demo .dot {
+        width: 7px;
+        height: 7px;
+        display: inline-block;
+        border-radius: 50%;
+        margin-right: 3px;
+        background: currentColor;
+      }
+      .demo .dot.on {
+        position: absolute;
+        bottom: -1px;
+        right: -4px;
+        width: 10px;
+        height: 10px;
+        border: 2px solid white;
+        color: #288762;
+      }
+      .demo .toggle {
+        width: 36px;
+        height: 22px;
+        border-radius: 30px;
+        position: relative;
+        background: #8796a1;
+      }
+      .toggle:after {
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        content: "";
+        width: 18px;
+        height: 18px;
+        background: white;
+        border-radius: 50%;
+        transition: transform 0.15s;
+      }
+      .demo .toggle[aria-checked="true"] {
+        background: var(--b);
+      }
+      .toggle[aria-checked="true"]:after {
+        transform: translateX(14px);
+      }
+      .demo .steps {
+        border-left: 1px solid #b9cbd6;
+        margin-left: 6px;
+        padding-left: 15px;
+      }
+      .steps > div {
+        position: relative;
+      }
+      .steps > div:before {
+        content: "";
+        position: absolute;
+        left: -20px;
+        top: 5px;
+        width: 8px;
+        height: 8px;
+        background: currentColor;
+        border-radius: 50%;
+        box-shadow: 0 0 0 3px white;
+      }
+      .steps > div + div {
+        margin-top: 12px;
+      }
+      @media (max-width: 680px) {
+        .tiles {
+          grid-template-columns: 1fr;
+        }
+        nav button {
+          font-size: 12px;
+          text-align: center;
+          padding: 5px 1px;
+        }
+        nav button b {
+          display: block;
+          margin: 0;
+          font-size: 10px;
+        }
+        .find {
+          flex: 1;
+        }
+        .find input {
+          width: 100%;
+        }
+        .modes .hint {
+          flex-basis: 100%;
+        }
+      }
+      @media (max-width: 360px) {
+        nav button {
+          font-size: 11px;
+        }
+      }
+      .seg.flow button.on:first-child {
+        background: #fce6e3;
+        color: var(--r);
+      }
+      .seg.flow button.on:last-child {
+        background: #d8efe6;
+        color: var(--v);
+      }
+      .demo .tag.flat {
+        background: none;
+      }
+      .tag.dotstyle {
+        padding: 2px 0;
+      }
+      .tag.outlinestyle {
+        box-shadow: inset 0 0 0 1px currentColor;
+      }
+      .demo .field {
+        flex-wrap: wrap;
+      }
+      .demo .row .field {
+        flex: 1;
+      }
+      .choice > small {
+        margin-top: 0;
+      }
+      .box .steps {
+        background: white;
+      }
+      .demo details:not([open]) summary {
+        color: var(--b);
+      }
+      .demo summary {
+        cursor: pointer;
+      }
+      .demo .stack .av {
+        box-sizing: border-box;
+      }
+      .demo .seg {
+        flex-wrap: wrap;
+      }
+      .demo .box {
+        overflow-wrap: anywhere;
+      }
+      .demo .boxline,
+      .demo .row,
+      .demo .line {
+        overflow-wrap: anywhere;
+      }
+      .demo input[type="number"] {
+        min-width: 44px;
+      }
+      .demo .row small {
+        margin: 0;
+      }
+      .demo .field > .tag {
+        flex-shrink: 0;
+      }
+      #scope {
+        font-weight: 500;
+        color: var(--muted-foreground, #475d66);
+        font-size: 12px;
+      }
+      .tiles article:only-child {
+        grid-column: 1/-1;
+      }
+      nav button:focus-visible {
+        outline-offset: 0;
+      }
+      .demo .box b {
+        font-weight: 600;
+      }
+      .demo summary .line {
+        min-height: 24px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h3 em {
+        font: 500 11px system-ui;
+        color: var(--muted-foreground, #55666c);
+      }
+      .modes button[data-mode="priority"] {
+        border: 1px solid #97c2db;
+      }
+      #extra {
+        padding: 8px 0;
+        color: var(--muted-foreground, #54656b);
+        font-size: 13px;
+      }
+      .guide {
+        margin: 10px 0 12px;
+        font-size: 13px;
+      }
+      .guide summary {
+        font-weight: 600;
+        padding: 5px 0;
+      }
+      .guide p {
+        margin: 6px 0;
+      }
+      .palette {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        margin: 8px 0;
+      }
+      .palette span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .palette i {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 1px solid #8995a63b;
+      }
+      .modes button[aria-pressed="true"] {
+        font-weight: 600;
+      }
+      article[data-priority="1"] h3 small:after {
+        content: " · 优先";
+        color: var(--muted-foreground, #4f6e81);
+        font-size: 11px;
+      }
+      .modes .hint {
+        order: 2;
+      }
+      .guide .spec {
+        display: grid;
+        grid-template-columns: 72px 1fr;
+        gap: 8px 6px;
+        padding: 10px 0;
+        border-top: 1px solid var(--border, #e1e7ea);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>清透湖蓝 · 组件选型定稿</h1>
+        <p>JC-OA v4　/　32 张参考图　·　16 组　·　56 张入选</p>
+      </div>
+      <label class="find">
+        <svg viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="6" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input type="search" aria-label="在当前类型中搜索组件或图号" placeholder="搜组件或图号" />
+      </label>
+    </header>
+    <details class="guide">
+      <summary>视觉基准　·　配色、尺寸和组件使用规则</summary>
+      <div class="palette">
+        <span>
+          <i style="background: #0b6fa8"></i>
+          湖蓝 #0B6FA8
+        </span>
+        <span>
+          <i style="background: #0f2322"></i>
+          松墨 #0F2322
+        </span>
+        <span>
+          <i style="background: #f4f5f7"></i>
+          页底 #F4F5F7
+        </span>
+        <span>
+          <i style="background: #ffffff"></i>
+          面板 #FFFFFF
+        </span>
+        <span>
+          <i style="background: #2c7a62"></i>
+          完成 #2C7A62
+        </span>
+        <span>
+          <i style="background: #b77a16"></i>
+          提醒 #B77A16
+        </span>
+        <span>
+          <i style="background: #c0453c"></i>
+          危险 #C0453C
+        </span>
+      </div>
+      <div class="spec">
+        <strong>标准控件</strong>
+        <span>Web 默认高 34px，圆角 6px，正文 13px。浅灰页面搭配白色面板，模块色保留在导航。</span>
+        <strong>按钮</strong>
+        <span>实底、描边、浅底、虚线、文字。主动作使用湖蓝，危险操作用红色和明确动词。</span>
+        <strong>字段</strong>
+        <span>表单用描边，搜索用浅灰填充，表内编辑用下划线。金额靠右，数字等宽。</span>
+        <strong>选择</strong>
+        <span>短且互斥的 2–4 项可用分段，选项多或名称长时用下拉。多选默认单行加 +N，可切换多行。</span>
+        <strong>标签</strong>
+        <span>浅底小圆角标状态，密集处用圆点加文字，可移除的筛选条件用带 × 的胶囊。</span>
+        <strong>列表</strong>
+        <span>中性表头。密集台账 36px 行高，普通列表 44px。保留单栏中文菜单、独立筛选和现有详情打开方式。</span>
+        <strong>跨端</strong>
+        <span>主站和供应商门户共用组件，App 对齐色彩含义，保留适合触屏的布局与尺寸。</span>
+      </div>
+    </details>
+    <nav aria-label="按参考图查看">
+      <button>
+        <b>B01</b>
+        按钮
+      </button>
+      <button>
+        <b>B02</b>
+        输入
+      </button>
+      <button>
+        <b>B03</b>
+        下拉选择
+      </button>
+      <button>
+        <b>B04</b>
+        单选复选
+      </button>
+      <button>
+        <b>B05</b>
+        日期区间
+      </button>
+      <button>
+        <b>B06</b>
+        附件上传
+      </button>
+      <button>
+        <b>B07</b>
+        标签计数
+      </button>
+      <button>
+        <b>B08</b>
+        人员组织
+      </button>
+      <button>
+        <b>B09</b>
+        卡片指标
+      </button>
+      <button>
+        <b>B10</b>
+        数据表格
+      </button>
+      <button>
+        <b>B11</b>
+        流程轨迹
+      </button>
+      <button>
+        <b>B12</b>
+        导航筛选
+      </button>
+      <button>
+        <b>B13</b>
+        弹窗确认
+      </button>
+      <button>
+        <b>B14</b>
+        菜单浮层
+      </button>
+      <button>
+        <b>B15</b>
+        反馈提示
+      </button>
+      <button>
+        <b>B16</b>
+        加载空态
+      </button>
+    </nav>
+    <div class="modes">
+      <button data-mode="selected">全部入选 56</button>
+      <button data-mode="reuse">沿用 20</button>
+      <button data-mode="extend">扩展外观 36</button>
+      <button data-mode="priority">优先扩展 12</button>
+      <button data-mode="extra">功能备选 8</button>
+      <span class="hint" id="scope" aria-live="polite"></span>
+    </div>
+    <p class="hint">
+      点图号看入选样例，点类型跨组筛选。优先 12 张已包含在 36
+      张扩展外观中。分段、勾选和折叠可试用，其余操作为外观示例。
+    </p>
+    <p id="extra" hidden>以下 8 张涉及新交互或数据依赖，单独保留供比较，未计入入选范围。</p>
+    <div id="no" hidden>
+      没有匹配样张。
+      <button>重置</button>
+    </div>
+    <section id="B01">
+      <h2>B01　按钮</h2>
+      <p>把按钮外观和动作状态分开，避免为每个动作再造一套按钮。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B01a</small>
+            基础五款
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="btn pr">提交</span>
+              <span class="btn">导出</span>
+              <span class="btn soft">预览</span>
+              <span class="btn dash">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                增行
+              </span>
+              <span class="link">查看</span>
+            </div>
+          </div>
+          <p>已选方向。浅底给次要动作，虚线标出可增补的位置。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B01a</small>
+            同一按钮的三档高度
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="btn pr" style="min-height: 26px; font-size: 12px">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                新建
+              </span>
+              <span class="btn pr" style="min-height: 34px; font-size: 13px">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                新建
+              </span>
+              <span class="btn pr" style="min-height: 38px; font-size: 13px">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                新建
+              </span>
+            </div>
+            <span class="mut">26px 紧凑　／　34px 标准　／　38px 大号</span>
+          </div>
+          <p>Web 默认保留 34px。两端为候选尺寸，表格行操作继续用文字。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B01b</small>
+            主动作与下拉拆分
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <details open>
+              <summary>
+                <span class="split">
+                  <span class="btn pr">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                    新建项目
+                  </span>
+                  <span class="btn pr">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </span>
+                </span>
+              </summary>
+              <div class="box pop">
+                <div class="line">
+                  从模板新建
+                  <span class="mut">模板</span>
+                </div>
+                <div class="line">
+                  复制已有项目
+                  <span class="mut">副本</span>
+                </div>
+              </div>
+            </details>
+          </div>
+          <p>展开看备选动作。只在主操作和备选操作指向同一对象时考虑。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B01b</small>
+            保存状态原位切换
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">正常</button>
+              <button type="button" aria-pressed="false">处理中</button>
+              <button type="button" aria-pressed="false">成功</button>
+              <button type="button" aria-pressed="false">失败</button>
+            </div>
+            <div data-pane><span class="btn pr">保存配置</span></div>
+            <div data-pane hidden><span class="btn">◌　保存中…</span></div>
+            <div data-pane hidden>
+              <span class="btn good">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
+                已保存
+              </span>
+            </div>
+            <div data-pane hidden>
+              <div class="row">
+                <span class="btn danger">重新保存</span>
+                <span class="mut">已保留输入</span>
+              </div>
+            </div>
+          </div>
+          <p>切换四态。按钮原位提供反馈，失败时保留重试入口。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B02">
+      <h2>B02　输入</h2>
+      <p>在已选三种输入框上，扩展前后缀、金额、提示与敏感信息。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B02a</small>
+            三种字段外观
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <input aria-label="项目" class="f" value="智造园改造" />
+            <input
+              class="f"
+              style="background: #e7edf1; border-color: transparent"
+              placeholder="搜索合同或客户"
+              aria-label="搜索"
+            />
+            <input
+              class="f"
+              style="border: none; border-radius: 0; border-bottom: 1px solid #7a909e; background: none"
+              value="台账内编辑"
+              aria-label="表内"
+            />
+          </div>
+          <p>描边用于表单，浅底用于搜索，下划线用于表内编辑。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B02a</small>
+            字段反馈
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">已修改</button>
+              <button type="button" aria-pressed="false">校验中</button>
+              <button type="button" aria-pressed="false">错误</button>
+            </div>
+            <div data-pane>
+              <div class="field">
+                城西仓储升级
+                <span class="tag y">未保存</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="field">
+                城西仓储升级
+                <span class="mut">核对中…</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="field">
+                城西仓储升级
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4M12 16v.5" /></svg>
+              </div>
+              <div class="toast err">该项目名称已存在，请补充期次。</div>
+            </div>
+          </div>
+          <p>图标和短句同时说明原因，避免只靠边框变红。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B02b</small>
+            金额与步进
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="field">
+              ¥
+              <input aria-label="金额" style="text-align: right" value="42,800.00" />
+              <span class="mut">元</span>
+            </div>
+            <div class="field">
+              数量
+              <input aria-label="数量" type="number" min="0" value="12" style="text-align: right" />
+              <span class="mut">件</span>
+            </div>
+          </div>
+          <p>复用 OaNumberField 的单位和步进语义，数值靠右。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B02b</small>
+            敏感信息与只读值
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <span class="mut">收款账户</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+              </div>
+              <b>6222　••••　••••　0291</b>
+              <div class="line">
+                <span class="tag n">已脱敏</span>
+                <span class="mut">仅显示尾号</span>
+              </div>
+            </div>
+          </div>
+          <p>限制查看时直接展示脱敏值，不给无权限用户显示可展开图标。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B03">
+      <h2>B03　下拉选择</h2>
+      <p>保留现有 MultiSelect。复杂选项通过第二行信息和树形层级解决重名。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B03a</small>
+            多选摘要
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">单行显示</button>
+              <button type="button" aria-pressed="false">多行显示</button>
+            </div>
+            <div data-pane>
+              <div class="field">
+                <div class="row">
+                  <span class="chip">财务部 ×</span>
+                  <span class="tag">+3</span>
+                </div>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="row">
+                  <span class="chip">财务部 ×</span>
+                  <span class="chip">交付部 ×</span>
+                  <span class="chip">行政部 ×</span>
+                  <span class="chip">采购部 ×</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>当前默认按可用宽度折叠。点击切换，比较逐项核对时的占用。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B03a</small>
+            快捷选项与更多
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="tag">✓ 本人负责</span>
+              <span class="btn">本部门</span>
+              <span class="btn">
+                更多
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </span>
+            </div>
+            <div class="field">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6" />
+              </svg>
+              <span class="mut">按姓名查找</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </div>
+          </div>
+          <p>高频选项直出，完整候选仍通过下拉查找。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B03b</small>
+            同名候选
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="line">
+                <div class="row">
+                  <span class="av">陈</span>
+                  <b>陈晓</b>
+                </div>
+                <span class="tag">财务部</span>
+              </div>
+              <span class="mut">员工 0182 · 财务审核</span>
+              <hr style="border: 0; border-top: 1px solid #e3e8ec" />
+              <div class="line">
+                <div class="row">
+                  <span class="av">陈</span>
+                  <b>陈晓</b>
+                </div>
+                <span class="tag n">项目部</span>
+              </div>
+              <span class="mut">员工 0361 · 项目经理</span>
+            </div>
+          </div>
+          <p>人员重名时补充可见部门和编号，选定后恢复短名称。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B03b</small>
+            按部门选择
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <details open>
+                <summary>⌄　交付中心</summary>
+                <div style="padding-left: 17px">
+                  <div class="row">
+                    <input aria-label="项目一组" type="checkbox" checked />
+                    项目一组
+                  </div>
+                  <div class="row">
+                    <input aria-label="项目二组" type="checkbox" />
+                    项目二组
+                  </div>
+                </div>
+              </details>
+              <span class="mut">勾选部门后再选成员</span>
+            </div>
+          </div>
+          <p>沿用 DeptTree 的层级和多选能力，保留真实组织关系。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B04">
+      <h2>B04　单选复选</h2>
+      <p>分段用于短选项，选择卡承载解释，开关表达独立的开闭状态。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B04a</small>
+            中性与语义分段
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">单行显示</button>
+              <button type="button" aria-pressed="false">多行显示</button>
+            </div>
+            <div class="seg flow">
+              <button type="button" aria-pressed="true" class="on">支出</button>
+              <button type="button" aria-pressed="false">收入</button>
+            </div>
+          </div>
+          <p>同一分段外观，收支方向保留红绿提示。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B04a</small>
+            开关与状态词
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                消息提醒
+                <button aria-label="消息提醒" class="toggle" role="switch" aria-checked="true"></button>
+              </div>
+              <div class="line">
+                邮件提醒
+                <button aria-label="邮件提醒" class="toggle" role="switch" aria-checked="false"></button>
+              </div>
+            </div>
+          </div>
+          <p>建议 36×22px，开为湖蓝，关为灰。现有 OaSwitch 为 32×18px。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B04b</small>
+            单选说明卡
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <label class="box choice">
+                <input type="radio" name="plan" checked />
+                按月
+                <span class="mut">每月汇总一次</span>
+              </label>
+              <label class="box choice">
+                <input type="radio" name="plan" />
+                按节点
+                <span class="mut">交付后分别结算</span>
+              </label>
+            </div>
+          </div>
+          <p>选择会影响后续步骤时，把说明与可点击区域放在一起。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B04b</small>
+            复选与半选
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="row">
+                <input type="checkbox" data-half aria-label="全选" />
+                全部权限
+              </div>
+              <div class="row">
+                <input type="checkbox" data-sub checked aria-label="查看" />
+                查看明细　
+                <input type="checkbox" data-sub aria-label="导出" />
+                导出
+              </div>
+            </div>
+          </div>
+          <p>试着勾选。方框保留给多选，部分选中显示横线。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B05">
+      <h2>B05　日期区间</h2>
+      <p>单日和区间复用现有控件。对比期间与关账状态只在有业务数据时启用。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B05a</small>
+            日期与月份
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3ZM3 10h18M7 3v4M17 3v4" /></svg>
+              2026-12-25
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </div>
+            <div class="seg months">
+              <button type="button" aria-pressed="true" class="on">上月</button>
+              <button type="button" aria-pressed="false">本月</button>
+              <button type="button" aria-pressed="false">下月</button>
+            </div>
+            <div data-pane>2026 年 11 月</div>
+            <div data-pane hidden>2026 年 12 月</div>
+            <div data-pane hidden>2027 年 1 月</div>
+          </div>
+          <p>日期适合单次录入。按月反复查看时保留快速切换。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B05a</small>
+            财期状态
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>2026 年</b>
+                <span class="mut">第四季度</span>
+              </div>
+              <div class="row">
+                <span class="tag n">10 月 · 已关账</span>
+                <span class="tag n">11 月 · 已关账</span>
+                <span class="tag">12 月 · 进行中</span>
+              </div>
+            </div>
+          </div>
+          <p>示例状态。需要可核验的关账数据，不能仅按当前月份推断。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B05b</small>
+            紧凑区间
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>2026 年 12 月</b>
+                <span class="tag">近 7 天</span>
+              </div>
+              <div class="dategrid">
+                <span class="mut">一</span>
+                <span class="mut">二</span>
+                <span class="mut">三</span>
+                <span class="mut">四</span>
+                <span class="mut">五</span>
+                <span class="mut">六</span>
+                <span class="mut">日</span>
+                <span>14</span>
+                <span>15</span>
+                <span>16</span>
+                <span class="pr">17</span>
+                <span class="soft">18</span>
+                <span class="soft">19</span>
+                <span class="soft">20</span>
+                <span class="soft">21</span>
+                <span class="soft">22</span>
+                <span class="pr">23</span>
+                <span>24</span>
+                <span>25</span>
+                <span>26</span>
+                <span>27</span>
+              </div>
+            </div>
+          </div>
+          <p>窄筛选栏单月连选示意，宽区域保留现有双月视图。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B05b</small>
+            对比期间
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">环比</button>
+              <button type="button" aria-pressed="false">同比</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="line">
+                  <span class="tag">本期</span>
+                  2026.12
+                </div>
+                <div class="line">
+                  <span class="tag g">上期</span>
+                  2026.11
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="line">
+                  <span class="tag">本期</span>
+                  2026.12
+                </div>
+                <div class="line">
+                  <span class="tag g">同期</span>
+                  2025.12
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>把经营分析已有的环比、同比口径直接显示成两个期间。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B06">
+      <h2>B06　附件上传</h2>
+      <p>从表单里的小入口，到多文件队列和材料核对，逐级增加信息。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B06a</small>
+            轻量上传
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 13l7-7a3 3 0 0 1 4 4L10 20a5 5 0 0 1-7-7L14 2M7 15l8-8" />
+                </svg>
+                添加附件
+              </span>
+              <span class="mut">已添加 1 份</span>
+            </div>
+            <div class="line">
+              <span class="tag r">PDF</span>
+              合同扫描件.pdf
+              <span class="mut">2.4 MB</span>
+            </div>
+          </div>
+          <p>沿用 AttachPicker。少量附件无需占用大块上传区。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B06a</small>
+            拖入与排队
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="toast dash">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M6 9l6-6 6 6M3 15v6h18v-6" /></svg>
+              　拖入文件或选择附件
+            </div>
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">上传中</button>
+              <button type="button" aria-pressed="false">中断</button>
+              <button type="button" aria-pressed="false">完成</button>
+            </div>
+            <div data-pane>
+              <div class="bar"><i style="width: 64%"></i></div>
+              <span class="mut">合同.pdf　64%</span>
+            </div>
+            <div data-pane hidden><div class="toast err">上传中断　·　重试</div></div>
+            <div data-pane hidden><div class="toast good">✓　合同.pdf 已上传</div></div>
+          </div>
+          <p>切换模拟状态。拖放和逐文件重试需要新增实现，样张不会读取文件。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B06b</small>
+            附件卡片与清单
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">清单</button>
+              <button type="button" aria-pressed="false">卡片</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="line">
+                  <span class="tag r">PDF</span>
+                  发票.pdf
+                  <span class="mut">312 KB</span>
+                </div>
+                <div class="line">
+                  <span class="tag g">XLS</span>
+                  明细表.xlsx
+                  <span class="mut">56 KB</span>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="row">
+                <div class="box">
+                  <span class="tag r">PDF</span>
+                  <div>发票.pdf</div>
+                </div>
+                <div class="box">
+                  <span class="tag g">XLS</span>
+                  <div>明细表.xlsx</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>保留 AttachBox 的文件信息。卡片展示类型，清单用于快速比对。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B06b</small>
+            材料核对
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>提交材料</b>
+                <span class="tag y">1 / 2 项</span>
+              </div>
+              <div class="line">
+                签章合同
+                <span class="tag g">已提供</span>
+              </div>
+              <div class="line">
+                发票原件
+                <span class="tag y">待补充</span>
+              </div>
+            </div>
+          </div>
+          <p>按材料槽位提示缺项。必填规则和识别结果必须来自对应单据。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B07">
+      <h2>B07　标签计数</h2>
+      <p>业务状态、可移除条件、通知数量用不同轮廓。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B07a</small>
+            状态与密度
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">浅底</button>
+              <button type="button" aria-pressed="false">极简</button>
+              <button type="button" aria-pressed="false">描边</button>
+            </div>
+            <div data-pane>
+              <div class="row">
+                <span class="tag">审批中</span>
+                <span class="tag g">已付款</span>
+                <span class="tag y">待审核</span>
+                <span class="tag r">已驳回</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="row">
+                <span class="tag flat dotstyle">
+                  <i class="dot"></i>
+                  审批中
+                </span>
+                <span class="tag g flat dotstyle">
+                  <i class="dot"></i>
+                  已付款
+                </span>
+                <span class="tag y flat dotstyle">
+                  <i class="dot"></i>
+                  待审核
+                </span>
+                <span class="tag r flat dotstyle">
+                  <i class="dot"></i>
+                  已驳回
+                </span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="row">
+                <span class="tag flat outlinestyle">审批中</span>
+                <span class="tag g flat outlinestyle">已付款</span>
+                <span class="tag y flat outlinestyle">待审核</span>
+                <span class="tag r flat outlinestyle">已驳回</span>
+              </div>
+            </div>
+          </div>
+          <p>默认浅底小圆角，密集表格可改圆点。描边供对比。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B07a</small>
+            趋势与业务含义
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                回款额
+                <span class="tag g">↑ 8.3%</span>
+              </div>
+              <div class="line">
+                逾期金额
+                <span class="tag r">↑ 8.3%</span>
+              </div>
+              <div class="line">
+                回款额
+                <span class="tag n">持平</span>
+              </div>
+            </div>
+          </div>
+          <p>同为上涨，含义可能相反。用箭头表示方向，用文字明确指标。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B07b</small>
+            通知角标
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="btn" style="position: relative; margin: 7px 9px 0 0">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4ZM10 21h4" />
+                </svg>
+                <span
+                  style="
+                    position: absolute;
+                    right: -7px;
+                    top: -6px;
+                    background: #b73c34;
+                    color: white;
+                    border: 1px solid white;
+                    font: 600 10px/15px system-ui;
+                    min-height: 10px;
+                    min-width: 10px;
+                    border-radius: 20px;
+                    padding: 0 4px;
+                  "
+                ></span>
+              </span>
+              <span class="btn" style="position: relative; margin: 7px 9px 0 0">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4ZM10 21h4" />
+                </svg>
+                <span
+                  style="
+                    position: absolute;
+                    right: -7px;
+                    top: -6px;
+                    background: #b73c34;
+                    color: white;
+                    border: 1px solid white;
+                    font: 600 10px/15px system-ui;
+                    min-height: 10px;
+                    min-width: 10px;
+                    border-radius: 20px;
+                    padding: 0 4px;
+                  "
+                >
+                  3
+                </span>
+              </span>
+              <span class="btn" style="position: relative; margin: 7px 9px 0 0">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4ZM10 21h4" />
+                </svg>
+                <span
+                  style="
+                    position: absolute;
+                    right: -7px;
+                    top: -6px;
+                    background: #b73c34;
+                    color: white;
+                    border: 1px solid white;
+                    font: 600 10px/15px system-ui;
+                    min-height: 10px;
+                    min-width: 10px;
+                    border-radius: 20px;
+                    padding: 0 4px;
+                  "
+                >
+                  99+
+                </span>
+              </span>
+            </div>
+          </div>
+          <p>沿用 NotifyBadge。红点表示未读，数字表示数量。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B07b</small>
+            筛选条件与分类
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <span class="mut">可移除的条件</span>
+            <div class="row">
+              <span class="chip">部门 · 财务 ×</span>
+              <span class="chip">12 月 ×</span>
+            </div>
+            <span class="mut">只读分类</span>
+            <div class="row">
+              <span class="tag n">华东</span>
+              <span class="tag n">项目费用</span>
+            </div>
+          </div>
+          <p>带 × 的圆胶囊表示可移除，普通分类用中性小标签。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B08">
+      <h2>B08　人员组织</h2>
+      <p>重点解决长名单、同名员工和组织辨识。</p>
+      <div class="tiles">
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B08a</small>
+            头像与成员组
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="av">周</span>
+              <span class="av">吴</span>
+              <span class="av">何</span>
+              <span class="av" style="border-radius: 6px; background: #fff0ce; color: #85500b">财</span>
+            </div>
+            <div class="line">
+              <div class="row stack">
+                <span class="av">周</span>
+                <span class="av">吴</span>
+                <span class="av">何</span>
+                <span class="av">+4</span>
+              </div>
+              <span class="mut">7 位协作人</span>
+            </div>
+          </div>
+          <p>圆形表示人员，小圆方表示组织。叠放只用于名单概览。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B08a</small>
+            在线状态
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <span class="av">
+                林
+                <i class="dot on"></i>
+              </span>
+              林晓　
+              <span class="tag g">在线</span>
+            </div>
+            <div class="row">
+              <span class="av">陆</span>
+              陆辰　
+              <span class="tag n">状态未知</span>
+            </div>
+          </div>
+          <p>在线标记需要真实状态源。没有数据时只显示姓名。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B08b</small>
+            人员名片
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <details open>
+              <summary>
+                <div class="row">
+                  <span class="chip">
+                    <span class="av">李</span>
+                    李安
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </span>
+                </div>
+              </summary>
+              <div class="box pop">
+                <div class="line">
+                  <b>李安</b>
+                  <span class="tag">项目经理</span>
+                </div>
+                <span class="mut">交付中心　／　项目一组</span>
+              </div>
+            </details>
+          </div>
+          <p>点击收展。把现有人员悬停信息整理成名片，只展示可见字段。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B08b</small>
+            组织节点
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <div class="row">
+                  <span class="av" style="border-radius: 6px">交</span>
+                  <b>交付中心</b>
+                </div>
+                <span class="mut">12 人</span>
+              </div>
+              <div style="margin-left: 14px; border-left: 1px solid #cbd4da; padding-left: 15px">
+                <div class="line">
+                  项目一组
+                  <span class="mut">5 人</span>
+                </div>
+                <div class="line">
+                  项目二组
+                  <span class="mut">7 人</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>组织图里强调层级与人数，普通表单仍用部门树。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B09">
+      <h2>B09　卡片指标</h2>
+      <p>用边线、底色和标题表达能否操作。图表留给需要观察走势的指标。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B09a</small>
+            普通卡与选择卡
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="row">
+              <div class="box">
+                <span class="mut">合同金额</span>
+                <div class="size">128,500</div>
+              </div>
+              <label class="box choice">
+                <input checked type="checkbox" />
+                选入核对
+                <span class="mut">HT-026 · 结算单</span>
+              </label>
+            </div>
+          </div>
+          <p>试着勾选。只有可选卡出现勾选框和选中底色。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B09a</small>
+            折叠表单组
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <details open>
+                <summary>
+                  <div class="line">
+                    <b>⌄　开票信息</b>
+                    <span class="tag r">1 项错误</span>
+                  </div>
+                </summary>
+                <span class="mut">发票号码</span>
+                <div class="field">
+                  未填写
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4M12 16v.5" /></svg>
+                </div>
+              </details>
+            </div>
+          </div>
+          <p>沿用 OaModalCard。收起后仍能看到错误数量。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B09b</small>
+            数值与数据状态
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">正常</button>
+              <button type="button" aria-pressed="false">暂无数据</button>
+              <button type="button" aria-pressed="false">延迟</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <span class="mut">本月回款（元）</span>
+                <div class="size">482,500.00</div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <span class="mut">本月回款（元）</span>
+                <div class="size">—</div>
+                <span class="mut">暂无可用数据</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <span class="mut">本月回款（元）</span>
+                <div class="size">482,500.00</div>
+                <span class="tag y">更新延迟</span>
+              </div>
+            </div>
+          </div>
+          <p>缺失值和零分开显示。延迟标记依赖真实更新时间。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B09b</small>
+            指标与目标进度
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                预算执行
+                <span class="tag">83.7%</span>
+              </div>
+              <div>
+                <b>184.2</b>
+                <span class="mut">/ 220 万元</span>
+              </div>
+              <div class="bar"><i style="width: 83.7%"></i></div>
+            </div>
+          </div>
+          <p>有目标值时才显示进度条。金额和分母都明确单位。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B10">
+      <h2>B10　数据表格</h2>
+      <p>保持中性表头、短文字操作和既定密度，增加编辑及批量状态。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B10a</small>
+            紧凑与普通行
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">36px</button>
+              <button type="button" aria-pressed="false">44px</button>
+            </div>
+            <div data-pane>
+              <div style="background: white; border-radius: 6px; overflow: hidden">
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 32px;
+                    background: #e9eef2;
+                    font-size: 12px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>合同</span>
+                  <span style="text-align: right">已回款</span>
+                  <span style="text-align: right">状态</span>
+                </div>
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 36px;
+                    background: white;
+                    font-size: 13px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>HT-018</span>
+                  <span style="text-align: right">128,000</span>
+                  <span style="text-align: right"><span class="tag g">履约中</span></span>
+                </div>
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 36px;
+                    background: white;
+                    font-size: 13px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>HT-019</span>
+                  <span style="text-align: right">9,500</span>
+                  <span style="text-align: right"><span class="tag y">待收款</span></span>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div style="background: white; border-radius: 6px; overflow: hidden">
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 32px;
+                    background: #e9eef2;
+                    font-size: 12px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>合同</span>
+                  <span style="text-align: right">已回款</span>
+                  <span style="text-align: right">状态</span>
+                </div>
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 44px;
+                    background: white;
+                    font-size: 13px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>HT-018</span>
+                  <span style="text-align: right">128,000</span>
+                  <span style="text-align: right"><span class="tag g">履约中</span></span>
+                </div>
+                <div
+                  style="
+                    display: grid;
+                    align-items: center;
+                    grid-template-columns: 1fr 1fr 1fr;
+                    padding: 0 7px;
+                    height: 44px;
+                    background: white;
+                    font-size: 13px;
+                    border-bottom: 1px solid #dce2e6;
+                  "
+                >
+                  <span>HT-019</span>
+                  <span style="text-align: right">9,500</span>
+                  <span style="text-align: right"><span class="tag y">待收款</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>对账和询价优先紧凑，普通列表给更多阅读空间。表头灰度为试样。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B10a</small>
+            单元格编辑
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">只读</button>
+              <button type="button" aria-pressed="false">编辑</button>
+              <button type="button" aria-pressed="false">校验失败</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="line">
+                  合同额
+                  <b>128,000.00</b>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14Z" /></svg>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="field">
+                ¥
+                <input value="128000" aria-label="合同金额" />
+                元
+              </div>
+            </div>
+            <div data-pane hidden><div class="toast err">金额超出范围，请核对。</div></div>
+          </div>
+          <p>仅供明确支持编辑的单元格使用。表格选区、批量粘贴另看业务权限。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B10b</small>
+            筛选与合计
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z" /></svg>
+                已选条件
+                <span class="link">清空</span>
+              </div>
+              <div class="row">
+                <span class="chip">状态 · 履约中 ×</span>
+                <span class="chip">12 月 ×</span>
+              </div>
+              <div class="line">
+                <span class="mut">共 6 项</span>
+                <b>¥ 128,500.00</b>
+              </div>
+            </div>
+          </div>
+          <p>复用筛选栏与表头条件，合计使用相同口径。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B10b</small>
+            选中与批量条
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">未选择</button>
+              <button type="button" aria-pressed="false">选中 2 条</button>
+            </div>
+            <div data-pane>
+              <div class="line">
+                HT-018
+                <div class="row">
+                  <span class="link">明细</span>
+                  <span class="link">编辑</span>
+                  •••
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="toast dark">
+                <div class="line">
+                  已选 2 条
+                  <b>导出　取消</b>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>保留行级文字操作，勾选后再出现批量动作。深色条为候选。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B11">
+      <h2>B11　流程轨迹</h2>
+      <p>让当前节点、历史意见和金额变更在同一套样式里可辨认。</p>
+      <div class="tiles">
+        <article data-kind="extend">
+          <h3>
+            <small>B11a</small>
+            审批节点
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="steps">
+                <div class="green">
+                  已同意　
+                  <span class="mut">项目经理 · 10:12</span>
+                </div>
+                <div class="blue">
+                  <b>当前待审</b>
+                  　财务部
+                </div>
+                <div class="mut">未到达　总经办</div>
+              </div>
+            </div>
+          </div>
+          <p>详情摘要可试用纵向节点，完整审批记录保持表格。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B11a</small>
+            阶段进度
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>结算进度</b>
+                <span class="tag">待确认</span>
+              </div>
+              <div class="bar"><i style="width: 50%"></i></div>
+              <div class="line">
+                已发起
+                <span class="link">待确认</span>
+                <span class="mut">已完成</span>
+              </div>
+            </div>
+          </div>
+          <p>沿用结算阶段展示。此处只示意层次，节点文案按端区分。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B11b</small>
+            金额分配
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                回款金额
+                <b>¥ 100,000</b>
+              </div>
+              <div class="bar" style="background: #409682; height: 10px"><i style="width: 60%"></i></div>
+              <div class="line">
+                <span class="link">合同 A　60%</span>
+                <span class="green">合同 B　40%</span>
+              </div>
+            </div>
+          </div>
+          <p>分配关系简单时用分段条，只有真实分配数据才显示。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B11b</small>
+            变更记录
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                变更前
+                <s>¥ 45,000</s>
+              </div>
+              <div class="line">
+                变更后
+                <b>¥ 48,000</b>
+              </div>
+              <div class="line">
+                <span class="tag y">增加 3,000</span>
+                <span class="mut">12-24 16:20</span>
+              </div>
+            </div>
+          </div>
+          <p>变更前后并列，含义明确。金额增加本身不代表好坏。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B12">
+      <h2>B12　导航筛选</h2>
+      <p>吸收 B12 的选中态与折叠提示，保留当前单栏中文菜单。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B12a</small>
+            层级导航
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <details open>
+                <summary>
+                  <div class="line">
+                    <b>主业务</b>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </div>
+                </summary>
+                <div class="toast soft">项目管理</div>
+                <div class="toast">合同管理</div>
+              </details>
+            </div>
+          </div>
+          <p>点击展开与收起。保留完整中文名称和层级。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B12a</small>
+            导航项状态
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">常态</button>
+              <button type="button" aria-pressed="false">悬停</button>
+              <button type="button" aria-pressed="false">选中</button>
+              <button type="button" aria-pressed="false">聚焦</button>
+            </div>
+            <div data-pane><div class="toast">报销管理</div></div>
+            <div data-pane hidden><div class="toast soft">报销管理</div></div>
+            <div data-pane hidden>
+              <div class="toast soft"><b>▏报销管理</b></div>
+            </div>
+            <div data-pane hidden><div class="toast" style="outline: 2px solid #0b6fa8">报销管理</div></div>
+          </div>
+          <p>选中态持续可见，键盘焦点有独立外圈。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B12b</small>
+            筛选栏收放
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">展开</button>
+              <button type="button" aria-pressed="false">收起</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="line">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z" /></svg>
+                  筛选
+                  <span class="tag">2</span>
+                </div>
+                <div class="field">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6" />
+                  </svg>
+                  <span class="mut">搜索项目</span>
+                </div>
+                <div class="row">
+                  <span class="chip">本月 ×</span>
+                  <span class="chip">已签约 ×</span>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box" style="width: 36px; padding: 8px; text-align: center">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z" /></svg>
+                <div>
+                  筛
+                  <br />
+                  选
+                </div>
+                <span class="tag">2</span>
+              </div>
+            </div>
+          </div>
+          <p>沿用 FilterRail。收起后仍能看见生效条件数量。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B12b</small>
+            已保存视图
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>常用视图</b>
+                <span class="mut">个人</span>
+              </div>
+              <div class="toast soft">✓　本月已回款</div>
+              <div class="line">
+                本季项目结余
+                <span class="mut">•••</span>
+              </div>
+            </div>
+          </div>
+          <p>经营总览已有个人视图。只扩展呈现，不推定其他列表支持保存。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B13">
+      <h2>B13　弹窗确认</h2>
+      <p>保留居中白卡壳。大小由表单复杂度决定，危险操作单独表达。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B13a</small>
+            短表单
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="line">
+                <b>编辑合同</b>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </div>
+              <span class="mut">合同名称</span>
+              <div class="field">园区维护合同</div>
+              <div class="line">
+                <span class="mut"></span>
+                <div class="row">
+                  <span class="btn">取消</span>
+                  <span class="btn pr">保存</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>沿用 Drawer 的居中表单结构，示意内容已缩窄。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B13a</small>
+            放弃修改
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="row">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4M12 16v.5" /></svg>
+                <b>放弃未保存的修改？</b>
+              </div>
+              <span class="mut">已填写的审批意见将丢失。</span>
+              <div class="line">
+                <span class="btn">继续编辑</span>
+                <span class="btn danger">放弃修改</span>
+              </div>
+            </div>
+          </div>
+          <p>危险操作写清后果，保留明确的返回入口。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B13b</small>
+            只读详情摘要
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                <b>HT-2026-018</b>
+                <span class="tag g">履约中</span>
+              </div>
+              <div class="line">
+                合同金额
+                <b>¥ 128,000</b>
+              </div>
+              <div class="line">
+                <span class="mut">附件 2 份</span>
+                <span class="link">查看明细</span>
+              </div>
+            </div>
+          </div>
+          <p>从 B13b 提取信息层次，保留当前详情打开方式。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B13b</small>
+            长详情分组
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <details open>
+                <summary>
+                  <div class="line">
+                    基本信息
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </div>
+                </summary>
+                <span class="mut">客户　华东示例公司</span>
+              </details>
+              <details>
+                <summary>
+                  <div class="line">
+                    关联单据
+                    <span class="tag n">3 份</span>
+                  </div>
+                </summary>
+                <span class="mut">结算单 2 份 · 发票 1 份</span>
+              </details>
+            </div>
+          </div>
+          <p>按单据内容折叠，标题保留数量。试着展开关联单据。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B14">
+      <h2>B14　菜单浮层</h2>
+      <p>说明、动作和输入分开。沿用当前菜单搜索入口。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B14a</small>
+            文字提示与菜单
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="toast dark">仅可修改草稿状态的单据</div>
+            <details open>
+              <summary>
+                <span class="btn">
+                  更多操作
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </span>
+              </summary>
+              <div class="box pop">
+                <div class="line">
+                  查看明细
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 3h9l5 5v13H5ZM13 3v6h6M9 13h6M9 17h4" />
+                  </svg>
+                </div>
+                <div class="line">
+                  编辑
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14Z" /></svg>
+                </div>
+              </div>
+            </details>
+          </div>
+          <p>提示只给短说明。需要选择动作时用菜单。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B14a</small>
+            轻量编辑浮层
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="line">
+                <b>快速分类</b>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </div>
+              <select class="f" aria-label="分类">
+                <option>项目费用</option>
+                <option>研发项目</option>
+              </select>
+              <div class="line">
+                <span class="link">取消</span>
+                <span class="btn pr">确认</span>
+              </div>
+            </div>
+          </div>
+          <p>适合单个低风险字段。长表单仍用居中弹窗。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B14b</small>
+            菜单搜索
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="field">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6" />
+                </svg>
+                合同
+                <span class="tag n">⌘ K</span>
+              </div>
+              <div class="toast soft">主业务　/　合同管理</div>
+            </div>
+          </div>
+          <p>当前快捷键聚焦侧栏搜索，保留原入口。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B14b</small>
+            分组检索
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="field">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6" />
+                </svg>
+                园区
+              </div>
+              <span class="mut">项目</span>
+              <div class="toast soft">园区运维服务</div>
+              <span class="mut">合同</span>
+              <div class="line">
+                园区运维合同
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 3h9l5 5v13H5ZM13 3v6h6M9 13h6M9 17h4" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p>跨对象搜索需要权限过滤与新检索能力，暂作视觉备选。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B15">
+      <h2>B15　反馈提示</h2>
+      <p>不打断的消息用短提示，需要处理的异常留在对应区域。</p>
+      <div class="tiles">
+        <article data-kind="reuse">
+          <h3>
+            <small>B15a</small>
+            页内横幅
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">提示</button>
+              <button type="button" aria-pressed="false">成功</button>
+              <button type="button" aria-pressed="false">警告</button>
+              <button type="button" aria-pressed="false">错误</button>
+            </div>
+            <div data-pane><div class="toast soft">当前仅显示已确认数据。</div></div>
+            <div data-pane hidden><div class="toast good">✓　已保存本次修改。</div></div>
+            <div data-pane hidden><div class="toast warn">本月尚有 3 笔待核对。</div></div>
+            <div data-pane hidden><div class="toast err">加载失败，请重试。</div></div>
+          </div>
+          <p>复用 Banner 的四种语义。切换查看同一位置的强弱。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B15a</small>
+            字段内错误
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <span class="mut">审批意见</span>
+            <div class="field" style="border-color: #c0453c">
+              请输入意见
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4M12 16v.5" /></svg>
+            </div>
+            <span class="red">驳回时请填写审批意见。</span>
+          </div>
+          <p>把纠正方法放在字段下方，不能只给转瞬即逝的提示。</p>
+        </article>
+        <article data-kind="reuse">
+          <h3>
+            <small>B15b</small>
+            浮动提示
+            <span class="base">沿用</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">完成</button>
+              <button type="button" aria-pressed="false">警告</button>
+              <button type="button" aria-pressed="false">失败</button>
+            </div>
+            <div data-pane>
+              <div class="toast" style="background: #2c7a62; color: white">
+                <div class="line">
+                  保存成功
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="toast" style="background: #875309; color: white">
+                <div class="line">
+                  已跳过重复记录
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                </div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="toast" style="background: #b03a32; color: white">
+                <div class="line">
+                  导出失败
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>Toast 保持实底，防止浮层和背景文字叠在一起。</p>
+        </article>
+        <article data-kind="extra">
+          <h3>
+            <small>B15b</small>
+            持久进度提示
+            <span class="fun">功能备选</span>
+          </h3>
+          <div class="demo">
+            <div class="box pop">
+              <div class="line">
+                <b>正在导出合同</b>
+                <span class="tag">64%</span>
+              </div>
+              <div class="bar"><i style="width: 64%"></i></div>
+              <span class="mut">已处理 80 / 125 条</span>
+            </div>
+          </div>
+          <p>真实进度需要任务端提供。无法获得比例时只显示处理中。</p>
+        </article>
+      </div>
+    </section>
+    <section id="B16">
+      <h2>B16　加载空态</h2>
+      <p>区分数据还没到、没有记录、没有匹配、加载失败和没有权限。</p>
+      <div class="tiles">
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B16a</small>
+            表格加载骨架
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">加载中</button>
+              <button type="button" aria-pressed="false">已加载</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div style="width: 88%" class="skeleton"></div>
+                <div style="width: 70%" class="skeleton"></div>
+                <div style="width: 94%" class="skeleton"></div>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="line">
+                  HT-018
+                  <span class="mut">128,000.00</span>
+                </div>
+                <div class="line">
+                  HT-019
+                  <span class="mut">9,500.00</span>
+                </div>
+                <div class="line">
+                  HT-020
+                  <span class="mut">12,000.00</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>按表格轮廓预留高度。现有 LabSkeleton 展示页面模板。</p>
+        </article>
+        <article data-kind="extend">
+          <h3>
+            <small>B16a</small>
+            局部加载
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="box">
+              <div class="line">
+                客户回款
+                <span class="tag">本月</span>
+              </div>
+              <div class="size">482,500.00</div>
+              <div class="skeleton" style="width: 64%"></div>
+              <span class="mut">趋势图加载中…</span>
+            </div>
+          </div>
+          <p>已经获取的内容继续显示，只有等待中的区域用占位。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B16b</small>
+            空白与筛选无结果
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">首次使用</button>
+              <button type="button" aria-pressed="false">已处理完</button>
+              <button type="button" aria-pressed="false">筛选无结果</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="row">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 3h9l5 5v13H5ZM13 3v6h6M9 13h6M9 17h4" />
+                  </svg>
+                  还没有合同
+                </div>
+                <span class="link">新建合同</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="row">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
+                  待办已全部处理
+                </div>
+                <span class="link">查看已处理</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="row">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6" />
+                  </svg>
+                  没有匹配的合同
+                </div>
+                <span class="link">清空筛选</span>
+              </div>
+            </div>
+          </div>
+          <p>三种情况分别给出下一步。新建入口只面向有权限的人。</p>
+        </article>
+        <article data-priority="1" data-kind="extend">
+          <h3>
+            <small>B16b</small>
+            失败与受限
+            <span class="new">扩展外观</span>
+          </h3>
+          <div class="demo">
+            <div class="seg">
+              <button type="button" aria-pressed="true" class="on">加载失败</button>
+              <button type="button" aria-pressed="false">权限受限</button>
+            </div>
+            <div data-pane>
+              <div class="box">
+                <div class="row">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4M12 16v.5" /></svg>
+                  合同列表加载失败
+                </div>
+                <span class="btn">重新加载</span>
+              </div>
+            </div>
+            <div data-pane hidden>
+              <div class="box">
+                <div class="row">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  暂无查看权限
+                </div>
+                <span class="mut">当前账号无权查看该范围。</span>
+              </div>
+            </div>
+          </div>
+          <p>失败提供重试路径。受限时不展示敏感金额或错误的零值。</p>
+        </article>
+      </div>
+    </section>
+    <footer>
+      沿用表示仓内已有类似组件或能力。扩展外观为已选设计方向，具体尺寸以视觉基准为准。样例均为重绘，使用模拟数据，未接入系统。
+    </footer>
+    <script>
+      const sections = [...document.querySelectorAll("section")];
+      const nav = [...document.querySelectorAll("nav button")];
+      const modes = [...document.querySelectorAll("[data-mode]")];
+      const search = document.querySelector('input[type="search"]');
+      let group = 0;
+      let mode = "selected";
+      function select(button, active) {
+        button.classList.toggle("on", active);
+        button.setAttribute("aria-pressed", String(active));
+      }
+      function matchesMode(sample) {
+        if (mode === "selected") return sample.dataset.kind !== "extra";
+        if (mode === "priority") return sample.dataset.priority === "1";
+        return sample.dataset.kind === mode;
+      }
+      function draw() {
+        const query = search.value.trim().toLowerCase();
+        const showGroup = !query && group !== null;
+        nav.forEach((button, i) => select(button, showGroup && i === group));
+        modes.forEach((button) => select(button, !showGroup && mode === button.dataset.mode));
+        let count = 0;
+        sections.forEach((section, i) => {
+          const title = section.querySelector("h2").textContent;
+          let visible = 0;
+          section.querySelectorAll("article").forEach((sample) => {
+            const match = (title + " " + sample.textContent).toLowerCase().includes(query);
+            sample.hidden = (showGroup && group !== i) || !matchesMode(sample) || !match;
+            if (!sample.hidden) visible++;
+          });
+          section.hidden = !visible;
+          count += visible;
+        });
+        const label = query ? "搜索结果" : showGroup ? nav[group].textContent : "全部组";
+        document.querySelector("#scope").textContent = label + " · " + count + " 张";
+        document.querySelector("#no").hidden = count !== 0;
+        document.querySelector("#extra").hidden = mode !== "extra";
+      }
+      function show(index, filter) {
+        group = index;
+        mode = filter;
+        search.value = "";
+        draw();
+      }
+      nav.forEach((button, index) => (button.onclick = () => show(index, "selected")));
+      modes.forEach((button) => (button.onclick = () => show(null, button.dataset.mode)));
+      search.oninput = draw;
+      document.querySelector("#no button").onclick = () => show(0, "selected");
+      document.querySelectorAll(".seg").forEach((seg) => {
+        const items = [...seg.querySelectorAll("button")];
+        items.forEach(
+          (b, i) =>
+            (b.onclick = () => {
+              items.forEach((item) => select(item, b === item));
+              let pane = seg.nextElementSibling,
+                k = 0;
+              while (pane && pane.hasAttribute("data-pane")) {
+                pane.hidden = k++ !== i;
+                pane = pane.nextElementSibling;
+              }
+            }),
+        );
+      });
+      document
+        .querySelectorAll(".toggle")
+        .forEach(
+          (b) => (b.onclick = () => b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true")),
+        );
+      const half = document.querySelector("[data-half]"),
+        subs = [...document.querySelectorAll("[data-sub]")];
+      function updateSelection() {
+        half.checked = subs.every((s) => s.checked);
+        half.indeterminate = !half.checked && subs.some((s) => s.checked);
+      }
+      half.onchange = () => {
+        subs.forEach((s) => (s.checked = half.checked));
+        updateSelection();
+      };
+      subs.forEach((s) => (s.onchange = updateSelection));
+      updateSelection();
+      document.querySelector(".months button:nth-child(2)").click();
+      draw();
+    </script>
+  </body>
+</html>

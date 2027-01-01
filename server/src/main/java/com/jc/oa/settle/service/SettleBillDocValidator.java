@@ -72,10 +72,7 @@ public class SettleBillDocValidator {
         if (tabScope.canAccessBillAll()) {
             return;
         }
-        if (!tabScope.canAccessBillBiz()) {
-            throw CommonErrorCode.FORBIDDEN.of();
-        }
-        Set<String> visible = tabScope.bizProjectCodes(role.nickname());
+        Set<String> visible = tabScope.visibleProjectCodesByTabs(role.nickname());
         List<String> codes = lookup.billProjectCodes().getOrDefault(bill.getId(), List.of());
         if (codes.stream().noneMatch(visible::contains)) {
             throw CommonErrorCode.FORBIDDEN.of();

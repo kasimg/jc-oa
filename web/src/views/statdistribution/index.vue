@@ -5,8 +5,9 @@
 //   在职用工性质结构 (分母 = 在职合计)、部门在职人数分布 (分母 = 各部门在职之和)。
 // 口径差异在页内标清: 状态表是五档全体人员, 性质/部门表只有在职 (试用/正式/待离职)。
 import { computed, ref } from 'vue'
-import { PieChart } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import ChartCard from '@/components/ChartCard.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import {
   PERSONNEL_STATISTICS, ensureStatisticsBoot, personTotal, resetStatisticsBoot, share,
@@ -41,7 +42,9 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStatistics"
       :retry="ensureStatisticsBoot"
@@ -57,20 +60,15 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
     <template v-else>
       <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <!-- 人员状态结构 -->
-        <div class="card">
-          <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-            <PieChart class="h-4 w-4 text-accent" />
-            <span class="text-[15px] font-bold">人员状态结构</span>
-          </div>
+        <ChartCard title="人员状态结构">
           <div
             v-if="!dashboard.statusDistribution.length"
-            class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+            class="py-10 text-center text-[12.5px] text-ink-3"
           >
             台账里还没有员工档案。
           </div>
           <div
             v-else
-            class="px-[18px] py-4"
           >
             <div class="flex h-2.5 overflow-hidden rounded-[4px] bg-panel-2">
               <span
@@ -94,9 +92,9 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
                     :class="statusBarClass(s.workStatus)"
                   />{{ s.workStatusText }}
                 </span>
-                <span class="h-2 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+                <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
                   <span
-                    class="block h-full rounded-[3px]"
+                    class="block h-full rounded-full"
                     :class="statusBarClass(s.workStatus)"
                     :style="{ width: `${Math.round((s.count / statusMax) * 100)}%` }"
                   />
@@ -107,23 +105,19 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
               </div>
             </div>
           </div>
-        </div>
+        </ChartCard>
 
         <!-- 用工性质结构 -->
-        <div class="card">
-          <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-            <PieChart class="h-4 w-4 text-accent" />
-            <span class="text-[15px] font-bold">在职用工性质结构</span>
-          </div>
+        <ChartCard title="在职用工性质结构">
           <div
             v-if="!workTypeTotal"
-            class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+            class="py-10 text-center text-[12.5px] text-ink-3"
           >
             还没有在职员工。
           </div>
           <div
             v-else
-            class="space-y-2.5 px-[18px] py-4"
+            class="space-y-2.5"
           >
             <div
               v-for="w in dashboard.workTypeDistribution"
@@ -131,9 +125,9 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
               class="flex items-center gap-3"
             >
               <span class="w-[72px] shrink-0 text-[12.5px] text-ink-2">{{ w.workTypeText }}</span>
-              <span class="h-2 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+              <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
                 <span
-                  class="block h-full rounded-[3px] bg-info"
+                  class="block h-full rounded-full bg-info"
                   :style="{ width: `${Math.round((w.count / workTypeMax) * 100)}%` }"
                 />
               </span>
@@ -142,24 +136,20 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
               </span>
             </div>
           </div>
-        </div>
+        </ChartCard>
       </div>
 
       <!-- 部门分布 -->
-      <div class="card">
-        <div class="flex flex-wrap items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-          <PieChart class="h-4 w-4 text-accent" />
-          <span class="text-[15px] font-bold">部门在职人数分布</span>
-        </div>
+      <ChartCard title="部门在职人数分布">
         <div
           v-if="!dashboard.deptDistribution.length"
-          class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+          class="py-10 text-center text-[12.5px] text-ink-3"
         >
           部门维度还没有在职记录。
         </div>
         <div
           v-else
-          class="space-y-2.5 px-[18px] py-4"
+          class="space-y-2.5"
         >
           <div
             v-for="d in dashboard.deptDistribution"
@@ -172,9 +162,9 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
             >
               {{ d.departmentName || '未挂部门' }}
             </span>
-            <span class="h-2 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+            <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
               <span
-                class="block h-full rounded-[3px] bg-accent"
+                class="block h-full rounded-full bg-accent"
                 :style="{ width: `${Math.round((d.count / deptMax) * 100)}%` }"
               />
             </span>
@@ -183,7 +173,7 @@ const deptMax = computed(() => Math.max(1, ...dashboard.value.deptDistribution.m
             </span>
           </div>
         </div>
-      </div>
+      </ChartCard>
     </template>
   </div>
 </template>

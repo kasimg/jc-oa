@@ -118,27 +118,21 @@ public class ProjectDomainReadEndpointTest extends ProjectTestSupport {
         // 与 employee 同判: 不挂归属 → 空行集; 挂 pm → 只见自己项目 (区分「键被拒」与「行裁生效」)。
         String aprName = "项目域端点审批员";
         String aprCookie = login(asUserWithRole("prj_read_apr", aprName, "approval_staff"));
-        assertThat(JsonPath.<List<Object>>read(get("/api/projects", aprCookie), "$.data.rows")).isEmpty();
         long custId = insertCustomerRef("EP-PRJ-C3", "审批员档客户全称", "审批员档简称");
         jdbc.update("""
                 insert into prj_project (code, name, status, customer_id, pm, pms, biz_owners, biz_owner, start_on)
                 values (?, ?, 1, ?, ?, '["管理员"]'::jsonb, '["管理员"]'::jsonb, '管理员', current_date)
                 """, "EP-PRJ-APR", "审批员档项目", custId, aprName);
-        // ADR 0027: 无 project.tab.* 页签点时不放行; 授 act:project.tab.pm 后只见自己负责项目
-        assertThat(JsonPath.<List<Object>>read(get("/api/projects", aprCookie), "$.data.rows")).isEmpty();
+        // ADR 0028 零漂移: approval_staff 经 V187 data_scope=5 + V489 补旧四组页签点 (pm/member/assistant)
+        // → 只在业务关系命中时可见 (自己负责项目可见, 无关项目不可见)
+        List<Map<String, Object>> rows = JsonPath.parse(get("/api/projects", aprCookie)).read("$.data.rows");
+        assertThat(rows).extracting(r -> r.get("id")).contains("EP-PRJ-APR");
         jdbc.update("""
-                insert into sys_field_data (biz_object, biz_id, data)
-                select 'sysadmin.role', r.id, '{"base":"employee","points":["act:project.tab.pm"]}'::jsonb
-                from sys_role r where r.role_key = 'approval_staff'
-                on conflict (biz_object, biz_id) do update set data = excluded.data, deleted = false
-                """);
-        try {
-            List<Map<String, Object>> rows = JsonPath.parse(get("/api/projects", aprCookie)).read("$.data.rows");
-            assertThat(rows).extracting(r -> r.get("id")).containsExactly("EP-PRJ-APR");
-        } finally {
-            jdbc.update("delete from sys_field_data where biz_object = 'sysadmin.role' "
-                    + "and biz_id in (select id from sys_role where role_key = 'approval_staff')");
-        }
+                insert into prj_project (code, name, status, customer_id, pm, pms, biz_owners, biz_owner, start_on)
+                values (?, ?, 1, ?, '管理员', '["管理员"]'::jsonb, '["管理员"]'::jsonb, '管理员', current_date)
+                """, "EP-PRJ-APR-OTHER", "审批员档无关项目", custId);
+        List<Map<String, Object>> after = JsonPath.parse(get("/api/projects", aprCookie)).read("$.data.rows");
+        assertThat(after).extracting(r -> r.get("id")).contains("EP-PRJ-APR").doesNotContain("EP-PRJ-APR-OTHER");
     }
 
     @Test

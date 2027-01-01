@@ -49,10 +49,26 @@ public final class AttendanceMonthlyXlsxSupport {
 
     /** 两页工作簿 → 字节 (IO 失败折导出路径非法码, 不吞) */
     public static byte[] build(YearMonth ym, List<GridRow> rows, List<AnnualRow> annual) {
+        List<LocalDate> dates = new java.util.ArrayList<>();
+        for (int d = 1; d <= ym.lengthOfMonth(); d++) {
+            dates.add(ym.atDay(d));
+        }
+        return build(ym, String.format(AttendanceArchiveConstants.XLSX_TITLE_TEMPLATE,
+                ym.getYear(), ym.getMonthValue()), dates, false, rows, annual);
+    }
+
+    /** 排班周期 21~20 网格 (日期表头 M/D, 标题带周期区间); 年假统计页口径不变 */
+    public static byte[] buildPeriod(YearMonth label, String title, List<LocalDate> dates,
+            List<GridRow> rows, List<AnnualRow> annual) {
+        return build(label, title, dates, true, rows, annual);
+    }
+
+    private static byte[] build(YearMonth ym, String title, List<LocalDate> dates,
+            boolean periodLabels, List<GridRow> rows, List<AnnualRow> annual) {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CellStyle center = wb.createCellStyle();
             center.setAlignment(HorizontalAlignment.CENTER);
-            gridSheet(wb, center, ym, rows);
+            gridSheet(wb, center, ym, title, dates, periodLabels, rows);
             annualSheet(wb, center, ym.getYear(), annual);
             wb.write(out);
             return out.toByteArray();
@@ -62,31 +78,36 @@ public final class AttendanceMonthlyXlsxSupport {
     }
 
     /** 页1 月报网格 */
-    private static void gridSheet(Workbook wb, CellStyle center, YearMonth ym, List<GridRow> rows) {
+    private static void gridSheet(Workbook wb, CellStyle center, YearMonth ym, String title,
+            List<LocalDate> dates, boolean periodLabels, List<GridRow> rows) {
         Sheet sheet = wb.createSheet(String.format(AttendanceArchiveConstants.XLSX_SHEET_MONTH_TEMPLATE, ym.getMonthValue()));
-        int days = ym.lengthOfMonth();
+        int days = dates.size();
         int lastCol = COL_DAY_START + days + SUMMARY_COLS - 1;
-        cell(sheet.createRow(0), 0, String.format(AttendanceArchiveConstants.XLSX_TITLE_TEMPLATE,
-                ym.getYear(), ym.getMonthValue()), center);
+        cell(sheet.createRow(0), 0, title, center);
         sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, lastCol));
-        gridHeader(sheet, center, ym, days);
+        gridHeader(sheet, center, dates, periodLabels);
         int r = FIRST_DATA_ROW;
         for (int i = 0; i < rows.size(); i++, r += 2) {
             gridEmployee(sheet, center, rows.get(i), i + 1, r, days);
         }
     }
 
-    /** 表头两行: 序号/姓名/星期 + 周几单字; 日期 + 1..N; 汇总七列 */
-    private static void gridHeader(Sheet sheet, CellStyle center, YearMonth ym, int days) {
+    /** 表头两行: 序号/姓名/星期 + 周几单字; 日期 + 1..N (周期= M/D); 汇总七列 */
+    private static void gridHeader(Sheet sheet, CellStyle center, List<LocalDate> dates,
+            boolean periodLabels) {
+        int days = dates.size();
         Row head = sheet.createRow(HEADER_ROW);
         Row date = sheet.createRow(DATE_ROW);
         cell(head, 0, AttendanceArchiveConstants.XLSX_HEAD_SEQ, center);
         cell(head, 1, AttendanceArchiveConstants.XLSX_HEAD_NAME, center);
         cell(head, 2, AttendanceArchiveConstants.XLSX_HEAD_WEEKDAY, center);
         cell(date, 2, AttendanceArchiveConstants.XLSX_HEAD_DATE, center);
-        for (int d = 1; d <= days; d++) {
-            cell(head, COL_DAY_START + d - 1, AttendanceMonthlyGridSupport.weekdayText(ym.atDay(d)), center);
-            cell(date, COL_DAY_START + d - 1, String.valueOf(d), center);
+        for (int d = 0; d < days; d++) {
+            LocalDate dayDate = dates.get(d);
+            cell(head, COL_DAY_START + d, AttendanceMonthlyGridSupport.weekdayText(dayDate), center);
+            cell(date, COL_DAY_START + d, periodLabels
+                    ? dayDate.getMonthValue() + "/" + dayDate.getDayOfMonth()
+                    : String.valueOf(dayDate.getDayOfMonth()), center);
         }
         String[] summary = {AttendanceArchiveConstants.XLSX_HEAD_ATTEND, AttendanceArchiveConstants.XLSX_HEAD_LEAVE_MIN,
             AttendanceArchiveConstants.XLSX_HEAD_OVERTIME_MIN, AttendanceArchiveConstants.XLSX_HEAD_ABSENT,

@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { Link2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import { useDialogForm } from '@/composables/useDialogForm'
@@ -107,48 +108,54 @@ watch([open, () => props.invoice], ([o]) => {
         <div class="text-[12.5px] leading-[1.7] text-ink-3">
           选择本项目客户结算期（可多选合并到同一张发票）。关联只增加追溯关系，不改变原开票月与回款月，也不重复计入金额。
         </div>
-        <div
-          v-if="loading"
-          class="text-[12.5px] text-ink-3"
+        <OaFormField
+          label="客户结算期"
+          required
+          :error="lErr"
         >
-          正在读取客户结算期…
-        </div>
-        <div
-          v-else-if="loadErr"
-          class="text-[12.5px] font-semibold text-down"
-        >
-          {{ loadErr }}
-        </div>
-        <div
-          v-else-if="!available.length"
-          class="rounded-[8px] border border-line bg-page/60 px-3 py-2 text-[12.5px] text-ink-3"
-        >
-          该项目暂无可关联的客户结算期，可先保存为「待关联结算」。
-        </div>
-        <div
-          v-else
-          class="space-y-2"
-        >
-          <label
-            v-for="p in available"
-            :key="p.id"
-            class="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-line bg-bg px-3 py-2.5 transition-colors hover:border-line-2 hover:bg-page/40"
+          <div
+            v-if="loading"
+            class="text-[12.5px] text-ink-3"
           >
-            <span class="flex items-center gap-2.5">
-              <input
-                v-model="picked"
-                class="h-4 w-4 accent-accent"
-                type="checkbox"
-                :value="p.id"
-              >
-              <span>
-                <span class="font-semibold text-ink">{{ p.month || '—' }} 月</span>
-                <span class="ml-2 text-[12px] text-ink-3">{{ p.startOn || '—' }} ~ {{ p.endOn || '—' }}</span>
+            正在读取客户结算期…
+          </div>
+          <div
+            v-else-if="loadErr"
+            class="text-[12.5px] font-semibold text-down"
+          >
+            {{ loadErr }}
+          </div>
+          <div
+            v-else-if="!available.length"
+            class="rounded-[8px] border border-line bg-page/60 px-3 py-2 text-[12.5px] text-ink-3"
+          >
+            该项目暂无可关联的客户结算期，可先保存为「待关联结算」。
+          </div>
+          <div
+            v-else
+            class="space-y-2"
+          >
+            <label
+              v-for="p in available"
+              :key="p.id"
+              class="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-line bg-bg px-3 py-2.5 transition-colors hover:border-line-2 hover:bg-page/40"
+            >
+              <span class="flex items-center gap-2.5">
+                <input
+                  v-model="picked"
+                  class="h-4 w-4 accent-accent"
+                  type="checkbox"
+                  :value="p.id"
+                >
+                <span>
+                  <span class="font-semibold text-ink">{{ p.month || '—' }} 月</span>
+                  <span class="ml-2 text-[12px] text-ink-3">{{ p.startOn || '—' }} ~ {{ p.endOn || '—' }}</span>
+                </span>
               </span>
-            </span>
-            <span class="text-[12.5px] font-semibold text-ink">含税 {{ money(p.amount) }}</span>
-          </label>
-        </div>
+              <span class="text-[12.5px] font-semibold text-ink">含税 {{ money(p.amount) }}</span>
+            </label>
+          </div>
+        </OaFormField>
         <div
           v-if="picked.length"
           class="text-[12.5px] text-ink-2"
@@ -173,12 +180,6 @@ watch([open, () => props.invoice], ([o]) => {
           <Link2 class="h-3.5 w-3.5" /> 确认关联
         </button>
       </div>
-    </template>
-    <template
-      v-if="lErr"
-      #footer-hint
-    >
-      <span class="text-down">{{ lErr }}</span>
     </template>
   </Drawer>
 </template>

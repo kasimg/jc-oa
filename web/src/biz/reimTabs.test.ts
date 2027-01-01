@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { defaultReimTab, visibleReimTabs } from './reimTabs'
 
 describe('reimTabs', () => {
-  it('both mine and all points -> mine first and default', () => {
+  it('both mine and all points -> mine first, default all (ADR 0028)', () => {
     const has = (p: string) => p === 'reim.tab.mine' || p === 'reim.tab.all'
     expect(visibleReimTabs(has).map((t) => t.key)).toEqual(['mine', 'all'])
-    expect(defaultReimTab(has)).toBe('mine')
+    expect(defaultReimTab(has)).toBe('all')
   })
 
   it('only mine point -> hides all', () => {

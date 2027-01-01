@@ -43,6 +43,12 @@ vi.mock('@/data/attendanceMatrix', () => {
   }
 })
 
+vi.mock('@/data/attendance', () => ({
+  ATT_GROUP_OPTIONS: [{ id: '9', name: '排班组', attendanceType: 2, enabled: true, memberCount: 2 }],
+  loadAttendanceGroupOptions: vi.fn(async () => {}),
+  dailyStatusCellBg: () => '',
+}))
+
 vi.mock('@/data/attendanceconfig', () => ({
   SHIFT_OPTIONS: [{ id: '3', name: '早班', span: '', cardStart: '', cardEnd: '', workHours: 8 }],
   loadShiftOptions: vi.fn(async () => {}),

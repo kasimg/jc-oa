@@ -409,6 +409,7 @@ function isDateCol(col: OaCol<any>): boolean {
                 :kind="sf.kind"
                 :placeholder="sf.placeholder"
                 :model-value="sf.value"
+                :data-test="`filter-${sf.key}`"
                 @update:model-value="onSharedUpdate(sf, $event)"
               />
             </div>
@@ -420,6 +421,7 @@ function isDateCol(col: OaCol<any>): boolean {
               <select
                 v-if="(sf.kind ?? 'select') === 'select'"
                 :aria-label="sf.label"
+                :data-test="`filter-${sf.key}`"
                 :data-shared-key="sf.key"
                 class="h-7 w-0 flex-1 rounded border border-line bg-bg px-1.5 text-[12px] text-ink outline-none focus:border-accent"
                 :value="sf.value"
@@ -443,6 +445,7 @@ function isDateCol(col: OaCol<any>): boolean {
                 v-else
                 type="text"
                 :aria-label="sf.label"
+                :data-test="`filter-${sf.key}`"
                 :data-shared-key="sf.key"
                 class="h-7 w-0 flex-1 rounded border border-line bg-bg px-1.5 text-[12px] text-ink outline-none focus:border-accent"
                 :placeholder="sf.placeholder ?? ''"

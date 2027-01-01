@@ -30,5 +30,7 @@ public record AttendanceGroupView(
         /** 适用打卡点 id 集 (V298; 空 = 跟随全局全量) */
         List<Long> cardPointIds,
         /** 归属基地 id (V453 ticket 02; null=总部/保密区考勤组) */
-        Long baseId) {
+        Long baseId,
+        /** 可自选班次 id 集 (V486; 空=全部工作班可选, 仅排班制组生效) */
+        List<Long> selfShiftIds) {
 }

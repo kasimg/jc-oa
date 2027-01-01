@@ -63,7 +63,10 @@ public enum AiErrorCode implements ErrorCode {
     SENSITIVE_CONFIRM_REQUIRED("AI-0018", "敏感金额须由有权人员在 OA 正式确认，外部 Agent 不能代办"),
 
     /** AI-0019 商务退回预检存在需确认、快照漂移或不可退项 (data 保留完整逐项结果) */
-    SETTLE_RETURN_NEEDS_INPUT("AI-0019", "商务退回存在需确认、快照漂移或不可退项，请查看 units 明细");
+    SETTLE_RETURN_NEEDS_INPUT("AI-0019", "商务退回存在需确认、快照漂移或不可退项，请查看 units 明细"),
+
+    /** AI-0020 排班 Excel 导入校验未通过 (data 保留 preview/import 视图与 errors 明细) */
+    SCHEDULE_IMPORT_NEEDS_INPUT("AI-0020", "排班导入校验未通过，请查看 errors 明细");
 
     /** 唯一约束名 → 业务码 (DupKeyGuard 撞号翻译) */
     public static final Map<String, ErrorCode> DUP_UKS = Map.of(

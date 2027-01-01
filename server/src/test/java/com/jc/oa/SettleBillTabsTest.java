@@ -60,9 +60,9 @@ public class SettleBillTabsTest extends SettleTestSupport {
         insertBill(9703, "SB-BT-03", 9501, "分签供应商甲", "2026-11", "50", "50", "0", 2, null, "E2-4");
 
         bizOnlyCookie = login(bindRole("sbt_biz_only", BIZ_A, "sbt_biz_only_r", "business", 1,
-                "[\"act:settle.tab.bill\",\"act:settle.bill.biz\"]"));
+                "[\"act:settle.tab.bill\",\"act:settle.bill.biz\",\"act:project.tab.biz\"]"));
         allAndBizCookie = login(bindRole("sbt_all_biz", BIZ_A, "sbt_all_biz_r", "business", 1,
-                "[\"act:settle.tab.bill\",\"act:settle.bill.biz\",\"act:settle.bill.all\",\"act:settle.record.all\"]"));
+                "[\"act:settle.tab.bill\",\"act:settle.bill.biz\",\"act:settle.bill.all\",\"act:settle.record.all\",\"act:project.tab.biz\"]"));
         noBillPointCookie = login(bindRole("sbt_none", PM_A, "sbt_none_r", "pm", 5,
                 "[\"act:settle.tab.record\"]"));
         pmTabOnlyCookie = login(bindRole("sbt_pm_tab", PM_A, "sbt_pm_tab_r", "pm", 5,
@@ -99,7 +99,9 @@ public class SettleBillTabsTest extends SettleTestSupport {
         assertThat(ids(get("/api/settleBills", noBillPointCookie), "SB-BT-")).isEmpty();
 
         // 撤掉 act:settle.bill.all 后: tab=all 被拒，老读口收窄为 biz
-        jdbc.update("update sys_field_data set data = '{\"base\":\"business\",\"points\":[\"act:settle.tab.bill\",\"act:settle.bill.biz\"]}'::jsonb "
+        jdbc.update("update sys_field_data set data = "
+                + "'{\"base\":\"business\",\"points\":[\"act:settle.tab.bill\",\"act:settle.bill.biz\","
+                + "\"act:project.tab.biz\"]}'::jsonb "
                 + "where biz_object = 'sysadmin.role' and biz_id in (select id from sys_role where role_key = 'sbt_all_biz_r')");
         assertThat(code(get("/api/settleBillTabs?tab=all", allAndBizCookie))).isEqualTo("STL-0037");
         assertThat(ids(get("/api/settleBills", allAndBizCookie), "SB-BT-"))
@@ -114,14 +116,15 @@ public class SettleBillTabsTest extends SettleTestSupport {
         // bizOnlyCookie 虽无 record.all, 但商务负责人是 BIZ_A -> 可见 PRJ-BT-A 的 SA-BT-01
         assertThat(ids(get("/api/settleApplies", bizOnlyCookie), "SA-BT-"))
                 .containsExactly("SA-BT-01");
-        // pmTabOnlyCookie 仅持 act:project.tab.pm, 无 record.all 且非发起人/待审/商务 -> 空 (不额外按项目页签放行)
-        assertThat(ids(get("/api/settleApplies", pmTabOnlyCookie), "SA-BT-")).isEmpty();
+        // pmTabOnlyCookie 持 act:project.tab.pm -> 按项目页签可见项目 PRJ-BT-A 裁行, 见 SA-BT-01 (ADR 0028)
+        assertThat(ids(get("/api/settleApplies", pmTabOnlyCookie), "SA-BT-")).containsExactly("SA-BT-01");
         // noBillPointCookie 无 record.all 且无本人发起/待审/商务 -> 空
         assertThat(ids(get("/api/settleApplies", noBillPointCookie), "SA-BT-")).isEmpty();
 
         // 撤掉 act:settle.record.all 后: mySettleApplies?tab=all 被拒，老读口收窄为 biz 项目 SA-BT-01
         jdbc.update("update sys_field_data set data = "
-                + "'{\"base\":\"business\",\"points\":[\"act:settle.tab.bill\",\"act:settle.bill.biz\",\"act:settle.bill.all\"]}'::jsonb "
+                + "'{\"base\":\"business\",\"points\":[\"act:settle.tab.bill\",\"act:settle.bill.biz\","
+                + "\"act:settle.bill.all\",\"act:project.tab.biz\"]}'::jsonb "
                 + "where biz_object = 'sysadmin.role' and biz_id in (select id from sys_role where role_key = 'sbt_all_biz_r')");
         assertThat(code(get("/api/mySettleApplies?tab=all", allAndBizCookie))).isEqualTo("STL-0037");
         assertThat(ids(get("/api/settleApplies", allAndBizCookie), "SA-BT-"))

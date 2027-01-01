@@ -200,10 +200,13 @@ public class PayrollCalcContextService {
         Map<Long, LocalDate> leaveDates = leaves.stream()
                 .filter(row -> row.leaveDate() != null)
                 .collect(Collectors.toMap(LeaveRow::employeeId, LeaveRow::leaveDate, (a, b) -> a));
+        LocalDate[] periodWindow = shouldDaysQuery.periodWindow(group.getAttGroupId(), year, month);
         return new CalcContext(group, attendanceRefMapper.calcRows(year, month), hireDates,
-                shouldDays(employeeIds, hireDates, leaveDates, ym), itemConfigs(items.values()),
+                shouldDays(employeeIds, hireDates, leaveDates, periodWindow[0], periodWindow[1]),
+                itemConfigs(items.values()),
                 taskOverQtyRows(items.values(), ym), monthHoursOf(group), leaves,
-                dailySettleQuery.settleStartMonth(), dailySettleQuery.loadForItems(items.values(), ym),
+                dailySettleQuery.settleStartMonth(),
+                dailySettleQuery.loadForItems(items.values(), group.getAttGroupId(), ym),
                 basePerfSnapshotService.loadFactsForCurrentZone(year, month));
     }
 
@@ -244,9 +247,7 @@ public class PayrollCalcContextService {
      * 纯日历口径不吃月报 —— 月报 should_days 是已发生的在职日结行数, 降为参考列。未挂考勤组折 0 (引擎记警告)。
      */
     private List<ShouldDaysRow> shouldDays(Set<Long> memberIds, List<HireDateRow> hireDates,
-            Map<Long, LocalDate> leaveDates, YearMonth ym) {
-        LocalDate monthStart = ym.atDay(1);
-        LocalDate monthEnd = ym.atEndOfMonth();
+            Map<Long, LocalDate> leaveDates, LocalDate monthStart, LocalDate monthEnd) {
         Map<Long, Integer> full = shouldDaysQuery.shouldDaysOfMonth(monthStart, monthEnd).stream()
                 .collect(Collectors.toMap(AttendanceShouldDaysQuery.ShouldDaysRow::employeeId,
                         AttendanceShouldDaysQuery.ShouldDaysRow::shouldDays, (a, b) -> a));

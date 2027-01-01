@@ -39,7 +39,7 @@ const EMPTY: AttendanceGroupForm = {
   id: '', name: '', shiftId: '', attendanceType: ATTENDANCE_GROUP_TYPES.fixed,
   workdays: [1, 2, 3, 4, 5], workdays2: [], biweekly: false, enabled: true,
   patchCardMonthlyLimit: '', patchCardDays: '',
-  departmentIds: [], employeeIds: [], cardPointIds: [],
+  departmentIds: [], employeeIds: [], cardPointIds: [], selfShiftIds: [],
 }
 const form = reactive<AttendanceGroupForm>({ ...EMPTY, workdays: [...EMPTY.workdays], workdays2: [] })
 const { isDirty } = useFormDirty(form, open)
@@ -63,6 +63,7 @@ useResetOnOpen(open, () => {
       departmentIds: [...row.scopeDepartmentIds],
       employeeIds: [...row.scopeEmployeeIds],
       cardPointIds: [...row.cardPointIds],
+      selfShiftIds: [...row.selfShiftIds],
     })
   }
 })
@@ -71,6 +72,7 @@ useResetOnOpen(open, () => {
 void loadShiftOptions().catch(() => undefined)
 /** 班次下拉: 候选单源 (SHIFT_OPTIONS); 缺行给 id 兜底防回填丢选中 */
 const shiftOptions = computed(() => SHIFT_OPTIONS.map((s) => ({ id: s.id, name: s.name, span: s.span })))
+const workShiftOptions = computed(() => SHIFT_OPTIONS.filter((s) => s.shiftType === 1))
 
 // 下拉换装 OaSelect (2026-11-05 全仓统一刀): 班次头部留原空值槽「（请选择班次）」; 组类型数字 code
 // String 入 / Number 出桥接 (照 PayrollItemModal), 词面照原 option; 组类型选项在 data/filters
@@ -84,6 +86,12 @@ function toggleWorkday(list: number[], code: number): void {
   const i = list.indexOf(code)
   if (i >= 0) list.splice(i, 1)
   else list.push(code)
+}
+
+function toggleSelfShift(id: string): void {
+  const i = form.selfShiftIds.indexOf(id)
+  if (i >= 0) form.selfShiftIds.splice(i, 1)
+  else form.selfShiftIds.push(id)
 }
 
 /** 同步摘人待确认闸 (ATT-1106): 确认框目标 = 后端点名原句 */
@@ -184,6 +192,23 @@ async function save(): Promise<void> {
               :model-value="String(form.attendanceType)"
               @update:model-value="onAttendanceType"
             />
+          </OaFormField>
+          <OaFormField
+            v-if="form.attendanceType === ATTENDANCE_GROUP_TYPES.scheduled"
+            label="可自选班次"
+            hint="留空 = 全部工作班可选；仅限制 App 空排班日自助选班，休息班不可选"
+          >
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="s in workShiftOptions"
+                :key="s.id"
+                class="btn sm"
+                :class="form.selfShiftIds.includes(s.id) ? 'primary' : 'ghost'"
+                @click="toggleSelfShift(s.id)"
+              >
+                {{ s.name }}
+              </button>
+            </div>
           </OaFormField>
           <label class="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
             <input

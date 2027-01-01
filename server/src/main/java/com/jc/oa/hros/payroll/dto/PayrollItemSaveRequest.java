@@ -14,7 +14,7 @@ import java.util.List;
  * defaultAmount (V120 配置值) 可选 —— 新增缺省 0, 编辑未传保留原值, 负数/超列宽 SAL-1007。
  * 2026-11-09 组件化刀: valueKind = 计算类型 (未传 = 编辑保留 / 新增固定值; 自建可选 1/4~8, 系统项目锁定,
  * SAL-1114/1115) + 项目配置 dayWageBaseItemIds (事假/病假日工资基数项) / fullAttendanceItemId
- * (日报及迟到早退扣款的全勤奖项), 闸在 PayrollItemValidator。
+ * (全勤奖扣除的全勤奖项), 闸在 PayrollItemValidator。
  * 2026-11-10 B 刀配置下沉 (R4 参数随项目走): sickPercent/seniorityPerYear/otHourlyWage = 病假扣除 /
  * 工龄工资 / 加班补助的 v7 参数 (金额串, 空折引擎缺省), 值域闸同在 PayrollItemValidator (SAL-1117)。
  * 2026-11-10 D 刀项目绑定价 (V234): projectCode = 绑定项目编号 (项目对外 id, 后端反查内部序号落 config,

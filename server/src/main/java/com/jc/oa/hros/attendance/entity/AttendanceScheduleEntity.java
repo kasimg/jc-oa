@@ -27,6 +27,6 @@ public class AttendanceScheduleEntity extends BaseEntity {
     /** 派班组快照 (hros_att_group) */
     private Long groupId;
 
-    /** 来源 (1手动排班/2周期计划铺排/3调换班) */
+    /** 来源 (1手动排班/2周期计划铺排/3调换班/4App自助选班/5Excel导入) */
     private Integer source;
 }

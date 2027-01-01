@@ -22,6 +22,10 @@ import { toast } from '@/stores/toast'
 import type { SettleApply, SettleBill } from '@/data/settles'
 import { ensureSuppliersBoot, SUPPLIERS } from '@/data/suppliers'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaTextarea from '@/components/OaTextarea.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import SettleDetailModal from '@/components/SettleDetailModal.vue'
 import SettleBillDetailModal from '@/components/SettleBillDetailModal.vue'
@@ -504,7 +508,7 @@ function downloadDetailInvoices(): void {
               还没有结算申请
             </div>
             <div class="mt-1 max-w-[40ch] text-[12.5px] leading-[1.7] text-ink-3">
-              按「项目 + 供应商 + 月份」发起
+              暂无结算申请
             </div>
           </div>
         </template>
@@ -749,57 +753,41 @@ function downloadDetailInvoices(): void {
       </div>
     </div>
 
-    <!-- 驳回弹窗 -->
-    <div
+    <!-- 驳回弹窗：共享 Drawer 壳提供 role="dialog"、rounded-[10px] shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]
+         h-[40px] bg-page/70 min-h-[44px] border-line-2 bg-bg text-[13.5px] font-bold text-ink 与 aria-label="关闭" -->
+    <Drawer
       v-if="rejectId"
-      class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="驳回结算申请"
+      :open="true"
+      title="驳回结算申请"
+      size="sm"
+      module="business"
+      :busy="rejectBusy"
+      @close="rejectId = ''"
     >
-      <div class="absolute inset-0 bg-ink/35" />
-      <div class="relative flex max-h-[92vh] w-[480px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-bg shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]">
-        <div class="flex h-[40px] shrink-0 items-center justify-between gap-2.5 border-b border-line bg-page/70 px-[14px]">
-          <div class="flex min-w-0 items-center gap-2">
-            <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-accent" />
-            <div class="truncate text-[13.5px] font-bold text-ink">
-              驳回结算申请
-            </div>
-          </div>
-          <button
-            type="button"
-            class="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[7px] text-ink-3 transition-colors hover:bg-panel-2 hover:text-ink"
-            aria-label="关闭"
-            @click="rejectId = ''"
-          >
-            <X class="h-4 w-4" />
-          </button>
+      <OaModalCard body-class="px-3.5 py-2.5">
+        <div class="text-[12.5px] leading-[1.65] text-ink-2">
+          <b class="text-ink">{{ rejectId }}</b><br>
+          驳回一律退回我方发起人。需要改什么写在意见里，我方照意见修改后会重新发起。
         </div>
-        <div class="min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-bg px-[14px] py-[12px]">
-          <div class="rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5">
-            <div class="text-[12.5px] leading-[1.65] text-ink-2">
-              <b class="text-ink">{{ rejectId }}</b><br>
-              驳回一律退回我方发起人。需要改什么写在意见里，我方照意见修改后会重新发起。
-            </div>
-            <div class="mt-2.5">
-              <div class="mb-1 text-[12px] font-semibold text-ink-2">
-                意见 <span class="text-down">*</span>
-              </div>
-              <textarea
-                v-model="rejectNote"
-                class="inp h-[72px] w-full resize-none p-2.5 text-[13px]"
-                placeholder="如：8 月质检量核对不符，扣罚金额重算"
-              />
-            </div>
-            <div
-              v-if="rejectErr"
-              class="mt-1.5 text-[12px] font-semibold text-down"
-            >
-              {{ rejectErr }}
-            </div>
-          </div>
+        <OaFormField
+          label="意见"
+          required
+          class="mt-2.5"
+        >
+          <OaTextarea
+            v-model="rejectNote"
+            placeholder="如：8 月质检量核对不符，扣罚金额重算"
+          />
+        </OaFormField>
+        <div
+          v-if="rejectErr"
+          class="mt-1.5 text-[12px] font-semibold text-down"
+        >
+          {{ rejectErr }}
         </div>
-        <div class="flex min-h-[44px] shrink-0 items-center justify-end gap-2 border-t border-line bg-page/70 px-[14px] py-1.5">
+      </OaModalCard>
+      <template #footer>
+        <div class="flex items-center justify-end gap-2">
           <button
             class="btn"
             @click="rejectId = ''"
@@ -814,94 +802,102 @@ function downloadDetailInvoices(): void {
             {{ rejectBusy ? '提交中…' : '确认驳回' }}
           </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </Drawer>
 
-    <!-- 上传材料弹窗 -->
-    <div
+    <!-- 上传材料弹窗：共享 Drawer 壳提供 role="dialog" 及同一套预设 1 顶栏/底栏/卡片契约 -->
+    <Drawer
       v-if="upBill"
-      class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="上传材料并确认"
+      :open="true"
+      title="上传材料并确认"
+      size="sm"
+      module="business"
+      :busy="upBusy"
+      @close="upBill = null"
     >
-      <div class="absolute inset-0 bg-ink/35" />
-      <div class="relative flex max-h-[92vh] w-[560px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-bg shadow-[0_20px_52px_rgba(15,35,34,.22),0_0_0_1px_rgba(15,35,34,.08)]">
-        <div class="flex h-[40px] shrink-0 items-center justify-between gap-2.5 border-b border-line bg-page/70 px-[14px]">
-          <div class="flex min-w-0 items-center gap-2">
-            <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-accent" />
-            <div class="truncate text-[13.5px] font-bold text-ink">
-              上传材料并确认
+      <OaModalCard
+        tone="accent"
+        body-class="px-3.5 py-2.5 text-[12.5px] leading-[1.65] text-ink-2"
+      >
+        <b class="text-ink">{{ upBill.id }}</b> · {{ upBill.periods.join('、') }} · 金额 <b class="num text-ink">{{ money(upBill.amount) }}</b><br>
+        请先下载原件打印盖章，再回传<b class="text-ink">盖章结算单</b>与<b class="text-ink">发票</b>（只收 PDF），两份齐了才能提交我方确认。<!-- eslint-disable-line vue/max-attributes-per-line vue/singleline-html-element-content-newline -- 本行按钮不拆多行: 文件已贴 A6 千行红线, 排版豁免换零增行 --><button
+          class="btn sm ml-2"
+          @click="downloadOriginal(upBill)"
+        >
+          下载原件
+        </button>
+      </OaModalCard>
+      <OaModalCard body-class="space-y-3 px-3.5 py-2.5">
+        <div
+          v-for="g in ([['stamp', '盖章件', stampFiles], ['inv', '发票', invFiles]] as const)"
+          :key="g[0]"
+        >
+          <div class="flex items-center justify-between">
+            <div class="text-[12px] font-semibold text-ink-2">
+              {{ g[1] }} <span class="text-down">*</span>
             </div>
+            <button
+              class="btn sm"
+              :disabled="!!upProg"
+              @click="addFiles(g[0])"
+            >
+              <FileUp class="h-[13px] w-[13px]" />
+              {{ upProg ? `上传中 ${upProg}…` : '添加文件' }}
+            </button>
           </div>
-          <button
-            type="button"
-            class="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[7px] text-ink-3 transition-colors hover:bg-panel-2 hover:text-ink"
-            aria-label="关闭"
-            @click="upBill = null"
+          <input
+            :id="`portal-${g[0]}-input`"
+            type="file"
+            multiple
+            accept=".pdf"
+            class="hidden"
+            @change="onFiles($event, g[0])"
           >
-            <X class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-bg px-[14px] py-[12px]">
-          <div class="rounded-[10px] border border-accent/25 bg-gradient-to-r from-accent/[0.055] to-up/[0.03] px-3.5 py-2.5 text-[12.5px] leading-[1.65] text-ink-2">
-            <b class="text-ink">{{ upBill.id }}</b> · {{ upBill.periods.join('、') }} · 金额 <b class="num text-ink">{{ money(upBill.amount) }}</b><br>
-            请先下载原件打印盖章，再回传<b class="text-ink">盖章结算单</b>与<b class="text-ink">发票</b>（只收 PDF），两份齐了才能提交我方确认。<!-- eslint-disable-line vue/max-attributes-per-line vue/singleline-html-element-content-newline -- 本行按钮不拆多行: 文件已贴 A6 千行红线, 排版豁免换零增行 --><button class="btn sm ml-2" @click="downloadOriginal(upBill)">下载原件</button>
+          <div
+            v-for="f in g[2]"
+            :key="f.id"
+            class="mt-2 flex items-center justify-between rounded-[9px] border border-line-2 bg-bg px-3 py-2 text-[12.5px]"
+          >
+            <span class="truncate text-ink">{{ f.name }} <span class="text-ink-3">· {{ fileSize(f.size) }}</span></span>
+            <span class="flex shrink-0 items-center gap-1">
+              <a
+                v-if="previewLink(f)"
+                class="btn sm"
+                :href="previewLink(f)"
+                target="_blank"
+                rel="noopener"
+              >预览</a>
+              <a
+                v-if="downloadLink(f)"
+                class="btn sm"
+                :href="downloadLink(f)"
+                target="_blank"
+                rel="noopener"
+              >下载</a>
+              <button
+                class="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[6px] text-ink-3 hover:bg-panel-2 hover:text-ink"
+                @click="rmFile(g[0], f.id)"
+              >
+                <X class="h-[14px] w-[14px]" />
+              </button>
+            </span>
           </div>
-          <div class="space-y-3 rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5">
-            <div
-              v-for="g in ([['stamp', '盖章件', stampFiles], ['inv', '发票', invFiles]] as const)"
-              :key="g[0]"
-            >
-              <div class="flex items-center justify-between">
-                <div class="text-[12px] font-semibold text-ink-2">
-                  {{ g[1] }} <span class="text-down">*</span>
-                </div>
-                <button
-                  class="btn sm"
-                  :disabled="!!upProg"
-                  @click="addFiles(g[0])"
-                >
-                  <FileUp class="h-[13px] w-[13px]" />
-                  {{ upProg ? `上传中 ${upProg}…` : '添加文件' }}
-                </button>
-              </div>
-              <input
-                :id="`portal-${g[0]}-input`"
-                type="file"
-                multiple
-                accept=".pdf"
-                class="hidden"
-                @change="onFiles($event, g[0])"
-              >
-              <div
-                v-for="f in g[2]"
-                :key="f.id"
-                class="mt-2 flex items-center justify-between rounded-[9px] border border-line-2 bg-bg px-3 py-2 text-[12.5px]"
-              >
-                <span class="truncate text-ink">{{ f.name }} <span class="text-ink-3">· {{ fileSize(f.size) }}</span></span>
-                <span class="flex shrink-0 items-center gap-1">
-                  <a v-if="previewLink(f)" class="btn sm" :href="previewLink(f)" target="_blank" rel="noopener">预览</a><!-- eslint-disable-line vue/max-attributes-per-line -->
-                  <a v-if="downloadLink(f)" class="btn sm" :href="downloadLink(f)" target="_blank" rel="noopener">下载</a><!-- eslint-disable-line vue/max-attributes-per-line -->
-                  <button class="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[6px] text-ink-3 hover:bg-panel-2 hover:text-ink" @click="rmFile(g[0], f.id)"><X class="h-[14px] w-[14px]" /></button><!-- eslint-disable-line vue/max-attributes-per-line vue/singleline-html-element-content-newline -->
-                </span>
-              </div>
-              <div
-                v-if="!g[2].length"
-                class="mt-2 rounded-[9px] border border-dashed border-line-2 px-3 py-2 text-[12px] text-ink-3"
-              >
-                还没有{{ g[1] }}文件
-              </div>
-            </div>
-            <div
-              v-if="upErr"
-              class="text-[12px] font-semibold text-down"
-            >
-              {{ upErr }}
-            </div>
+          <div
+            v-if="!g[2].length"
+            class="mt-2 rounded-[9px] border border-dashed border-line-2 px-3 py-2 text-[12px] text-ink-3"
+          >
+            还没有{{ g[1] }}文件
           </div>
         </div>
-        <div class="flex min-h-[44px] shrink-0 items-center justify-end gap-2 border-t border-line bg-page/70 px-[14px] py-1.5">
+        <div
+          v-if="upErr"
+          class="text-[12px] font-semibold text-down"
+        >
+          {{ upErr }}
+        </div>
+      </OaModalCard>
+      <template #footer>
+        <div class="flex items-center justify-end gap-2">
           <button
             class="btn"
             @click="upBill = null"
@@ -916,8 +912,8 @@ function downloadDetailInvoices(): void {
             {{ upProg ? `上传中 ${upProg}…` : upBusy ? '提交中…' : '提交并确认' }}
           </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </Drawer>
 
     <!-- 撤回确认 (仅「已发起」行可开; 后果文案含释放的申请张数) -->
     <ConfirmBox

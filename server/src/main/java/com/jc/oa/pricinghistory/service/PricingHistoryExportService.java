@@ -47,7 +47,8 @@ public class PricingHistoryExportService {
                 ? new PricingHistoryExportRequest(null, null, null, null, null, null, null, null, null,
                         null, null, null)
                 : req;
-        List<PricingHistoryView> rows = queryService.list(queryOf(r), role);
+        List<PricingHistoryView> rows = PricingHistoryConstants.DENY_BASES.contains(role.base())
+                ? null : queryService.list(queryOf(r), role);
         ExportData data = validator.requireReadable(gate.pageByProjectTabs(
                 PricingHistoryConstants.READ_KEY, rows, role, pointGate,
                 (narrowed, hidden) -> narrowed == null ? null : new ExportData(cast(narrowed),

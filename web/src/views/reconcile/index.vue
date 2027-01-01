@@ -13,7 +13,6 @@ import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBri
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
-import OaDateField from '@/components/OaDateField.vue'
 import ReconcileBoardPanel from '@/components/SettleReconcileBoardPanel.vue'
 import ReconcileDetailBody from './ReconcileDetailBody.vue'
 import Drawer from '@/components/Drawer.vue'
@@ -302,6 +301,50 @@ useFilterRail(computed<FilterRailConfig>(() => {
     scopes: TABS.map((t) => ({ key: t.key, label: t.label })),
     activeScope: tab.value,
     onSelectScope: (key) => { selectTab(key as TabKey) },
+    sharedLabel: '查询条件',
+    sharedFilters: [
+      {
+        key: 'from',
+        label: '日期区间',
+        kind: 'range',
+        value: filters.from,
+        valueEnd: filters.to,
+        placeholderStart: '开始日期',
+        placeholderEnd: '结束日期',
+        clearable: true,
+        onUpdate: (v) => { filters.from = v; applyFilter() },
+        onUpdateEnd: (v) => { filters.to = v; applyFilter() },
+      },
+      {
+        key: 'month',
+        label: '统计月',
+        kind: 'text',
+        value: filters.month,
+        placeholder: '统计月 YYYY-MM',
+        clearable: true,
+        onUpdate: (v) => { filters.month = v; applyFilter() },
+      },
+      ...(!isLedger ? [
+        {
+          key: 'project',
+          label: '项目',
+          kind: 'text' as const,
+          value: filters.project,
+          placeholder: '项目编号',
+          clearable: true,
+          onUpdate: (v: string) => { filters.project = v; applyFilter() },
+        },
+        {
+          key: 'customer',
+          label: '客户',
+          kind: 'text' as const,
+          value: filters.customer,
+          placeholder: '客户',
+          clearable: true,
+          onUpdate: (v: string) => { filters.customer = v; applyFilter() },
+        },
+      ] : []),
+    ],
     searchEnabled: isLedger,
     search: kw.value,
     searchPlaceholder: '搜索项目编号 / 名称 / 客户 / 负责人…',
@@ -335,51 +378,8 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-if="tab === 'board'"
         class="flex min-h-0 flex-1 flex-col gap-4 overflow-auto pr-1"
       >
-        <div class="card card-pad flex min-h-0 shrink-0 flex-wrap items-center gap-2">
-          <OaDateField
-            v-model="filters.from"
-            class="inp h-9 w-[150px]"
-          />
-          <span class="text-ink-3">~</span>
-          <OaDateField
-            v-model="filters.to"
-            class="inp h-9 w-[150px]"
-          />
-          <input
-            v-model="filters.month"
-            class="inp h-9 w-[150px]"
-            placeholder="统计月 YYYY-MM"
-            @keydown.enter="applyFilter"
-          >
-          <input
-            v-model="filters.project"
-            class="inp h-9 w-[150px]"
-            placeholder="项目编号"
-            @keydown.enter="applyFilter"
-          >
-          <input
-            v-model="filters.customer"
-            class="inp h-9 w-[150px]"
-            placeholder="客户"
-            @keydown.enter="applyFilter"
-          >
-          <button
-            class="btn"
-            type="button"
-            @click="applyFilter"
-          >
-            查询
-          </button>
-          <button
-            class="btn warn"
-            type="button"
-            @click="resetFilter"
-          >
-            清空
-          </button>
-          <span class="ml-auto text-[12px] text-ink-3">
-            单位：{{ unit === 'wan' ? '万元' : '元' }}（仅展示换算，原始入账金额不变）
-          </span>
+        <div class="text-[12px] text-ink-3">
+          单位：{{ unit === 'wan' ? '万元' : '元' }}（仅展示换算，原始入账金额不变）
         </div>
         <ReconcileBoardPanel
           :rows="RECONCILE_ROWS"
@@ -395,30 +395,6 @@ useFilterRail(computed<FilterRailConfig>(() => {
         v-else
         class="space-y-2"
       >
-        <div class="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-2">
-          <OaDateField
-            v-model="filters.from"
-            class="inp h-9 w-[140px]"
-          />
-          <span class="text-ink-3">~</span>
-          <OaDateField
-            v-model="filters.to"
-            class="inp h-9 w-[140px]"
-          />
-          <input
-            v-model="filters.month"
-            class="inp h-9 w-[140px]"
-            placeholder="统计月 YYYY-MM"
-            @keydown.enter="applyFilter"
-          >
-          <button
-            type="button"
-            class="btn h-9"
-            @click="applyFilter"
-          >
-            查询
-          </button>
-        </div>
         <ListPane
           v-model:search="kw"
           v-model:col-filters="colFilters"

@@ -117,6 +117,7 @@ class DomainFacadeTest {
             "ProjectForecastQueryService",  // 评审注释: 消费域 settle 经营总览/分析读口复用项目全期预估与经营核算结果 (ticket 08; 只读)
             "SettleCustomerCycleWriteService",  // 评审注释: 消费域 customer 客户逻辑删除时同事务清理客户结算周期子表 (ticket 05)
             "AttendanceBaseOperatingQuery",  // 评审注释: 消费域 baseoperating 基地考勤只读门面 (按基地归属与封账快照固化 base_id 查询; ticket 02)
+            "AttendanceAiScheduleImportService",  // 评审注释: 消费域 ai (排班 Excel 对外导入预检/执行), 考勤域窄门面只放 preview/importSchedule
             "AttendanceBaseOperatingWriteService",  // 评审注释: 消费域 baseoperating 基地考勤写门面 (考勤组/排班/改判/代确认/封账/导出; ticket 02)
             "BaseTaskCrossWriteService",  // 评审注释: 消费域 baseoperating 管理基地经营任务写链与行锁（base_task/member/daily/daily_log 归 base 域，不暴露实体/mapper；ticket 04）
             "PayrollBaseOperatingQuery",  // 评审注释: 消费域 baseoperating 基地薪酬只读门面 (按 zone=2, base_id 三层隔离查询; ticket 07)

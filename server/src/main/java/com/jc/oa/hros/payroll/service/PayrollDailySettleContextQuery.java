@@ -35,16 +35,16 @@ public class PayrollDailySettleContextQuery {
                 sysConfigRefMapper.valueByKey(PayrollConstants.SETTLE_START_KEY));
     }
 
-    /** 该月结算是否已确认 (查无月头 = 未确认) */
-    public boolean settledConfirmed(YearMonth ym) {
+    /** 本组该月结算是否已确认 (查无月头 = 未确认; V487 按考勤组独立) */
+    public boolean settledConfirmed(long attGroupId, YearMonth ym) {
         PayrollDailySettleRefMapper.SettleMonthRow month = settleRefMapper.settleStatusOf(
-                ym.getYear(), ym.getMonthValue());
+                attGroupId, ym.getYear(), ym.getMonthValue());
         return month != null && month.status() == PayrollConstants.SETTLE_STATUS_CONFIRMED;
     }
 
-    /** 已确认结算行 (结算次数 = max(0, 系统 + 调整); 只取已确认月) */
-    public List<DailySettleRow> settleRows(YearMonth ym) {
-        return settleRefMapper.settleRows(ym.getYear(), ym.getMonthValue(),
+    /** 本组已确认结算行 (结算次数 = max(0, 系统 + 调整); 只取本组已确认月) */
+    public List<DailySettleRow> settleRows(long attGroupId, YearMonth ym) {
+        return settleRefMapper.settleRows(attGroupId, ym.getYear(), ym.getMonthValue(),
                         PayrollConstants.SETTLE_STATUS_CONFIRMED).stream()
                 .map(r -> new DailySettleRow(r.employeeId(), Math.max(0, r.lateCount() + r.adjLate()),
                         Math.max(0, r.missCount() + r.adjMiss()), r.totalAmount()))
@@ -52,9 +52,10 @@ public class PayrollDailySettleContextQuery {
     }
 
     /** 上下文装载 (模板含 kind 16 且计薪月不早于起算月才有行; 其余空表 = 引擎不消费) */
-    public List<DailySettleRow> loadForItems(Collection<PayrollItemEntity> items, YearMonth ym) {
+    public List<DailySettleRow> loadForItems(Collection<PayrollItemEntity> items, long attGroupId,
+            YearMonth ym) {
         boolean kind16 = items.stream().anyMatch(i -> PayrollItemValueKindEnum.DAILY_REPORT_DEDUCT.code()
                 == PayrollCalcSupport.itemKindCode(i));
-        return kind16 && !ym.isBefore(settleStartMonth()) ? settleRows(ym) : List.of();
+        return kind16 && !ym.isBefore(settleStartMonth()) ? settleRows(attGroupId, ym) : List.of();
     }
 }

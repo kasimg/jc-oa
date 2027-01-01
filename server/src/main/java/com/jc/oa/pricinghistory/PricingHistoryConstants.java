@@ -1,5 +1,7 @@
 package com.jc.oa.pricinghistory;
 
+import java.util.Set;
+
 /**
  * 历史计价台账常量 (operating-accounts ticket 06): 读键/写点/侧别/记录类型/来源单据/缺失码/默认文案单源.
  * 客户侧与执行侧独立计量独立留存; 历史只追加, 现价变化不改写旧账.
@@ -8,6 +10,8 @@ public final class PricingHistoryConstants {
 
     /** 读键: 历史计价台账列表与详情 (GET /api/pricingHistory) */
     public static final String READ_KEY = "pricingHistory";
+    /** 旧基线 denyBases 拦截 (ADR 0028 零漂移恢复): base=employee 与 hr 整键 rows=null */
+    public static final Set<String> DENY_BASES = Set.of("employee", "hr");
     /** 写点: 导出历史计价台账当前筛选结果 (POST /api/pricingHistory/export) */
     public static final String EXPORT_POINT = "pricingHistory.export";
     /** 表名 (实体 @TableName 同源) */

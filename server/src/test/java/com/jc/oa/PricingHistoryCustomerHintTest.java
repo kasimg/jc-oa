@@ -146,7 +146,7 @@ class PricingHistoryCustomerHintTest extends PricingChangeHistoryTestSupport {
         assertThat(historyData(supplierPricingCookie(), base + "&side=customer").get("rows"))
                 .as("供应商整键不发").isNull();
         for (String session : List.of(employeePricingCookie(), hrPricingCookie())) {
-            assertThat(historyRows(session, base + "&side=customer")).as("无页签点内部角色零行").isEmpty();
+            assertThat(historyRows(session, base + "&side=customer")).as("旧 denyBases 基线: base=employee/hr 整键不发").isNull();
         }
     }
 

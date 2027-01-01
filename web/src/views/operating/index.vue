@@ -13,8 +13,6 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import OverviewTable from './OverviewTable.vue'
 import AnalysisTable from './AnalysisTable.vue'
 import OaSelect from '@/components/OaSelect.vue'
-import OaSearch from '@/components/OaSearch.vue'
-import OaDateField from '@/components/OaDateField.vue'
 import DrillDrawer from './DrillDrawer.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useAuthStore } from '@/stores/auth'
@@ -53,6 +51,7 @@ const metric = ref(typeof route.query.metric === 'string' && route.query.metric
 const compare = ref<'prev' | 'yoy' | ''>(
   route.query.compare === 'prev' || route.query.compare === 'yoy' ? route.query.compare : '')
 const selectedViewId = ref('')
+const viewOpts = computed(() => [{ v: '', t: '选择个人视图' }, ...OPERATING_VIEWS.map((v) => ({ v: v.id, t: v.name }))])
 const viewName = ref('')
 
 const isAnalysis = computed(() => tabOf(tab.value).analysis)
@@ -313,15 +312,66 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
   return items
 }))
 
-useFilterRail(computed<FilterRailConfig>(() => ({
+const hasFilterRail = useFilterRail(computed<FilterRailConfig>(() => ({
   scopes: OPERATING_TABS.map((t) => ({ key: t.key, label: t.label })),
   activeScope: tab.value,
   onSelectScope: (key) => { tab.value = key },
+  sharedLabel: '筛选条件',
+  onClearAll: resetFilters,
+  sharedFilters: [
+    {
+      key: 'periodType',
+      label: '统计期间',
+      kind: 'select',
+      value: filters.periodType,
+      options: OPERATING_PERIOD_OPTIONS.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: (v) => { filters.periodType = v as typeof filters.periodType },
+    },
+    ...(filters.periodType === 'custom'
+      ? [{
+          key: 'range',
+          label: '起止月份',
+          kind: 'range' as const,
+          value: filters.from,
+          valueEnd: filters.to,
+          placeholderStart: '开始月份',
+          placeholderEnd: '结束月份',
+          clearable: true,
+          onUpdate: (v: string) => { filters.from = v },
+          onUpdateEnd: (v: string) => { filters.to = v },
+        }]
+      : filters.periodType === 'month' || filters.periodType === 'quarter' || filters.periodType === 'year'
+        ? [{
+            key: 'month',
+            label: '统计月份',
+            kind: 'month' as const,
+            value: filters.month,
+            placeholder: '统计月份',
+            clearable: true,
+            onUpdate: (v: string) => { filters.month = v },
+          }]
+        : []),
+    { key: 'project', label: '项目', kind: 'text', value: filters.project, placeholder: '项目编号/名称', clearable: true, onUpdate: (v) => { filters.project = v } },
+    { key: 'customer', label: '客户', kind: 'text', value: filters.customer, placeholder: '客户编号/简称', clearable: true, onUpdate: (v) => { filters.customer = v } },
+    { key: 'supplier', label: '供应商', kind: 'text', value: filters.supplier, placeholder: '供应商', clearable: true, onUpdate: (v) => { filters.supplier = v } },
+    { key: 'industry', label: '行业', kind: 'text', value: filters.industry, placeholder: '行业', clearable: true, onUpdate: (v) => { filters.industry = v } },
+    { key: 'owner', label: '负责人', kind: 'text', value: filters.owner, placeholder: '业务负责人', clearable: true, onUpdate: (v) => { filters.owner = v } },
+    {
+      key: 'accountingState',
+      label: '核算状态',
+      kind: 'select',
+      value: filters.accountingState,
+      clearable: true,
+      placeholder: '全部',
+      options: OPERATING_STATE_OPTIONS.map((o) => ({ value: o.v, label: o.t })),
+      onUpdate: (v) => { filters.accountingState = v },
+    },
+  ],
 })))
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="page-bounded">
     <PageHeader title="经营总览" />
 
     <DataLoadBanner
@@ -347,111 +397,9 @@ useFilterRail(computed<FilterRailConfig>(() => ({
 
     <!-- 统一筛选条: 任一筛选变更自动刷新卡片/图表/明细/导出 -->
     <div
-      class="card card-pad flex flex-wrap items-center gap-2"
+      class="flex flex-wrap items-center gap-2"
       data-test="operating-filters"
     >
-      <span
-        class="w-[132px]"
-        data-test="filter-period-type"
-      >
-        <OaSelect
-          v-model="filters.periodType"
-          size="md"
-          :options="OPERATING_PERIOD_OPTIONS"
-          placeholder="统计期间"
-        />
-      </span>
-      <OaDateField
-        v-if="filters.periodType === 'month' || filters.periodType === 'quarter' || filters.periodType === 'year'"
-        v-model="filters.month"
-        kind="month"
-        class="inp h-9 w-[140px]"
-        data-test="filter-month"
-      />
-      <template v-if="filters.periodType === 'custom'">
-        <OaDateField
-          v-model="filters.from"
-          kind="month"
-          class="inp h-9 w-[140px]"
-          data-test="filter-from"
-        />
-        <span class="text-ink-3">~</span>
-        <OaDateField
-          v-model="filters.to"
-          kind="month"
-          class="inp h-9 w-[140px]"
-          data-test="filter-to"
-        />
-      </template>
-      <span
-        class="w-[150px]"
-        data-test="filter-project"
-      >
-        <OaSearch
-          v-model="filters.project"
-          :size="36"
-          placeholder="项目编号/名称"
-        />
-      </span>
-      <span
-        class="w-[150px]"
-        data-test="filter-customer"
-      >
-        <OaSearch
-          v-model="filters.customer"
-          :size="36"
-          placeholder="客户编号/简称"
-        />
-      </span>
-      <span
-        class="w-[140px]"
-        data-test="filter-supplier"
-      >
-        <OaSearch
-          v-model="filters.supplier"
-          :size="36"
-          placeholder="供应商"
-        />
-      </span>
-      <span
-        class="w-[130px]"
-        data-test="filter-industry"
-      >
-        <OaSearch
-          v-model="filters.industry"
-          :size="36"
-          placeholder="行业"
-        />
-      </span>
-      <span
-        class="w-[130px]"
-        data-test="filter-owner"
-      >
-        <OaSearch
-          v-model="filters.owner"
-          :size="36"
-          placeholder="业务负责人"
-        />
-      </span>
-      <span
-        class="w-[150px]"
-        data-test="filter-accounting-state"
-      >
-        <OaSelect
-          v-model="filters.accountingState"
-          size="md"
-          :options="OPERATING_STATE_OPTIONS"
-          placeholder="核算状态"
-        />
-      </span>
-      <button
-        class="btn warn"
-        type="button"
-        data-test="filter-reset"
-        @click="resetFilters"
-      >
-        清空
-      </button>
       <span class="ml-auto flex flex-wrap items-center gap-1.5">
         <input
           v-model="viewName"
@@ -459,22 +407,19 @@ useFilterRail(computed<FilterRailConfig>(() => ({
           placeholder="个人视图名称"
           data-test="view-name"
         >
-        <select
-          class="inp h-9 w-[160px]"
-          :value="selectedViewId"
+        <span
+          class="w-[160px]"
           data-test="view-select"
-          aria-label="个人常用视图"
-          @change="selectView(($event.target as HTMLSelectElement).value)"
         >
-          <option value="">选择个人视图</option>
-          <option
-            v-for="v in OPERATING_VIEWS"
-            :key="v.id"
-            :value="v.id"
-          >
-            {{ v.name }}
-          </option>
-        </select>
+          <OaSelect
+            :model-value="selectedViewId"
+            size="md"
+            :options="viewOpts"
+            placeholder="选择个人视图"
+            aria-label="个人常用视图"
+            @update:model-value="selectView"
+          />
+        </span>
         <button
           v-if="auth.hasPoint(PT['operating.view'])"
           class="btn ghost xs"
@@ -512,7 +457,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       <div
         v-for="group in KPI_GROUPS"
         :key="group.title"
-        class="card card-pad"
+        class="card card-pad min-h-0"
       >
         <div class="mb-2 text-[12px] font-bold text-ink-3">
           {{ group.title }}
@@ -563,17 +508,19 @@ useFilterRail(computed<FilterRailConfig>(() => ({
 
     <!-- 页签 + 指标/对比切换 -->
     <div class="flex flex-wrap items-center gap-2">
-      <button
-        v-for="t in OPERATING_TABS"
-        :key="t.key"
-        type="button"
-        class="btn sm"
-        :class="tab === t.key ? '' : 'ghost'"
-        :data-test="`tab-${t.key}`"
-        @click="tab = t.key"
-      >
-        {{ t.label }}
-      </button>
+      <template v-if="!hasFilterRail">
+        <button
+          v-for="t in OPERATING_TABS"
+          :key="t.key"
+          type="button"
+          class="btn sm"
+          :class="tab === t.key ? '' : 'ghost'"
+          :data-test="`tab-${t.key}`"
+          @click="tab = t.key"
+        >
+          {{ t.label }}
+        </button>
+      </template>
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <span class="w-[180px]">
           <OaSelect
@@ -600,7 +547,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
     <!-- 趋势 + 排名/构成 -->
     <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <div
-        class="card card-pad"
+        class="card card-pad min-h-0"
         data-test="trend-chart"
       >
         <div class="mb-2 flex items-center justify-between text-[12px] font-bold text-ink-3">
@@ -634,7 +581,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       </div>
 
       <div
-        class="card card-pad"
+        class="card card-pad min-h-0"
         data-test="ranking-chart"
       >
         <div class="mb-2 flex items-center justify-between text-[12px] font-bold text-ink-3">

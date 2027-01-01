@@ -204,6 +204,10 @@ class PayrollConfidentialZoneIntegrationTest extends OaIntegrationTest {
                 "templateId", String.valueOf(confTemplateId))))).isEqualTo("SAL-1139");
         assertThat(getAs(adminSession, "/api/payroll/groups/options")).doesNotContain("CONFZ-ATT-C");
         assertThat(getAs(hrSession, "/api/payroll-confidential/groups/options")).contains("CONFZ-ATT-C");
+        // 排班制组 (attendanceType=2): 保密区候选可见 (月度计薪单可选), 管理区不可见
+        jdbc.update("update hros_att_group set attendance_type = 2 where id = ?", confAttGroupId);
+        assertThat(getAs(hrSession, "/api/payroll-confidential/groups/options")).contains("CONFZ-ATT-C");
+        assertThat(getAs(adminSession, "/api/payroll/groups/options")).doesNotContain("CONFZ-ATT-C");
 
         long mixedGroupId = attendanceGroup("CONFZ-ATT-M", List.of(hrEmp2Id, normalEmpId));
         assertThat(code(postAs(hrSession, "/api/payroll-confidential/group/save", Map.of(

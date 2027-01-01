@@ -167,7 +167,7 @@ function isPerfReadOnly(col: BasePayrollMonthlyColumn): boolean {
               <div>
                 <div class="flex items-center gap-2 text-[13px] font-semibold text-ink">
                   <span>{{ col.itemName }}</span>
-                  <span class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-normal text-ink-3">
+                  <span class="rounded bg-panel-2 px-1.5 py-0.5 text-[11px] font-normal text-ink-3">
                     {{ col.editable ? '手填项（重算保留）' : (isPerfReadOnly(col) ? '只读 · 基地项目绩效' : '只读自动计算') }}
                   </span>
                   <button

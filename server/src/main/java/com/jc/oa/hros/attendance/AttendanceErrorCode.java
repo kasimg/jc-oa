@@ -280,7 +280,17 @@ public enum AttendanceErrorCode implements ErrorCode {
     GROUP_BASE_INVALID("ATT-1121", "所选基地不存在或未启用基地经营核算"),
     GROUP_BASE_IMMUTABLE("ATT-1122", "考勤组归属基地创建后不可变更"),
     GROUP_BASE_MEMBER_MISMATCH("ATT-1123", "基地考勤组只能包含本基地组织树下人员，不能混入总部、保密区或其他基地成员：{}"),
-    HQ_GROUP_BASE_MEMBER_FORBIDDEN("ATT-1124", "已启用基地经营核算的基地成员不能加入总部或保密区考勤组：{}");
+    HQ_GROUP_BASE_MEMBER_FORBIDDEN("ATT-1124", "已启用基地经营核算的基地成员不能加入总部或保密区考勤组：{}"),
+    SCHEDULE_PERIOD_SEALED("ATT-1125", "考勤组「{}」{}年{}月排班周期已封账，不能修改排班，请先解封"),
+    SCHEDULE_SELF_NOT_EMPTY("ATT-1126", "当日已有考勤排班，不能自助选班"),
+    SCHEDULE_SELF_LOCKED("ATT-1127", "今日已产生打卡流水，不能再改选自选班次"),
+    SCHEDULE_SELF_SHIFT_INVALID("ATT-1128", "自助选班只能选择工作班次"),
+    SCHEDULE_SELF_FORBIDDEN("ATT-1129", "当前考勤组不支持自助选班"),
+    SCHEDULE_IMPORT_INVALID("ATT-1130", "排班导入文件格式不正确：{}"),
+    SCHEDULE_IMPORT_ROW_INVALID("ATT-1131", "{}"),
+    REST_SHIFT_NOT_FOUND("ATT-1132", "班次库未维护唯一的休息班，请先维护「休息」或「休息班」类班次"),
+    SCHEDULE_PLAN_REST_SHIFT_REQUIRED("ATT-1133", "考勤组「{}」班次库未维护唯一的休息班，无法铺排休位，请先维护休息班"),
+    SCHEDULE_SELF_SHIFT_NOT_ALLOWED("ATT-1134", "该班次不在当前考勤组的可选班次范围内");
     private final String code;
     private final String message;
     AttendanceErrorCode(String code, String message) { this.code = code; this.message = message; }

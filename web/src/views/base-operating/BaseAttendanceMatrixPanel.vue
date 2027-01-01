@@ -49,7 +49,7 @@ const groupOpts = computed(() =>
   BASE_GROUPS.rows.map((g) => ({ v: g.id, t: `${g.name}（${g.memberCount} 人）` })))
 
 const shiftOpts = computed(() => [
-  { v: '', t: '清空班次（休息）' },
+  { v: '', t: '清空班次（未排班）' },
   ...BASE_SHIFTS.map((s) => ({ v: s.id, t: `${s.name}${s.span ? `（${s.span}）` : ''}` })),
 ])
 
@@ -450,7 +450,7 @@ async function submitShift(): Promise<void> {
           <div class="mt-1.5 flex flex-wrap items-center gap-3 text-[12px] text-ink-2">
             <span>日期：<span class="font-mono font-semibold text-ink">{{ activeCtx.date }}</span></span>
             <span>当前状态：<strong class="text-ink">{{ cellDisplayText(activeCtx.cell ?? undefined) }}</strong></span>
-            <span>班次：<strong class="text-ink">{{ activeCtx.cell?.shiftName || '休' }}</strong></span>
+            <span>班次：<strong class="text-ink">{{ activeCtx.cell?.shiftName || '未排班' }}</strong></span>
           </div>
         </OaModalCard>
 

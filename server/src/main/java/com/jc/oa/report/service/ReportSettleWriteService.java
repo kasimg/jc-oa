@@ -3,6 +3,7 @@ package com.jc.oa.report.service;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.security.ActorUtils;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.SettlePeriod;
 import com.jc.oa.report.ReportConstants;
 import com.jc.oa.report.ReportErrorCode;
 import com.jc.oa.report.dto.ReportSettleAdjustRequest;
@@ -48,27 +49,32 @@ public class ReportSettleWriteService {
     private final ReportSettleValidator validator;
     private final WorkReportQueryService workReportQueryService;
 
-    /** 重算 (人事手动; 已确认拒; 未来月/早于起算月拒) */
+    /** 重算 (人事手动; 已确认拒; 未来周期/早于起算月拒; 按考勤组×周期独立) */
     @Transactional
     public ReportSettleMonthView recalc(ReportSettlePeriodRequest req) {
         YearMonth month = YearMonth.of(req.year(), req.month());
-        validator.assertSettleMonth(month);
-        ReportSettleMonthEntity head = queryService.findHeadOrNull(req.year(), req.month());
+        SettlePeriod period = validator.requirePeriod(req.groupId(), month);
+        validator.assertSettleMonth(month, period);
+        ReportSettleMonthEntity head =
+                queryService.findHeadOrNull(period.groupId(), req.year(), req.month());
         validator.assertNotConfirmed(head);
-        head = ensureHead(req.year(), req.month());
-        mergeRows(head, calculateSupport.calculate(month, OaTime.now(), periodStart()).rows());
+        head = ensureHead(period.groupId(), req.year(), req.month());
+        mergeRows(head, calculateSupport.calculate(period.groupId(), month, OaTime.now(),
+                periodStart()).rows());
         head.setRecalcAt(OaTime.now());
         head.setRecalcBy(ActorUtils.require().userId());
         monthMapper.updateById(head);
-        return queryService.monthViewAfterWrite(req.year(), req.month());
+        return queryService.monthViewAfterWrite(period, req.year(), req.month());
     }
 
-    /** 确认 (整月一键; 先兜底重算 + 检查, 三类前列示见 D28) */
+    /** 确认 (整组一键; 先兜底重算 + 检查, 三类前列示见 D28) */
     @Transactional
     public ReportSettleConfirmView confirm(ReportSettleConfirmRequest req) {
         YearMonth month = YearMonth.of(req.year(), req.month());
-        validator.assertConfirmable(month);
-        ReportSettleMonthEntity head = queryService.findHeadOrNull(req.year(), req.month());
+        SettlePeriod period = validator.requirePeriod(req.groupId(), month);
+        validator.assertConfirmable(month, period);
+        ReportSettleMonthEntity head =
+                queryService.findHeadOrNull(period.groupId(), req.year(), req.month());
         if (head != null && head.getStatus() != null
                 && head.getStatus() == ReportSettleStatusEnum.CONFIRMED.code()) {
             return new ReportSettleConfirmView(true, List.of(), List.of(),
@@ -77,14 +83,14 @@ public class ReportSettleWriteService {
         List<ReportSettleRowEntity> snapshot = head == null ? List.of()
                 : queryService.rowsOf(head.getId());
         ReportSettleCalculateSupport.CalcResult calc =
-                calculateSupport.calculate(month, OaTime.now(), periodStart());
+                calculateSupport.calculate(period.groupId(), month, OaTime.now(), periodStart());
         validator.assertWindowsJudged(calc.rows());
         List<String> changed = changedNames(snapshot, calc.rows());
         if (warnNeeded(req, changed, calc.leaveMissNames())) {
             return new ReportSettleConfirmView(false, calc.leaveMissNames(), changed,
                     ReportConstants.SETTLE_NEED_ACK_TEXT);
         }
-        head = head == null ? ensureHead(req.year(), req.month()) : head;
+        head = head == null ? ensureHead(period.groupId(), req.year(), req.month()) : head;
         mergeRows(head, calc.rows());
         head.setStatus(ReportSettleStatusEnum.CONFIRMED.code());
         head.setConfirmAt(OaTime.now());
@@ -97,20 +103,23 @@ public class ReportSettleWriteService {
     /** 取消确认 (回未确认; 月度单已确认锁定拒) */
     @Transactional
     public ReportSettleMonthView cancelConfirm(ReportSettlePeriodRequest req) {
-        ReportSettleMonthEntity head = queryService.findHeadOrNull(req.year(), req.month());
+        YearMonth month = YearMonth.of(req.year(), req.month());
+        SettlePeriod period = validator.requirePeriod(req.groupId(), month);
+        ReportSettleMonthEntity head =
+                queryService.findHeadOrNull(period.groupId(), req.year(), req.month());
         if (head == null || head.getStatus() == null
                 || head.getStatus() != ReportSettleStatusEnum.CONFIRMED.code()) {
-            return queryService.monthViewAfterWrite(req.year(), req.month());
+            return queryService.monthViewAfterWrite(period, req.year(), req.month());
         }
-        validator.assertMonthlyNotLocked(req.year(), req.month());
+        validator.assertMonthlyNotLocked(period.groupId(), req.year(), req.month());
         head.setStatus(ReportSettleStatusEnum.PENDING.code());
         head.setConfirmAt(null);
         head.setConfirmBy(null);
         monthMapper.updateById(head);
-        return queryService.monthViewAfterWrite(req.year(), req.month());
+        return queryService.monthViewAfterWrite(period, req.year(), req.month());
     }
 
-    /** 微调 (加减次数, 原因必填; 重算不冲调整数) */
+    /** 微调 (加减次数, 原因必填; 重算不冲调整数; 周期按行所属组判定) */
     @Transactional
     public ReportSettleMonthView adjust(ReportSettleAdjustRequest req) {
         ReportSettleRowEntity row = ReportErrorCode.SETTLE_ROW_NOT_FOUND.require(
@@ -118,7 +127,8 @@ public class ReportSettleWriteService {
         ReportSettleMonthEntity head = ReportErrorCode.SETTLE_ROW_NOT_FOUND.require(
                 monthMapper.selectById(row.getSettleId()));
         YearMonth month = YearMonth.of(head.getStatYear(), head.getStatMonth());
-        validator.assertAdjustable(month, head);
+        SettlePeriod period = validator.requirePeriod(head, month);
+        validator.assertAdjustable(month, period, head);
         validator.assertReason(req.reason());
         int lateDelta = intOrZero(req.lateDelta());
         int missDelta = intOrZero(req.missDelta());
@@ -134,7 +144,7 @@ public class ReportSettleWriteService {
         log.setMissDelta(missDelta);
         log.setReason(OaTexts.trim(req.reason()));
         adjustLogMapper.insert(log);
-        return queryService.monthViewAfterWrite(head.getStatYear(), head.getStatMonth());
+        return queryService.monthViewAfterWrite(period, head.getStatYear(), head.getStatMonth());
     }
 
     // ==== 私有件 ====
@@ -175,13 +185,14 @@ public class ReportSettleWriteService {
         return beforeLate != afterLate || beforeMiss != afterMiss;
     }
 
-    /** 月头取或建 (状态 0) */
-    private ReportSettleMonthEntity ensureHead(int year, int month) {
-        ReportSettleMonthEntity head = queryService.findHeadOrNull(year, month);
+    /** 月头取或建 (状态 0; 按考勤组×年月) */
+    private ReportSettleMonthEntity ensureHead(long groupId, int year, int month) {
+        ReportSettleMonthEntity head = queryService.findHeadOrNull(groupId, year, month);
         if (head != null) {
             return head;
         }
         ReportSettleMonthEntity created = new ReportSettleMonthEntity();
+        created.setAttGroupId(groupId);
         created.setStatYear(year);
         created.setStatMonth(month);
         created.setStatus(ReportSettleStatusEnum.PENDING.code());

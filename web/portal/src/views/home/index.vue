@@ -111,7 +111,7 @@ const TONE_ICON: Record<string, string> = {
 </script>
 
 <template>
-  <div>
+  <div class="page-bounded">
     <h1 class="text-[22px] font-bold tracking-[-.02em] text-ink">
       你好，{{ rec?.name || session?.name }}
     </h1>
@@ -253,7 +253,7 @@ const TONE_ICON: Record<string, string> = {
           还没有参与任何项目
         </div>
         <div class="mt-1 leading-[1.7]">
-          等我方把你加进项目的供应商名单后，这里会列出项目与你的计价明细
+          暂无参与项目
         </div>
       </div>
       <RouterLink

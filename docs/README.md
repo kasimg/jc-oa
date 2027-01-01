@@ -13,6 +13,7 @@
 
 ## 各端入口与参考
 
+- **重构视觉基准**：[JC-OA v4「清透湖蓝」组件选型](ui-v4/README.md) · [离线交互样张](ui-v4/components.html)（16 组，56 张入选，另有 8 张功能备选）
 - **样式硬口径**：[样式tokens.md](样式tokens.md)（令牌真值 `web/src/assets/main.css`，样张见 `/lab`）
 - **Web / Server / App**：[web/AGENTS.md](../web/AGENTS.md) · [server/README.md](../server/README.md) · [app/AGENTS.md](../app/AGENTS.md)
 - **Harness**：[harness/README.md](../harness/README.md)

@@ -56,7 +56,9 @@ public class AttendanceSelfCalendarQueryService {
         LocalDate to = ym.atEndOfMonth();
         AttendanceGroupEntity group = groupOf(employeeId);
         Map<LocalDate, Long> scheduleShiftIds = scheduleShiftIds(group, employeeId, from, to);
-        Map<String, AttendanceDailyView> dailyByDate = detail.days().stream()
+        Map<String, AttendanceDailyView> dailyByDate = queryService
+                .dailyPage(employeeId, null, from.toString(), to.toString(), 1,
+                        OaConstants.PAGE_MAX_SIZE).rows().stream()
                 .collect(Collectors.toMap(AttendanceDailyView::workDate, d -> d, (a, b) -> a));
         Map<String, List<AttendancePunchView>> punchesByDate = punchesByDate(employeeId, from, to);
         List<AttendanceSelfCalendarDayView> days = new ArrayList<>();

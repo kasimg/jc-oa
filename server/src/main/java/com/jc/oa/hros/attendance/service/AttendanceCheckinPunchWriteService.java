@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AttendanceCheckinPunchWriteService {
 
     private final AttendancePunchWriteService punchWriteService;
+    private final AttendanceSelfScheduleWriteService selfScheduleWriteService;
 
     /**
      * App 人脸打卡镜像口 (V186): checkin 域判定通过后同一事务调入 —— 不走 HTTP, 无会话;
@@ -27,5 +28,11 @@ public class AttendanceCheckinPunchWriteService {
     public void mirrorFromAppFace(long employeeId, Integer punchType, LocalDateTime punchedAt,
             Long cardPointId) {
         punchWriteService.mirrorFromAppFace(employeeId, punchType, punchedAt, cardPointId);
+    }
+
+    /** App 自助选班/清空当天班次 (排班制空日): 同事务委托考勤域自选写服务 (source=4) */
+    @Transactional
+    public void selectTodayShift(long employeeId, String rawShiftId) {
+        selfScheduleWriteService.selectTodayShift(employeeId, rawShiftId);
     }
 }

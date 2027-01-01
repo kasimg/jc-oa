@@ -32,7 +32,7 @@ export function reconCheckClass(check: string): string {
   if (check === RECON_CHECK_STATES.confirmed) return 'bg-info-soft text-info'
   if (check === RECON_CHECK_STATES.matched) return 'bg-up-soft text-up'
   if (check === RECON_CHECK_STATES.toConfirm) return 'bg-warn-soft text-warn'
-  return 'bg-canvas text-ink-3'
+  return 'bg-panel-2 text-ink-3'
 }
 
 /** 异常处理进度色档类 (待办灰 / 待处理黄 / 处理中蓝 / 已确认绿 / 已解决绿 / 空=无异常灰) */
@@ -42,7 +42,7 @@ export function reconProgressClass(progress: string): string {
   }
   if (progress === RECON_PROGRESS_STATES.inProgress) return 'bg-info-soft text-info'
   if (progress === RECON_PROGRESS_STATES.pending) return 'bg-warn-soft text-warn'
-  return 'bg-canvas text-ink-3'
+  return 'bg-panel-2 text-ink-3'
 }
 
 /** 异常处理进度展示文案 (空 = 初次相符不创建差异事项 → —) */

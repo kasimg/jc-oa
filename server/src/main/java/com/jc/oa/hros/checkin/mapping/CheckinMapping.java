@@ -5,6 +5,7 @@ import com.jc.oa.common.base.OaTime;
 import com.jc.oa.hros.attendance.service.AttendanceCheckinQuery;
 import com.jc.oa.hros.checkin.dto.CheckinCardPointView;
 import com.jc.oa.hros.checkin.dto.CheckinReasonView;
+import com.jc.oa.hros.checkin.dto.CheckinSelfShiftOptionView;
 import com.jc.oa.hros.checkin.dto.CheckinShiftView;
 import com.jc.oa.hros.checkin.dto.CheckinStageView;
 import com.jc.oa.hros.checkin.dto.CheckinTodayView;
@@ -48,6 +49,13 @@ public final class CheckinMapping {
                 .toList();
         return new CheckinShiftView(anchor.name(), anchor.shiftType(), anchor.restDay(), stages,
                 anchor.graceMinutes(), anchor.cardStart(), anchor.cardEnd());
+    }
+
+    /** 自助选班候选 (窗口 record 透传; id 升序) */
+    public static List<CheckinSelfShiftOptionView> selfShiftOptions(
+            List<AttendanceCheckinQuery.SelfShiftOption> options) {
+        return options.stream().map(o -> new CheckinSelfShiftOptionView(o.id(), o.name(), o.span()))
+                .toList();
     }
 
     /** 今日打卡行 (点名称从点台账 Map 反查, 点位已删 = 空串) */

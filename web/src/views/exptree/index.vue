@@ -243,7 +243,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
 </script>
 
 <template>
-  <div>
+  <div class="page-bounded">
     <PageHeader title="支出分类" />
 
     <DataLoadBanner
@@ -252,7 +252,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     />
 
     <!-- 三段边界声明。它们防的是同一件事：有人把这棵树当会计科目用 -->
-    <section class="card mt-4">
+    <section class="card mt-4 min-h-0">
       <div class="text-[15px] font-bold text-ink">
         单据分类挂点
       </div>
@@ -307,7 +307,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       </template>
     </section>
 
-    <section class="card mt-4">
+    <section class="card mt-4 min-h-0">
       <div
         v-for="r in roots"
         :key="r.id"
@@ -388,17 +388,17 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
     </section>
 
     <!-- 备注映射自检 (工具卡: 贴流水摘要预测分类, 不过滤下方表格) -->
-    <section class="card card-pad mt-4">
+    <section class="card card-pad mt-4 min-h-0">
       <div class="text-[12.5px] font-semibold text-ink">
         备注映射自检
       </div>
       <div class="mt-1 text-[12px] leading-[1.7] text-ink-3">
-        贴一段流水摘要，看它会落到哪个分类。
+        按备注摘要匹配分类规则。
       </div>
       <input
         v-model="probe"
         class="inp mt-2.5 h-9 w-full max-w-[520px] text-[13px]"
-        placeholder="粘一段银行流水摘要试试"
+        placeholder="粘贴银行流水摘要"
       >
       <div
         v-if="probe"

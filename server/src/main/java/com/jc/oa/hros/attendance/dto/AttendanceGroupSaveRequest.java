@@ -37,5 +37,7 @@ public record AttendanceGroupSaveRequest(
         /** 适用打卡点 id 集 (V298, 原 V277 让号; 空 = 跟随全局全量, 已配按集过滤) */
         List<String> cardPointIds,
         /** 归属基地 id (V453 ticket 02; 空=总部/保密区组, 非空=纯净单基地组) */
-        String baseId) {
+        String baseId,
+        /** 可自选班次 id 集 (V486; 空=全部工作班可选, 仅排班制组生效; null=编辑时保留原配置) */
+        List<String> selfShiftIds) {
 }

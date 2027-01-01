@@ -1,0 +1,150 @@
+/* 基地门户样式入口：复用主站 OA 湖蓝设计令牌与字体，并扫描共享 src/ 与 base-portal/ 里的 Tailwind 类 */
+@import '../../src/assets/main.css';
+@source '../../src';
+@source './';
+
+/* ===== 公共网格组件（BasePortalGrid）基础与纯底色状态（严禁格内状态胶囊） ===== */
+.bp-grid-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.bp-grid-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  color: var(--color-ink);
+}
+
+.bp-grid-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-page);
+  color: var(--color-ink-2);
+  font-weight: 600;
+  font-size: 12px;
+  padding: 7px 10px;
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line-2);
+  white-space: nowrap;
+}
+
+.bp-grid-table thead tr.bp-lvl-1 th {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+.bp-grid-table thead tr.bp-lvl-2 th {
+  background: var(--color-page);
+  color: var(--color-ink-2);
+}
+
+.bp-grid-table thead tr.bp-lvl-3 th {
+  background: var(--color-bg);
+  color: var(--color-ink-3);
+  font-size: 11.5px;
+}
+
+.bp-grid-table tbody td {
+  padding: 7px 10px;
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+  white-space: nowrap;
+}
+
+.bp-grid-table tbody tr:hover td {
+  background: var(--color-accent-soft);
+}
+
+.bp-grid-table .bp-sticky-left {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-bg);
+  box-shadow: 2px 0 6px var(--color-line);
+}
+
+.bp-grid-table thead .bp-sticky-left {
+  z-index: var(--z-sticky);
+  background: var(--color-page);
+}
+
+.bp-grid-table .bp-sticky-right {
+  position: sticky;
+  right: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-bg);
+  border-left: 1px solid var(--color-line-2);
+  box-shadow: -2px 0 6px var(--color-line);
+}
+
+.bp-grid-table thead .bp-sticky-right {
+  z-index: var(--z-sticky);
+  background: var(--color-page);
+}
+
+.bp-grid-table tbody tr:hover td.bp-sticky-left,
+.bp-grid-table tbody tr:hover td.bp-sticky-right {
+  background: var(--color-accent-soft);
+}
+
+.bp-grid-table tfoot tr.bp-grid-total-row td {
+  background: var(--color-panel-2);
+  border-top: 2px solid var(--color-line-2);
+  border-right: 1px solid var(--color-line);
+  border-bottom: 0;
+  padding: 7px 10px;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.bp-grid-table tfoot tr.bp-grid-total-row td.bp-sticky-left,
+.bp-grid-table tfoot tr.bp-grid-total-row td.bp-sticky-right {
+  background: var(--color-panel-2);
+  z-index: var(--z-sticky);
+}
+
+/* 单元格纯底色状态区分（无边框胶囊/标签） */
+.bp-grid-table tbody td.bp-cell-ok {
+  background: var(--color-up-soft);
+  color: var(--color-up);
+  font-weight: 500;
+}
+
+.bp-grid-table tbody td.bp-cell-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-weight: 500;
+}
+
+.bp-grid-table tbody td.bp-cell-danger {
+  background: var(--color-down-soft);
+  color: var(--color-down);
+  font-weight: 500;
+}
+
+.bp-grid-table tbody td.bp-cell-info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  font-weight: 500;
+}
+
+.bp-grid-table tbody td.bp-cell-muted {
+  background: var(--color-panel-2);
+  color: var(--color-ink-3);
+}
+
+.bp-grid-table tbody td.bp-cell-accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 500;
+}

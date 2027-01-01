@@ -42,7 +42,7 @@ describe('计算类型能力表 (镜像后端 PayrollItemValueKindEnum)', () => 
     expect(calcKindOf(7).label).toBe('全勤奖扣除')
   })
 
-  it('方向锁与配置位: 事假/病假绑日工资基数, 日报及迟到早退扣款绑全勤奖项, 超量绩效绑项目, 入职折算零配置段', () => {
+  it('方向锁与配置位: 事假/病假绑日工资基数, 全勤奖扣除绑全勤奖项, 超量绩效绑项目, 入职折算零配置段', () => {
     expect(calcKindOf(5).lockedCategory).toBe(2)
     expect(calcKindOf(5).config).toBe('dayWageBase')
     expect(calcKindOf(6).config).toBe('dayWageBase')
@@ -81,7 +81,7 @@ describe('计算类型能力表 (镜像后端 PayrollItemValueKindEnum)', () => 
 })
 
 describe('项目保存: 计算类型与配置透传', () => {
-  it('事假类型带日工资基数项, 日报及迟到早退扣款带全勤奖项', async () => {
+  it('事假类型带日工资基数项, 全勤奖扣除带全勤奖项', async () => {
     postMock.mockResolvedValue(ok({ id: '9' }))
     getMock.mockResolvedValue(ok({ rows: [] }))
     await savePayrollItem(baseForm)
@@ -171,7 +171,7 @@ describe('月度单: 列 editable / 手填 / 依据 / 警告 + 批警告清单',
       status: 2, statusText: '已计算', grossAmount: 0, taxAmount: 0, netAmount: 0, attUnconfirmed: false,
       columns: [
         { itemId: 1, itemName: '基本工资', valueKind: 1, valueKindText: '固定值', amount: 8000, editable: true },
-        { itemId: 8, itemName: '日报及迟到早退扣款', valueKind: 7, valueKindText: '日报及迟到早退扣款', amount: 80,
+        { itemId: 8, itemName: '全勤奖扣除', valueKind: 7, valueKindText: '全勤奖扣除', amount: 80,
           editable: true, manual: 50, basis: '迟到早退 1 次；另手填日报扣款 50.00' },
         { itemId: 5, itemName: '工龄工资', valueKind: 4, valueKindText: '工龄工资', amount: 0, editable: false,
           warning: '缺入职日期，没算' },

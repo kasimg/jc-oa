@@ -22,7 +22,8 @@ export function visibleContractTabs(hasPoint: (point: string) => boolean): Contr
   return CONTRACT_TABS.filter((t) => hasPoint(contractTabPoint(t.key)))
 }
 
-/** 默认合同页签 = 第一个有权限签 (无任何签点 → null) */
+/** 默认合同页签 = 持「全部」点落 all，否则第一个有权限签 (无任何签点 → null; ADR 0028) */
 export function defaultContractTab(hasPoint: (point: string) => boolean): ContractTabKey | null {
-  return visibleContractTabs(hasPoint)[0]?.key ?? null
+  const visible = visibleContractTabs(hasPoint)
+  return visible.some((t) => t.key === 'all') ? 'all' : visible[0]?.key ?? null
 }

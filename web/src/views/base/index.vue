@@ -56,7 +56,7 @@ const baseList = computed(() => {
 })
 
 const baseCols: OaCol<BaseRow>[] = [
-  { key: 'baseName', title: '基地', filterType: 'text' },
+  { key: 'baseName', title: '基地', width: 'w-[140px]', filterType: 'text' },
   { key: 'code', title: '编码', width: 'w-[140px]', filterType: 'text', tdClass: 'font-mono text-[12.5px] text-ink-2' },
   {
     key: 'status',

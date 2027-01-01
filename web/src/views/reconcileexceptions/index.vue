@@ -15,6 +15,7 @@ import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import ArDiffExplainModal from '@/components/ArDiffExplainModal.vue'
 import ArDiffConfirmModal from '@/components/ArDiffConfirmModal.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
@@ -63,11 +64,6 @@ async function reloadExceptions(): Promise<void> {
 function applyFilter(): void {
   page.value = 1
   void reloadExceptions()
-}
-
-function toggleOnlyOpen(): void {
-  filters.onlyOpen = filters.onlyOpen === 'true' ? '' : 'true'
-  applyFilter()
 }
 
 function resetFilter(): void {
@@ -214,6 +210,28 @@ useTopbarActions(computed<TopbarActionItem[]>(() => [
 ]))
 
 useFilterRail(computed<FilterRailConfig>(() => ({
+  sharedLabel: '查询条件',
+  sharedFilters: [
+    {
+      key: 'month',
+      label: '查询月',
+      kind: 'text',
+      value: filters.month,
+      placeholder: '查询月 YYYY-MM',
+      clearable: true,
+      onUpdate: (v) => { filters.month = v; applyFilter() },
+    },
+    {
+      key: 'onlyOpen',
+      label: '范围',
+      kind: 'select',
+      value: filters.onlyOpen,
+      clearable: true,
+      placeholder: '全部',
+      options: [{ value: 'true', label: '仅看未关闭' }],
+      onUpdate: (v) => { filters.onlyOpen = v; applyFilter() },
+    },
+  ],
   searchEnabled: true,
   search: kw.value,
   searchPlaceholder: '搜索项目 / 单号 / 往来方 / 分类…',
@@ -236,31 +254,6 @@ useFilterRail(computed<FilterRailConfig>(() => ({
       tag="reconcileExceptions"
       :retry="() => void reloadExceptions()"
     />
-
-    <div class="mb-2 flex flex-wrap items-center gap-2">
-      <input
-        v-model="filters.month"
-        class="inp h-8 w-[140px]"
-        placeholder="查询月 YYYY-MM"
-        @keydown.enter="applyFilter"
-      >
-      <button
-        type="button"
-        class="btn h-8"
-        @click="applyFilter"
-      >
-        查询
-      </button>
-      <button
-        type="button"
-        class="tag-chip cursor-pointer font-semibold transition-colors"
-        :class="filters.onlyOpen === 'true' ? 'border-accent bg-accent-soft text-accent' : 'hover:border-line-2'"
-        @click="toggleOnlyOpen"
-      >
-        仅看未关闭
-      </button>
-      <span class="text-[11.5px] text-ink-3">查询月仅作上下文，历史未处理事项不受月份限制</span>
-    </div>
 
     <ListPane
       v-model:search="kw"
@@ -372,7 +365,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
             </button>
           </div>
 
-          <div class="rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               事项信息
             </div>
@@ -394,11 +387,10 @@ useFilterRail(computed<FilterRailConfig>(() => ({
               </div>
               <div>事项状态：{{ detail.open ? '未关闭' : '已关闭' }}</div>
             </div>
-          </div>
+          </OaModalCard>
 
-          <div
+          <OaModalCard
             v-if="detailAmounts.length"
-            class="rounded-[10px] border border-line p-4"
           >
             <div class="mb-2 text-[12px] font-bold text-ink-3">
               金额与差额
@@ -414,11 +406,11 @@ useFilterRail(computed<FilterRailConfig>(() => ({
                 >{{ a.misc }}</span>
               </div>
             </div>
-          </div>
+          </OaModalCard>
 
           <div
             v-if="detail.explanation || detail.explainedBy || detail.explainedAt"
-            class="rounded-[8px] border border-line bg-canvas px-3 py-2 text-[13px]"
+            class="rounded-[8px] border border-line bg-panel-2 px-3 py-2 text-[13px]"
           >
             <div class="font-semibold text-ink">
               差异说明
@@ -433,7 +425,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
 
           <div
             v-if="detail.confirmedBy || detail.confirmedAt || detail.confirmedReason || detail.confirmedConclusion || detail.confirmedDiff"
-            class="rounded-[8px] border border-line bg-canvas px-3 py-2 text-[13px]"
+            class="rounded-[8px] border border-line bg-panel-2 px-3 py-2 text-[13px]"
           >
             <div class="font-semibold text-ink">
               财务确认
@@ -450,7 +442,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
           <div
             v-for="(snap, si) in detailSnapshots"
             :key="snap.trailId || si"
-            class="rounded-[8px] border border-line bg-canvas px-3 py-2.5 text-[13px]"
+            class="rounded-[8px] border border-line bg-panel-2 px-3 py-2.5 text-[13px]"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="font-semibold text-ink">
@@ -507,7 +499,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
 
           <div
             v-if="detailEvents.length"
-            class="rounded-[8px] border border-line bg-canvas px-3 py-2 text-[13px]"
+            class="rounded-[8px] border border-line bg-panel-2 px-3 py-2 text-[13px]"
           >
             <div class="font-semibold text-ink">
               处理记录
@@ -538,7 +530,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
             </div>
           </div>
 
-          <div class="rounded-[10px] border border-line p-4">
+          <OaModalCard>
             <div class="mb-2 flex items-center justify-between gap-2">
               <span class="text-[12px] font-bold text-ink-3">统一业务时间线（{{ detailTimeline.length }}）</span>
               <RouterLink
@@ -570,7 +562,7 @@ useFilterRail(computed<FilterRailConfig>(() => ({
             >
               暂无统一业务时间线记录
             </div>
-          </div>
+          </OaModalCard>
         </template>
       </div>
     </Drawer>

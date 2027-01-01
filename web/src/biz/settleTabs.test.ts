@@ -9,8 +9,9 @@ describe('settle bill tabs', () => {
     expect(billTabsOf(() => false)).toEqual([])
   })
 
-  it('defaults to the first permitted tab or null when none', () => {
-    expect(defaultBillTab(billTabsOf(() => true))).toBe('biz')
+  it('defaults to all when permitted, else the first permitted tab or null when none (ADR 0028)', () => {
+    expect(defaultBillTab(billTabsOf(() => true))).toBe('all')
+    expect(defaultBillTab(billTabsOf((p) => p === 'settle.bill.biz'))).toBe('biz')
     expect(defaultBillTab(billTabsOf((p) => p === 'settle.bill.all'))).toBe('all')
     expect(defaultBillTab(billTabsOf(() => false))).toBeNull()
   })

@@ -92,6 +92,9 @@ public class PayrollQueryService {
                         PayrollZoneSqlSupport.filterZone(), PayrollZoneSqlSupport.filterBaseId()).stream()
                 .filter(row -> zoneService.groupMatchesCurrentZone(zones.getOrDefault(row.attGroupId(),
                         PayrollZoneService.GroupZoneInfo.NORMAL_INFO)))
+                // 排班制考勤组仅不在管理区候选 (SAL-1145 同口径): 保密区/基地薪酬可配置, 管理区隐藏
+                .filter(row -> !Integer.valueOf(2).equals(row.attendanceType())
+                        || PayrollZoneHolder.confidential() || PayrollZoneHolder.isBase())
                 .map(row -> new PayrollGroupOptionView(row.salGroupId(), OaTexts.text(row.name()),
                         row.enabled())).toList();
     }

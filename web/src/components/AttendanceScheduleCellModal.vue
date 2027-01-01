@@ -43,14 +43,14 @@ const pickedShift = computed(() => SHIFT_OPTIONS.find((s) => s.id === picked.val
 
 // 班次下拉换装 OaSelect (2026-11-05 全仓统一刀): 头部 v:'' 空值槽 = 原「休（该日不排班）」, 词面照旧
 const shiftSelectOpts = computed(() => [
-  { v: '', t: '休（该日不排班）' },
+  { v: '', t: '清空（未排班）' },
   ...SHIFT_OPTIONS.map((s) => ({ v: s.id, t: `${s.name}${s.span ? `（${s.span}）` : ''}` })),
 ])
 
 async function save(): Promise<void> {
   if (busy.value) return
   busy.value = true
-  const okMsg = picked.value ? '排班已保存' : '已设为休'
+  const okMsg = picked.value ? '排班已保存' : '已清空排班'
   const act = props.adjustGate
     ? () => setAttendanceDayShift(props.employeeId, props.workDate, picked.value)
     : () => setAttendanceSchedule({
@@ -78,7 +78,7 @@ async function save(): Promise<void> {
   >
     <OaModalCard>
       <div class="space-y-3.5">
-        <OaFormField label="班次 / 休">
+        <OaFormField label="班次 / 清空">
           <OaSelect
             v-model="picked"
             class="w-full"

@@ -6,6 +6,7 @@ import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.base.handler.OaJsonb;
 import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery;
 import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.MemberRow;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.SettlePeriod;
 import com.jc.oa.hros.personnel.service.PersonnelLeaveDateQuery;
 import com.jc.oa.hros.personnel.service.PersonnelLeaveDateQuery.LastWorkDayRow;
 import com.jc.oa.report.ReportConstants;
@@ -50,11 +51,13 @@ public class ReportSettleCalculateSupport {
     private final WorkReportMapper workReportMapper;
     private final WorkReportWhitelistMapper whitelistMapper;
 
-    /** 算一个月 (now / windowStart 由调用方给, 便于提醒/测试复用) */
-    public CalcResult calculate(YearMonth month, LocalDateTime now, LocalTime windowStart) {
+    /** 算一个考勤组的周期月 (now / windowStart 由调用方给, 便于提醒/测试复用; 特殊组按 21~20 窗口) */
+    public CalcResult calculate(long groupId, YearMonth month, LocalDateTime now, LocalTime windowStart) {
+        SettlePeriod period = calendarQuery.settlePeriod(groupId, month);
+        if (period == null) {
+            return new CalcResult(List.of(), List.of());
+        }
         LocalTime onTimeLine = LocalTime.parse(ReportConstants.ON_TIME_LINE);
-        LocalDate monthStart = month.atDay(1);
-        LocalDate monthEnd = month.atEndOfMonth();
         Map<Long, LocalDate> leaveDates = new LinkedHashMap<>();
         for (LastWorkDayRow row : leaveDateQuery.confirmedLastWorkDays()) {
             leaveDates.put(row.employeeId(), row.leaveDate());
@@ -62,19 +65,20 @@ public class ReportSettleCalculateSupport {
         Set<Long> whitelisted = whitelistEmployeeIds();
         List<ReportSettleRowEntity> rows = new ArrayList<>();
         List<String> leaveMissNames = new ArrayList<>();
-        for (MemberRow member : calendarQuery.members()) {
+        for (MemberRow member : calendarQuery.membersOfGroup(groupId)) {
             if (whitelisted.contains(member.employeeId())) {
                 continue;
             }
             LocalDate lastWorkDay = leaveDates.get(member.employeeId());
-            if (!inService(member.hireDate(), lastWorkDay, monthStart, monthEnd)) {
+            if (!inService(member.hireDate(), lastWorkDay, period.start(), period.end())) {
                 continue;
             }
-            ReportSettleJudgeSupport.MonthResult result = ReportSettleJudgeSupport.judge(month, now, windowStart,
-                    onTimeLine, member.hireDate(), lastWorkDay, member.scheduledGroup(),
+            ReportSettleJudgeSupport.MonthResult result = ReportSettleJudgeSupport.judgeWindow(
+                    period.start(), period.end(), now, windowStart, onTimeLine, member.hireDate(),
+                    lastWorkDay, member.scheduledGroup(),
                     ReportSettleFactsSupport.dayFacts(calendarQuery, member.employeeId()),
                     ReportSettleFactsSupport.submitsOf(workReportMapper, member.sysUserId(),
-                            monthStart, monthEnd.plusDays(ReportConstants.DEADLINE_SCAN_DAYS)));
+                            period.start(), period.end().plusDays(ReportConstants.DEADLINE_SCAN_DAYS)));
             rows.add(rowOf(member, result));
             if (result.leaveMiss()) {
                 leaveMissNames.add(member.empName());

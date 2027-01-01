@@ -111,6 +111,10 @@ public final class AiConstants {
     public static final String OP_SETTLE_RETURN_BATCH = "settle.applies.return-batch";
     /** 审计操作: 商务退回批量执行幂等重放 */
     public static final String OP_SETTLE_RETURN_BATCH_REPLAY = "settle.applies.return-batch.replay";
+    /** 审计操作: 排班 Excel 导入预检 */
+    public static final String OP_ATTENDANCE_SCHEDULE_PREVIEW = "attendance.schedule.preview";
+    /** 审计操作: 排班 Excel 对外导入 */
+    public static final String OP_ATTENDANCE_SCHEDULE_IMPORT = "attendance.schedule.import";
     /** 逐项码: 入参不合法 */
     public static final String CODE_INVALID_INPUT = "INVALID_INPUT";
     /** 商务退回逐项码: 快照不匹配 */

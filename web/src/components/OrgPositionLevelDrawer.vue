@@ -8,6 +8,7 @@ import { Save, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import { useFormDirty } from '@/composables/useFormDirty'
 import {
   ORG_JOB_LEVELS, savePositionLevelRange, type OrgPositionRow,
@@ -104,11 +105,7 @@ function acknowledge(): void {
 
     <OaModalCard title="选择职级">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div>
-          <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[12.5px] font-semibold text-ink">默认职级</span>
-            <span class="text-[11.5px] text-ink-3">{{ defaultIds.length }} 选</span>
-          </div>
+        <OaFormField :label="`默认职级（${defaultIds.length} 选）`">
           <div class="rounded-[10px] border border-line-2">
             <label
               v-for="lv in ORG_JOB_LEVELS"
@@ -124,12 +121,8 @@ function acknowledge(): void {
               <span class="min-w-0 flex-1 truncate">{{ lv.name }}</span>
             </label>
           </div>
-        </div>
-        <div>
-          <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[12.5px] font-semibold text-ink">最高职级</span>
-            <span class="text-[11.5px] text-ink-3">{{ topIds.length }} 选</span>
-          </div>
+        </OaFormField>
+        <OaFormField :label="`最高职级（${topIds.length} 选）`">
           <div class="rounded-[10px] border border-line-2">
             <label
               v-for="lv in ORG_JOB_LEVELS"
@@ -145,12 +138,8 @@ function acknowledge(): void {
               <span class="min-w-0 flex-1 truncate">{{ lv.name }}</span>
             </label>
           </div>
-        </div>
-        <div>
-          <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[12.5px] font-semibold text-ink">最低职级</span>
-            <span class="text-[11.5px] text-ink-3">{{ floorIds.length }} 选</span>
-          </div>
+        </OaFormField>
+        <OaFormField :label="`最低职级（${floorIds.length} 选）`">
           <div class="rounded-[10px] border border-line-2">
             <label
               v-for="lv in ORG_JOB_LEVELS"
@@ -166,7 +155,7 @@ function acknowledge(): void {
               <span class="min-w-0 flex-1 truncate">{{ lv.name }}</span>
             </label>
           </div>
-        </div>
+        </OaFormField>
       </div>
     </OaModalCard>
     <template #footer>

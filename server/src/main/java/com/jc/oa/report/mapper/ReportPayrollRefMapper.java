@@ -14,15 +14,19 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface ReportPayrollRefMapper {
 
-    /** 该月是否存在已确认锁定的月度单 (存在 = 结算不可取消确认) */
+    /** 本考勤组该月是否存在已确认锁定的月度单 (存在 = 该组结算不可取消确认) */
     @Select("""
             select exists(select 1 from hros_sal_monthly m
-                           where m.deleted = false
-                             and m.stat_year = #{year}
-                             and m.stat_month = #{month}
-                             and m.status = #{lockedStatus})
+                           join hros_sal_group g on g.id = m.group_id
+                          where m.deleted = false
+                            and m.stat_year = #{year}
+                            and m.stat_month = #{month}
+                            and m.status = #{lockedStatus}
+                            and g.deleted = false
+                            and g.att_group_id = #{attGroupId})
             """)
-    boolean existsLockedMonthly(@Param(ReportConstants.PARAM_YEAR) int year,
+    boolean existsLockedMonthly(@Param(ReportConstants.PARAM_ATT_GROUP_ID) long attGroupId,
+            @Param(ReportConstants.PARAM_YEAR) int year,
             @Param(ReportConstants.PARAM_MONTH) int month,
             @Param(ReportConstants.PARAM_LOCKED_STATUS) int lockedStatus);
 }

@@ -1,5 +1,6 @@
 package com.jc.oa.hros.checkin.service;
 
+import com.jc.oa.hros.attendance.service.AttendanceCheckinQuery;
 import com.jc.oa.hros.checkin.CheckinErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,14 @@ public class CheckinGroupValidator {
     public void requireGrouped(long employeeId) {
         if (!queryService.grouped(employeeId)) {
             throw CheckinErrorCode.NO_ATTENDANCE_GROUP.of();
+        }
+    }
+
+    /** 排班制组空日必须先自助选班才能打卡 (排班改造刀; 显式休息日/固定制休息日不拦) */
+    public void requireShiftSelected(long employeeId) {
+        AttendanceCheckinQuery.SelfShiftState state = queryService.selfShiftStateToday(employeeId);
+        if (state.scheduledGroup() && state.blank()) {
+            throw CheckinErrorCode.SHIFT_NOT_SELECTED.of();
         }
     }
 }

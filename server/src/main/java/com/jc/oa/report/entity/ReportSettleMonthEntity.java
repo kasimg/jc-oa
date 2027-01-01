@@ -7,13 +7,16 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 日报结算月头 (一期 = 一个计薪月份; 唯一索引 stat_year+stat_month 部分唯一)。
- * status 0 未确认 / 1 已确认; 确认后冻结, 取消确认回 0。
+ * 日报结算月头 (V478 起按考勤组×年月独立: 唯一索引 att_group_id+stat_year+stat_month 部分唯一;
+ * 旧未分组兼容行 att_group_id 为空)。status 0 未确认 / 1 已确认; 确认后冻结, 取消确认回 0。
  */
 @Getter
 @Setter
 @TableName("report_settle_month")
 public class ReportSettleMonthEntity extends BaseEntity {
+
+    /** 所属考勤组 (hros_att_group.id; 空 = 旧未分组兼容月头) */
+    private Long attGroupId;
 
     /** 结算年份 */
     private Integer statYear;

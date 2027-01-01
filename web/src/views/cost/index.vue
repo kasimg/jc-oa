@@ -24,9 +24,8 @@ useTopbarActions(computed<TopbarActionItem[]>(() => [
 </script>
 
 <template>
-  <div>
+  <div class="page-bounded">
     <PageHeader
-      class="mb-[18px]"
       title="成本管理"
     />
 

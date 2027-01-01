@@ -36,6 +36,8 @@ import { submitWithToast, toast } from '@/stores/toast'
 const props = defineProps<{
   /** 生效的二级签 key (父层持有并写地址栏; 本面板只读) */
   active: string
+  /** 薪酬区 (传递薪资设置候选过滤: 管理区不显示排班制考勤组) */
+  zone?: 'normal' | 'confidential'
   /**
    * 可见二级签清单 (切片 4): 父层按 payroll.nav.config.* 点过滤后传入, 本面板只渲染传进来的;
    * 缺省 = 全量 (面板单测/既有调用方不传时行为不变)。
@@ -357,6 +359,7 @@ defineExpose({ reloadActive, openCreate, openArchiveFix })
       <PayrollSettingsPanel
         v-else-if="props.active === 'settings'"
         :key="`settings-${props.epoch}`"
+        :zone="props.zone"
       />
 
       <!-- ============ 二级签: 薪资档案 (面板自管数据, V151; 只挂档案一块, 二级签行归本面板) ============ -->

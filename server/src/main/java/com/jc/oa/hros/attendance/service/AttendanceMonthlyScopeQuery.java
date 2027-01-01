@@ -1,8 +1,10 @@
 package com.jc.oa.hros.attendance.service;
 
 import com.jc.oa.hros.attendance.AttendanceConstants;
+import com.jc.oa.hros.attendance.entity.AttendanceGroupEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupMemberEntity;
 import com.jc.oa.hros.attendance.mapper.AttendanceEmployeeRefMapper;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -28,14 +30,17 @@ public class AttendanceMonthlyScopeQuery {
     }
 
     private final AttendanceQueryService queryService;
+    private final AttendancePeriodService periodService;
 
     /** 组内在册口径成员 (员工 id 升序沿用组成员行序; 空组 = 空表) */
     public List<ScopeMember> membersInScope(Long groupId, YearMonth ym) {
         Map<Long, AttendanceEmployeeRefMapper.EmployeeRow> rows = employeeRows();
+        AttendanceGroupEntity group = queryService.findGroupOrNull(groupId);
+        LocalDate periodStart = periodService.ofGroup(group, ym).start();
         return queryService.membersOf(groupId).stream()
                 .map(AttendanceGroupMemberEntity::getEmployeeId)
                 .map(rows::get)
-                .filter(row -> row != null && inScope(row, ym))
+                .filter(row -> row != null && inScope(row, periodStart))
                 .map(row -> new ScopeMember(row.employeeId(), row.empName(), onDuty(row)))
                 .toList();
     }
@@ -46,8 +51,10 @@ public class AttendanceMonthlyScopeQuery {
         if (member == null) {
             return false;
         }
+        AttendanceGroupEntity group = queryService.findGroupOrNull(member.getGroupId());
+        LocalDate periodStart = periodService.ofGroup(group, ym).start();
         AttendanceEmployeeRefMapper.EmployeeRow row = employeeRows().get(employeeId);
-        return row != null && inScope(row, ym);
+        return row != null && inScope(row, periodStart);
     }
 
     private Map<Long, AttendanceEmployeeRefMapper.EmployeeRow> employeeRows() {
@@ -55,8 +62,8 @@ public class AttendanceMonthlyScopeQuery {
                 AttendanceEmployeeRefMapper.EmployeeRow::employeeId, row -> row, (a, b) -> a));
     }
 
-    private static boolean inScope(AttendanceEmployeeRefMapper.EmployeeRow row, YearMonth ym) {
-        return onDuty(row) || (row.leaveDate() != null && !row.leaveDate().isBefore(ym.atDay(1)));
+    private static boolean inScope(AttendanceEmployeeRefMapper.EmployeeRow row, LocalDate periodStart) {
+        return onDuty(row) || (row.leaveDate() != null && !row.leaveDate().isBefore(periodStart));
     }
 
     private static boolean onDuty(AttendanceEmployeeRefMapper.EmployeeRow row) {

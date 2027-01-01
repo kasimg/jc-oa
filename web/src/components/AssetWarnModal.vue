@@ -121,7 +121,7 @@ async function saveWarn(): Promise<void> {
             type="number"
             min="0"
             placeholder="不设预警"
-            class="inp h-8 w-full text-[13px]"
+            class="inp h-9 w-full text-[13px]"
           >
         </template>
       </OaTable>

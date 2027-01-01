@@ -2,6 +2,7 @@ package com.jc.oa.report.mapping;
 
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.base.handler.OaJsonb;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.SettlePeriod;
 import com.jc.oa.report.dto.ReportSettleMonthView;
 import com.jc.oa.report.dto.ReportSettleRowView;
 import com.jc.oa.report.entity.ReportSettleAdjustLogEntity;
@@ -27,9 +28,10 @@ public final class ReportSettleMapping {
     private ReportSettleMapping() {
     }
 
-    /** 月视图 (head 空 = 从未重算: 未确认 + 空行集) */
-    public static ReportSettleMonthView monthView(ReportSettleMonthEntity head, int year, int month,
-            boolean currentMonth, String startMonth, List<ReportSettleRowEntity> rows,
+    /** 月视图 (head 空 = 从未重算: 未确认 + 空行集; period = 该考勤组周期窗口) */
+    public static ReportSettleMonthView monthView(ReportSettleMonthEntity head, SettlePeriod period,
+            int year, int month, boolean currentMonth, String startMonth,
+            List<ReportSettleRowEntity> rows,
             Map<Long, List<ReportSettleAdjustLogEntity>> adjusts) {
         int status = head == null ? 0 : intOrZero(head.getStatus());
         List<ReportSettleRowView> views = new ArrayList<>();
@@ -37,7 +39,9 @@ public final class ReportSettleMapping {
             views.add(rowView(row, adjusts.getOrDefault(row.getId(), List.of())));
         }
         return new ReportSettleMonthView(year, month, status,
-                ReportSettleStatusEnum.textOf(status), currentMonth, status == 1, startMonth, views);
+                ReportSettleStatusEnum.textOf(status), currentMonth, status == 1, startMonth,
+                String.valueOf(period.groupId()), period.groupName(),
+                OaTime.DATE.format(period.start()), OaTime.DATE.format(period.end()), views);
     }
 
     /** 人月行视图 (结算次数与调整留痕齐) */

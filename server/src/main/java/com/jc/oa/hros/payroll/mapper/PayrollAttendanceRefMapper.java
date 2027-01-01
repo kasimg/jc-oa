@@ -101,8 +101,9 @@ public interface PayrollAttendanceRefMapper {
         """)
     List<SalGroupAttNameRow> attGroupNames(@Param("zone") Integer zone, @Param(PARAM_BASE_ID) Long baseId);
 
-    /** 候选下拉行 (配置行 id + 考勤组名/启用位; 两边未删, 单查 batch) */
-    record SalGroupAttOptionRow(long salGroupId, long attGroupId, String name, boolean enabled) {
+    /** 候选下拉行 (配置行 id + 考勤组名/启用位/组类型; 两边未删, 单查 batch) */
+    record SalGroupAttOptionRow(long salGroupId, long attGroupId, String name, boolean enabled,
+            Integer attendanceType) {
     }
 
     /**
@@ -110,7 +111,7 @@ public interface PayrollAttendanceRefMapper {
      */
     @Select("""
         <script>
-        select s.id as sal_group_id, s.att_group_id, a.name, a.enabled
+        select s.id as sal_group_id, s.att_group_id, a.name, a.enabled, a.attendance_type
         from hros_sal_group s
         join hros_att_group a on a.id = s.att_group_id
         where s.deleted = false and a.deleted = false
@@ -141,6 +142,14 @@ public interface PayrollAttendanceRefMapper {
         where id = #{attGroupId} and deleted = false
         """)
     Long findAttGroupId(long attGroupId);
+
+    /** 考勤组类型 (未删; 查无/已删 = null) */
+    @Select("""
+        select attendance_type
+        from hros_att_group
+        where id = #{attGroupId} and deleted = false
+        """)
+    Integer attGroupType(long attGroupId);
 
     /** 考勤组启用位 (未删; 查无/已删 = null) */
     @Select("""

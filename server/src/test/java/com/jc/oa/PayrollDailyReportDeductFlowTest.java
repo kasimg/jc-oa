@@ -94,7 +94,8 @@ class PayrollDailyReportDeductFlowTest extends PayrollEngineTestSupport {
         seedSettleMonth(1);
         seedSettleRow(new BigDecimal("140.00"), 3, 1);
         assertThat(code(generateAndCalculate(groupId))).isEqualTo("OK");
-        jdbc.update("update report_settle_month set status = 0 where stat_year = 2026 and stat_month = 10");
+        jdbc.update("update report_settle_month set status = 0 where att_group_id = ? "
+                + "and stat_year = 2026 and stat_month = 10", attGroupOf(groupId));
         assertThat(code(post("/api/payroll/monthly/confirm", period(groupId))))
                 .isEqualTo("SAL-1130");
     }
@@ -110,19 +111,20 @@ class PayrollDailyReportDeductFlowTest extends PayrollEngineTestSupport {
 
     // ==== 夹具 ====
 
-    /** 结算月头 (status 0 未确认 / 1 已确认) */
+    /** 结算月头 (status 0 未确认 / 1 已确认; V487 按考勤组独立) */
     private void seedSettleMonth(int status) {
         jdbc.update("""
-                insert into report_settle_month (stat_year, stat_month, status)
-                values (2026, 10, ?)
-                """, status);
+                insert into report_settle_month (att_group_id, stat_year, stat_month, status)
+                values (?, 2026, 10, ?)
+                """, attGroupOf(groupId), status);
     }
 
     /** 结算人月行 (已确认合计 + 系统/调整次数) */
     private void seedSettleRow(BigDecimal total, int lateCount, int missCount) {
         Long settleId = jdbc.queryForObject(
-                "select id from report_settle_month where stat_year = 2026 and stat_month = 10",
-                Long.class);
+                "select id from report_settle_month where att_group_id = ? "
+                        + "and stat_year = 2026 and stat_month = 10",
+                Long.class, attGroupOf(groupId));
         jdbc.update("""
                 insert into report_settle_row (settle_id, employee_id, employee_name, should_days,
                     on_time_days, late_count, miss_count, adj_late, adj_miss,

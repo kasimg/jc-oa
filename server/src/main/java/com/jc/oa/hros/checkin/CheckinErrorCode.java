@@ -31,7 +31,10 @@ public enum CheckinErrorCode implements ErrorCode {
     EMPLOYEE_NOT_ON_DUTY("CHK-1007", "当前员工非在职状态，不能打卡"),
 
     /** 未挂考勤组 (G5 企微口径: 无组无班次锚, 打卡无处落判定; 请先联系人事挂组) */
-    NO_ATTENDANCE_GROUP("CHK-1008", "尚未加入考勤组，无法打卡，请联系人事");
+    NO_ATTENDANCE_GROUP("CHK-1008", "尚未加入考勤组，无法打卡，请联系人事"),
+
+    /** 排班制组当天未排班: 须先在打卡页自助选择班次后再打卡 (排班改造刀) */
+    SHIFT_NOT_SELECTED("CHK-1009", "当日尚未排班，请先选择班次再打卡");
 
     private final String code;
     private final String message;

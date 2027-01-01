@@ -26,7 +26,7 @@ public final class PayrollV7Constants {
     /** 迟到早退宽限次数 (合计恰 1 次 × 90%, >1 次清零) */
     public static final int FULL_ATTENDANCE_LATE_LIMIT = 1;
 
-    /** 全勤奖宽限内折率 (迟到/早退合计 1 次发 90%; 差额 10% 进「日报及迟到早退扣款」行) */
+    /** 全勤奖宽限内折率 (迟到/早退合计 1 次发 90%; 差额 10% 进「全勤奖扣除」行) */
     public static final BigDecimal FULL_ATTENDANCE_RATE = new BigDecimal("0.9");
 
     /** 全勤奖清零线: 事假派生天数 > 1 天清零 */

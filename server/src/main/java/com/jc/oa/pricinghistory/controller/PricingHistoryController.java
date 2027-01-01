@@ -71,7 +71,9 @@ public class PricingHistoryController {
         PricingHistoryQuery query = new PricingHistoryQuery(project, customer, supplier, from, to,
                 dataType, unit, condition, side, entryKind, id, customerPricingId, base,
                 executionDetailId);
-        List<com.jc.oa.pricinghistory.dto.PricingHistoryView> rows = queryService.list(query, role);
+        List<com.jc.oa.pricinghistory.dto.PricingHistoryView> rows =
+                role != null && PricingHistoryConstants.DENY_BASES.contains(role.base())
+                        ? null : queryService.list(query, role);
         return ApiResult.ok(gate.pageByProjectTabs(PricingHistoryConstants.READ_KEY, rows, role,
                 pointGate, PricingHistoryReadResult::new, POINT_PRICING_HISTORY_ALL));
     }

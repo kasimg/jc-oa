@@ -93,12 +93,16 @@ public class CheckinQueryService {
                 : null;
         var free =
                 attendanceCheckinQuery.leaveFreeOf(row.sysUserId(), OaTime.today(), workStart, workEnd);
+        AttendanceCheckinQuery.SelfShiftState selfShift =
+                attendanceCheckinQuery.selfShiftState(row.employeeId(), OaTime.today());
         return new CheckinSelfView(OaTime.DATE_TIME.format(OaTime.now()),
                 OaTime.DATE.format(OaTime.today()), CheckinMapping.shiftView(anchor),
                 free.slot(), free.from() == null ? null : free.from().toString(),
                 free.to() == null ? null : free.to().toString(),
                 faceOf(row.employeeId()) != null, photoRequired(), locationProvider(),
-                points, todayViews(row.employeeId()));
+                points, todayViews(row.employeeId()), selfShift.attendanceType(),
+                selfShift.selfEditable(), selfShift.selfSelected(), selfShift.selfShiftId(),
+                CheckinMapping.selfShiftOptions(selfShift.selfShiftOptions()));
     }
 
     /** 今日班次锚 (窗口三步合成收编, 与日结同源 shiftFor): 未挂组/组已删 = null; 锚缺/休息班 = restDay 灰条 */
@@ -115,6 +119,11 @@ public class CheckinQueryService {
     /** 员工适用打卡 WiFi (V298 随适用点集过滤; 窗口单源读, App WiFi 判定用) */
     public List<AttendanceCheckinQuery.CardWifiRow> cardWifisOf(long employeeId) {
         return attendanceCheckinQuery.cardWifisOf(employeeId);
+    }
+
+    /** 今日自助选班状态 (排班制空日/本人自选/锁定; 打卡前必须先选班闸消费) */
+    public AttendanceCheckinQuery.SelfShiftState selfShiftStateToday(long employeeId) {
+        return attendanceCheckinQuery.selfShiftState(employeeId, OaTime.today());
     }
 
     /** 是否已挂考勤组 (G5 未分组拒打卡前置闸) */

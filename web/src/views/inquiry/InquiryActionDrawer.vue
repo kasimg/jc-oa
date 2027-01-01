@@ -85,7 +85,7 @@ async function submit(): Promise<void> {
       <div class="space-y-3.5">
         <div
           v-if="isLost"
-          class="rounded-[9px] border border-line bg-canvas px-3 py-2.5 text-[12.5px] text-ink-2"
+          class="rounded-[9px] border border-line bg-panel-2 px-3 py-2.5 text-[12.5px] text-ink-2"
         >
           客户：<b class="text-ink">{{ row?.customerName || '—' }}</b>
           · 报价：<b class="text-ink">{{ row?.quotePrice || '—' }}</b>

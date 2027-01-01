@@ -57,7 +57,7 @@ watch(SUB_TABS, (tabs) => {
     <template v-else-if="SUB_TABS.length > 0">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div
-          class="inline-flex flex-wrap rounded-[10px] border border-line bg-surface-2/60 p-1"
+          class="inline-flex flex-wrap rounded-[10px] border border-line bg-panel-2/60 p-1"
           role="tablist"
           aria-label="基地薪酬子功能"
         >

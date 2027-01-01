@@ -148,7 +148,7 @@ describe('工单 16：考勤中心布局归位', () => {
     await clickScope('考勤组管理')
     expect(m.getTopbar()?.actions.value.map((a) => a.label)).toEqual(['新建考勤组'])
     await clickScope('排班')
-    expect(m.getTopbar()?.actions.value.map((a) => a.label)).toEqual(['新建计划'])
+    expect(m.getTopbar()?.actions.value.map((a) => a.label)).toEqual(['导入', '新建计划'])
     await clickScope('打卡方式')
     expect(m.getTopbar()?.actions.value.map((a) => a.label)).toEqual(['新建地点', '新建 WiFi'])
     await clickScope('节假日')

@@ -72,15 +72,17 @@ public class PayrollSettleWarnQueryService {
                 ? YearMonth.of(year, month)
                 : YearMonth.from(OaTime.today());
         List<PayrollItemEntity> items = templateItems(group.getTemplateId());
-        return new WarnData(taskWarns(items, ym), attWarns(group, items, ym), settleWarn(items, ym));
+        return new WarnData(taskWarns(items, ym), attWarns(group, items, ym),
+                settleWarn(group, items, ym));
     }
 
-    // ==== ③ 日报结算未确认 (SAL-1128 事前版, V287) ====
+    // ==== ③ 日报结算未确认 (SAL-1128 事前版, V287; V487 按考勤组独立) ====
 
-    private String settleWarn(List<PayrollItemEntity> items, YearMonth ym) {
+    private String settleWarn(PayrollGroupEntity group, List<PayrollItemEntity> items, YearMonth ym) {
         boolean kind16 = items.stream().map(PayrollSettleWarnQueryService::kindOf)
                 .anyMatch(k -> k == PayrollItemValueKindEnum.DAILY_REPORT_DEDUCT);
-        if (!kind16 || ym.isBefore(settleQuery.settleStartMonth()) || settleQuery.settledConfirmed(ym)) {
+        if (!kind16 || ym.isBefore(settleQuery.settleStartMonth())
+                || settleQuery.settledConfirmed(group.getAttGroupId(), ym)) {
             return null;
         }
         return PayrollEngineConstants.GATE_DAILY_SETTLE_WARN;

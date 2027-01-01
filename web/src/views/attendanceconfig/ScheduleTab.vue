@@ -10,6 +10,7 @@ import ListPane from '@/components/ListPane.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import AttendanceScheduleCellModal from '@/components/AttendanceScheduleCellModal.vue'
 import AttendanceSchedulePlanModal from '@/components/AttendanceSchedulePlanModal.vue'
+import AttendanceScheduleImportModal from '@/components/AttendanceScheduleImportModal.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
 import Drawer from '@/components/Drawer.vue'
 import OaFormField from '@/components/OaFormField.vue'
@@ -19,7 +20,7 @@ import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import OaSelect from '@/components/OaSelect.vue'
 import {
   ATTENDANCE_GROUP_TYPES, findShift, isWeekend, loadShiftOptions,
-  monthDaysOf, planSeqText, shiftMonth, weekdayCharOf,
+  cycleDaysOf, cycleMonthOfDate, cycleRangeText, planSeqText, shiftMonth, weekdayCharOf,
 } from '@/data/attendanceconfig'
 import {
   ATT_SCHEDULE_LEAVES, ATT_SCHEDULE_PLANS, ATT_SCHEDULES,
@@ -36,8 +37,10 @@ import { readWithToast, submitWithToast, toast } from '@/stores/toast'
 const today = todayText()
 
 // ──── 月切换 + 组筛选 ────
-const anchorMonth = ref(today.slice(0, 7))
-const monthDays = computed(() => monthDaysOf(anchorMonth.value))
+const anchorMonth = ref(cycleMonthOfDate(today))
+const monthDays = computed(() => cycleDaysOf(anchorMonth.value))
+const rangeText = computed(() => cycleRangeText(anchorMonth.value))
+const cycleToday = computed(() => cycleMonthOfDate(today))
 
 const groupFilter = ref('')
 const scheduledGroups = computed(() =>
@@ -178,8 +181,16 @@ function openEditPlan(row: AttendancePlanRow): void {
 }
 /** 新建计划可用性 (页头签级钮禁用判据 = 原钮 disabled 口径: 无排班班制组即禁) */
 const canCreatePlan = computed(() => scheduledGroups.value.length > 0)
-/** 面板动作把手 (卡内钮行退役): 「新建计划」钮住考勤页页头 #tab-actions, 直调本面板 openCreatePlan */
-defineExpose({ openCreatePlan, canCreatePlan })
+/** 面板动作把手 (卡内钮行退役): 排班/导入钮住考勤页页头 #tab-actions */
+const importOpen = ref(false)
+const importGroupName = computed(() => scheduledGroups.value.find((g) => g.id === groupFilter.value)?.name ?? '')
+function openImport(): void {
+  importOpen.value = true
+}
+function onImported(): void {
+  void reloadSchedules()
+}
+defineExpose({ openCreatePlan, canCreatePlan, openImport, canImport: canCreatePlan })
 
 const runTarget = ref<AttendancePlanRow | null>(null)
 const runWeeks = ref(2)
@@ -283,7 +294,7 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
       </button>
       <button
         class="btn sm"
-        @click="anchorMonth = today.slice(0, 7)"
+        @click="anchorMonth = cycleToday"
       >
         本月
       </button>
@@ -295,6 +306,7 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
         <ChevronRight class="h-3.5 w-3.5" />
       </button>
       <span class="text-[13px] font-bold text-ink">{{ anchorMonth }}</span>
+      <span class="text-[12px] text-ink-3">{{ rangeText }}</span>
       <OaSelect
         v-model="groupFilter"
         class="ml-2 iw-l"
@@ -372,7 +384,7 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
                   :class="c.date === today ? 'border-ink/40' : ''"
                   :title="c.leave
                     ? `${c.leave.leaveTypeText}（已批请假）`
-                    : c.row ? `${c.row.shiftName} ${c.row.shiftSpan}` : `休 · 点击设班`"
+                    : c.row ? `${c.row.shiftName} ${c.row.shiftSpan}` : `未排班 · 点击设班`"
                   @click="openCell(g.employeeId, g.employeeName, c.date, c.row?.shiftId ?? '')"
                 >
                   <span
@@ -388,7 +400,7 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
                   <span
                     v-else
                     class="text-ink-3"
-                  >休</span>
+                  >—</span>
                 </button>
               </td>
             </tr>
@@ -429,6 +441,14 @@ function onPlanAct(row: AttendancePlanRow, key: string): void {
       v-model:open="planOpen"
       :edit-row="editPlan"
       :default-group-id="groupFilter"
+    />
+    <AttendanceScheduleImportModal
+      v-model:open="importOpen"
+      :group-id="groupFilter"
+      :group-name="importGroupName"
+      :month="anchorMonth"
+      :range-text="rangeText"
+      @saved="onImported"
     />
 
     <Drawer

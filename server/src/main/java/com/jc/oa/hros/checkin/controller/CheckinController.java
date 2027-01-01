@@ -6,6 +6,7 @@ import com.jc.oa.common.permission.annotation.RequiresPoint;
 import com.jc.oa.common.web.ApiResult;
 import com.jc.oa.hros.checkin.CheckinConstants;
 import com.jc.oa.hros.checkin.dto.CheckinSelfReadResult;
+import com.jc.oa.hros.checkin.dto.CheckinShiftSelectRequest;
 import com.jc.oa.hros.checkin.dto.CheckinSignalInput;
 import com.jc.oa.hros.checkin.dto.CheckinVerdictView;
 import com.jc.oa.hros.checkin.service.CheckinQueryService;
@@ -13,6 +14,7 @@ import com.jc.oa.hros.checkin.service.CheckinWriteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,6 +48,15 @@ public class CheckinController {
     public ApiResult<CheckinSelfReadResult> self() {
         return ApiResult.ok(gate.page(CheckinConstants.KEY_SELF, queryService.selfOverview(),
                 roles.current(), CheckinSelfReadResult::new));
+    }
+
+    @RequiresPoint(CheckinConstants.PUNCH_POINT)
+    @PostMapping("/shift/select")
+    @Operation(summary = "自助选班/清空当天班次", description = "仅排班制组当天为空或本人自选时允许; "
+            + "shiftId 空 = 清空; 当天已有考勤打卡流水后锁定; 写排班矩阵 source=4")
+    public ApiResult<Void> selectShift(@Valid @RequestBody CheckinShiftSelectRequest req) {
+        writeService.selectShift(req);
+        return ApiResult.ok(null);
     }
 
     @RequiresPoint(CheckinConstants.PUNCH_POINT)

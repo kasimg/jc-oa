@@ -41,7 +41,7 @@ function doPrint(): void {
     :title="`打印预览 · ${props.title}`"
     @close="open = false"
   >
-    <div class="mt-4 rounded-[10px] border border-line bg-white px-6 py-5 text-ink">
+    <div class="mt-4 rounded-[10px] border border-line bg-panel px-6 py-5 text-ink">
       <h2 class="text-center text-[15px] font-bold tracking-wide">
         {{ props.title }}
       </h2>

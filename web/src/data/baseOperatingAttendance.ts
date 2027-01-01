@@ -67,6 +67,7 @@ export interface BaseAttAdjustLogRow {
 export interface BaseAttShiftOption {
   id: string
   name: string
+  shiftType: number
   span: string
   color: string
   cardStart: string
@@ -142,6 +143,7 @@ function groupRowOf(raw: Record<string, unknown>): AttendanceGroupRow {
     scopeDepartmentIds: arr(raw.scopeDepartmentIds).map(str),
     scopeEmployeeIds: arr(raw.scopeEmployeeIds).map(str),
     cardPointIds: arr(raw.cardPointIds).map(str),
+    selfShiftIds: arr(raw.selfShiftIds).map(str),
     createdAt: str(raw.createdAt),
     ...patchCardConfigOf(raw),
   }
@@ -151,6 +153,7 @@ function shiftOf(raw: Record<string, unknown>): BaseAttShiftOption {
   return {
     id: str(raw.id),
     name: str(raw.name),
+    shiftType: num(raw.shiftType),
     span: str(raw.span),
     color: str(raw.color),
     cardStart: str(raw.cardStart),
@@ -300,6 +303,7 @@ export async function saveBaseAttGroup(baseId: string, form: AttendanceGroupForm
     departmentIds: form.departmentIds,
     employeeIds: form.employeeIds,
     cardPointIds: form.cardPointIds,
+    selfShiftIds: form.selfShiftIds,
     confirmDetach: form.confirmDetach || undefined,
     baseId: b,
     ...patchCardSaveValues(form),

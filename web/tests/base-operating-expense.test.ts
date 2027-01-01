@@ -203,11 +203,10 @@ describe('基地支出 Ticket 10 · 视图接线与红线检查', () => {
     expect(DICT_ELSEWHERE.base_expense_category).toBeTruthy()
   })
 
-  it('基地经营页面与支出面板正确接入页签、权限点、分列汇总及复制重提', () => {
+  it('基地经营页面收口为基地门户引导页，支出面板保留分列汇总及复制重提', () => {
     const page = src('views/base-operating/index.vue')
     const panel = src('components/BaseExpensePanel.vue')
-    expect(page).toContain('BaseExpensePanel')
-    expect(page).toContain("PT['baseoperating.expense']")
+    expect(page).toContain('BasePortalRedirectView')
     expect(panel).toContain('需付款审批合计')
     expect(panel).toContain('仅备案金额合计')
     expect(panel).toContain('复制原单')

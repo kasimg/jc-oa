@@ -328,7 +328,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 + 页级动作
          (标题右合计 >4 收「更多」: 导出/导入收菜单, 新增类与回收站常显) -->
     <PageHeader

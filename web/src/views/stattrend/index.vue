@@ -7,6 +7,7 @@ import { CalendarRange, TrendingDown, TrendingUp } from 'lucide-vue-next'
 import ChartCard from '@/components/ChartCard.vue'
 import ColChart from '@/components/ColChart.vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import PaneRow from '@/components/PaneRow.vue'
 import MonthlyDetailPanel from './MonthlyDetailPanel.vue'
@@ -46,6 +47,8 @@ function avg(total: number): string {
 
 <template>
   <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStatistics"
       :retry="ensureStatisticsBoot"

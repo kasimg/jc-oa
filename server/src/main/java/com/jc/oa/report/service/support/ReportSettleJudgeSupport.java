@@ -72,12 +72,19 @@ public final class ReportSettleJudgeSupport {
     public static MonthResult judge(YearMonth month, LocalDateTime now, LocalTime windowStart,
             LocalTime onTimeLine, LocalDate hireDate, LocalDate lastWorkDay, boolean scheduledGroup,
             DayFacts facts, List<SubmitRow> firstSubmit) {
-        boolean monthEnded = month.isBefore(YearMonth.from(now));
+        return judgeWindow(month.atDay(1), month.atEndOfMonth(), now, windowStart, onTimeLine,
+                hireDate, lastWorkDay, scheduledGroup, facts, firstSubmit);
+    }
+
+    /** 按任意周期窗口判定 (自然月 / 保密区排班制组 21~20 周期共用; 区间结束日 < 今天 = 已结束) */
+    public static MonthResult judgeWindow(LocalDate start, LocalDate end, LocalDateTime now,
+            LocalTime windowStart, LocalTime onTimeLine, LocalDate hireDate, LocalDate lastWorkDay,
+            boolean scheduledGroup, DayFacts facts, List<SubmitRow> firstSubmit) {
+        boolean windowEnded = end.isBefore(now.toLocalDate());
         List<DayVerdict> days = new ArrayList<>();
-        for (LocalDate date = month.atDay(1); !date.isAfter(month.atEndOfMonth());
-                date = date.plusDays(1)) {
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
             if (dueDay(date, hireDate, lastWorkDay, facts)) {
-                days.add(judgeOne(date, now, windowStart, onTimeLine, monthEnded, lastWorkDay,
+                days.add(judgeOne(date, now, windowStart, onTimeLine, windowEnded, lastWorkDay,
                         scheduledGroup, facts, firstSubmit));
             }
         }

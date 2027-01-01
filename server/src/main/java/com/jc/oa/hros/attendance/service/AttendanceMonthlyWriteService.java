@@ -20,6 +20,7 @@ import com.jc.oa.hros.attendance.mapper.AttendanceEmployeeRefMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceMonthlyMapper;
 import com.jc.oa.hros.attendance.mapping.AttendanceMapping;
 import com.jc.oa.hros.attendance.service.AttendanceMonthlyAggregateQueryService.AggregateRow;
+import com.jc.oa.hros.attendance.service.AttendancePeriodService.PeriodWindow;
 import com.jc.oa.hros.org.util.OrgIdUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,13 +36,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 月汇总重算引擎 (纯派生第二层, 〔存储模型自研定案〕落表而非查询时现算, 理由钉在 V113):
- * 只读 hros_att_daily 当月行 Java 聚合 (AttendanceMonthlyAggSupport 单源, V199 起取代 SQL 聚合)
- * + 已批加班单只读计数 + 入账加班 min —— **不读打卡流水**: 派生链 punch→daily→monthly 单向。
- * V222 起单人/组重算入口前置批量重算该月日结 (recalcDailyFirst 单源, 未挂组跳过不炸)。
- * V292 语义 (方案 v2 第二刀 D14/D15/D25): 已确认不再锁重算 (重算命中即回未确认并清确认人/时刻);
- * 锁只看「当前考勤组 × 月已封账」(AttendanceMonthLockValidator); 在册口径内无日结无加班者建/保留
- * 全零月报行 (不再删), 不在在册口径内仍按无日结清行。封账态/折钱列不在本引擎写。
+ * 月汇总重算引擎 (纯派生第二层; 派生链 punch→daily→monthly 单向不读打卡流水).
+ * 重算前前置批量重算日结 (recalcDailyFirst); 封账锁只看当前组周期标签封账
+ * (AttendanceMonthLockValidator); 保密区排班制组周期窗口由 AttendancePeriodService 单源:
+ * 普通组=自然月, 特殊组=上月 21~本月 20 (标签=结束月). 封账态/折钱列不在本引擎写.
  */
 @Slf4j
 @Service
@@ -56,6 +54,7 @@ public class AttendanceMonthlyWriteService {
     private final AttendanceDailyWriteService dailyWriteService;
     private final AttendanceFactory factory;
     private final AttendanceArchiveValidator archiveValidator;
+    private final AttendancePeriodService periodService;
 
     /** 单人月重算: 员工须在册 (ATT-1010); 年/月严闸 ATT-1035/1036; 封账月拒 ATT-1082; 前置重算该月日结 */
     @Transactional
@@ -68,14 +67,13 @@ public class AttendanceMonthlyWriteService {
         int year = factory.requireYear(req.year());
         int month = factory.requireMonth(req.month());
         YearMonth ym = YearMonth.of(year, month);
-        monthLock.requireOpen(employeeId, employeeName(employeeId), ym.atDay(1), ym.atEndOfMonth());
+        monthLock.requireOpenLabel(employeeId, employeeName(employeeId), ym);
         // 刀 B 改判置位闸: 有改判时默认拒 ATT-1102 (防无声冲销), 显式 overrideAdjust 才覆盖
         archiveValidator.requireRecalcAllowed(employeeId, employeeName(employeeId), year, month,
                 Boolean.TRUE.equals(req.overrideAdjust()));
         recalcDailyFirst(List.of(employeeId), year, month);
         return recalc(List.of(employeeId), scopeIds(employeeId, ym), year, month);
     }
-
     /**
      * 审批回写口 (V222 起消费方 = 员工自助确认前置兜底): [from, to] 覆盖的每个自然月逐月重算
      * 该员工月报, 已封账月留痕跳过 (前置查询而非 catch ATT-1082 —— 内层抛业务异常会把共享事务
@@ -83,7 +81,9 @@ public class AttendanceMonthlyWriteService {
      */
     @Transactional
     public void recalcForWriteBack(Long employeeId, LocalDate from, LocalDate to) {
-        for (YearMonth ym = YearMonth.from(from); !ym.isAfter(YearMonth.from(to)); ym = ym.plusMonths(1)) {
+        AttendanceGroupEntity group = periodService.groupOfEmployee(employeeId);
+        for (PeriodWindow window : periodService.overlapping(group, from, to)) {
+            YearMonth ym = window.label();
             if (monthLock.isLocked(employeeId, ym)) {
                 log.info(ApprovalAttendanceTexts.LOG_MONTH_CONFIRMED_SKIP, employeeId, ym);
             } else {
@@ -92,7 +92,6 @@ public class AttendanceMonthlyWriteService {
             }
         }
     }
-
     /** 组维度月重算: 目标 = 该组在册口径成员 (含零行; D25), 组封账月整次拒 ATT-1082 */
     @Transactional
     public AttendanceMonthlyRecalcView recalcGroup(AttendanceMonthlyGroupRecalcRequest req) {
@@ -115,7 +114,6 @@ public class AttendanceMonthlyWriteService {
         recalcDailyFirst(targets, year, month);
         return recalc(targets, new LinkedHashSet<>(targets), year, month);
     }
-
     /**
      * 关口兜底 (V222, 重算入口共用): 月报重算前先把目标员工该月日结按现行规则重算一遍 (逐人调
      * recalcForWriteBack —— 未挂组留痕跳过、已封账段切开不翻案, 幂等), 保证「打卡只记行为、
@@ -124,10 +122,10 @@ public class AttendanceMonthlyWriteService {
     public void recalcDailyFirst(Collection<Long> employeeIds, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
         for (Long employeeId : new LinkedHashSet<>(employeeIds)) {
-            dailyWriteService.recalcForWriteBack(employeeId, ym.atDay(1), ym.atEndOfMonth());
+            PeriodWindow window = periodOfEmployee(employeeId, ym);
+            dailyWriteService.recalcForWriteBack(employeeId, window.start(), window.end());
         }
     }
-
     /**
      * 重算主体: 一次取聚合行 (与封账干跑同源), 逐目标幂等落行; 在册口径内无输入者保留/建全零行,
      * 不在口径内者维持「无日结即删行」。rows = 实际生成/更新月行回显 (清行者不计,
@@ -145,7 +143,6 @@ public class AttendanceMonthlyWriteService {
         }
         return new AttendanceMonthlyRecalcView(new LinkedHashSet<>(employeeIds).size(), produced);
     }
-
     /** 单员工月落行: 无输入且不在在册口径 = 清旧行; 其余 upsert 且回未确认 (清确认人/时刻) */
     private AttendanceMonthlyView recalcOne(AggregateRow row, int year, int month, boolean inScope) {
         AttendanceMonthlyEntity existing = findRow(row.employeeId(), year, month);
@@ -166,7 +163,6 @@ public class AttendanceMonthlyWriteService {
         }
         return AttendanceMapping.monthlyView(entity, row.employeeName(), false, null);
     }
-
     /** 重算回未确认: updateById 空列不覆盖, 确认人/时刻须显式置 null */
     private void clearConfirmAudit(AttendanceMonthlyEntity existing) {
         if (existing.getConfirmedBy() == null && existing.getConfirmedAt() == null) {
@@ -177,7 +173,6 @@ public class AttendanceMonthlyWriteService {
                 .set(AttendanceMonthlyEntity::getConfirmedAt, null)
                 .eq(AttendanceMonthlyEntity::getId, existing.getId()));
     }
-
     /** 在册口径判定 → 重算零行保留集 (单元素/空集) */
     private Set<Long> scopeIds(Long employeeId, YearMonth ym) {
         return scopeQuery.inScope(employeeId, ym) ? Set.of(employeeId) : Set.of();
@@ -216,9 +211,9 @@ public class AttendanceMonthlyWriteService {
         if (employeeId == null) {
             return;
         }
-        YearMonth ym = YearMonth.of(year, month);
-        dailyWriteService.recalcForWriteBack(employeeId, ym.atDay(1), ym.atEndOfMonth());
-        recalcForWriteBack(employeeId, ym.atDay(1), ym.atEndOfMonth());
+        PeriodWindow window = periodOfEmployee(employeeId, YearMonth.of(year, month));
+        dailyWriteService.recalcForWriteBack(employeeId, window.start(), window.end());
+        recalcForWriteBack(employeeId, window.start(), window.end());
     }
 
     /** 取消确认 (仅管理端 attendance.monthly.cancel): 已确认月回落未确认 + 清确认人/时刻; 封账月拒 */
@@ -268,8 +263,13 @@ public class AttendanceMonthlyWriteService {
     /** 确认口径封账闸 (员工当前组; 未挂组 = 未锁) */
     private void requireMonthOpen(AttendanceMonthlyEntity monthly, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
+        PeriodWindow window = periodOfEmployee(monthly.getEmployeeId(), ym);
         monthLock.requireOpen(monthly.getEmployeeId(), employeeName(monthly.getEmployeeId()),
-                ym.atDay(1), ym.atEndOfMonth());
+                window.start(), window.end());
+    }
+
+    private PeriodWindow periodOfEmployee(Long employeeId, YearMonth label) {
+        return periodService.ofEmployee(employeeId, label);
     }
 
     /** 员工×年×月 月行取数 (单表 wrapper, 红线 D19; null = 无行; 封账流程服务复用) */

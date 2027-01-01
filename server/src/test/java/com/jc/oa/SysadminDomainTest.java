@@ -101,12 +101,12 @@ public class SysadminDomainTest extends SysadminTestSupport {
         JsonNode roles = data.path("roles");
         assertThat(roles.size()).isGreaterThanOrEqualTo(11);
         assertThat(roles.get(0).path("code").asText()).as("行序 = 抓包序").isEqualTo("business");
-        assertThat(roles.get(0).path("points").size()).isEqualTo(94);
-        assertThat(roles.get(0).path("resolved").path("can").size()).isEqualTo(39);
-        assertThat(roles.get(0).path("resolved").path("menus").size()).isEqualTo(32);
+        assertThat(roles.get(0).path("points").size()).isEqualTo(109);
+        assertThat(roles.get(0).path("resolved").path("can").size()).isEqualTo(52);
+        assertThat(roles.get(0).path("resolved").path("menus").size()).isEqualTo(33);
         JsonNode admin = role(roles, "admin");
         assertThat(admin.path("resolved").path("menus").get(0).asText()).isEqualTo("*");
-        assertThat(admin.path("resolved").path("can").size()).isEqualTo(161);
+        assertThat(admin.path("resolved").path("can").size()).isEqualTo(176);
         assertThat(admin.has("parent")).as("预置角色 parent 键缺席").isFalse();
         assertPaRole(roles);
         assertLegacyMenuProjection(roles);
@@ -126,11 +126,11 @@ public class SysadminDomainTest extends SysadminTestSupport {
         // 公司资料树刀 S3 让号 (V323 menu:kbfiletree): employee 载体 +1 → pa 继承 51 → 52
         // 2026-12-23 raw can 归一化: employee 载体 attendance.confirm.self / payroll.slip.self / checkin.punch.self 进 can, 24 → 27
         // 2026-12-25 V376: employee 载体 +2 (menu:workreport/page:workreport) → 54; 主基线 +4 → 58
-        assertThat(pa.path("inherited").size()).isEqualTo(60);
-        assertThat(pa.path("resolved").path("can").size()).isEqualTo(29);
+        assertThat(pa.path("inherited").size()).isEqualTo(68);
+        assertThat(pa.path("resolved").path("can").size()).isEqualTo(34);
         // pa 两效叠加: 任务中心刀 menu:task +1 (V189, 继承 employee 载体) + P1 投影补发 attendance (前值 12)
         // 公司资料树刀 S3: menu:kbfiletree 继承 +1 (V323), 17 → 18; V376 workreport → 19; 主基线 +3 → 22
-        assertThat(pa.path("resolved").path("menus").size()).isEqualTo(23); // +2 薪酬考勤自助 menu 双键 (d6c114a7/V235, 前值 14) + 经营总览
+        assertThat(pa.path("resolved").path("menus").size()).isEqualTo(24); // +2 薪酬考勤自助 menu 双键 (d6c114a7/V235, 前值 14) + 经营总览
         assertThat(pa.path("_v").asInt()).isEqualTo(1);
     }
 
@@ -174,13 +174,13 @@ public class SysadminDomainTest extends SysadminTestSupport {
 // 基地任务点结授点刀 (auth.sql §15) 授 act:basetask.member, 原 0 → 1; 需求管理 V274 直插载体 +2 act 点 (demand.use/handle) → 3
         // 2026-12-23 raw can 归一化: approval.form.apply/review + checkin.punch.self + attendance.confirm.self
         // + payroll.slip.self 五点进 can, 3 → 8
-        assertThat(staff.path("resolved").path("can").size()).isEqualTo(9);
+        assertThat(staff.path("resolved").path("can").size()).isEqualTo(15);
         assertThat(staff.path("resolved").path("can")).extracting(JsonNode::asText)
                 .contains("basetask.member");
         // 任务中心 menu:task +1 (V189) / 工作汇报 menu:workreport +1 (V203) / 基地 menu:base +1 (V219); 前值 4
         // 需求管理 menu:demand +1 (V274, page:demand 同键不重计) → 8
         // 公司资料树刀 S3 2026-12-16: menu:kbfiletree +1 (V323 base<>supplier 守卫覆盖派生角色) → 9
-        assertThat(staff.path("resolved").path("menus").size()).isEqualTo(13);
+        assertThat(staff.path("resolved").path("menus").size()).isEqualTo(14);
         assertThat(staff.path("resolved").path("menus").toString()).contains("approval");
         assertThat(staff.path("_v").asInt()).isEqualTo(1);
     }
@@ -202,7 +202,7 @@ public class SysadminDomainTest extends SysadminTestSupport {
         // 2026-12-23 raw can 归一化 + 目录补点后实测 146; V375 工作汇报三枚 act 点授 admin → 149; 主基线 +3 → 152
         // V391 结算申请删除权限点授 admin → 158; 票 06 V421 退休 settle.permit 与旧月报两页签 → 155
         // V451 基地经营 ticket 01 新增 6 组粗粒度功能权限授 admin → 161
-        assertThat(data.path("role").path("can").size()).isEqualTo(161);
+        assertThat(data.path("role").path("can").size()).isEqualTo(176);
         assertThat(data.path("role").path("can")).extracting(JsonNode::asText)
                 .contains("kbfile.upload", "kbfile.deleteAny", "asset.repairClose", "dict.add", "asset.issue");
         assertThat(data.path("role").path("menus").get(0).asText()).isEqualTo("*");

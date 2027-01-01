@@ -118,16 +118,10 @@ function fillDemo(acc: string): void {
 
 <template>
   <div class="relative grid min-h-screen place-items-center overflow-hidden bg-page px-5 py-8">
-    <div
-      class="pointer-events-none absolute -left-[180px] -top-[260px] h-[620px] w-[620px] rounded-full blur-[60px]"
-      style="background: radial-gradient(circle, rgba(11, 111, 168, 0.16) 0%, transparent 70%)"
-    />
-    <div
-      class="pointer-events-none absolute -bottom-[240px] -right-[160px] h-[560px] w-[560px] rounded-full blur-[60px]"
-      style="background: radial-gradient(circle, rgba(14, 92, 126, 0.13) 0%, transparent 70%)"
-    />
+    <div class="portal-auth-blob portal-auth-blob-a pointer-events-none absolute -left-[180px] -top-[260px] h-[620px] w-[620px] rounded-full blur-[60px]" />
+    <div class="portal-auth-blob portal-auth-blob-b pointer-events-none absolute -bottom-[240px] -right-[160px] h-[560px] w-[560px] rounded-full blur-[60px]" />
 
-    <div class="relative z-[1] w-full max-w-[392px]">
+    <div class="relative z-[var(--z-sticky)] w-full max-w-[392px]">
       <div class="mb-[22px] grid justify-items-center text-center">
         <img
           src="/logo-lockup.png"
@@ -241,7 +235,7 @@ function fillDemo(acc: string): void {
         </div>
         <button
           type="submit"
-          class="h-[46px] w-full rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent shadow-[0_1px_2px_#0e121c1f,0_8px_20px_-12px_var(--color-accent-soft-2)] transition-[filter] hover:brightness-[1.07] disabled:opacity-60"
+          class="h-[46px] w-full rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent shadow-[0_8px_20px_-12px_var(--color-accent-soft-2)] transition-[filter] hover:brightness-[1.07] disabled:opacity-60"
           :disabled="busy"
         >
           {{ busy ? '登录中…' : '登录' }}
@@ -303,3 +297,12 @@ function fillDemo(acc: string): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.portal-auth-blob-a {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 70%);
+}
+.portal-auth-blob-b {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent-2) 13%, transparent) 0%, transparent 70%);
+}
+</style>

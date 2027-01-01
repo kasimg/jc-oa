@@ -10,6 +10,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { RailSubTab } from '@/layouts/railLayout'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
@@ -185,6 +186,49 @@ giveUpTable.seedLabels('workTypeText', workTypeSeeds)
 giveUpTable.seedLabels('status', [['-2', '放弃入职']])
 hiredTable.seedLabels('workTypeText', workTypeSeeds)
 hiredTable.seedLabels('status', [['1', '试用期'], ['2', '正式'], ['3', '待离职'], ['4', '已离职']])
+
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value === 'hired') {
+    return {
+      searchEnabled: true,
+      search: hiredKeyword.value,
+      searchPlaceholder: '搜索姓名 / 工号 / 手机…',
+      cols: hiredTable.visibleCols.value,
+      colFilters: hiredTable.colFilters.value,
+      conflictCols: hiredTable.conflictCols.value,
+      facetLoader: hiredTable.facetLoader,
+      priorityCols: ['departmentName', 'positionName', 'workTypeText', 'status', 'hireDate'],
+      onUpdateColFilters: (next) => { hiredTable.colFilters.value = next },
+      onClearAll: clearHiredFilter,
+    }
+  }
+  if (tab.value === 'pool') {
+    return {
+      searchEnabled: true,
+      search: poolKeyword.value,
+      searchPlaceholder: '搜索姓名 / 手机…',
+      cols: poolTable.visibleCols.value,
+      colFilters: poolTable.colFilters.value,
+      conflictCols: poolTable.conflictCols.value,
+      facetLoader: poolTable.facetLoader,
+      priorityCols: ['departmentName', 'positionName', 'workTypeText', 'status', 'hireDate'],
+      onUpdateColFilters: (next) => { poolTable.colFilters.value = next },
+      onClearAll: clearPoolFilter,
+    }
+  }
+  return {
+    searchEnabled: true,
+    search: giveUpKeyword.value,
+    searchPlaceholder: '搜索姓名 / 手机…',
+    cols: giveUpTable.visibleCols.value,
+    colFilters: giveUpTable.colFilters.value,
+    conflictCols: giveUpTable.conflictCols.value,
+    facetLoader: giveUpTable.facetLoader,
+    priorityCols: ['departmentName', 'positionName', 'workTypeText', 'status', 'hireDate'],
+    onUpdateColFilters: (next) => { giveUpTable.colFilters.value = next },
+    onClearAll: clearGiveUpFilter,
+  }
+}))
 
 async function reloadActive(): Promise<void> {
   if (tab.value === 'pool') await poolTable.reload()
@@ -425,6 +469,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-model:page="hiredTable.page.value"
         v-model:page-size="hiredTable.pageSize.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="hiredTable.visibleCols.value"
         :rows="HIRED_LIST.rows"
         :total="HIRED_LIST.total"
@@ -451,6 +496,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-model:page-size="poolTable.pageSize.value"
         v-model:selected="poolTable.selected.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="poolTable.visibleCols.value"
         :rows="INTENT_LIST.rows"
         :total="INTENT_LIST.total"
@@ -498,6 +544,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => tabItems.value.map
         v-model:page-size="giveUpTable.pageSize.value"
         v-model:selected="giveUpTable.selected.value"
         header-filter
+        :hide-top-bar="hasFilterRail"
         :cols="giveUpTable.visibleCols.value"
         :rows="GIVE_UP_LIST.rows"
         :total="GIVE_UP_LIST.total"

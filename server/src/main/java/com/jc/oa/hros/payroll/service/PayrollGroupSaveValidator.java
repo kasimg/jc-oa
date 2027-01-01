@@ -2,6 +2,7 @@ package com.jc.oa.hros.payroll.service;
 
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.hros.payroll.PayrollErrorCode;
+import com.jc.oa.hros.payroll.PayrollZoneHolder;
 import com.jc.oa.hros.payroll.mapper.PayrollAttendanceRefMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -25,6 +26,11 @@ public class PayrollGroupSaveValidator {
             throw PayrollErrorCode.ATT_GROUP_NOT_FOUND.of(OaTexts.text(attGroupId));
         }
         zoneValidator.assertAttendanceGroupInCurrentZone(attGroupId);
+        if (PayrollZoneHolder.current() == com.jc.oa.hros.payroll.enums.PayrollZoneEnum.NORMAL
+                && Integer.valueOf(2).equals(attendanceRefMapper.attGroupType(attGroupId))) {
+            throw PayrollErrorCode.SCHEDULED_GROUP_CONFIDENTIAL_ONLY.of(
+                    OaTexts.text(zoneValidator.attGroupDisplayName(attGroupId)));
+        }
     }
 
     /** 挂载模板存在且未删 (SAL-1022; 数字闸已在 PayrollFactory) */

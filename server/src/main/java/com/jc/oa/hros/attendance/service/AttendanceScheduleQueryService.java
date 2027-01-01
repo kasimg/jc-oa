@@ -5,6 +5,7 @@ import com.jc.oa.common.base.OaConstants;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.hros.attendance.AttendanceConstants;
+import com.jc.oa.hros.attendance.AttendanceScheduleConstants;
 import com.jc.oa.hros.attendance.dto.AttendanceScheduleLeaveView;
 import com.jc.oa.hros.attendance.dto.AttendanceScheduleLeavesView;
 import com.jc.oa.hros.attendance.dto.AttendanceSchedulePlanView;
@@ -159,6 +160,8 @@ public class AttendanceScheduleQueryService {
             case AttendanceConstants.SCHEDULE_SOURCE_MANUAL -> AttendanceConstants.TEXT_SOURCE_MANUAL;
             case AttendanceConstants.SCHEDULE_SOURCE_PLAN -> AttendanceConstants.TEXT_SOURCE_PLAN;
             case AttendanceConstants.SCHEDULE_SOURCE_EXCHANGE -> AttendanceConstants.TEXT_SOURCE_EXCHANGE;
+            case AttendanceScheduleConstants.SOURCE_SELF -> AttendanceScheduleConstants.TEXT_SOURCE_SELF;
+            case AttendanceScheduleConstants.SOURCE_IMPORT -> AttendanceScheduleConstants.TEXT_SOURCE_IMPORT;
             default -> OaConstants.EMPTY;
         };
     }

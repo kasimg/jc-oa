@@ -5,6 +5,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import { History, Lock } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaTable from '@/components/OaTable.vue'
 import type { OaCol } from '@/components/OaTable.vue'
 import {
@@ -148,44 +149,46 @@ function logChangeText(l: OpDailyLogRow): string {
       class="space-y-5"
     >
       <!-- 任务与当月本人汇总 -->
-      <section class="grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-panel-2/40 p-3.5 text-[12.5px] sm:grid-cols-4">
-        <div>
-          <div class="text-ink-3">
-            任务负责人
+      <OaModalCard>
+        <div class="grid grid-cols-2 gap-3 text-[12.5px] sm:grid-cols-4">
+          <div>
+            <div class="text-ink-3">
+              任务负责人
+            </div>
+            <div class="mt-0.5 font-semibold text-ink">
+              {{ task.leaderName || '未指定' }}
+            </div>
           </div>
-          <div class="mt-0.5 font-semibold text-ink">
-            {{ task.leaderName || '未指定' }}
+          <div>
+            <div class="text-ink-3">
+              我的参与区间
+            </div>
+            <div class="mt-0.5 font-semibold tabular-nums text-ink">
+              {{ task.joinDate || '—' }} ~ {{ task.quitDate || '在册' }}
+            </div>
+          </div>
+          <div>
+            <div class="text-ink-3">
+              {{ task.ym }} 本人已报合计
+            </div>
+            <div class="mt-0.5 font-semibold tabular-nums text-ink">
+              {{ normalizeQtyText(task.monthMyTotalQty) || '0' }}
+            </div>
+          </div>
+          <div>
+            <div class="text-ink-3">
+              量结状态
+            </div>
+            <div class="mt-0.5 flex items-center gap-1 font-semibold text-ink">
+              <Lock
+                v-if="task.monthSettled"
+                class="h-3.5 w-3.5 text-up"
+              />
+              <span>{{ activeSettleText }}</span>
+            </div>
           </div>
         </div>
-        <div>
-          <div class="text-ink-3">
-            我的参与区间
-          </div>
-          <div class="mt-0.5 font-semibold tabular-nums text-ink">
-            {{ task.joinDate || '—' }} ~ {{ task.quitDate || '在册' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-ink-3">
-            {{ task.ym }} 本人已报合计
-          </div>
-          <div class="mt-0.5 font-semibold tabular-nums text-ink">
-            {{ normalizeQtyText(task.monthMyTotalQty) || '0' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-ink-3">
-            量结状态
-          </div>
-          <div class="mt-0.5 flex items-center gap-1 font-semibold text-ink">
-            <Lock
-              v-if="task.monthSettled"
-              class="h-3.5 w-3.5 text-up"
-            />
-            <span>{{ activeSettleText }}</span>
-          </div>
-        </div>
-      </section>
+      </OaModalCard>
 
       <!-- 当月本人逐日明细 -->
       <section class="space-y-2">
@@ -220,9 +223,8 @@ function logChangeText(l: OpDailyLogRow): string {
         </OaTable>
 
         <!-- 单格修改/负责人代改留痕 -->
-        <div
+        <OaModalCard
           v-if="selectedLogDate"
-          class="rounded-[10px] border border-line bg-surface p-3"
         >
           <div class="mb-2 flex items-center justify-between text-[12.5px]">
             <span class="font-semibold text-ink">{{ selectedLogDate }} 本人修改 / 代改留痕</span>
@@ -273,7 +275,7 @@ function logChangeText(l: OpDailyLogRow): string {
               </div>
             </li>
           </ul>
-        </div>
+        </OaModalCard>
       </section>
 
       <!-- 历次量结版本与本人快照 -->

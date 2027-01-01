@@ -76,7 +76,8 @@ public final class AttendanceMapping {
                 memberCount, parseIdSnapshot(g.getScopeDepartmentIds()),
                 parseIdSnapshot(g.getScopeEmployeeIds()), dateTime(g.getCreatedAt()),
                 g.getPatchCardMonthlyLimit(), g.getPatchCardDays(),
-                parseIdSnapshot(g.getCardPointIds()), g.getBaseId());
+                parseIdSnapshot(g.getCardPointIds()), g.getBaseId(),
+                parseIdSnapshot(g.getSelfShiftIds()));
     }
 
     /** 考勤组候选行 (数据源单源刀): 窄投影直投, memberCount 调用方带入, 班次快照/圈定范围不带 */

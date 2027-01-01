@@ -5,7 +5,10 @@ import static com.jc.oa.common.base.OaConstants.EMPTY;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleViewSource;
+import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.customer.CustomerConstants;
 import com.jc.oa.customer.CustomerErrorCode;
 import com.jc.oa.customer.dto.ContractView;
@@ -14,6 +17,7 @@ import com.jc.oa.customer.mapper.CusContractMapper;
 import com.jc.oa.customer.mapper.CusUserRefMapper;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +43,7 @@ public class ContractQueryService {
     private final CusUserRefMapper userRefMapper;
     private final RoleViewSource roleViews;
     private final PointGate pointGate;
+    private final ProjectRowsSource projectRows;
 
     /** 全量合同行, 创建时间倒序 + id 倒序稳定 (批次6.5 裁决: 业务单据表统一创建时间倒序) */
     public List<ContractView> rows() {
@@ -53,7 +58,8 @@ public class ContractQueryService {
 
     /**
      * 合同页签行集 (GET /api/contractTabs?tab=): 值域闸 CUS-0021 + 点闸 CUS-0022
-     * (act:contract.tab.<签>) + 按签裁行 (owner 匹配合同负责人姓名, all 全量)。
+     * (act:contract.tab.<签>) + 按签裁行: all 全量; owner 签在有 act:contract.tab.all 点时
+     * 按负责人姓名筛选, 无 all 点角色回退旧「关联项目」可见集 (ADR 0028)。
      */
     public List<ContractView> tabRows(String tab) {
         String key = tabKey(tab);
@@ -64,21 +70,26 @@ public class ContractQueryService {
         if (CustomerConstants.CONTRACT_TAB_ALL.equals(key)) {
             return all;
         }
-        return ownerRows(all);
+        return pointGate.holds(CustomerConstants.CONTRACT_TAB_ALL_POINT) ? ownerRows(all) : projectScoped(all);
     }
 
     /**
-     * 老读口同源收口 (GET /api/contracts): 持 all 返回全量; 仅持 owner 返回本人负责合同;
-     * 两点均无返回空集。
+     * 老读口同源收口 (GET /api/contracts): 持 act:contract.tab.all 返回全量;
+     * 否则按旧基线「关联项目」规则裁行 (projectIds ∩ 项目页签可见项目);
+     * 无项目页签点返回空集 (ADR 0028)。
      */
     public List<ContractView> scopedRows() {
         if (pointGate.holds(CustomerConstants.CONTRACT_TAB_ALL_POINT)) {
             return rows();
         }
-        if (pointGate.holds(CustomerConstants.CONTRACT_TAB_OWNER_POINT)) {
-            return ownerRows(rows());
-        }
-        return List.of();
+        return projectScoped(rows());
+    }
+
+    /** 旧基线 projectScopeKeys 口径: projectIds 任一命中项目页签可见项目即出 */
+    private List<ContractView> projectScoped(List<ContractView> all) {
+        Set<String> visible = ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                roleViews.current().nickname(), pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS));
+        return all.stream().filter(r -> ScopeRules.deriveInScopeAny(r, visible)).toList();
     }
 
     private List<ContractView> ownerRows(List<ContractView> all) {

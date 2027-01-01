@@ -60,6 +60,10 @@ public class AttendanceGroupEntity extends BaseEntity {
     @TableField(value = "card_point_ids", typeHandler = JsonbTypeHandler.class)
     private String cardPointIds;
 
+    /** 可自选班次 id 集 (V486; JSON 字符串数组; 空 = 全部工作班可选, 仅排班制组生效) */
+    @TableField(value = "self_shift_ids", typeHandler = JsonbTypeHandler.class)
+    private String selfShiftIds;
+
     /** 归属基地 id (V453 ticket 02: NULL=总部/保密区考勤组, 非空=纯净单基地考勤组) */
     private Long baseId;
 }

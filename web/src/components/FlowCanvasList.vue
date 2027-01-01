@@ -167,7 +167,7 @@ function resetDrag(): void {
       <div
         v-oa-tip="'发起申请节点固定在流程最前，不可删除'"
         data-test="initiator-card"
-        class="relative w-[240px] cursor-pointer rounded-[10px] border border-line bg-panel px-3 py-2 text-left shadow-sm transition hover:border-accent"
+        class="relative w-[240px] cursor-pointer rounded-[10px] border border-line bg-panel px-3 py-2 text-left shadow-card transition hover:border-accent"
         @click="emit('edit', initiatorShown)"
       >
         <div class="flex items-center gap-2">
@@ -187,7 +187,7 @@ function resetDrag(): void {
       <div class="absolute inset-y-0 w-px bg-line" />
       <button
         v-oa-tip="'在此插入节点'"
-        class="relative my-3 flex h-6 w-6 items-center justify-center rounded-full border border-accent/50 bg-panel text-accent shadow-sm transition hover:bg-accent-soft"
+        class="relative my-3 flex h-6 w-6 items-center justify-center rounded-full border border-accent/50 bg-panel text-accent shadow-card transition hover:bg-accent-soft"
         @click.stop="toggleMenu(-2)"
       >
         <Plus class="h-3.5 w-3.5" />
@@ -221,7 +221,7 @@ function resetDrag(): void {
           <div class="flex w-fit flex-col items-center">
             <div class="group relative">
               <button
-                class="flex items-center gap-1 rounded-full border border-accent/50 bg-panel px-3 py-1.5 text-[12px] text-accent shadow-sm transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40"
+                class="flex items-center gap-1 rounded-full border border-accent/50 bg-panel px-3 py-1.5 text-[12px] text-accent shadow-card transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40"
                 :disabled="!canAddBranch(nd)"
                 :title="canAddBranch(nd) ? '在默认条件左侧添加一条分支' : `每个分支点最多 ${FLOW_TREE_BRANCH_MAX} 条分支`"
                 @click="emit('addBranch', nd)"
@@ -344,7 +344,7 @@ function resetDrag(): void {
         <!-- 普通节点卡片 (审批/抄送; 可拖拽列内调序) -->
         <div
           v-else
-          class="group relative w-[240px] cursor-pointer rounded-[10px] border border-line bg-panel px-3 py-2 text-left shadow-sm transition hover:border-accent"
+          class="group relative w-[240px] cursor-pointer rounded-[10px] border border-line bg-panel px-3 py-2 text-left shadow-card transition hover:border-accent"
           :class="overNode === i && dragNode >= 0 ? 'ring-2 ring-accent/40' : ''"
           draggable="true"
           @dragstart="dragNode = i"
@@ -395,7 +395,7 @@ function resetDrag(): void {
           <div class="absolute inset-y-0 w-px bg-line" />
           <button
             v-oa-tip="'在此插入节点'"
-            class="relative my-3 flex h-6 w-6 items-center justify-center rounded-full border border-accent/50 bg-panel text-accent shadow-sm transition hover:bg-accent-soft"
+            class="relative my-3 flex h-6 w-6 items-center justify-center rounded-full border border-accent/50 bg-panel text-accent shadow-card transition hover:bg-accent-soft"
             @click.stop="toggleMenu(i)"
           >
             <Plus class="h-3.5 w-3.5" />

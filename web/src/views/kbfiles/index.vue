@@ -289,133 +289,133 @@ useTopbarActions(computed<TopbarActionItem[]>(() => (
 </script>
 
 <template>
-  <div class="page-bounded mb-[18px]">
+  <div class="page-bounded">
     <PageHeader title="规章制度" />
     <DataLoadBanner
       tag="kbfiles"
       :retry="() => ensureKbfilesBoot()"
     />
-  </div>
 
-  <!-- 资料签: 极简顶栏 + 表头合并排序筛选与交叉分面 -->
-  <ListPane
-    v-model:search="q"
-    v-model:col-filters="colFilters"
-    v-model:sort="sort"
-    v-model:page="page"
-    v-model:page-size="pageSize"
-    v-model:selected="selectedIds"
-    header-filter
-    :search-enabled="!hasFilterRail"
-    :hide-top-bar="hasFilterRail"
-    search-placeholder="搜索标题 / 说明 / 上传人…"
-    :cols="kbCols"
-    :rows="filtered"
-    :facet-loader="facetLoader"
-    :conflict-cols="conflictCols"
-    :filter-epoch="filterEpoch"
-    :row-key="(r: KbFileRow) => r.id"
-    :row-class="(r: KbFileRow) => (r.id === focusId ? 'bg-accent-soft/60' : '')"
-    :selectable="canEdit"
-    @reset="clearFilters"
-    @act="onKbAct"
-  >
-    <template #batch-actions>
-      <button
-        type="button"
-        class="btn xs primary"
-        @click="openBatchAssign"
-      >
-        <Users class="h-[13px] w-[13px]" /> 批量分配
-      </button>
-    </template>
-    <template #empty>
-      <template v-if="ready">
-        <div class="mx-auto grid h-11 w-11 place-items-center rounded-[9px] bg-accent-soft">
-          <FolderOpen class="h-5 w-5 text-accent" />
-        </div>
-        <div class="mt-2.5 text-[13px] font-semibold text-ink">
-          {{ filterDirty ? '没有匹配的规章制度' : '还没有可查看的规章制度' }}
-        </div>
-        <p class="mt-1 text-[12px] text-ink-3">
-          {{ filterDirty ? '换个关键字或筛选条件试试' : '分配给你的规章制度会显示在这里' }}
-        </p>
-      </template>
-    </template>
-    <template #cell-title="{ row }">
-      <div
-        v-oa-tip="row.title"
-        class="truncate font-semibold text-ink"
-        :data-kbfocus="row.id"
-      >
-        {{ row.title }}
-      </div>
-    </template>
-    <template #cell-cat="{ row }">
-      <!-- 类目存字典名称 (CT4「单据认名称」口径), 直出; 老行/空行显「—」 -->
-      <span
-        v-if="row.cat"
-        class="tag-chip"
-      >{{ row.cat }}</span>
-      <span
-        v-else
-        class="text-ink-3"
-      >—</span>
-    </template>
-    <template #cell-note="{ row }">
-      <span
-        v-if="row.note"
-        v-oa-tip="row.note"
-        class="line-clamp-2 whitespace-pre-wrap text-[12.5px]"
-      >{{ row.note }}</span>
-      <span
-        v-else
-        class="text-ink-3"
-      >—</span>
-    </template>
-    <template #cell-files="{ row }">
-      <!-- 附件列静态展示: 格内只显前 2 件, 其余收 +N 悬浮清单; 空 path 历史行降级纯文本 -->
-      <div
-        v-if="row.files.length"
-        class="flex items-center gap-1.5"
-      >
-        <template
-          v-for="(f, i) in row.files.slice(0, 2)"
-          :key="`${f.path}-${i}`"
+    <!-- 资料签: 极简顶栏 + 表头合并排序筛选与交叉分面 -->
+    <ListPane
+      v-model:search="q"
+      v-model:col-filters="colFilters"
+      v-model:sort="sort"
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      v-model:selected="selectedIds"
+      header-filter
+      :search-enabled="!hasFilterRail"
+      :hide-top-bar="hasFilterRail"
+      search-placeholder="搜索标题 / 说明 / 上传人…"
+      :cols="kbCols"
+      :rows="filtered"
+      :facet-loader="facetLoader"
+      :conflict-cols="conflictCols"
+      :filter-epoch="filterEpoch"
+      :row-key="(r: KbFileRow) => r.id"
+      :row-class="(r: KbFileRow) => (r.id === focusId ? 'bg-accent-soft/60' : '')"
+      :selectable="canEdit"
+      @reset="clearFilters"
+      @act="onKbAct"
+    >
+      <template #batch-actions>
+        <button
+          type="button"
+          class="btn xs primary"
+          @click="openBatchAssign"
         >
-          <span
-            v-if="f.path"
-            class="flex items-center gap-1 text-[12.5px] text-ink-2"
-            :title="f.name"
-          >
-            <Download
-              v-if="isOfficeFile(f.name)"
-              class="h-3.5 w-3.5 shrink-0"
-            />
-            <FileText
-              v-else
-              class="h-3.5 w-3.5 shrink-0"
-            />
-            <span class="max-w-[64px] truncate">{{ f.name }}</span>
-          </span>
-          <span
-            v-else
-            class="max-w-[64px] truncate text-[12.5px] text-ink-2"
-            :title="f.name"
-          >{{ f.name }}</span>
+          <Users class="h-[13px] w-[13px]" /> 批量分配
+        </button>
+      </template>
+      <template #empty>
+        <template v-if="ready">
+          <div class="mx-auto grid h-11 w-11 place-items-center rounded-[9px] bg-accent-soft">
+            <FolderOpen class="h-5 w-5 text-accent" />
+          </div>
+          <div class="mt-2.5 text-[13px] font-semibold text-ink">
+            {{ filterDirty ? '没有匹配的规章制度' : '还没有可查看的规章制度' }}
+          </div>
+          <p class="mt-1 text-[12px] text-ink-3">
+            {{ filterDirty ? '没有匹配的规章制度' : '分配给你的规章制度会显示在这里' }}
+          </p>
         </template>
+      </template>
+      <template #cell-title="{ row }">
+        <div
+          v-oa-tip="row.title"
+          class="truncate font-semibold text-ink"
+          :data-kbfocus="row.id"
+        >
+          {{ row.title }}
+        </div>
+      </template>
+      <template #cell-cat="{ row }">
+        <!-- 类目存字典名称 (CT4「单据认名称」口径), 直出; 老行/空行显「—」 -->
         <span
-          v-if="row.files.length > 2"
-          v-oa-tip="restNames(row)"
-          class="tag-chip shrink-0"
-        >+{{ row.files.length - 2 }}</span>
-      </div>
-      <span
-        v-else
-        class="text-ink-3"
-      >—</span>
-    </template>
-  </ListPane>
+          v-if="row.cat"
+          class="tag-chip"
+        >{{ row.cat }}</span>
+        <span
+          v-else
+          class="text-ink-3"
+        >—</span>
+      </template>
+      <template #cell-note="{ row }">
+        <span
+          v-if="row.note"
+          v-oa-tip="row.note"
+          class="line-clamp-2 whitespace-pre-wrap text-[12.5px]"
+        >{{ row.note }}</span>
+        <span
+          v-else
+          class="text-ink-3"
+        >—</span>
+      </template>
+      <template #cell-files="{ row }">
+        <!-- 附件列静态展示: 格内只显前 2 件, 其余收 +N 悬浮清单; 空 path 历史行降级纯文本 -->
+        <div
+          v-if="row.files.length"
+          class="flex items-center gap-1.5"
+        >
+          <template
+            v-for="(f, i) in row.files.slice(0, 2)"
+            :key="`${f.path}-${i}`"
+          >
+            <span
+              v-if="f.path"
+              class="flex items-center gap-1 text-[12.5px] text-ink-2"
+              :title="f.name"
+            >
+              <Download
+                v-if="isOfficeFile(f.name)"
+                class="h-3.5 w-3.5 shrink-0"
+              />
+              <FileText
+                v-else
+                class="h-3.5 w-3.5 shrink-0"
+              />
+              <span class="max-w-[64px] truncate">{{ f.name }}</span>
+            </span>
+            <span
+              v-else
+              class="max-w-[64px] truncate text-[12.5px] text-ink-2"
+              :title="f.name"
+            >{{ f.name }}</span>
+          </template>
+          <span
+            v-if="row.files.length > 2"
+            v-oa-tip="restNames(row)"
+            class="tag-chip shrink-0"
+          >+{{ row.files.length - 2 }}</span>
+        </div>
+        <span
+          v-else
+          class="text-ink-3"
+        >—</span>
+      </template>
+    </ListPane>
+  </div>
 
   <KbFileFormDrawer
     v-model:open="formOpen"

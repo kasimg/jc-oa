@@ -135,7 +135,7 @@ async function saveScope(key: ScopeKey): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
     <!-- 中心子页自绘骨架 (刀3: TabCenter 对 org 退役): 标题 + 中心签 (本页无动作钮) -->
     <PageHeader title="组织架构" />
 

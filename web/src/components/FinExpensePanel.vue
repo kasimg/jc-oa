@@ -202,7 +202,7 @@ function onAct(r: ExpenseRow, k: string): void {
         v-for="t in kindTabs"
         :key="t.value"
         class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
-        :class="kindTab === t.value ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
+        :class="kindTab === t.value ? 'bg-bg font-semibold text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
         @click="kindTab = t.value"
       >
         {{ t.label }}

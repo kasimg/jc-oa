@@ -2063,17 +2063,21 @@ console.log('\n— 工作汇报 (V203/V286): GET /api/work-report 三视图 + �
   ok('旧全员统计 tab=stats 已下线 → 查询参数拒 REPORT-1007',
      statsGone.body.code === 'REPORT-1007', JSON.stringify(statsGone.body.code));
 
-  const settle = await j(adm.cookie, 'report-settle?year=2026&month=10');
+  const settleGroups = await j(adm.cookie, 'attendance/groups/options');
+  const settleGroupId = String((settleGroups.body.data?.rows || [])[0]?.id || '1');
+  const settle = await j(adm.cookie,
+    `report-settle?year=2026&month=10&groupId=${encodeURIComponent(settleGroupId)}`);
   const settleRow = (settle.body.data?.rows || [])[0];
-  ok('GET /api/report-settle → OK 壳 rows[0] = 月视图 {year,month,status,rows[]}',
+  ok('GET /api/report-settle → OK 壳 rows[0] = 组周期月视图 {year,month,status,rows[]}',
      settle.body.code === 'OK' && settleRow?.year === 2026 && settleRow?.month === 10
        && Array.isArray(settleRow?.rows),
      `HTTP ${settle.status} ${JSON.stringify(settle.body).slice(0, 160)}`);
-  const settleDenied = await j(pm.cookie, 'report-settle?year=2026&month=10');
+  const settleDenied = await j(pm.cookie,
+    `report-settle?year=2026&month=10&groupId=${encodeURIComponent(settleGroupId)}`);
   ok('日报结算查看点: pm (无 report.settle.view) → REPORT-1019',
      settleDenied.body.code === 'REPORT-1019', JSON.stringify(settleDenied.body.code));
   const recalcBefore = await j(adm.cookie, 'work-report/settle/recalc', { method: 'POST',
-    body: JSON.stringify({ year: 2026, month: 10 }) });
+    body: JSON.stringify({ groupId: settleGroupId, year: 2026, month: 10 }) });
   ok('POST /api/work-report/settle/recalc 早于起算月 → REPORT-1012',
      recalcBefore.body.code === 'REPORT-1012', JSON.stringify(recalcBefore.body.code));
 
@@ -2290,6 +2294,28 @@ console.log('\n— AI 个人密钥 (刀1): create → Bearer /me 成功 → revo
      batchNoKey.status === 200 && batchNoKey.body.status === 'NEEDS_INPUT'
        && batchNoKey.body.code === 'AI-0003' && batchNoKey.body.data === null,
      `HTTP ${batchNoKey.status} ${JSON.stringify(batchNoKey.body).slice(0, 120)}`);
+  const schForm = new FormData();
+  schForm.append('groupId', '0');
+  schForm.append('month', '2027-01');
+  const schPrev = await fetch(B + 'ai/v1/attendance/schedule/preview', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + rawKey }, body: schForm,
+    signal: AbortSignal.timeout(15000),
+  }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+  ok('POST /api/ai/v1/attendance/schedule/preview 缺文件 → 200 NEEDS_INPUT AI-0020',
+     schPrev.status === 200 && schPrev.body.status === 'NEEDS_INPUT'
+       && schPrev.body.code === 'AI-0020',
+     `HTTP ${schPrev.status} ${JSON.stringify(schPrev.body).slice(0, 120)}`);
+  const schForm2 = new FormData();
+  schForm2.append('groupId', '0');
+  schForm2.append('month', '2027-01');
+  const schImpNoKey = await fetch(B + 'ai/v1/attendance/schedule/import', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + rawKey }, body: schForm2,
+    signal: AbortSignal.timeout(15000),
+  }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+  ok('POST /api/ai/v1/attendance/schedule/import 无 Idempotency-Key → 200 NEEDS_INPUT AI-0003',
+     schImpNoKey.status === 200 && schImpNoKey.body.status === 'NEEDS_INPUT'
+       && schImpNoKey.body.code === 'AI-0003' && schImpNoKey.body.data === null,
+     `HTTP ${schImpNoKey.status} ${JSON.stringify(schImpNoKey.body).slice(0, 120)}`);
   const getMiss = await fetch(B + 'ai/v1/projects/smoke-no-such-code', {
     headers: aiAuth, signal: AbortSignal.timeout(15000),
   }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));

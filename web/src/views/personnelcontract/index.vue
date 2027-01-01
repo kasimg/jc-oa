@@ -10,6 +10,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import type { RailSubTab } from '@/layouts/railLayout'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
 import ListPane from '@/components/ListPane.vue'
@@ -174,6 +175,38 @@ function clearNeedFilter(): void {
   resetNeed()
 }
 
+const hasContractFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value === 'notSigned') {
+    return {
+      searchEnabled: true,
+      search: notSignedKeyword.value,
+      searchPlaceholder: '搜索姓名 / 工号 / 手机…',
+      cols: notSignedVisibleCols.value,
+      colFilters: notSignedColFilters.value,
+      conflictCols: notSignedConflictCols.value,
+      facetLoader: notSignedFacetLoader,
+      priorityCols: ['departmentName', 'positionName', 'status', 'workTypeText'],
+      onUpdateColFilters: (next) => { notSignedColFilters.value = next },
+      onClearAll: clearNotSignedFilter,
+    }
+  }
+  if (tab.value === 'needTerminate') {
+    return {
+      searchEnabled: true,
+      search: needKeyword.value,
+      searchPlaceholder: '搜索姓名 / 工号…',
+      cols: needVisibleCols.value,
+      colFilters: needColFilters.value,
+      conflictCols: needConflictCols.value,
+      facetLoader: needFacetLoader,
+      priorityCols: ['departmentName', 'positionName', 'leaveDate', 'leaveTypeText'],
+      onUpdateColFilters: (next) => { needColFilters.value = next },
+      onClearAll: clearNeedFilter,
+    }
+  }
+  return null
+}))
+
 // 页签首次进入才拉 (已签台账由 ContractLedgerTab 自己拉)
 watch(tab, (t) => {
   if (t === 'notSigned' && !notSignedLoaded.value) void runNotSignedQuery()
@@ -278,6 +311,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
           v-model:page="notSignedPage"
           v-model:page-size="notSignedSize"
           header-filter
+          :hide-top-bar="hasContractFilterRail"
           :cols="notSignedVisibleCols"
           :rows="CONTRACT_NOT_SIGNED.rows"
           :total="CONTRACT_NOT_SIGNED.total"
@@ -300,6 +334,7 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
           v-model:page="needPage"
           v-model:page-size="needSize"
           header-filter
+          :hide-top-bar="hasContractFilterRail"
           :cols="needVisibleCols"
           :rows="CONTRACT_NEED_TERMINATE.rows"
           :total="CONTRACT_NEED_TERMINATE.total"

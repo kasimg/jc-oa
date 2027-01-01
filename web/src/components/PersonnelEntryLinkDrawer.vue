@@ -6,6 +6,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import KvGrid from '@/components/KvGrid.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import { COPY_FAIL_MSG, copyText } from '@/utils/clipboard'
 import { qrPngDataUrl } from '@/utils/qrcode'
 import {
@@ -162,7 +164,7 @@ watch(open, (v) => {
     </div>
 
     <template v-else-if="link">
-      <div class="mt-5 rounded-[10px] border border-line p-4">
+      <OaModalCard class="mt-5">
         <div class="flex items-center gap-2">
           <span class="text-[13px] font-semibold text-ink">{{ employeeName || link.employeeId }}</span>
           <span
@@ -207,7 +209,7 @@ watch(open, (v) => {
         >
           <img
             v-if="qrDataUrl"
-            class="h-[200px] w-[200px] rounded-[8px] border border-line bg-white p-1.5"
+            class="h-[200px] w-[200px] rounded-[8px] border border-line bg-panel p-1.5"
             :src="qrDataUrl"
             alt="入职登记二维码"
             data-test="entry-qr-img"
@@ -237,20 +239,25 @@ watch(open, (v) => {
           </a>
         </div>
 
-        <div class="mt-3 flex items-center gap-2">
-          <input
-            class="inp h-9 grow text-[12.5px]"
-            readonly
-            :value="url"
-            aria-label="入职登记链接"
-          >
-          <button
-            class="btn sm"
-            @click="onCopy"
-          >
-            复制
-          </button>
-        </div>
+        <OaFormField
+          label="登记链接"
+          class="mt-3"
+        >
+          <div class="flex items-center gap-2">
+            <input
+              class="inp h-9 w-full min-w-0 flex-1 text-[13px]"
+              readonly
+              :value="url"
+              aria-label="入职登记链接"
+            >
+            <button
+              class="btn sm"
+              @click="onCopy"
+            >
+              复制
+            </button>
+          </div>
+        </OaFormField>
         <p class="mt-2 text-[11.5px] text-ink-3">
           <template v-if="submitted">
             候选人已于 {{ submittedText }} 提交。
@@ -262,7 +269,7 @@ watch(open, (v) => {
             重新打开本人档案前链接一直有效。
           </template>
         </p>
-      </div>
+      </OaModalCard>
     </template>
 
     <template #footer>

@@ -5,6 +5,8 @@ import { computed, ref } from 'vue'
 import { Link2, Pencil, Unlink, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
 import ConfirmBox from '@/components/ConfirmBox.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
+import OaFormField from '@/components/OaFormField.vue'
 import ArInvoiceDiffPanel from '@/components/ArInvoiceDiffPanel.vue'
 import { PROJECTS } from '@/data/projects'
 import {
@@ -139,7 +141,7 @@ function startLink(): void {
         >关联金额 {{ moneyText(inv.linkedAmount ?? '0.00') }}</span>
       </div>
 
-      <section class="rounded-[10px] border border-line bg-panel p-4">
+      <OaModalCard>
         <div class="mb-3 text-[13px] font-bold text-ink">
           票面确认值
         </div>
@@ -159,9 +161,9 @@ function startLink(): void {
           <div><span class="text-ink-3">客户：</span>{{ inv.customerShort || inv.customer }}</div>
           <div><span class="text-ink-3">关联项目：</span>{{ projName }}</div>
         </div>
-      </section>
+      </OaModalCard>
 
-      <section class="rounded-[10px] border border-line bg-panel p-4">
+      <OaModalCard>
         <div class="mb-3 text-[13px] font-bold text-ink">
           原始凭证与识别对照
         </div>
@@ -172,7 +174,7 @@ function startLink(): void {
           <div
             v-for="(a, i) in attachments"
             :key="a.id || `${a.name}-${i}`"
-            class="flex items-center justify-between gap-3 rounded-[8px] border border-line bg-canvas px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-[8px] border border-line bg-panel-2 px-3 py-2"
           >
             <div class="min-w-0">
               <div class="truncate font-semibold text-ink">
@@ -238,11 +240,10 @@ function startLink(): void {
         >
           暂无 OCR 识别记录（手工录入）
         </div>
-      </section>
+      </OaModalCard>
 
-      <section
+      <OaModalCard
         v-if="inv.dir === '销项'"
-        class="rounded-[10px] border border-line bg-panel p-4"
       >
         <div class="mb-3 text-[13px] font-bold text-ink">
           关联客户结算期
@@ -254,7 +255,7 @@ function startLink(): void {
           <div
             v-for="l in links"
             :key="l.settleId"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-canvas px-3 py-2"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-panel-2 px-3 py-2"
           >
             <div>
               <span class="font-semibold text-ink">{{ l.attributionMonth || '—' }} 月</span>
@@ -282,7 +283,7 @@ function startLink(): void {
         >
           待关联结算：可先开票入账并生成应收单，待商务录入结算期后再补关联（不改开票月与回款月）。
         </div>
-      </section>
+      </OaModalCard>
 
       <ArInvoiceDiffPanel
         v-if="inv.dir === '销项'"
@@ -291,9 +292,8 @@ function startLink(): void {
         :can-confirm="canConfirm"
       />
 
-      <section
+      <OaModalCard
         v-if="hasReceipt"
-        class="rounded-[10px] border border-line bg-panel p-4"
       >
         <div class="mb-3 text-[13px] font-bold text-ink">
           应收回款
@@ -310,7 +310,7 @@ function startLink(): void {
             到账差异（到账金额 − 发票价税合计）：{{ receiptDiffShown }}
           </div>
         </div>
-      </section>
+      </OaModalCard>
     </div>
 
     <template
@@ -349,22 +349,18 @@ function startLink(): void {
     @close="closeUnlink"
     @ok="doUnlink"
   >
-    <div class="mt-2">
-      <div class="text-[12.5px] font-semibold text-ink-2">
-        解除原因<span class="text-down">*</span>
-      </div>
+    <OaFormField
+      label="解除原因"
+      required
+      :error="unlinkErr"
+      class="mt-2"
+    >
       <input
         v-model="unlinkReason"
         aria-label="解除原因"
         placeholder="请填写解除原因（必填，写入业务时间线）"
-        class="inp mt-1.5 h-9 w-full text-[13px]"
+        class="inp h-9 w-full text-[13px]"
       >
-    </div>
-    <div
-      v-if="unlinkErr"
-      class="mt-2 text-[12.5px] font-semibold text-down"
-    >
-      {{ unlinkErr }}
-    </div>
+    </OaFormField>
   </ConfirmBox>
 </template>

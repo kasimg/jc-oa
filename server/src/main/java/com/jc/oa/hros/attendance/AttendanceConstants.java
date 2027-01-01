@@ -230,7 +230,7 @@ public final class AttendanceConstants {
     /** 排班日期区间非法文案 (String.format 单源) */
     public static final String TEXT_SCHEDULE_RANGE = "%s ~ %s";
 
-    /** 排班来源 (hros_att_schedule.source): 1手动/2周期铺排/3调换班 */
+    /** 排班来源 (hros_att_schedule.source): 1手动/2周期铺排/3调换班/4自助/5导入 */
     public static final int SCHEDULE_SOURCE_MANUAL = 1;
     public static final int SCHEDULE_SOURCE_PLAN = 2;
     public static final int SCHEDULE_SOURCE_EXCHANGE = 3;

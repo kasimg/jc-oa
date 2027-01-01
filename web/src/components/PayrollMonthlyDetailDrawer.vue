@@ -260,7 +260,7 @@ async function saveColumn(itemId: string): Promise<void> {
               >{{ money(row.amount) }} · 覆盖</span>
               <input
                 v-model="drafts[row.itemId]"
-                class="inp h-8 iw-s text-right text-[12.5px]"
+                class="inp h-9 iw-s text-right text-[13px]"
                 :placeholder="String(row.amount)"
                 type="number"
                 min="0"

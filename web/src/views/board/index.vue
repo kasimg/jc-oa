@@ -273,207 +273,209 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => [
 </script>
 
 <template>
-  <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
-  <PageHeader
-    v-if="!hasTopbarActions"
-    title="项目管理"
-  >
-    <button
-      class="btn primary"
-      @click="refresh"
+  <div class="page-bounded">
+    <!-- 中心子页自绘骨架 (刀2b: TabCenter 对 projects 退役); 进度/收支互跳由 CenterTabs 承担 -->
+    <PageHeader
+      v-if="!hasTopbarActions"
+      title="项目管理"
     >
-      <RotateCw class="h-4 w-4" />
-      刷新
-    </button>
-  </PageHeader>
-
-  <!-- 筛选已迁入左侧 FilterRail（工单 07），内容区仅保留当前口径只读提示 -->
-  <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-    <Info class="h-3.5 w-3.5 shrink-0" />
-    <span>当前口径： {{ applied.from }} ~ {{ applied.to }}<template
-      v-if="applied.proj.length"
-    > · 项目 {{ applied.proj.length }} 个</template><template
-      v-if="applied.cust.length"
-    > · 客户 {{ applied.cust.length }} 个</template><template
-      v-if="applied.pm.length"
-    > · 项目经理 {{ applied.pm.length }} 人</template></span>
-  </div>
-
-  <!-- 数字区: 业务维度三格 (KpiStrip 独占一行等分) -->
-  <KpiStrip :items="statStrip" />
-
-  <!-- 图卡区 行1: 主 各客户完成量 / 次 各状态项目量 -->
-  <PaneRow template="split">
-    <ChartCard
-      title="各客户完成量"
-    >
-      <template #extra>
-        <button
-          type="button"
-          class="text-[13px] text-accent hover:underline"
-          @click="openDrill"
-        >
-          查看项目列表
-        </button>
-      </template>
-      <div
-        class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-        role="button"
-        tabindex="0"
-        @click="openDrill"
-        @keydown.enter.prevent="openDrill"
+      <button
+        class="btn primary"
+        @click="refresh"
       >
-        <BarList
-          :rows="custDoneRows"
-          empty="暂无数据"
-        />
-      </div>
-    </ChartCard>
-    <ChartCard
-      title="各状态项目量"
-    >
-      <template #extra>
-        <button
-          type="button"
-          class="text-[13px] text-accent hover:underline"
-          @click="openDrill"
-        >
-          查看项目列表
-        </button>
-      </template>
-      <div
-        class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-        role="button"
-        tabindex="0"
-        @click="openDrill"
-        @keydown.enter.prevent="openDrill"
-      >
-        <DonutChart
-          :rows="statusRows"
-          empty="暂无数据"
-        />
-      </div>
-    </ChartCard>
-  </PaneRow>
+        <RotateCw class="h-4 w-4" />
+        刷新
+      </button>
+    </PageHeader>
 
-  <!-- 行2: PM 完成量 / 完成率 双轴 (排序 toggle 归卡头 extra) + PM 投入人力 -->
-  <PaneRow template="split">
-    <ChartCard
-      title="各项目经理完成量"
-    >
-      <template #extra>
-        <div class="flex items-center gap-1 rounded-[8px] bg-panel-2 p-[3px]">
+    <!-- 筛选已迁入左侧 FilterRail（工单 07），内容区仅保留当前口径只读提示 -->
+    <div class="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+      <Info class="h-3.5 w-3.5 shrink-0" />
+      <span>当前口径： {{ applied.from }} ~ {{ applied.to }}<template
+        v-if="applied.proj.length"
+      > · 项目 {{ applied.proj.length }} 个</template><template
+        v-if="applied.cust.length"
+      > · 客户 {{ applied.cust.length }} 个</template><template
+        v-if="applied.pm.length"
+      > · 项目经理 {{ applied.pm.length }} 人</template></span>
+    </div>
+
+    <!-- 数字区: 业务维度三格 (KpiStrip 独占一行等分) -->
+    <KpiStrip :items="statStrip" />
+
+    <!-- 图卡区 行1: 主 各客户完成量 / 次 各状态项目量 -->
+    <PaneRow template="split">
+      <ChartCard
+        title="各客户完成量"
+      >
+        <template #extra>
           <button
-            v-for="d in ['desc', 'asc'] as const"
-            :key="d"
-            class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
-            :class="sortDir === d ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
-            @click="setDir(d)"
+            type="button"
+            class="text-[13px] text-accent hover:underline"
+            @click="openDrill"
           >
-            {{ d === 'desc' ? '降序' : '升序' }}
+            查看项目列表
           </button>
-        </div>
-      </template>
-      <DualBarList
-        class="mt-2"
-        rate-label=""
-        clickable
-        empty="当前筛选下没有项目"
-        :rows="pmBars"
-        @row-click="openDrillPm"
-      />
-    </ChartCard>
-    <ChartCard
-      title="各项目经理投入人力"
-    >
-      <template #extra>
-        <button
-          type="button"
-          class="shrink-0 text-[13px] text-accent hover:underline"
+        </template>
+        <div
+          class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          role="button"
+          tabindex="0"
           @click="openDrill"
+          @keydown.enter.prevent="openDrill"
         >
-          查看项目列表
-        </button>
-      </template>
-      <div
-        class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-        role="button"
-        tabindex="0"
-        @click="openDrill"
-        @keydown.enter.prevent="openDrill"
+          <BarList
+            :rows="custDoneRows"
+            empty="暂无数据"
+          />
+        </div>
+      </ChartCard>
+      <ChartCard
+        title="各状态项目量"
       >
-        <ColChart
-          :rows="pmHeadsRows"
-          empty="暂无人力填报"
+        <template #extra>
+          <button
+            type="button"
+            class="text-[13px] text-accent hover:underline"
+            @click="openDrill"
+          >
+            查看项目列表
+          </button>
+        </template>
+        <div
+          class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          role="button"
+          tabindex="0"
+          @click="openDrill"
+          @keydown.enter.prevent="openDrill"
+        >
+          <DonutChart
+            :rows="statusRows"
+            empty="暂无数据"
+          />
+        </div>
+      </ChartCard>
+    </PaneRow>
+
+    <!-- 行2: PM 完成量 / 完成率 双轴 (排序 toggle 归卡头 extra) + PM 投入人力 -->
+    <PaneRow template="split">
+      <ChartCard
+        title="各项目经理完成量"
+      >
+        <template #extra>
+          <div class="flex items-center gap-1 rounded-[8px] bg-panel-2 p-[3px]">
+            <button
+              v-for="d in ['desc', 'asc'] as const"
+              :key="d"
+              class="rounded-[6px] px-3 py-1 text-[12.5px] transition-colors"
+              :class="sortDir === d ? 'bg-bg font-semibold text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+              @click="setDir(d)"
+            >
+              {{ d === 'desc' ? '降序' : '升序' }}
+            </button>
+          </div>
+        </template>
+        <DualBarList
+          class="mt-2"
+          rate-label=""
+          clickable
+          empty="当前筛选下没有项目"
+          :rows="pmBars"
+          @row-click="openDrillPm"
         />
-      </div>
-    </ChartCard>
-  </PaneRow>
+      </ChartCard>
+      <ChartCard
+        title="各项目经理投入人力"
+      >
+        <template #extra>
+          <button
+            type="button"
+            class="shrink-0 text-[13px] text-accent hover:underline"
+            @click="openDrill"
+          >
+            查看项目列表
+          </button>
+        </template>
+        <div
+          class="cursor-pointer rounded-[12px] p-1 transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          role="button"
+          tabindex="0"
+          @click="openDrill"
+          @keydown.enter.prevent="openDrill"
+        >
+          <ColChart
+            :rows="pmHeadsRows"
+            empty="暂无人力填报"
+          />
+        </div>
+      </ChartCard>
+    </PaneRow>
 
-  <!-- 行3: 各项目表格 (子件 BoardProjTable) + 双轴条形图 (一卡一职: 表格卡与图表卡分列) -->
-  <PaneRow template="split">
-    <BoardProjTable
-      :rows="projRows"
-      @pick="goProject"
+    <!-- 行3: 各项目表格 (子件 BoardProjTable) + 双轴条形图 (一卡一职: 表格卡与图表卡分列) -->
+    <PaneRow template="split">
+      <BoardProjTable
+        :rows="projRows"
+        @pick="goProject"
+      />
+      <ChartCard
+        title="各项目完成量 / 合格率"
+      >
+        <DualBarList
+          class="mt-1"
+          rate-label="合格率（同图次轴 0~100%）"
+          empty="当前筛选下没有项目"
+          :rows="projRows.flatMap((r) => r.doneUnits.map((u) => ({ label: `${r.name} · ${u.unit}`, value: u.done, rate: r.quality })))"
+        />
+      </ChartCard>
+    </PaneRow>
+
+    <KpiStrip :items="timeStrip" />
+    <PaneRow template="full">
+      <ChartCard
+        :title="`${unitWord}：完成量 + 合格率`"
+      >
+        <DualAxisColChart
+          empty="区间内没有日报数据"
+          :done="time.doneRows"
+          :rate="time.qualityRows"
+        />
+      </ChartCard>
+    </PaneRow>
+    <PaneRow template="half">
+      <ChartCard :title="`${unitWord}：投入人力`">
+        <ColChart
+          :rows="time.headsRows"
+          empty="区间内没有人力填报"
+        />
+      </ChartCard>
+      <ChartCard :title="`${unitWord}：各状态项目量`">
+        <DonutChart
+          :rows="time.statusRows"
+          empty="区间内没有项目"
+        />
+      </ChartCard>
+    </PaneRow>
+    <PaneRow template="full">
+      <ChartCard :title="`${unitWord}：新增项目量`">
+        <LineChart
+          :rows="time.newProjRows"
+          empty="区间内没有新增项目"
+        />
+      </ChartCard>
+    </PaneRow>
+
+    <!-- 不变区: 历史总量 (口径固定, 不随筛选与时间窗) -->
+    <KpiStrip :items="invStrip" />
+
+    <!-- F12 下钻弹窗：项目列表（全量/PM 过滤）+ 二级供应商明细 -->
+    <BoardDrillModal
+      :open="!!drill"
+      :title="drill?.title ?? ''"
+      :sub-tail="drill?.subTail ?? ''"
+      :from="applied.from"
+      :to="applied.to"
+      :rows="drillRows"
+      @close="drill = null"
     />
-    <ChartCard
-      title="各项目完成量 / 合格率"
-    >
-      <DualBarList
-        class="mt-1"
-        rate-label="合格率（同图次轴 0~100%）"
-        empty="当前筛选下没有项目"
-        :rows="projRows.flatMap((r) => r.doneUnits.map((u) => ({ label: `${r.name} · ${u.unit}`, value: u.done, rate: r.quality })))"
-      />
-    </ChartCard>
-  </PaneRow>
-
-  <KpiStrip :items="timeStrip" />
-  <PaneRow template="full">
-    <ChartCard
-      :title="`${unitWord}：完成量 + 合格率`"
-    >
-      <DualAxisColChart
-        empty="区间内没有日报数据"
-        :done="time.doneRows"
-        :rate="time.qualityRows"
-      />
-    </ChartCard>
-  </PaneRow>
-  <PaneRow template="half">
-    <ChartCard :title="`${unitWord}：投入人力`">
-      <ColChart
-        :rows="time.headsRows"
-        empty="区间内没有人力填报"
-      />
-    </ChartCard>
-    <ChartCard :title="`${unitWord}：各状态项目量`">
-      <DonutChart
-        :rows="time.statusRows"
-        empty="区间内没有项目"
-      />
-    </ChartCard>
-  </PaneRow>
-  <PaneRow template="full">
-    <ChartCard :title="`${unitWord}：新增项目量`">
-      <LineChart
-        :rows="time.newProjRows"
-        empty="区间内没有新增项目"
-      />
-    </ChartCard>
-  </PaneRow>
-
-  <!-- 不变区: 历史总量 (口径固定, 不随筛选与时间窗) -->
-  <KpiStrip :items="invStrip" />
-
-  <!-- F12 下钻弹窗：项目列表（全量/PM 过滤）+ 二级供应商明细 -->
-  <BoardDrillModal
-    :open="!!drill"
-    :title="drill?.title ?? ''"
-    :sub-tail="drill?.subTail ?? ''"
-    :from="applied.from"
-    :to="applied.to"
-    :rows="drillRows"
-    @close="drill = null"
-  />
+  </div>
 </template>

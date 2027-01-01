@@ -214,8 +214,8 @@ const recordRef = ref<InstanceType<typeof SettleRecordPanel> | null>(null)
 const billMsg = ref('')
 const bKeyword = ref('')
 const billCols: OaCol<SettleBill>[] = [
-  { key: 'id', title: '结算单号', filterType: 'text', width: 'w-[78px]', strong: true, filterValue: (b) => b.id, sortValue: (b) => b.id },
-  { key: 'sup', title: '供应商', filterType: 'enum', width: 'w-[70px]', text: (b) => b.supplierName || b.sup },
+  { key: 'id', title: '结算单号', filterType: 'text', width: 'w-[100px]', strong: true, filterValue: (b) => b.id, sortValue: (b) => b.id },
+  { key: 'sup', title: '供应商', filterType: 'enum', width: 'w-[110px]', text: (b) => b.supplierName || b.sup },
   { key: 'payer', title: '打款公司', filterType: 'enum', width: 'w-[54px]' },
   { key: 'payMonth', title: '付款月份', filterType: 'month', width: 'w-[60px]', filterValue: (b) => b.payMonth, sortValue: (b) => b.payMonth },
   { key: 'applies', title: '关联申请', filterType: 'num', width: 'w-[48px]', text: (b) => `${b.applies.length} 张`, filterValue: (b) => b.applies.length, sortValue: (b) => b.applies.length },

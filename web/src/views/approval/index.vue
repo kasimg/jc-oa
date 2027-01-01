@@ -492,7 +492,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
               role="tab"
               :aria-selected="mineScope === opt.value"
               class="cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] transition-colors"
-              :class="mineScope === opt.value ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
+              :class="mineScope === opt.value ? 'min-h-0 bg-bg font-semibold text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
               @click="mineScope = opt.value"
             >
               {{ opt.label }}
@@ -537,7 +537,7 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
                 role="tab"
                 :aria-selected="mineScope === opt.value"
                 class="cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] transition-colors"
-                :class="mineScope === opt.value ? 'bg-bg font-semibold text-ink shadow-sm' : 'text-ink-3 hover:text-ink'"
+                :class="mineScope === opt.value ? 'min-h-0 bg-bg font-semibold text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
                 @click="mineScope = opt.value"
               >
                 {{ opt.label }}

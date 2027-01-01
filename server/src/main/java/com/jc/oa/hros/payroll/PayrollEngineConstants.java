@@ -31,7 +31,7 @@ public final class PayrollEngineConstants {
     // ==== 项目配置闸 (SAL-1117 参数) ====
 
     public static final String CONFIG_NEED_BASE = "事假/病假扣除要选日工资基数项（如基本工资、岗位津贴、房补）";
-    public static final String CONFIG_NEED_FULL = "日报及迟到早退扣款要选全勤奖项";
+    public static final String CONFIG_NEED_FULL = "全勤奖扣除要选全勤奖项";
     public static final String CONFIG_BAD_BIND = "「%s」不能绑（要选启用中的固定值应发项目，且不能是自己）";
     /** v7 参数值域词 (B 刀配置下沉; 原 V228 企业设置 SAL-1095/1096 口径并入 SAL-1117) */
     public static final String CONFIG_BAD_PERCENT = "病假比例 %s 不合法（须为 0~1 之间的小数，如 0.4）";

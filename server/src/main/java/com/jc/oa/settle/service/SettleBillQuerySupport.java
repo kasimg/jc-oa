@@ -53,11 +53,7 @@ class SettleBillQuerySupport {
             return new ArrayList<>();
         }
         if (!me.supplierSession() && !tabScope.canAccessBillAll()) {
-            if (tabScope.canAccessBillBiz()) {
-                rows = filterByBizOwner(rows, me.nickname());
-            } else {
-                return new ArrayList<>();
-            }
+            rows = filterByVisibleProjects(rows, me.nickname());
         }
         return viewsOf(rows);
     }
@@ -84,7 +80,9 @@ class SettleBillQuerySupport {
             return new ArrayList<>();
         }
         if (SettleConstants.TAB_BIZ.equals(key)) {
-            rows = filterByBizOwner(rows, me.nickname());
+            rows = tabScope.canAccessBillAll()
+                    ? filterByBizOwner(rows, me.nickname())
+                    : filterByVisibleProjects(rows, me.nickname());
         }
         return viewsOf(rows);
     }
@@ -97,6 +95,18 @@ class SettleBillQuerySupport {
                 flowMatchQuery.matchedTotalsByDoc(List.of(row.getCode())),
                 assembler.loadBillPayments(billPaymentRows(List.of(id))),
                 projectIds.getOrDefault(row.getId(), List.of()), lookup.supplierAccounts());
+    }
+
+    /** 旧基线 projectScopeKeys 口径: 无 bill.all 角色的结算单按项目页签可见项目并集裁行 */
+    private List<SettleBillEntity> filterByVisibleProjects(List<SettleBillEntity> rows, String nickname) {
+        Set<String> visible = tabScope.visibleProjectCodesByTabs(nickname);
+        if (visible.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Long, List<String>> projectIds = lookup.billProjectCodes();
+        return rows.stream()
+                .filter(b -> projectIds.getOrDefault(b.getId(), List.of()).stream().anyMatch(visible::contains))
+                .toList();
     }
 
     private List<SettleBillEntity> filterByBizOwner(List<SettleBillEntity> rows, String nickname) {

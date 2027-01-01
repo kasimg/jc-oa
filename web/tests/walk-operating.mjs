@@ -90,13 +90,41 @@ async function setValue(walk, selector, value) {
 }
 
 async function fillSearch(walk, testKey, value) {
-  await setValue(walk, `[data-test="${testKey}"] input`, value)
+  await setValue(walk, `[data-test="${testKey}"] input, input[data-test="${testKey}"]`, value)
   await wait(450) // OaSearch 防抖 300ms
   await waitIdle(walk, 450)
 }
 
 async function filterValueOf(walk, selector) {
-  return await walk.evalJs(`(document.querySelector(${JSON.stringify(selector)})||{}).value || ''`)
+  return await walk.evalJs(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return '';return el.value || (el.textContent||'').trim()})()`)
+}
+
+async function pickMonth(walk, selector, ym) {
+  await walk.evalJs(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return false;el.click();return true})()`)
+  await wait(150)
+  const year = ym.slice(0, 4)
+  await walk.evalJs(`(()=>{const p=document.querySelector('[data-testid="oa-date-popover"]');if(!p)return false;const label=p.textContent||'';if(!label.includes(${year}年')){const btn=p.querySelector('button[aria-label="下一年"],button[aria-label="上一年"]');for(let i=0;i<20;i++){const t=document.querySelector('[data-testid="oa-date-popover"]')?.textContent||'';if(t.includes(${year}年'))break;const dir=Number(${year})>Number((t.match(/(\d{4})年/)||[])[1]||year)?'下一年':'上一年';document.querySelector('[data-testid="oa-date-popover"] button[aria-label="'+dir+'"]')?.click()} }return true})()`)
+  await wait(100)
+  const picked = await walk.evalJs(`(()=>{const b=document.querySelector('[data-testid="oa-date-popover"] [data-month="${ym}"]');if(!b)return false;b.click();return true})()`)
+  await wait(300)
+  return picked
+}
+
+
+async function viewHasOption(walk, name) {
+  await walk.evalJs(`(()=>{const r=document.querySelector('[data-test="view-select"]');const inp=r?.querySelector('input');if(!inp)return false;inp.focus();inp.click();return true})()`)
+  await wait(150)
+  const hit = await walk.evalJs(`[...document.querySelectorAll('[role="option"]')].some(o=>(o.textContent||'').includes(${JSON.stringify(name)}))`)
+  await walk.evalJs(`(()=>{const r=document.querySelector('[data-test="view-select"]');r?.querySelector('input')?.click();return true})()`)
+  await wait(100)
+  return hit
+}
+async function pickView(walk, name) {
+  await walk.evalJs(`(()=>{const r=document.querySelector('[data-test="view-select"]');const inp=r?.querySelector('input');if(!inp)return false;inp.focus();inp.click();return true})()`)
+  await wait(150)
+  const hit = await walk.evalJs(`(()=>{const opts=[...document.querySelectorAll('[role="option"]')];const b=opts.find(o=>(o.textContent||'').includes(${JSON.stringify(name)}));if(!b)return false;b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));b.click();return true})()`)
+  await wait(300)
+  return hit
 }
 
 function fmtMoney(v) {
@@ -178,7 +206,7 @@ async function runMain() {
     console.log(`  数据: month=${month} project=${project} customer=${customer}/${customer2} owner=${owner}/${owner2}`)
 
     // 1) 筛选月份 + 项目 (验证早期开工项目在目标月可见; 业务月份含更早月份则记录)
-    await setValue(walk, 'input[data-test="filter-month"]', month)
+    await pickMonth(walk, '[data-test="filter-month"]', month)
     await wait(300)
     await waitIdle(walk, 500)
     ok('切换月份后期间摘要同步', await waitFor(walk,
@@ -238,9 +266,9 @@ async function runMain() {
       `const btn=d.closest('.fixed')?.querySelector('button.icon-btn');if(btn)btn.click();return 1})()`)
     await wait(300)
     ok('下钻返回后月份/客户/负责人筛选保持',
-      (await filterValueOf(walk, 'input[data-test="filter-month"]')) === month
-      && (await filterValueOf(walk, '[data-test="filter-customer"] input')) === customer
-      && (await filterValueOf(walk, '[data-test="filter-owner"] input')) === owner)
+      (await filterValueOf(walk, '[data-test="filter-month"]')) === month
+      && (await filterValueOf(walk, 'input[data-test="filter-customer"]')) === customer
+      && (await filterValueOf(walk, 'input[data-test="filter-owner"]')) === owner)
     const scrollAfter = await walk.evalJs('window.scrollY')
     ok('下钻返回后列表滚动位置保持', Math.abs(scrollAfter - scrollBefore) <= 2, `before=${scrollBefore} after=${scrollAfter}`)
 
@@ -254,9 +282,9 @@ async function runMain() {
       await walk.ready({ minText: 50, label: 'operating-back' })
       await waitIdle(walk, 450)
       ok('从原单页返回后期间/筛选/页签保持',
-        (await filterValueOf(walk, 'input[data-test="filter-month"]')) === month
-        && (await filterValueOf(walk, '[data-test="filter-customer"] input')) === customer
-        && (await filterValueOf(walk, '[data-test="filter-owner"] input')) === owner)
+        (await filterValueOf(walk, '[data-test="filter-month"]')) === month
+        && (await filterValueOf(walk, 'input[data-test="filter-customer"]')) === customer
+        && (await filterValueOf(walk, 'input[data-test="filter-owner"]')) === owner)
       const scrollRestored = await walk.evalJs('window.scrollY')
       ok('从原单页返回后滚动位置保持', Math.abs(scrollRestored - scrollBefore) <= 4, `before=${scrollBefore} restored=${scrollRestored}`)
     } else {
@@ -267,29 +295,22 @@ async function runMain() {
     const viewName = `E2E视图-${Date.now().toString(36)}`
     await setValue(walk, 'input[data-test="view-name"]', viewName)
     await walk.evalJs('document.querySelector(\'[data-test="view-save"]\')?.click()')
-    await waitFor(walk, `[...document.querySelectorAll('[data-test="view-select"] option')].some(o=>o.textContent.includes(${JSON.stringify(viewName)}))`, 10000)
-    ok('保存个人视图后出现在视图下拉', await waitFor(walk,
-      `[...document.querySelectorAll('[data-test="view-select"] option')].some(o=>o.textContent.includes(${JSON.stringify(viewName)}))`))
-    await setValue(walk, 'input[data-test="filter-month"]', '2020-01')
+    ok('保存个人视图后出现在视图下拉', await waitFor(async () => await viewHasOption(walk, viewName), 10000))
+    await pickMonth(walk, '[data-test="filter-month"]', '2020-01')
     await waitIdle(walk, 450)
-    await walk.evalJs(`(()=>{const sel=document.querySelector('[data-test="view-select"]');` +
-      `const opt=[...sel.options].find(o=>o.textContent.includes(${JSON.stringify(viewName)}));` +
-      `if(!opt)return false;const s=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;` +
-      `s.call(sel,opt.value);sel.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+    await pickView(walk, viewName)
     await waitIdle(walk, 450)
     ok('重开个人视图恢复统计期间/筛选',
-      (await filterValueOf(walk, 'input[data-test="filter-month"]')) === month
-      && (await filterValueOf(walk, '[data-test="filter-customer"] input')) === customer
-      && (await filterValueOf(walk, '[data-test="filter-owner"] input')) === owner,
-      `month=${await filterValueOf(walk, 'input[data-test="filter-month"]')}`)
+      (await filterValueOf(walk, '[data-test="filter-month"]')) === month
+      && (await filterValueOf(walk, 'input[data-test="filter-customer"]')) === customer
+      && (await filterValueOf(walk, 'input[data-test="filter-owner"]')) === owner,
+      `month=${await filterValueOf(walk, '[data-test="filter-month"]')}`)
     const renamed = `E2E改名-${Date.now().toString(36)}`
     await setValue(walk, 'input[data-test="view-name"]', renamed)
     await walk.evalJs('document.querySelector(\'[data-test="view-update"]\')?.click()')
-    ok('重命名个人视图成功', await waitFor(walk,
-      `[...document.querySelectorAll('[data-test="view-select"] option')].some(o=>o.textContent.includes(${JSON.stringify(renamed)}))`, 10000))
+    ok('重命名个人视图成功', await waitFor(async () => await viewHasOption(walk, renamed), 10000))
     await walk.evalJs('document.querySelector(\'[data-test="view-delete"]\')?.click()')
-    ok('删除个人视图成功', await waitFor(walk,
-      `![...document.querySelectorAll('[data-test="view-select"] option')].some(o=>o.textContent.includes(${JSON.stringify(renamed)}))`, 10000))
+    ok('删除个人视图成功', await waitFor(async () => !(await viewHasOption(walk, renamed)), 10000))
     ok('页面全程无 JS 异常', walk.realErrors().length === 0, walk.realErrors().slice(0, 3).join(' | '))
   } finally {
     await browser.close()

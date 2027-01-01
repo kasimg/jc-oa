@@ -21,5 +21,11 @@ public record CheckinSelfView(
         Boolean photoRequired,
         String locationProvider,
         List<CheckinCardPointView> points,
-        List<CheckinTodayView> today) {
+        List<CheckinTodayView> today,
+        Integer attendanceType,
+        Boolean selfShiftEditable,
+        Boolean selfShiftSelected,
+        Long selfShiftId,
+        /** 当前排班制考勤组可自选的工作班 (按组配置过滤, 空配置 = 全部工作班; 非排班制组为空表) */
+        List<CheckinSelfShiftOptionView> selfShiftOptions) {
 }

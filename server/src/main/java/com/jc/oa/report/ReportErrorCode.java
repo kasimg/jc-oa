@@ -85,7 +85,13 @@ public enum ReportErrorCode implements ErrorCode {
     WHITELIST_EXISTS("REPORT-1024", "该员工已在工作汇报白名单中"),
 
     /** REPORT-1025 白名单记录不存在或已移除 */
-    WHITELIST_MISSING("REPORT-1025", "该员工不在工作汇报白名单中");
+    WHITELIST_MISSING("REPORT-1025", "该员工不在工作汇报白名单中"),
+
+    /** REPORT-1026 日报结算未选择考勤组 */
+    SETTLE_GROUP_REQUIRED("REPORT-1026", "请选择考勤组"),
+
+    /** REPORT-1027 日报结算考勤组不存在或已删除 */
+    SETTLE_GROUP_NOT_FOUND("REPORT-1027", "考勤组不存在或已删除");
 
     private final String code;
     private final String message;

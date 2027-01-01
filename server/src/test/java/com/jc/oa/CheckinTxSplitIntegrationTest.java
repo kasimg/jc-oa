@@ -201,7 +201,9 @@ class CheckinTxSplitIntegrationTest extends AttendanceTestSupport {
         when(recordTxService.persist(any(), any(), any(), any(), any())).thenThrow(dbBoom);
         doThrow(new RuntimeException("disk-delete-boom")).when(failingFileStore).delete(anyString());
         CheckinWriteService svc = new CheckinWriteService(
-                queryService, captureService, groupValidator, recordTxService, failingFileStore);
+                queryService, captureService, groupValidator, recordTxService,
+                mock(com.jc.oa.hros.attendance.service.AttendanceCheckinPunchWriteService.class),
+                failingFileStore);
         MockMultipartFile photo = new MockMultipartFile("photo", "a.jpg", "image/jpeg", new byte[]{1, 2, 3});
         String signals = "{\"punchType\":1,\"lat\":32.2,\"lng\":119.5,\"accuracy\":15,"
                 + "\"coordType\":\"gcj02\",\"locSource\":\"gps\",\"deviceId\":\"d1\"}";

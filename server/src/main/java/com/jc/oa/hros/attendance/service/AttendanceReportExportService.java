@@ -13,6 +13,7 @@ import com.jc.oa.hros.attendance.enums.AttendanceLeaveTypeEnum;
 import com.jc.oa.hros.attendance.factory.AttendanceFactory;
 import com.jc.oa.hros.attendance.mapper.AttendanceDailyMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceEmployeeRefMapper.EmployeeRow;
+import com.jc.oa.hros.attendance.service.AttendancePeriodService.PeriodWindow;
 import com.jc.oa.hros.attendance.service.support.AttendanceMonthlyGridSupport;
 import com.jc.oa.hros.attendance.service.support.AttendanceMonthlyGridSupport.GridRow;
 import com.jc.oa.hros.attendance.service.support.AttendanceMonthlyXlsxSupport;
@@ -20,11 +21,15 @@ import com.jc.oa.hros.attendance.service.support.AttendanceMonthlyXlsxSupport.An
 import com.jc.oa.hros.attendance.util.AttendanceExportFileStore;
 import com.jc.oa.hros.attendance.util.AttendanceLeaveUtils;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -32,10 +37,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 考勤月报导出 (V149 CSV → V199 E4 xlsx 两页, POST /api/attendance/monthly/export): 按年月取月报行
- * (与读口 monthlies 同一查询单源, 带部门/异常筛选) + 当月日结行 → 页1 人×日网格 (日格文案/加班 min/行汇总/备注);
- * 当年年假日结 + 余额 → 页2 年假统计 (入职时间/去年剩余/当年授予/各月用/总计/剩余)。落域受控目录返回下载 url。
- * 网格/日格文案装配单源 AttendanceMonthlyGridSupport; 工作簿装配 AttendanceMonthlyXlsxSupport (POI)。
+ * 考勤月报导出 (V149 CSV → V199 E4 xlsx 两页, POST /api/attendance/monthly/export):
+ * 普通考勤组按自然月输出人×日网格; 保密区排班制组按 21~20 周期 (上月21~本月20) 输出
+ * 日期列轴 (M/D 表头, 标题带周期区间), 同月混排时取并集日期轴并对窗外格留空。
+ * 网格/日格文案单源 AttendanceMonthlyGridSupport; 工作簿装配 AttendanceMonthlyXlsxSupport。
  */
 @Service
 @RequiredArgsConstructor
@@ -52,6 +57,7 @@ public class AttendanceReportExportService {
     private final AttendanceLeaveBalanceQueryService balanceQueryService;
     private final AttendanceExportFileStore fileStore;
     private final AttendanceFactory factory;
+    private final AttendancePeriodService periodService;
 
     @Transactional(readOnly = true)
     public AttendanceExportView exportMonthly(String year, String month, String employeeId,
@@ -83,34 +89,104 @@ public class AttendanceReportExportService {
         return exportMonthlies(ym, monthlies, null);
     }
 
-    /** 基地考勤与总部月报共用 xlsx 生成单源 (已按域完成可见性裁剪的月报行集 → 两页工作簿；baseId 非空时落基地隔离目录) */
+    /** 基地考勤与总部月报共用 xlsx 生成单源 (baseId 非空时落基地隔离目录) */
     @Transactional(readOnly = true)
-    public AttendanceExportView exportMonthlies(YearMonth ym, List<AttendanceMonthlyView> monthlies, Long baseId)
-            throws Exception {
+    public AttendanceExportView exportMonthlies(YearMonth ym, List<AttendanceMonthlyView> monthlies,
+            Long baseId) throws Exception {
         List<Long> employeeIds = monthlies.stream().map(AttendanceMonthlyView::employeeId).toList();
-        Map<Long, List<AttendanceDailyEntity>> monthDays = daysByEmployee(employeeIds, ym.atDay(1).getYear(),
-                ym.getMonthValue(), ym.getMonthValue());
-        Map<Long, List<AttendanceDailyEntity>> yearDays = daysByEmployee(employeeIds, ym.getYear(), 1, 12);
-        Map<Long, EmployeeRow> employees = queryService.allEmployeeRows().stream()
-                .collect(Collectors.toMap(EmployeeRow::employeeId, Function.identity(), (a, b) -> a));
-        Map<Long, Map<Integer, Integer>> overtimeByEmployee = overtimeByDay(ym);
-        List<GridRow> grid = new ArrayList<>();
-        List<AnnualRow> annual = new ArrayList<>();
-        for (AttendanceMonthlyView m : monthlies) {
-            grid.add(AttendanceMonthlyGridSupport.row(m.employeeId(), m.employeeName(), ym,
-                    monthDays.getOrDefault(m.employeeId(), List.of()),
-                    overtimeByEmployee.getOrDefault(m.employeeId(), Map.of()), m));
-            annual.add(annualRow(m, employees.get(m.employeeId()), yearDays.getOrDefault(m.employeeId(), List.of()), ym.getYear()));
-        }
+        Map<Long, PeriodWindow> windows = windowsOf(monthlies, ym);
+        boolean period = windows.values().stream().anyMatch(PeriodWindow::special);
+        List<LocalDate> axisDates = period ? periodAxis(windows.values()) : calendarAxis(ym);
+        List<GridRow> grid = gridRows(ym, monthlies, employeeIds, windows, axisDates, period);
+        List<AnnualRow> annual = annualRows(ym, monthlies);
+        byte[] content = period
+                ? AttendanceMonthlyXlsxSupport.buildPeriod(ym, periodTitle(ym, axisDates),
+                        axisDates, grid, annual)
+                : AttendanceMonthlyXlsxSupport.build(ym, grid, annual);
         String monthText = String.format(AttendanceExportTexts.EXPORT_MONTH_FORMAT, ym.getMonthValue());
-        String displayName = String.format(AttendanceArchiveConstants.XLSX_NAME_TEMPLATE, ym.getYear(), monthText);
-        byte[] content = AttendanceMonthlyXlsxSupport.build(ym, grid, annual);
+        String displayName = String.format(AttendanceArchiveConstants.XLSX_NAME_TEMPLATE,
+                ym.getYear(), monthText);
         if (baseId != null) {
             String rel = fileStore.storeBaseXlsx(baseId, displayName, content);
-            return new AttendanceExportView(String.format(AttendanceExportTexts.BASE_EXPORT_URL_TEMPLATE, baseId, rel));
+            return new AttendanceExportView(String.format(
+                    AttendanceExportTexts.BASE_EXPORT_URL_TEMPLATE, baseId, rel));
         }
         String rel = fileStore.storeXlsx(displayName, content);
         return new AttendanceExportView(AttendanceExportTexts.EXPORT_URL_PREFIX + rel);
+    }
+
+    private Map<Long, PeriodWindow> windowsOf(List<AttendanceMonthlyView> monthlies, YearMonth ym) {
+        Map<Long, PeriodWindow> windows = new LinkedHashMap<>();
+        for (AttendanceMonthlyView m : monthlies) {
+            windows.put(m.employeeId(), periodService.ofEmployee(m.employeeId(), ym));
+        }
+        return windows;
+    }
+
+    private List<GridRow> gridRows(YearMonth ym, List<AttendanceMonthlyView> monthlies,
+            List<Long> employeeIds, Map<Long, PeriodWindow> windows, List<LocalDate> axisDates,
+            boolean period) {
+        if (period) {
+            return periodGridRows(ym, monthlies, employeeIds, windows, axisDates);
+        }
+        Map<Long, List<AttendanceDailyEntity>> monthDays = daysByEmployee(employeeIds,
+                ym.getYear(), ym.getMonthValue(), ym.getMonthValue());
+        Map<Long, Map<Integer, Integer>> overtime = overtimeByDay(ym);
+        return monthlies.stream().map(m -> AttendanceMonthlyGridSupport.row(m.employeeId(),
+                m.employeeName(), ym, monthDays.getOrDefault(m.employeeId(), List.of()),
+                overtime.getOrDefault(m.employeeId(), Map.of()), m)).toList();
+    }
+
+    private List<GridRow> periodGridRows(YearMonth ym, List<AttendanceMonthlyView> monthlies,
+            List<Long> employeeIds, Map<Long, PeriodWindow> windows, List<LocalDate> axisDates) {
+        LocalDate min = axisDates.get(0);
+        LocalDate max = axisDates.get(axisDates.size() - 1);
+        Map<Long, List<AttendanceDailyEntity>> daysByEmp = daysBetween(employeeIds, min, max);
+        Map<Long, Map<LocalDate, Integer>> overtime = overtimeByDate(min, max);
+        List<GridRow> grid = new ArrayList<>();
+        for (AttendanceMonthlyView m : monthlies) {
+            PeriodWindow window = windows.get(m.employeeId());
+            List<AttendanceDailyEntity> days = daysByEmp.getOrDefault(m.employeeId(), List.of())
+                    .stream().filter(d -> window.contains(d.getWorkDate())).toList();
+            Map<LocalDate, Integer> ot = overtime.getOrDefault(m.employeeId(), Map.of())
+                    .entrySet().stream().filter(e -> window.contains(e.getKey()))
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            grid.add(AttendanceMonthlyGridSupport.row(m.employeeId(), m.employeeName(), ym,
+                    axisDates, days, ot, m));
+        }
+        return grid;
+    }
+
+    private List<AnnualRow> annualRows(YearMonth ym, List<AttendanceMonthlyView> monthlies) {
+        List<Long> employeeIds = monthlies.stream().map(AttendanceMonthlyView::employeeId).toList();
+        Map<Long, List<AttendanceDailyEntity>> yearDays = daysByEmployee(employeeIds, ym.getYear(), 1, 12);
+        Map<Long, EmployeeRow> employees = queryService.allEmployeeRows().stream()
+                .collect(Collectors.toMap(EmployeeRow::employeeId, Function.identity(), (a, b) -> a));
+        return monthlies.stream().map(m -> annualRow(m, employees.get(m.employeeId()),
+                yearDays.getOrDefault(m.employeeId(), List.of()), ym.getYear())).toList();
+    }
+
+    private static List<LocalDate> calendarAxis(YearMonth ym) {
+        List<LocalDate> dates = new ArrayList<>();
+        for (int d = 1; d <= ym.lengthOfMonth(); d++) {
+            dates.add(ym.atDay(d));
+        }
+        return dates;
+    }
+
+    private static List<LocalDate> periodAxis(Collection<PeriodWindow> windows) {
+        TreeSet<LocalDate> dates = new TreeSet<>();
+        for (PeriodWindow window : windows) {
+            for (LocalDate d = window.start(); !d.isAfter(window.end()); d = d.plusDays(1)) {
+                dates.add(d);
+            }
+        }
+        return new ArrayList<>(dates);
+    }
+
+    private static String periodTitle(YearMonth ym, List<LocalDate> axisDates) {
+        return String.format(AttendanceArchiveConstants.XLSX_PERIOD_TITLE_TEMPLATE,
+                ym.getYear(), ym.getMonthValue(), axisDates.get(0), axisDates.get(axisDates.size() - 1));
     }
 
     /** 员工集 × [fromMonth, toMonth] 日结行按员工分组 (空员工集短路) */
@@ -126,14 +202,34 @@ public class AttendanceReportExportService {
                 .stream().collect(Collectors.groupingBy(AttendanceDailyEntity::getEmployeeId));
     }
 
-    /** 当月入账加班 min 按员工×几号 (调休转入流水回溯单据日期; 休息日加班也有格; 单据判据在审批窗口) */
+    private Map<Long, List<AttendanceDailyEntity>> daysBetween(List<Long> employeeIds,
+            LocalDate from, LocalDate to) {
+        if (employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        return dailyMapper.selectList(Wrappers.<AttendanceDailyEntity>lambdaQuery()
+                        .in(AttendanceDailyEntity::getEmployeeId, employeeIds)
+                        .ge(AttendanceDailyEntity::getWorkDate, from)
+                        .le(AttendanceDailyEntity::getWorkDate, to))
+                .stream().collect(Collectors.groupingBy(AttendanceDailyEntity::getEmployeeId));
+    }
+
+    /** 当月入账加班 min 按员工×几号 (调休转入流水回溯单据日期; 休息日加班也有格) */
     private Map<Long, Map<Integer, Integer>> overtimeByDay(YearMonth ym) {
         return overtimeCreditQuery.rowsBetween(ym.atDay(1), ym.atEndOfMonth()).stream()
                 .collect(Collectors.groupingBy(AttendanceOvertimeCreditQuery.OvertimeCreditRow::employeeId,
-                        Collectors.toMap(row -> row.workDate().getDayOfMonth(), row -> (int) row.minutes(), Integer::sum)));
+                        Collectors.toMap(row -> row.workDate().getDayOfMonth(),
+                                row -> (int) row.minutes(), Integer::sum)));
     }
 
-    /** 年假统计行: 各月年假折天 (请假日 status=6 leave_type=5, 半天 0.5) + 去年/当年余额 (流水派生) */
+    private Map<Long, Map<LocalDate, Integer>> overtimeByDate(LocalDate from, LocalDate to) {
+        return overtimeCreditQuery.rowsBetween(from, to).stream()
+                .collect(Collectors.groupingBy(AttendanceOvertimeCreditQuery.OvertimeCreditRow::employeeId,
+                        Collectors.toMap(AttendanceOvertimeCreditQuery.OvertimeCreditRow::workDate,
+                                row -> (int) row.minutes(), Integer::sum)));
+    }
+
+    /** 年假统计行: 各月年假折天 + 去年/当年余额 (流水派生) */
     private AnnualRow annualRow(AttendanceMonthlyView m, EmployeeRow employee,
             List<AttendanceDailyEntity> yearDays, int year) {
         List<BigDecimal> monthUsed = new ArrayList<>(Collections.nCopies(12, BigDecimal.ZERO));

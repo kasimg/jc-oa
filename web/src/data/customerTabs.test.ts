@@ -9,10 +9,10 @@ describe('客户页签纯函数', () => {
     expect(custTabPoint('all')).toBe('customer.tab.all')
   })
 
-  it('同时有 biz 和 all 时按固定顺序返回两签, 默认 biz', () => {
+  it('同时有 biz 和 all 时按固定顺序返回两签, 默认 all (ADR 0028)', () => {
     const has = allow('customer.tab.all', 'customer.tab.biz')
     expect(visibleCustTabs(has).map((t) => t.key)).toEqual(['biz', 'all'])
-    expect(defaultCustTab(has)).toBe('biz')
+    expect(defaultCustTab(has)).toBe('all')
   })
 
   it('仅有 biz 时不渲染「全部」, 默认 biz', () => {

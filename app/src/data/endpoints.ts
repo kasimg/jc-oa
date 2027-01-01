@@ -39,6 +39,7 @@ export const EP = {
   checkin: {
     self: "/api/checkin/self",
     preview: "/api/checkin/preview",
+    shiftSelect: "/api/checkin/shift/select",
   },
   customer: {
     list: "/api/customers",

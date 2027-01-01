@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.security.ActorUtils;
 import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.common.permission.ProjectRowsSource;
+import com.jc.oa.common.permission.ProjectTabScopeRules;
 import com.jc.oa.common.permission.RoleViewSource;
+import com.jc.oa.common.permission.ScopeRules;
 import com.jc.oa.reim.ReimConstants;
 import com.jc.oa.reim.ReimErrorCode;
 import com.jc.oa.reim.mapping.ReimMapping;
@@ -54,6 +58,7 @@ public class ReimQueryService {
     private final ReimProjectRefMapper projectMapper;
     private final RoleViewSource roleViews;
     private final PointGate pointGate;
+    private final ProjectRowsSource projectRows;
 
     /** bootstrap 用: 全量报销单聚合行 (注解 View 直出, FA2 面 5), created_at DESC, id DESC */
     public List<ReimRowView> rows() {
@@ -68,7 +73,8 @@ public class ReimQueryService {
 
     /**
      * 报销页签行集 (GET /api/reimTabs?tab=): 值域闸 REIM-0009 + 点闸 REIM-0010
-     * (act:reim.tab.<签>) + 按签裁行 (mine 优先匹配 userId, 为空时回落 personName 姓名兜底)。
+     * (act:reim.tab.<签>) + 按签裁行: all 全量; mine 签在有 act:reim.tab.all 点时按本人发起
+     * (userId 优先, 空回落 personName), 无 all 点角色回退旧「关联项目」可见集 (ADR 0028)。
      */
     public List<ReimbursementsRowView> tabRows(String tab) {
         String key = tabKey(tab);
@@ -78,21 +84,25 @@ public class ReimQueryService {
         if (ReimConstants.TAB_ALL.equals(key)) {
             return listRows();
         }
-        return mineListRows();
+        return pointGate.holds(ReimConstants.REIM_TAB_ALL_POINT) ? mineListRows() : projectScoped(listRows());
     }
 
     /**
-     * 老读口同源收口 (GET /api/reimbursements): 持 all 返回全量; 仅持 mine 返回本人发起报销;
-     * 两点均无返回空集。
+     * 老读口同源收口 (GET /api/reimbursements): 持 act:reim.tab.all 返回全量;
+     * 否则按旧基线「关联项目」规则裁行 (proj ∈ 项目页签可见项目); 无项目页签点返回空集 (ADR 0028)。
      */
     public List<ReimbursementsRowView> scopedListRows() {
         if (pointGate.holds(ReimConstants.REIM_TAB_ALL_POINT)) {
             return listRows();
         }
-        if (pointGate.holds(ReimConstants.REIM_TAB_MINE_POINT)) {
-            return mineListRows();
-        }
-        return List.of();
+        return projectScoped(listRows());
+    }
+
+    /** 旧基线 projectScopeKeys 口径: 行 proj 命中项目页签可见项目即出 */
+    private List<ReimbursementsRowView> projectScoped(List<ReimbursementsRowView> rows) {
+        Set<String> visible = ProjectTabScopeRules.visibleProjectIds(projectRows.projectRows(),
+                roleViews.current().nickname(), pointGate.heldPoints(ProjectTabScopeRules.ALL_POINTS));
+        return rows.stream().filter(r -> ScopeRules.deriveInScopeAny(r, visible)).toList();
     }
 
     private List<ReimbursementsRowView> mineListRows() {

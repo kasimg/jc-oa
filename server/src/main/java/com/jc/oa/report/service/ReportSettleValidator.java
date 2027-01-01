@@ -3,6 +3,8 @@ package com.jc.oa.report.service;
 import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.common.base.OaTime;
 import com.jc.oa.common.permission.PointGate;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery;
+import com.jc.oa.hros.attendance.service.AttendanceReportCalendarQuery.SettlePeriod;
 import com.jc.oa.report.ReportConstants;
 import com.jc.oa.report.ReportErrorCode;
 import com.jc.oa.report.entity.ReportSettleMonthEntity;
@@ -30,6 +32,7 @@ public class ReportSettleValidator {
 
     private final ReportSysConfigRefMapper sysConfigRefMapper;
     private final ReportPayrollRefMapper payrollRefMapper;
+    private final AttendanceReportCalendarQuery calendarQuery;
     private final PointGate points;
 
     /** 查看权限闸 (report.settle.view; 读键只管键发不发, 功能点判在这里) */
@@ -39,9 +42,9 @@ public class ReportSettleValidator {
         }
     }
 
-    /** 月度单已确认锁定 → 结算不可取消确认 (D27 联动; 跨域只读投影) */
-    public void assertMonthlyNotLocked(int year, int month) {
-        if (payrollRefMapper.existsLockedMonthly(year, month,
+    /** 本考勤组月度单已确认锁定 → 结算不可取消确认 (D27 联动; 跨域只读投影, 按考勤组隔离) */
+    public void assertMonthlyNotLocked(long attGroupId, int year, int month) {
+        if (payrollRefMapper.existsLockedMonthly(attGroupId, year, month,
                 ReportConstants.PAYROLL_MONTHLY_LOCKED)) {
             throw ReportErrorCode.SETTLE_MONTHLY_LOCKED.of();
         }
@@ -60,12 +63,43 @@ public class ReportSettleValidator {
         }
     }
 
-    /** 重算/首次确认: 早于起算月拒 → 未来月拒 */
-    public void assertSettleMonth(YearMonth month) {
+    /** 解析考勤组并取该组×结束月标签的结算周期 (空/非数字/查无 = REPORT-1026/1027) */
+    public SettlePeriod requirePeriod(String rawGroupId, YearMonth label) {
+        if (!OaTexts.hasText(rawGroupId)) {
+            throw ReportErrorCode.SETTLE_GROUP_REQUIRED.of();
+        }
+        long groupId;
+        try {
+            groupId = Long.parseLong(OaTexts.trim(rawGroupId));
+        } catch (NumberFormatException e) {
+            throw ReportErrorCode.SETTLE_GROUP_NOT_FOUND.of();
+        }
+        SettlePeriod period = calendarQuery.settlePeriod(groupId, label);
+        if (period == null) {
+            throw ReportErrorCode.SETTLE_GROUP_NOT_FOUND.of();
+        }
+        return period;
+    }
+
+    /** 行所属月头 → 该组周期 (月头无考勤组按行查无处理) */
+    public SettlePeriod requirePeriod(ReportSettleMonthEntity head, YearMonth label) {
+        if (head.getAttGroupId() == null) {
+            throw ReportErrorCode.SETTLE_ROW_NOT_FOUND.of();
+        }
+        return requirePeriod(String.valueOf(head.getAttGroupId()), label);
+    }
+
+    /** 当前周期未结束 (周期末日 >= 今天) = 仅预览; 周期结束次日起可确认/微调 */
+    public boolean currentMonth(SettlePeriod period) {
+        return !period.end().isBefore(OaTime.today());
+    }
+
+    /** 重算/首次确认: 早于起算月拒 → 周期尚未开始 (未来周期) 拒 */
+    public void assertSettleMonth(YearMonth month, SettlePeriod period) {
         if (month.isBefore(startMonth())) {
             throw ReportErrorCode.SETTLE_BEFORE_START.of(startMonth().toString());
         }
-        if (month.isAfter(YearMonth.from(OaTime.today()))) {
+        if (period.start().isAfter(OaTime.today())) {
             throw ReportErrorCode.SETTLE_FUTURE_MONTH.of();
         }
     }
@@ -78,18 +112,18 @@ public class ReportSettleValidator {
         }
     }
 
-    /** 确认只对已结束的月份 (当月/未来月拒) */
-    public void assertConfirmable(YearMonth month) {
-        assertSettleMonth(month);
-        if (!month.isBefore(YearMonth.from(OaTime.today()))) {
+    /** 确认只对已结束的周期 (未结束/未来周期拒) */
+    public void assertConfirmable(YearMonth month, SettlePeriod period) {
+        assertSettleMonth(month, period);
+        if (currentMonth(period)) {
             throw ReportErrorCode.SETTLE_CURRENT_MONTH.of();
         }
     }
 
-    /** 微调只对已结束且未确认的月份 */
-    public void assertAdjustable(YearMonth month, ReportSettleMonthEntity head) {
-        assertSettleMonth(month);
-        if (!month.isBefore(YearMonth.from(OaTime.today()))) {
+    /** 微调只对已结束且未确认的周期 */
+    public void assertAdjustable(YearMonth month, SettlePeriod period, ReportSettleMonthEntity head) {
+        assertSettleMonth(month, period);
+        if (currentMonth(period)) {
             throw ReportErrorCode.SETTLE_CURRENT_MONTH.of();
         }
         assertNotConfirmed(head);

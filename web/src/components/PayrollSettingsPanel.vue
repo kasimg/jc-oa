@@ -13,6 +13,11 @@ import {
 import { reqSeq } from '@/utils/reqSeq'
 import { submitWithToast, toast } from '@/stores/toast'
 
+const props = withDefaults(defineProps<{
+  /** 薪酬区: 管理区(normal)不显示排班制考勤组; 保密区(confidential)可选 */
+  zone?: 'normal' | 'confidential'
+}>(), { zone: 'normal' })
+
 interface SalarySettingsForm {
   templateId: string
   payDay: number | ''
@@ -33,7 +38,9 @@ const configSeq = reqSeq()
 /** 考勤组下拉：全部未删考勤组（含未配薪资），停用组标「（停用）」；空值槽 = 未选择 */
 const groupOptions = computed(() => [
   { v: '', t: '请选择考勤组' },
-  ...ATT_GROUP_OPTIONS.map((g) => ({ v: g.id, t: g.enabled ? g.name : `${g.name}（停用）` })),
+  ...ATT_GROUP_OPTIONS
+    .filter((g) => props.zone === 'confidential' || g.attendanceType !== 2)
+    .map((g) => ({ v: g.id, t: g.enabled ? g.name : `${g.name}（停用）` })),
 ])
 const templateSelectOpts = computed(() => [
   { v: '', t: '请选择计薪模板' },

@@ -27,6 +27,13 @@ export interface CheckinToday {
 
 export type LocationProvider = "amap" | "system";
 
+/** 自助选班候选项（服务端按排班制考勤组配置过滤后的工作班） */
+export interface CheckinShiftChoice {
+  id: string;
+  name: string;
+  span: string;
+}
+
 export interface CheckinSelf {
   serverTime: string;
   workDate: string;
@@ -44,6 +51,16 @@ export interface CheckinSelf {
   locationProvider: LocationProvider;
   points: CheckinPoint[];
   today: CheckinToday[];
+  /** 考勤组类型 (2=排班制; null=未挂组) */
+  attendanceType: number | null;
+  /** 当天是否可自助选班/改选/清空 (排班制空日或本人自选且当日暂无打卡流水、周期未封账) */
+  selfShiftEditable: boolean;
+  /** 当前是否本人自选班次 */
+  selfShiftSelected: boolean;
+  /** 当前本人自选班次 id (未自选=null) */
+  selfShiftId: string | null;
+  /** 当前排班制考勤组可自选的工作班（空 = 无可选; 服务端按组配置过滤） */
+  selfShiftOptions: CheckinShiftChoice[];
 }
 
 export interface CheckinReason {
@@ -104,10 +121,34 @@ export async function fetchSelf(): Promise<CheckinSelf> {
     return {
       serverTime: "", workDate: "", shift: null, leaveFreeSlot: null, leaveFreeFrom: null,
       leaveFreeTo: null, faceReady: false, photoRequired: true, locationProvider: "amap",
-      points: [], today: [],
+      points: [], today: [], attendanceType: null, selfShiftEditable: false,
+      selfShiftSelected: false, selfShiftId: null, selfShiftOptions: [],
     };
   }
-  return { ...row, locationProvider: row.locationProvider === "system" ? "system" : "amap" };
+  const selfShiftOptions: CheckinShiftChoice[] = Array.isArray(row.selfShiftOptions)
+    ? row.selfShiftOptions
+      .map((s) => ({
+        id: String(s.id ?? ""),
+        name: s.name == null ? "" : String(s.name),
+        span: s.span == null ? "" : String(s.span),
+      }))
+      .filter((s) => s.id !== "")
+    : [];
+  return {
+    ...row,
+    locationProvider: row.locationProvider === "system" ? "system" : "amap",
+    attendanceType: row.attendanceType ?? null,
+    selfShiftEditable: row.selfShiftEditable === true,
+    selfShiftSelected: row.selfShiftSelected === true,
+    selfShiftId: row.selfShiftId == null ? null : String(row.selfShiftId),
+    selfShiftOptions,
+  };
+}
+
+/** 自助选班/清空当天班次 (排班制空日; shiftId=null 清空) 后回拉总览 */
+export async function selectShift(shiftId: string | null): Promise<CheckinSelf> {
+  await apiPost<null>(EP.checkin.shiftSelect, { shiftId: shiftId ?? "" });
+  return fetchSelf();
 }
 
 /** 打卡前检视：同一套判定链只判不落表（不拍照、不比对） */

@@ -165,7 +165,7 @@ async function submitPatch(): Promise<void> {
 function detailRows(day: AttendanceCalendarDayRow): { label: string; value: string }[] {
   return [
     { label: "日期", value: day.workDate },
-    { label: "班次", value: day.shiftName === "" ? "休" : `${day.shiftName} ${day.shiftSpan}`.trim() },
+    { label: "班次", value: day.shiftName === "" ? "未排班" : `${day.shiftName} ${day.shiftSpan}`.trim() },
     { label: "状态", value: day.statusText === "" ? "—" : day.statusText },
     { label: "卡时刻", value: cellSubText(day) },
   ];
@@ -222,7 +222,7 @@ function detailRows(day: AttendanceCalendarDayRow): { label: string; value: stri
           </template>
         </view>
       </view>
-      <text class="at__legend">绿=正常 · 红=迟到/早退/缺卡/旷工 · 灰=休息 · 点日期看详情，异常日可一键补卡</text>
+      <text class="at__legend">绿=正常 · 红=迟到/早退/缺卡/旷工 · 灰=休息/未排班 · 点日期看详情，异常日可一键补卡</text>
     </template>
 
     <OaSheet v-model:show="showSheet" :title="sheetMode === 'patch' ? `补卡 ${activeDay?.workDate ?? ''}` : `考勤 ${activeDay?.workDate ?? ''}`">

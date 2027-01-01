@@ -4,8 +4,10 @@
 // 本页只取「近 6 月」做概览, 完整窗口在同组「入离趋势 / 年度分析」页; 纯读, 零写动作。
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, BarChart3, Users } from 'lucide-vue-next'
+import { ArrowRight } from 'lucide-vue-next'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import ChartCard from '@/components/ChartCard.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import {
   PERSONNEL_STATISTICS, ensureStatisticsBoot, resetStatisticsBoot,
@@ -58,7 +60,9 @@ const LINKS = [
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStatistics"
       :retry="ensureStatisticsBoot"
@@ -74,23 +78,20 @@ const LINKS = [
     <template v-else>
       <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <!-- 近 6 月入离趋势 -->
-        <div class="card">
-          <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-            <BarChart3 class="h-4 w-4 text-accent" />
-            <span class="text-[15px] font-bold">近 6 个月入职 / 离职</span>
-            <span class="ml-auto text-[12.5px] text-ink-3">
+        <ChartCard title="近 6 个月入职 / 离职">
+          <template #extra>
+            <span class="text-[12.5px] text-ink-3">
               本月入职 {{ intFmt(currentMonth?.hireCount ?? 0) }} · 离职 {{ intFmt(currentMonth?.leaveCount ?? 0) }}
             </span>
-          </div>
+          </template>
           <div
             v-if="!recentTrend.length"
-            class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+            class="py-10 text-center text-[12.5px] text-ink-3"
           >
             还没有趋势数据。
           </div>
           <div
             v-else
-            class="px-[18px] pb-4 pt-5"
           >
             <div class="flex h-[160px] items-end gap-5">
               <div
@@ -120,24 +121,22 @@ const LINKS = [
               <span>离职合计 <b class="num text-ink-2">{{ intFmt(recentTotals.leave) }}</b> 人</span>
             </div>
           </div>
-        </div>
+        </ChartCard>
 
         <!-- 部门 Top5 -->
-        <div class="card">
-          <div class="flex items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-            <Users class="h-4 w-4 text-accent" />
-            <span class="text-[15px] font-bold">部门在职人数 Top 5</span>
-            <span class="ml-auto text-[12.5px] text-ink-3">共 {{ dashboard.deptDistribution.length }} 个部门</span>
-          </div>
+        <ChartCard title="部门在职人数 Top 5">
+          <template #extra>
+            <span class="text-[12.5px] text-ink-3">共 {{ dashboard.deptDistribution.length }} 个部门</span>
+          </template>
           <div
             v-if="!topDepts.length"
-            class="px-[18px] py-10 text-center text-[12.5px] text-ink-3"
+            class="py-10 text-center text-[12.5px] text-ink-3"
           >
             部门维度还没有在职记录。
           </div>
           <div
             v-else
-            class="space-y-3 px-[18px] py-4"
+            class="space-y-3"
           >
             <div
               v-for="d in topDepts"
@@ -150,40 +149,41 @@ const LINKS = [
               >
                 {{ d.departmentName || '未挂部门' }}
               </span>
-              <span class="h-2.5 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+              <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
                 <span
-                  class="block h-full rounded-[3px] bg-accent"
+                  class="block h-full rounded-full bg-accent"
                   :style="{ width: `${Math.round((d.count / deptMax) * 100)}%` }"
                 />
               </span>
               <span class="num w-8 shrink-0 text-right text-[13px] font-semibold">{{ intFmt(d.count) }}</span>
             </div>
           </div>
-        </div>
+        </ChartCard>
       </div>
 
       <!-- 用工性质 -->
-      <div class="card">
-        <div class="flex flex-wrap items-center gap-2 border-b border-line px-[18px] pb-3 pt-4">
-          <span class="text-[15px] font-bold">在职用工性质结构</span>
-          <span class="text-[12.5px] text-ink-3">在职 {{ intFmt(workTypeTotal) }} 人，实习生 {{ intFmt(internCount) }} 人</span>
+      <ChartCard
+        title="在职用工性质结构"
+        :note="`在职 ${intFmt(workTypeTotal)} 人，实习生 ${intFmt(internCount)} 人`"
+      >
+        <template #extra>
           <RouterLink
             to="/statdistribution"
-            class="ml-auto flex items-center gap-1 text-[12.5px] text-accent"
+            class="flex items-center gap-1 text-[12.5px] text-accent"
           >
             看完整结构<ArrowRight class="h-3.5 w-3.5" />
           </RouterLink>
-        </div>
-        <div class="grid grid-cols-1 gap-x-8 gap-y-3 px-[18px] py-4 md:grid-cols-2">
+        </template>
+        <div class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
           <div
             v-for="w in dashboard.workTypeDistribution"
             :key="w.workType"
             class="flex items-center gap-3"
           >
             <span class="w-16 shrink-0 text-[12.5px] text-ink-2">{{ w.workTypeText }}</span>
-            <span class="h-2.5 flex-1 overflow-hidden rounded-[3px] bg-panel-2">
+            <span class="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
               <span
-                class="block h-full rounded-[3px] bg-info"
+                class="block h-full rounded-full bg-info"
                 :style="{ width: `${Math.round((w.count / workTypeMax) * 100)}%` }"
               />
             </span>
@@ -192,7 +192,7 @@ const LINKS = [
             </span>
           </div>
         </div>
-      </div>
+      </ChartCard>
 
       <!-- 专题入口 -->
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">

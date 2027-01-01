@@ -68,12 +68,15 @@ public class ExpandTabPointsSeedTest extends SysadminTestSupport {
             Map.entry("act:customer.tab.biz", Set.of("admin", "business", "bdirector")),
             Map.entry("act:customer.tab.all", ALL_INTERNAL_EXCEPT_EMP_PM),
             Map.entry("act:customer.map.view", ALL_INTERNAL_EXCEPT_EMP_PM),
-            Map.entry("act:contract.tab.owner", Set.of("admin", "business", "bdirector", "pm", "pa", "employee")),
+            Map.entry("act:contract.tab.owner",
+                    Set.of("admin", "business", "bdirector", "pm", "pa", "employee", "assetadmin", "approval_staff")),
             Map.entry("act:contract.tab.all", ALL_INTERNAL_EXCEPT_EMP_PM),
-            Map.entry("act:settle.bill.biz", Set.of("admin", "business", "bdirector")),
+            Map.entry("act:settle.bill.biz",
+                    Set.of("admin", "business", "bdirector", "pm", "pa", "employee", "assetadmin", "approval_staff")),
             Map.entry("act:settle.bill.all", ALL_INTERNAL_EXCEPT_EMP_PM),
             Map.entry("act:settle.balance.view", ALL_INTERNAL_EXCEPT_EMP_PM_HR),
-            Map.entry("act:reim.tab.mine", ALL_INTERNAL),
+            Map.entry("act:reim.tab.mine", Set.of("admin", "gm", "bdirector", "pdirector", "odirector",
+                    "business", "finance", "hr", "pm", "pa", "employee", "assetadmin", "approval_staff")),
             Map.entry("act:reim.tab.all", ALL_INTERNAL_EXCEPT_EMP_PM),
             Map.entry("act:inquiry.view", ALL_INTERNAL_EXCEPT_EMP_PM_HR),
             Map.entry("act:pricingHistory.all", ALL_INTERNAL_EXCEPT_EMP_PM_HR),
@@ -83,7 +86,8 @@ public class ExpandTabPointsSeedTest extends SysadminTestSupport {
 
     private static final List<String> ROLES = List.of(
             "admin", "business", "pm", "supplier", "finance",
-            "pdirector", "bdirector", "gm", "odirector", "hr", "employee", "pa", "assetadmin");
+            "pdirector", "bdirector", "gm", "odirector", "hr", "employee", "pa", "assetadmin",
+            "approval_staff");
 
     @Test
     @DisplayName("V483 + seed §42 双写: 15 个新增点挂点 / sys_role_menu / 载体 points 三轨一致")

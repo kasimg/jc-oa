@@ -140,7 +140,7 @@ defineExpose({ exportCsv })
       <section class="card overflow-hidden px-0 py-0">
         <div class="px-[18px] pb-3 pt-4">
           <div class="text-[15px] font-bold">
-            成本分类汇总（{{ period }}）
+            成本分类汇总{{ period ? `（${period}）` : '' }}
           </div>
         </div>
         <!-- 汇总表 (ADR 0018 表头合并排序筛选): 合计行随筛选行集现算 -->
@@ -180,7 +180,7 @@ defineExpose({ exportCsv })
       <div class="flex flex-col gap-4">
         <section class="card px-[18px] py-4">
           <div class="text-[15px] font-bold">
-            成本结构（{{ period }}）
+            成本结构{{ period ? `（${period}）` : '' }}
           </div>
           <div class="mt-3 flex items-center gap-5">
             <div class="relative shrink-0">
@@ -240,7 +240,7 @@ defineExpose({ exportCsv })
 
         <section class="card overflow-hidden px-0 py-0">
           <div class="px-[18px] pb-2 pt-4 text-[15px] font-bold">
-            细目节点明细（{{ period }}）
+            细目节点明细{{ period ? `（${period}）` : '' }}
           </div>
           <!-- 明细表 (ADR 0018 表头合并排序筛选) -->
           <OaTable

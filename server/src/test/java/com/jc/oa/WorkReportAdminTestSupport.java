@@ -191,7 +191,7 @@ abstract class WorkReportAdminTestSupport extends OaIntegrationTest {
                 "{\"today\":\"" + today + "\",\"plan\":\"\",\"others\":\"\"}");
     }
 
-    protected void insertFixedGroup(long empId1, long empId2) {
+    protected long insertFixedGroup(long empId1, long empId2) {
         long shiftId = jdbc.queryForObject("""
                 insert into hros_att_shift (name, shift_type, work_start, work_end,
                     rest_start, rest_end, work_hours)
@@ -206,6 +206,7 @@ abstract class WorkReportAdminTestSupport extends OaIntegrationTest {
                 groupId, empId1);
         jdbc.update("insert into hros_att_group_member (group_id, employee_id) values (?, ?)",
                 groupId, empId2);
+        return groupId;
     }
 
     protected String getAs(String session, String path) {

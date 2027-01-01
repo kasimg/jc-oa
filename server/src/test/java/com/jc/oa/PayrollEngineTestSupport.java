@@ -28,7 +28,7 @@ abstract class PayrollEngineTestSupport extends PayrollSealTestSupport {
     protected static final String SENIORITY = "工龄工资";
     protected static final String PERSONAL = "事假扣除";
     protected static final String SICK = "病假扣除";
-    protected static final String LATE = "日报及迟到早退扣款";
+    protected static final String LATE = "全勤奖扣除";
     protected static final String OT = "加班补助";
     protected static final String FULL_ATT = "全勤奖";
     protected static final AtomicInteger SEQ = new AtomicInteger();

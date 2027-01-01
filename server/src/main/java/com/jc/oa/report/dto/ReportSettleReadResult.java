@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * GET /api/report-settle 响应壳 (读键 reportSettle): rows = 单个月结算视图 (一元),
+ * GET /api/report-settle 响应壳 (读键 reportSettle): rows = 单考勤组周期月结算视图 (一元),
  * hiddenColumns 由 ReadGate 装配。行形状见 {@link ReportSettleMonthView}。
  */
 @JsonFilter(PermissionConstants.FILTER_ID)

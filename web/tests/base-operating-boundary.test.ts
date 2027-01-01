@@ -111,12 +111,10 @@ describe('基地经营 · data/baseOperating 契约与 fail-closed', () => {
 })
 
 describe('基地经营 · 视图接线与红线检查', () => {
-  it('基地经营主页面含基地切换器、实时花名册且受 baseoperating.view 控制', () => {
+  it('基地经营主页面已按 ADR-0031 收口为基地门户迁移引导页且不含逐人工资字样', () => {
     const view = src('views/base-operating/index.vue')
-    expect(view).toContain("PT['baseoperating.view']")
-    expect(view).toContain('loadOperatingBases')
-    expect(view).toContain('loadOperatingRoster')
-    expect(view).toContain('useKeepAliveRefresh')
+    expect(view).toContain('BasePortalRedirectView')
+    expect(view).toContain('<PageHeader')
     expect(view).not.toContain('实发')
     expect(view).not.toContain('应发')
   })

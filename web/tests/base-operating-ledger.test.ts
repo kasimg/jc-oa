@@ -237,11 +237,9 @@ describe('基地经营 Ticket 12 · 经营台账与微调层数据层', () => {
 })
 
 describe('基地经营 Ticket 12 · 组件接线与红线检查', () => {
-  it('基地经营主视图接入「经营台账」页签并受 baseoperating.view 权限控制，严禁基地经营结余', () => {
+  it('基地经营主视图收口为基地门户引导页，经营台账面板保留双线追溯与微调能力且严禁基地经营结余', () => {
     const indexVue = src('views/base-operating/index.vue')
-    expect(indexVue).toContain("key: 'ledger', label: '经营台账'")
-    expect(indexVue).toContain('BaseOperatingLedgerPanel')
-    expect(indexVue).toContain("PT['baseoperating.view']")
+    expect(indexVue).toContain('BasePortalRedirectView')
     expect(indexVue).not.toContain('基地经营结余')
 
     const panel = src('components/BaseOperatingLedgerPanel.vue')

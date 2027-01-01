@@ -480,7 +480,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
             v-for="c in BASE_PAY_CANDIDATES"
             :key="c.employeeId"
             class="flex items-center justify-between gap-3 px-2 py-2 text-[12.5px]"
-            :class="c.eligible ? 'cursor-pointer hover:bg-surface-2/50' : 'cursor-not-allowed bg-surface-2/30 opacity-65'"
+            :class="c.eligible ? 'cursor-pointer hover:bg-panel-2/50' : 'cursor-not-allowed bg-panel-2/30 opacity-65'"
           >
             <div class="flex items-center gap-2.5">
               <input
@@ -496,7 +496,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
                   v-if="c.empNo"
                   class="ml-1.5 font-mono text-[11.5px] text-ink-3"
                 >{{ c.empNo }}</span>
-                <span class="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-2">
+                <span class="ml-2 rounded bg-panel-2 px-1.5 py-0.5 text-[11px] text-ink-2">
                   {{ c.groupName }}
                 </span>
               </div>

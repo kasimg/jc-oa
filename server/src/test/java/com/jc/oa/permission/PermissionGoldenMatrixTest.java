@@ -66,7 +66,15 @@ import static org.assertj.core.api.Assertions.assertThat;
             Map.entry("baseOperatingPayrollSlipFeedbacks", SUP), Map.entry("baseOperatingPayrollSlipStats", SUP),
             Map.entry("baseOperatingPayrollPayBatches", SUP), Map.entry("baseOperatingPayrollPayBatch", SUP),
             Map.entry("baseOperatingPayrollPayCandidates", SUP), Map.entry("baseOperatingAdjustments", SUP),
-            Map.entry("baseOperatingLedger", SUP), Map.entry("demand", SUP),
+            Map.entry("baseOperatingLedger", SUP), Map.entry("basePortalContext", SUP),
+            Map.entry("basePortalTasks", SUP), Map.entry("basePortalAttendanceBoard", SUP),
+            Map.entry("basePortalSchedules", SUP), Map.entry("basePortalAttendanceMonthly", SUP),
+            Map.entry("basePortalApprovalYield", SUP), Map.entry("basePortalApprovalTasks", SUP),
+            Map.entry("basePortalInternalSettleRef", SUP), Map.entry("basePortalPerfLedger", SUP),
+            Map.entry("basePortalYieldMonthly", SUP), Map.entry("basePortalEmployeeHome", SUP),
+            Map.entry("basePortalDashboard", SUP), Map.entry("basePortalPerfRules", SUP),
+            Map.entry("basePortalPayroll", SUP), Map.entry("basePortalExpenses", SUP),
+            Map.entry("basePortalOperatingLedger", SUP), Map.entry("demand", SUP),
             Map.entry("demandDetail", SUP), Map.entry("demandStats", SUP),
             Map.entry("reconcileLedger", SUP), Map.entry("mySettleApplies", SUP),
             Map.entry("projectTabs", SUP), Map.entry("reconcileEntitySummary", SUP),
@@ -104,11 +112,11 @@ import static org.assertj.core.api.Assertions.assertThat;
         return out;
     }
     @Test
-    @DisplayName("格子数钉死: 265 读键 × 11 基线 = 2915 格")
+    @DisplayName("格子数钉死: 281 读键 × 11 基线 = 3091 格")
     void cellCountPinned() {
-        assertThat(policy.readAcl()).hasSize(265); // 261 + customerTabs/contractTabs/reimTabs/settleBillTabs(+4)
+        assertThat(policy.readAcl()).hasSize(281); // 265 + basePortal(+16)
         assertThat(SysadminConstants.BASES).hasSize(11);
-        assertThat(allBases().size() * policy.readAcl().size()).isEqualTo(2915);
+        assertThat(allBases().size() * policy.readAcl().size()).isEqualTo(3091);
     }
     @Test
     @DisplayName("表级读 × 字段级 mask × 行级 scope: 10 基线 × 32 键逐格与批 2/4 登记表一致")
@@ -136,8 +144,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                 }
             }
         }
-        // 265 读键 × 11 基线 = 2915 (261 + customerTabs/contractTabs/reimTabs/settleBillTabs)
-        assertThat(cells).isEqualTo(2915);
+        // 281 读键 × 11 基线 = 3091 (265 + basePortal 16 键)
+        assertThat(cells).isEqualTo(3091);
         assertThat(diff).as("金矩阵有 " + diff.size() + " 格与登记表不一致").isEmpty(); }
     private static final Object PASS = new Object(), MASKED = new Object(), DENIED = new Object();
     private static Object expectedCell(RoleView role, String key) {
@@ -185,8 +193,8 @@ import static org.assertj.core.api.Assertions.assertThat;
     }
     @Test
     @DisplayName("写端点: 全格齐全 (批3 60 + 各线递增), WARN 清零, 会话/自助/不设闸链判 bases=[\"*\"]")
-    void writeAclPinned() { var w = policy.writeAcl(); // 561 = 550 + ticket 09 (+9) + ticket 12 (+2)
-        assertThat(w).hasSize(561).containsKeys("/api/base/task/save", "/api/sysadmin/job-run", "/api/base/task/floor-qty", "/api/attendance/monthly/seal",
+    void writeAclPinned() { var w = policy.writeAcl(); // 583 = 561 + basePortal(+17) + main(+5)
+        assertThat(w).hasSize(583).containsKeys("/api/base/task/save", "/api/sysadmin/job-run", "/api/base/task/floor-qty", "/api/attendance/monthly/seal",
                 "/api/base-operating/internal-settlement/line/save", "/api/base-operating/internal-settlement/line/delete",
                 "/api/base-operating/expense/payment/add", "/api/base-operating/expense/follow-up", "/api/base-operating/expense/payable/void",
                 "/api/attendance/simulate/punch", "/api/settle/bill-withdraw", "/api/payroll/archive/cell", "/api/work-report/settle/recalc",
@@ -262,7 +270,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         for (String arPath : List.of("invoice-update", "invoice-link", "invoice-unlink")) {
             assertThat(w.get("/api/ar/" + arPath).points()).containsExactly("ar.invoice");
         }
-        assertThat(w.values().stream().filter(r -> r.points().isEmpty()).count()).isEqualTo(45);
+        assertThat(w.values().stream().filter(r -> r.points().isEmpty()).count()).isEqualTo(48);
         for (String path : List.of("/api/msg/read", "/api/msg/read-all", "/api/portal/entry/{token}", "/api/ai/v1/customers/resolve",
                 "/api/ai/v1/employees/resolve", "/api/ai/v1/projects/preview", "/api/ai/v1/projects/batch-create",
                 "/api/ai/v1/demands/preview", "/api/ai/v1/demands/submit", "/api/ai/v1/operating/confirm")) {

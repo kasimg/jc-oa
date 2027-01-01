@@ -119,6 +119,10 @@ public class PayrollZoneValidator {
         }
     }
 
+    public String attGroupDisplayName(Long attGroupId) {
+        return zoneService.attGroupDisplayName(attGroupId);
+    }
+
     private String attGroupName(Long attGroupId) {
         return OaTexts.text(zoneService.attGroupDisplayName(attGroupId));
     }

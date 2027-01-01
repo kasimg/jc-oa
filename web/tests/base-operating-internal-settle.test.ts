@@ -270,10 +270,9 @@ describe('基地内部结算 Ticket 05 · data/baseOperatingInternalSettle 契�
 })
 
 describe('基地内部结算 Ticket 05 · 双入口接线与前端红线守卫', () => {
-  it('基地经营页与项目详情页均已接入内部结算页签，且严守 useFormDirty / useResetOnOpen / settleLine 单源', () => {
+  it('基地经营页收口为基地门户引导页，项目详情页保留内部结算页签且严守 useFormDirty / useResetOnOpen / settleLine 单源', () => {
     const baseOperatingPage = src('views/base-operating/index.vue')
-    expect(baseOperatingPage).toContain('BaseInternalSettlePanel')
-    expect(baseOperatingPage).toContain("key: 'internalSettle'")
+    expect(baseOperatingPage).toContain('BasePortalRedirectView')
 
     const projectPage = src('views/project/index.vue')
     expect(projectPage).toContain('BaseInternalSettlePanel')

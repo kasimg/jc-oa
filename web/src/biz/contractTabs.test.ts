@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { defaultContractTab, visibleContractTabs } from './contractTabs'
 
 describe('contractTabs', () => {
-  it('both owner and all points -> owner first and default', () => {
+  it('both owner and all points -> owner first, default all (ADR 0028)', () => {
     const has = (p: string) => p === 'contract.tab.owner' || p === 'contract.tab.all'
     expect(visibleContractTabs(has).map((t) => t.key)).toEqual(['owner', 'all'])
-    expect(defaultContractTab(has)).toBe('owner')
+    expect(defaultContractTab(has)).toBe('all')
   })
 
   it('only owner point -> hides all', () => {

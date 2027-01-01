@@ -33,6 +33,7 @@ function stubGet(): void {
           id: '2', name: '排班组', attendanceType: 2, shiftId: '5',
           workdays: [1, 2, 3, 4, 5], biweekly: false, enabled: true, memberCount: 0,
           patchCardMonthlyLimit: null, patchCardDays: null,
+          selfShiftIds: ['5', '6'],
           scopeDepartmentIds: [], scopeEmployeeIds: [], createdAt: '2026-11-02 09:00:00',
         },
       ],
@@ -47,7 +48,7 @@ function form(over: Partial<AttendanceGroupForm> = {}): AttendanceGroupForm {
     id: '', name: '测试组', shiftId: '5', attendanceType: 1, workdays: [1, 2, 3, 4, 5],
     workdays2: [], biweekly: false, enabled: true,
     patchCardMonthlyLimit: '', patchCardDays: '',
-    departmentIds: [], employeeIds: [], cardPointIds: [], ...over,
+    departmentIds: [], employeeIds: [], cardPointIds: [], selfShiftIds: [], ...over,
   }
 }
 
@@ -70,6 +71,14 @@ describe('考勤组行回显 (T12)', () => {
     expect(ATT_GROUPS.rows[0]!.patchCardDays).toBe(3)
     expect(ATT_GROUPS.rows[1]!.patchCardMonthlyLimit).toBeNull()
     expect(ATT_GROUPS.rows[1]!.patchCardDays).toBeNull()
+  })
+
+  it('selfShiftIds 回显与保存: 空 = 全部工作班, 非空原样回传', async () => {
+    await loadAttendanceGroups({ keyword: '', enabled: '', page: 1, size: 20 })
+    expect(ATT_GROUPS.rows[0]!.selfShiftIds).toEqual([])
+    expect(ATT_GROUPS.rows[1]!.selfShiftIds).toEqual(['5', '6'])
+    await saveAttendanceGroup(form({ attendanceType: 2, selfShiftIds: ['5'] }))
+    expect(savedBody().selfShiftIds).toEqual(['5'])
   })
 })
 

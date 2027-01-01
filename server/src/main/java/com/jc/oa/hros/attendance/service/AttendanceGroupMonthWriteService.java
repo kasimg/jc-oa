@@ -69,7 +69,7 @@ public class AttendanceGroupMonthWriteService {
                 queryService.findGroupOrNull(OrgIdUtils.parseOrNull(req.groupId())));
         int year = factory.requireYear(req.year());
         int month = factory.requireMonth(req.month());
-        archiveValidator.requireClosedMonth(year, month);
+        archiveValidator.requireClosedMonth(group, year, month);
         List<Long> members = sealValidator.assertSealable(group, year, month);
         AttendanceGroupMonthEntity row = storeSealed(group, year, month);
         rebuildSnapshot(row.getId(), members);
@@ -109,7 +109,7 @@ public class AttendanceGroupMonthWriteService {
                 monthlyWriteService.findRow(OrgIdUtils.parseOrNull(req.employeeId()),
                         ym.getYear(), ym.getMonthValue()));
         String name = monthlyWriteService.employeeName(monthly.getEmployeeId());
-        monthLock.requireOpen(monthly.getEmployeeId(), name, ym.atDay(1), ym.atEndOfMonth());
+        monthLock.requireOpenLabel(monthly.getEmployeeId(), name, ym);
         archiveValidator.requireAdjustable(req.field(), req.value());
         String remark = archiveValidator.requireRemark(req.remark());
         String oldValue = applyField(monthly, req.field(), req.value());

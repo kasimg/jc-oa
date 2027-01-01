@@ -150,7 +150,7 @@ public class PayrollMonthlyWriteService {
                 req.year(), req.month());
         batchScope.checkCoversAll(rows, PayrollMonthlyEntity::getEmployeeId);
         monthlyValidator.checkConfirmBatch(rows);
-        monthlyValidator.checkDailyReportSettled(rows);
+        monthlyValidator.checkDailyReportSettled(group.getAttGroupId(), rows);
         groupMonthGate.checkConfirmSealFresh(group, req.year(), req.month());
         transit(rows, PayrollMonthlyStatusEnum.LOCKED);
         if (PayrollZoneHolder.isBase()) {

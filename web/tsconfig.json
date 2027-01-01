@@ -23,6 +23,6 @@
     },
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "portal/**/*.ts", "portal/**/*.vue", "vite.config.ts", "vite.portal.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "portal/**/*.ts", "portal/**/*.vue", "base-portal/**/*.ts", "base-portal/**/*.vue", "vite.config.ts", "vite.portal.config.ts", "vite.base-portal.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

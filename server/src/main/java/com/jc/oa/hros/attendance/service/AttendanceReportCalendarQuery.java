@@ -2,6 +2,7 @@ package com.jc.oa.hros.attendance.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jc.oa.common.base.OaConstants;
+import com.jc.oa.common.base.OaTexts;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupEntity;
 import com.jc.oa.hros.attendance.entity.AttendanceGroupMemberEntity;
 import com.jc.oa.hros.attendance.enums.AttendanceGroupTypeEnum;
@@ -12,6 +13,7 @@ import com.jc.oa.hros.attendance.mapper.AttendanceGroupMemberMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceScheduleMapper;
 import com.jc.oa.hros.attendance.util.AttendanceLeaveUtils;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -45,12 +47,18 @@ public class AttendanceReportCalendarQuery {
             Set<LocalDate> fullLeaveDays) {
     }
 
+    /** 考勤组结算周期 (label = 结束月标签; special=true 为保密区排班制组 21~20 周期) */
+    public record SettlePeriod(long groupId, String groupName, boolean special,
+            LocalDate start, LocalDate end) {
+    }
+
     private final AttendanceGroupMemberMapper memberMapper;
     private final AttendanceGroupMapper groupMapper;
     private final AttendanceScheduleMapper scheduleMapper;
     private final AttendanceEmployeeRefMapper employeeRefMapper;
     private final AttendanceApprovalRefMapper approvalRefMapper;
     private final AttendanceCalendarService calendarService;
+    private final AttendancePeriodService periodService;
 
     /** 全部考勤组成员 (员工基础信息 Java 拼; 组缺/员工缺不出行) */
     public List<MemberRow> members() {
@@ -82,6 +90,22 @@ public class AttendanceReportCalendarQuery {
             out.add(memberRow(employee, group));
         }
         return out;
+    }
+
+    /** 组×结束月标签 → 结算周期 (组查无 = null); 特殊组为上月21~本月20, 其余自然月 */
+    public SettlePeriod settlePeriod(long groupId, YearMonth label) {
+        AttendanceGroupEntity group = groupMapper.selectById(groupId);
+        if (group == null) {
+            return null;
+        }
+        AttendancePeriodService.PeriodWindow window = periodService.ofGroup(group, label);
+        return new SettlePeriod(group.getId(), OaTexts.text(group.getName()), window.special(),
+                window.start(), window.end());
+    }
+
+    /** 指定考勤组在册成员 (成员圈定口径同 members; 供按组结算) */
+    public List<MemberRow> membersOfGroup(long groupId) {
+        return members().stream().filter(m -> m.groupId() == groupId).toList();
     }
 
     /** 按登录账号反查考勤组成员 (未绑员工/未挂组 = null; 状态行用) */

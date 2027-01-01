@@ -12,6 +12,8 @@ import { ChevronDown, ChevronRight, Download, Plus, Upload } from 'lucide-vue-ne
 import ActionMenu from '@/components/ActionMenu.vue'
 import OptionalPageTabs from '@/components/OptionalPageTabs.vue'
 import { useSubTabs } from '@/components/subTabsBridge'
+import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
+import { useTableHeaderFilter } from '@/composables/useTableHeaderFilter'
 import type { RailSubTab } from '@/layouts/railLayout'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTopbarActions, type TopbarActionItem } from '@/components/topbarActionsBridge'
@@ -98,6 +100,19 @@ const categoryCols: OaCol<CategoryFlatRow>[] = [
   },
 ]
 const categoryPage = shallowRef(1)
+const categoryHf = useTableHeaderFilter(() => categoryRows.value, () => categoryCols)
+const hasFilterRail = useFilterRail(computed<FilterRailConfig | null>(() => {
+  if (tab.value !== 'category') return null
+  return {
+    cols: categoryCols,
+    colFilters: categoryHf.colFilters.value,
+    conflictCols: categoryHf.conflictCols.value,
+    facetLoader: categoryHf.facetLoader,
+    priorityCols: ['catName', 'code', 'positionCount', 'sort'],
+    onUpdateColFilters: (next) => { categoryHf.colFilters.value = next },
+    onClearAll: categoryHf.clearColFilters,
+  }
+}))
 const categorySize = shallowRef(20)
 
 function onCategoryAct(r: CategoryFlatRow, key: string): void {
@@ -426,11 +441,18 @@ const subTabsInRail = useSubTabs(computed<RailSubTab[]>(() => TABS.map((t) => ({
         <ListPane
           v-model:page="categoryPage"
           v-model:page-size="categorySize"
+          v-model:col-filters="categoryHf.colFilters.value"
+          v-model:sort="categoryHf.sort.value"
           header-filter
+          :hide-top-bar="hasFilterRail"
           :cols="categoryCols"
-          :rows="categoryRows"
+          :rows="categoryHf.filteredRows.value"
+          :facet-loader="categoryHf.facetLoader"
+          :conflict-cols="categoryHf.conflictCols.value"
+          :filter-epoch="categoryHf.filterEpoch.value"
           :row-key="categoryKeyOf"
           empty-text="还没有岗位类别"
+          @reset="categoryHf.clearColFilters"
           @act="onCategoryAct"
         >
           <template #cell-catName="{ row }">

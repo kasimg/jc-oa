@@ -74,7 +74,7 @@ export interface PayrollItemRow {
   /** 固定值归类 (V281: 1 基准值 / 2 每月手填; 非固定值恒 1) + 后端词面 */
   fixedValueMode: number
   fixedValueModeText: string
-  /** 项目配置: 日工资基数项 (事假/病假) / 全勤奖项 (日报及迟到早退扣款), 无配置位的类型恒空 */
+  /** 项目配置: 日工资基数项 (事假/病假) / 全勤奖项 (全勤奖扣除), 无配置位的类型恒空 */
   dayWageBaseItemIds: string[]
   fullAttendanceItemId: string
   /** v7 参数 (B 刀配置下沉): 病假比例 / 工龄系数 / 加班时薪, 空串 = 未配置走引擎缺省 */

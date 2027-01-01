@@ -85,8 +85,7 @@ public class SettleBillExportService {
     public ExportFile export(SettleBillExportRequest req) {
         RoleView role = exportValidator.checkRole(roles.current());
         boolean fullScope = tabScope.canAccessBillAll();
-        Set<String> visible = fullScope ? Set.of()
-                : (tabScope.canAccessBillBiz() ? tabScope.bizProjectCodes(role.nickname()) : Set.of());
+        Set<String> visible = fullScope ? Set.of() : tabScope.visibleProjectCodesByTabs(role.nickname());
         List<SettleBillEntity> bills = filterBills(req);
         if (!fullScope) {
             bills = scopeRows(bills, visible);

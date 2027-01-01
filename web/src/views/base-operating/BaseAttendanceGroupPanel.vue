@@ -107,7 +107,7 @@ const EMPTY_FORM: AttendanceGroupForm = {
   id: '', name: '', shiftId: '', attendanceType: ATTENDANCE_GROUP_TYPES.fixed,
   workdays: [1, 2, 3, 4, 5], workdays2: [], biweekly: false, enabled: true,
   patchCardMonthlyLimit: '', patchCardDays: '',
-  departmentIds: [], employeeIds: [], cardPointIds: [],
+  departmentIds: [], employeeIds: [], cardPointIds: [], selfShiftIds: [],
 }
 const form = reactive<AttendanceGroupForm>({ ...EMPTY_FORM, workdays: [...EMPTY_FORM.workdays], workdays2: [] })
 const { isDirty } = useFormDirty(form, modalOpen)
@@ -131,6 +131,7 @@ useResetOnOpen(modalOpen, () => {
       departmentIds: [...r.scopeDepartmentIds],
       employeeIds: [...r.scopeEmployeeIds],
       cardPointIds: [...r.cardPointIds],
+      selfShiftIds: [...r.selfShiftIds],
     })
   }
 })
@@ -140,10 +141,18 @@ const shiftSelectOpts = computed(() => [
   ...BASE_SHIFTS.map((s) => ({ v: s.id, t: `${s.name}（${s.span || '时刻见班次'}）` })),
 ])
 
+const baseWorkShiftOptions = computed(() => BASE_SHIFTS.filter((s) => s.shiftType === 1))
+
 function toggleWorkday(list: number[], code: number): void {
   const i = list.indexOf(code)
   if (i >= 0) list.splice(i, 1)
   else list.push(code)
+}
+
+function toggleSelfShift(id: string): void {
+  const i = form.selfShiftIds.indexOf(id)
+  if (i >= 0) form.selfShiftIds.splice(i, 1)
+  else form.selfShiftIds.push(id)
 }
 
 const detachTarget = shallowRef('')
@@ -447,6 +456,24 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => (
               :model-value="String(form.attendanceType)"
               @update:model-value="(v: string) => { form.attendanceType = Number(v) }"
             />
+          </OaFormField>
+          <OaFormField
+            v-if="form.attendanceType === ATTENDANCE_GROUP_TYPES.scheduled"
+            label="可自选班次"
+            span="full"
+            hint="留空 = 全部工作班可选；仅限制 App 空排班日自助选班，休息班不可选"
+          >
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="s in baseWorkShiftOptions"
+                :key="s.id"
+                class="btn sm"
+                :class="form.selfShiftIds.includes(s.id) ? 'primary' : 'ghost'"
+                @click="toggleSelfShift(s.id)"
+              >
+                {{ s.name }}
+              </button>
+            </div>
           </OaFormField>
           <OaFormField
             label="本周工作日"

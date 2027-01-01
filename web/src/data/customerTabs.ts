@@ -33,9 +33,10 @@ export function visibleCustTabs(hasPoint: (point: string) => boolean): CustTabDe
   return CUST_TABS.filter((t) => hasPoint(custTabPoint(t.key)))
 }
 
-/** 默认签 = 第一个有权限签 (一个都没有 → null, 页面不出签行也不拉数) */
+/** 默认签 = 持「全部」点落 all，否则第一个有权限签 (一个都没有 → null, 页面不出签行也不拉数; ADR 0028) */
 export function defaultCustTab(hasPoint: (point: string) => boolean): CustTabKey | null {
-  return visibleCustTabs(hasPoint)[0]?.key ?? null
+  const visible = visibleCustTabs(hasPoint)
+  return visible.some((t) => t.key === 'all') ? 'all' : visible[0]?.key ?? null
 }
 
 /** 按签行缓存: 每签一份互不污染 */

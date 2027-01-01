@@ -4,6 +4,7 @@
 // 窗口外的月份显示「—」而不是 0 —— 后端只对窗口内月份补零, 把窗口外读成 0 会得出「没人入职」的假结论。
 import { computed, shallowRef } from 'vue'
 import DataLoadBanner from '@/components/DataLoadBanner.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import { useFilterRail, type FilterRailConfig } from '@/components/filterRailBridge'
 import AnnualDetailPanel from './AnnualDetailPanel.vue'
@@ -71,6 +72,8 @@ useFilterRail(computed<FilterRailConfig>(() => ({
 
 <template>
   <div class="page-bounded">
+    <PageHeader title="统计分析" />
+
     <DataLoadBanner
       tag="personnelStatistics"
       :retry="ensureStatisticsBoot"

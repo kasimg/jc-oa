@@ -39,6 +39,7 @@ public class AttendanceGroupWriteService {
     private final AttendancePayrollGuardValidator payrollGuard;
     private final AttendancePayrollDetachQuery payrollPort;
     private final AttendanceBaseValidator baseValidator;
+    private final AttendanceGroupSelfShiftValidator selfShiftValidator;
 
     /** 新增/编辑合一: id 空 = 插入; 目标成员闸 → 纯净基地归属闸 → 组行落库 → 成员差集物化 → 回显组详情 */
     @Transactional
@@ -52,6 +53,7 @@ public class AttendanceGroupWriteService {
         }
         AttendanceErrorCode.SHIFT_NOT_FOUND.require(calendarService.shiftById(shiftId));
         AttendanceGroupEntity entity = factory.group(req, shiftId);
+        entity.setSelfShiftIds(selfShiftValidator.resolveConfig(req, current, entity));
         assertNameUnique(entity.getName(), current);
         Set<Long> target = resolveTarget(req);
         Long baseId = baseValidator.validateGroupSave(current, OrgIdUtils.parseOrNull(req.baseId()),

@@ -61,6 +61,7 @@ public final class AttendanceArchiveConstants {
 
     // ==== xlsx 导出 (两页: 月报网格 + 年假统计; 模板 考勤月报模板.xlsx) ====
     public static final String XLSX_TITLE_TEMPLATE = "%d年%02d月考勤加班统计表";
+    public static final String XLSX_PERIOD_TITLE_TEMPLATE = "%d年%02d月考勤加班统计表（%s~%s）";
     public static final String XLSX_SHEET_MONTH_TEMPLATE = "%d月";
     public static final String XLSX_SHEET_ANNUAL = "年假统计";
     public static final String XLSX_ANNUAL_TITLE_TEMPLATE = "%d年假统计计算";

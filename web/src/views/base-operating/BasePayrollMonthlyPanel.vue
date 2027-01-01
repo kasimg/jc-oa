@@ -622,7 +622,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       </div>
     </div>
 
-    <div class="rounded-[10px] border border-line bg-surface-2/40 px-4 py-2 text-[12px] text-ink-2">
+    <div class="rounded-[10px] border border-line bg-panel-2/40 px-4 py-2 text-[12px] text-ink-2">
       算薪口径：仅依据本基地已封账考勤月报快照与本基地个人定薪计算；不关联总部社保/公积金，个税/补贴/扣款由手填或 Excel 导入并在重算时保留，<strong>基地项目绩效</strong>为只读项（点击金额可查看逐日产量、量结版本与规则依据）。
     </div>
 
@@ -678,7 +678,7 @@ const hasTopbarActions = useTopbarActions(computed<TopbarActionItem[]>(() => {
       <template #cell-basePerf="{ row }">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-right tabular-nums transition-colors hover:bg-surface-2"
+          class="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-right tabular-nums transition-colors hover:bg-panel-2"
           @click="openPerfDrawer(row.employeeId)"
         >
           <span

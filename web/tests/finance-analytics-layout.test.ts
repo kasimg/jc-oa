@@ -161,8 +161,8 @@ describe('工单 13：财务看板与经营分析布局归位', () => {
     expect(el.querySelector('[data-test="mock-topbar"]')?.textContent).toContain('刷新')
     expect(el.querySelector('[data-test="filter-rail-search"] input')).not.toBeNull()
     expect(el.querySelector('main .card input[type="search"]')).toBeNull()
-    expect(el.querySelector('main input[placeholder="查询月 YYYY-MM"]')).not.toBeNull()
-    expect(el.querySelector('main')?.textContent).toContain('仅看未关闭')
+    expect(el.querySelector('[data-shared-key="month"]')).not.toBeNull()
+    expect(el.querySelector('[data-shared-key="onlyOpen"]')).not.toBeNull()
   })
 
   it('operating 顶栏按权限显示保存视图/导出，左侧筛选栏承载视角切换且不破坏无权限限制', async () => {

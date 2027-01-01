@@ -446,7 +446,7 @@ useFilterRail(computed<FilterRailConfig>(() => {
 
     <!-- ============ 页签 4: 余额流水 ============ -->
     <template v-else-if="tab === 'log'">
-      <div class="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-2">
+      <div class="flex items-center gap-2 rounded-[10px] border border-line bg-page px-3 py-2">
         <span class="text-[12.5px] text-ink-3">年度</span>
         <OaSelect
           class="iw-s"

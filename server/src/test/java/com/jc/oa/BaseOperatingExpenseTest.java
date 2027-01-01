@@ -19,11 +19,12 @@ import org.junit.jupiter.api.Test;
 class BaseOperatingExpenseTest extends BaseOperatingExpenseTestSupport {
 
     @Test
-    @DisplayName("分类字典: 预设8项不含自营工资; 禁止建自营工资; 已引用禁物理删只停用, 历史保留原分类")
+    @DisplayName("分类字典: 预设10项含自营/常规工资支出(V495); 禁止手建自营工资; 已引用禁物理删只停用, 历史保留原分类")
     void categoryDictionary_presetEight_andProtectReferencedFromDelete() {
         List<Map<String, Object>> cats = rows(fetchAs(CAT_LIST, opACookie));
         assertThat(cats).extracting(r -> String.valueOf(r.get("name")))
-                .containsExactly("社保费用", "人力服务费", "办公消耗品", "水电费", "房租", "其他", "税费", "技术服务费")
+                .containsExactly("自营工资支出", "常规工资支出", "社保费用", "人力服务费",
+                        "办公消耗品", "水电费", "房租", "其他", "税费", "技术服务费")
                 .doesNotContain("自营工资");
         assertThat(code(postAs(opACookie, CAT_SAVE, Map.of("name", "自营工资", "sortNum", 90))))
                 .isEqualTo("BASEOP-1012");

@@ -10,7 +10,7 @@ const session = loadSession()
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 p-3">
+  <div class="page-bounded">
     <SupplierDetail
       :id="session?.sid"
       mode="supplier"

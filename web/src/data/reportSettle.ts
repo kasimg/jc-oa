@@ -1,8 +1,8 @@
-// 日报结算数据层 (V287) — 人事端「考勤 → 日报结算」签:
-//   读 GET /api/report-settle?year=&month= (键 reportSettle; 壳 rows[0] = 月视图; 无点 REPORT-1019)
+// 日报结算数据层 (V287 / V487 按考勤组独立) — 人事端「考勤 → 日报结算」签:
+//   读 GET /api/report-settle?year=&month=&groupId= (键 reportSettle; 壳 rows[0] = 月视图; 无点 REPORT-1019)
 //   写 POST /api/work-report/settle/recalc|confirm|cancel-confirm|adjust
-//   (点 report.settle.recalc/confirm/adjust; 确认返回 confirmed=false 时两个名单 = 需再次确认的前列示)。
-// 月视图 = 月头状态 + 一人一行 (应交/按时/系统次数/未到截止/待排班 + 人事调整 + 结算次数/金额 + tip 日期与历次微调)。
+//   (点 report.settle.recalc/confirm/adjust; 重算/确认/取消确认带 groupId; 确认返回 confirmed=false 时两个名单 = 需再次确认的前列示)。
+// 月视图 = 考勤组×周期月头状态 + 周期窗口 + 一人一行 (应交/按时/系统次数/未到截止/待排班 + 人事调整 + 结算次数/金额 + tip 日期与历次微调)。
 // 契约照 server com.jc.oa.report.dto.ReportSettle*View; 判码收口 helpers, 写反馈走视图 submitWithToast。
 import { get, post } from '@/api/http'
 import { assertApiOn, unwrap } from '@/data/helpers'
@@ -50,7 +50,7 @@ export interface ReportSettleRow {
   adjusts: ReportSettleAdjust[]
 }
 
-/** 月视图 (status 0 未确认 / 1 已确认; currentMonth = 当月只预览) */
+/** 月视图 (status 0 未确认 / 1 已确认; currentMonth = 当前周期未结束仅预览) */
 export interface ReportSettleMonth {
   year: number
   month: number
@@ -60,6 +60,12 @@ export interface ReportSettleMonth {
   confirmed: boolean
   /** 起算月 YYYY-MM (服务端单源; 缺省/脏值 = 空串) */
   startMonth: string
+  /** 所属考勤组 (V487 按组独立) */
+  groupId: string
+  groupName: string
+  /** 周期窗口 YYYY-MM-DD (保密区排班制组 = 上月21~本月20) */
+  periodStart: string
+  periodEnd: string
   rows: ReportSettleRow[]
 }
 
@@ -125,6 +131,10 @@ function monthOf(raw: Record<string, unknown>): ReportSettleMonth {
     currentMonth: raw.currentMonth === true,
     confirmed: raw.confirmed === true,
     startMonth: text(raw.startMonth),
+    groupId: text(raw.groupId),
+    groupName: text(raw.groupName),
+    periodStart: text(raw.periodStart),
+    periodEnd: text(raw.periodEnd),
     rows: (Array.isArray(raw.rows) ? raw.rows : []).map(rowOf),
   }
 }
@@ -159,12 +169,12 @@ export function clampDefaultMonth(prevYear: number, prevMonth: number, startMont
 const settleSeq = reqSeq()
 let lastMonth: ReportSettleMonth | null = null
 
-/** 读一个月 (rows=null = 整键不发, 返回 null) */
-export async function loadReportSettle(year: number, month: number): Promise<ReportSettleMonth | null> {
+/** 读一个考勤组周期月 (rows=null = 整键不发, 返回 null) */
+export async function loadReportSettle(year: number, month: number, groupId: string): Promise<ReportSettleMonth | null> {
   if (!REPORT_API_ON) return null
   const seq = settleSeq.next()
   const shell = unwrap(await get<Envelope<{ rows?: Record<string, unknown>[] | null }>>(
-    `/report-settle?year=${year}&month=${month}`), '读取日报结算')
+    `/report-settle?year=${year}&month=${month}&groupId=${encodeURIComponent(groupId)}`), '读取日报结算')
   if (!settleSeq.isLatest(seq)) return lastMonth
   const first = shell.rows?.[0]
   lastMonth = first ? monthOf(first) : null
@@ -177,17 +187,17 @@ async function writeMonth(path: string, body: unknown, action: string): Promise<
   return monthOf(view)
 }
 
-/** 重算 (人事手动; 已确认/未来月/早于起算月拒) */
-export function recalcReportSettle(year: number, month: number): Promise<ReportSettleMonth> {
-  return writeMonth('/work-report/settle/recalc', { year, month }, '重算日报结算')
+/** 重算 (人事手动; 已确认/未来周期/早于起算月拒; 按考勤组独立) */
+export function recalcReportSettle(year: number, month: number, groupId: string): Promise<ReportSettleMonth> {
+  return writeMonth('/work-report/settle/recalc', { groupId, year, month }, '重算日报结算')
 }
 
-/** 确认 (先兜底重算; 未判定窗口拒; 名单前列示时返回 confirmed=false) */
-export async function confirmReportSettle(year: number, month: number,
+/** 确认 (先兜底重算; 未判定窗口拒; 名单前列示时返回 confirmed=false; 按考勤组独立) */
+export async function confirmReportSettle(year: number, month: number, groupId: string,
   ack: { ackLeaveMiss?: boolean; ackChanged?: boolean } = {}): Promise<ReportSettleConfirmResult> {
   assertApiOn(REPORT_API_ON, '工作汇报', '确认日报结算')
   const view = unwrap(await post<Envelope<Record<string, unknown>>>(
-    '/work-report/settle/confirm', { year, month, ...ack }), '确认日报结算')
+    '/work-report/settle/confirm', { groupId, year, month, ...ack }), '确认日报结算')
   return {
     confirmed: view.confirmed === true,
     leaveMissNames: (Array.isArray(view.leaveMissNames) ? view.leaveMissNames : []).map(text),
@@ -196,9 +206,9 @@ export async function confirmReportSettle(year: number, month: number,
   }
 }
 
-/** 取消确认 (月度单已锁定拒 REPORT-1016) */
-export function cancelConfirmReportSettle(year: number, month: number): Promise<ReportSettleMonth> {
-  return writeMonth('/work-report/settle/cancel-confirm', { year, month }, '取消确认日报结算')
+/** 取消确认 (月度单已锁定拒 REPORT-1016; 按考勤组独立) */
+export function cancelConfirmReportSettle(year: number, month: number, groupId: string): Promise<ReportSettleMonth> {
+  return writeMonth('/work-report/settle/cancel-confirm', { groupId, year, month }, '取消确认日报结算')
 }
 
 /** 微调 (迟交/漏交加减次数 + 原因必填; 每次留痕, 重算不冲) */

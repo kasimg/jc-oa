@@ -57,15 +57,16 @@ public class SettleBillsScopeTest extends SettleTestSupport {
                 values ('UG-SCOPE-901', '2026-09', 'S-9101', '["站内消息"]', '催办', ?, now())
                 """, SMOKE_NAME);
         pmCookie = login(bindRole("settle_bs_pm_u", PM_NAME, "settle_bs_pm_r", "pm", 5,
-                "[\"act:settle.tab.record\"]"));
+                "[\"act:settle.tab.record\",\"act:project.tab.pm\"]"));
     }
 
     @Test
-    @DisplayName("无 settle.bill.biz/all 权限点的 pm 读 settleBills 返回空集; all 角色全量可见")
+    @DisplayName("无 settle.bill.biz/all 权限点的 pm 读 settleBills 按项目页签可见项目并集裁行; all 角色全量可见")
     @SuppressWarnings("unchecked")
     void settleBillsTrimmedByProjectUnion() {
         List<Map<String, Object>> rows = JsonPath.parse(get("/api/settleBills", pmCookie)).read("$.data.rows");
-        assertThat(rows).isEmpty();
+        assertThat(rows.stream().map(r -> String.valueOf(r.get("id"))).toList())
+                .containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
         // all 角色全量对照 (4 单全在)
         List<Map<String, Object>> all = JsonPath.parse(get("/api/settleBills", cookie)).read("$.data.rows");
         assertThat(all).hasSize(4);
@@ -73,9 +74,9 @@ public class SettleBillsScopeTest extends SettleTestSupport {
     }
 
     @Test
-    @DisplayName("urgeLogs 切 serverFiltered: 无权限点的 pm 返回空数组 []; all 角色照发")
+    @DisplayName("urgeLogs 零漂移: 无 act:project.tab.all 的 pm 整键 rows=null; all 角色照发")
     void urgeLogsStillDroppedForMine() {
-        assertThat(JsonPath.<List<Object>>read(get("/api/urgeLogs", pmCookie), "$.data.rows")).isEmpty();
+        assertThat(JsonPath.<Object>read(get("/api/urgeLogs", pmCookie), "$.data.rows")).isNull();
         assertThat(JsonPath.<List<Object>>read(get("/api/urgeLogs", cookie), "$.data.rows")).isNotEmpty();
     }
 
@@ -85,7 +86,7 @@ public class SettleBillsScopeTest extends SettleTestSupport {
         jdbc.update("update prj_project set biz_owner = ?, biz_owners = ?::jsonb where id = 9102",
                 PM_NAME, "[\"" + PM_NAME + "\"]");
         String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "business", 5,
-                "[\"act:bill.note\",\"act:settle.bill.biz\"]"));
+                "[\"act:bill.note\",\"act:settle.bill.biz\",\"act:project.tab.biz\"]"));
         assertThat(exportedCodes(scoped, Map.of())).containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
         String supplier = login(bindRole("settle_exp_sup", "导出供应商", "settle_exp_sup_r",
                 "supplier", 1, "[\"act:bill.note\"]"));
@@ -101,7 +102,7 @@ public class SettleBillsScopeTest extends SettleTestSupport {
         jdbc.update("update prj_project set biz_owner = ?, biz_owners = ?::jsonb where id = 9102",
                 PM_NAME, "[\"" + PM_NAME + "\"]");
         String scoped = login(bindRole("settle_exp_pm", PM_NAME, "settle_exp_pm_r", "business", 5,
-                "[\"act:bill.note\",\"act:settle.bill.biz\"]"));
+                "[\"act:bill.note\",\"act:settle.bill.biz\",\"act:project.tab.biz\"]"));
         assertThat(exportedCodes(scoped, Map.of("kw", "　alpha  ")))
                 .containsExactlyInAnyOrder("SB-S-9401", "SB-S-9403");
         assertThat(exportedCodes(scoped, Map.of("kw", "甲方发起人"))).containsExactly("SB-S-9403");

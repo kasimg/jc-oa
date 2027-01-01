@@ -117,7 +117,7 @@ public class PayrollArchiveGateValidator {
         if (start != null && ym.isBefore(start)) {
             return;
         }
-        if (settleQuery.settledConfirmed(ym)) {
+        if (settleQuery.settledConfirmed(context.group().getAttGroupId(), ym)) {
             return;
         }
         Map<Long, String> names = employeeNames();

@@ -9,6 +9,7 @@ import com.jc.oa.common.trail.dto.TimelineQuery;
 import com.jc.oa.common.trail.dto.TimelineRowView;
 import com.jc.oa.common.trail.mapping.TrailMapping;
 import com.jc.oa.common.trail.service.BizTrailQueryService;
+import com.jc.oa.reconcile.ReconcileConstants;
 import com.jc.oa.reconcile.ReconcileExceptionConstants;
 import com.jc.oa.reconcile.dto.ReconInvoiceDiffView;
 import com.jc.oa.reconcile.dto.ReconcileExceptionView;
@@ -87,8 +88,11 @@ public class ReconcileExceptionQueryService {
         return all;
     }
 
-    /** 当前角色项目范围: 持 act:project.tab.all 返回 null; 否则按项目页签权限点裁行 (ADR 0027) */
+    /** 当前角色项目范围: 商务基线恒按商务负责项目; 持 act:project.tab.all 返回 null; 否则按项目页签权限点裁行 (ADR 0028) */
     private Set<String> visibleProjects(RoleView role) {
+        if (ReconcileConstants.BASE_BUSINESS.equals(role.base())) {
+            return Set.copyOf(refMapper.projectCodesByBizOwner(OaTexts.text(role.nickname())));
+        }
         if (pointGate.holds(ProjectTabScopeRules.TAB_ALL)) {
             return null;
         }

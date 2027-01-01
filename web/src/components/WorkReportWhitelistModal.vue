@@ -6,6 +6,8 @@
 import { onUnmounted, shallowRef, watch } from 'vue'
 import { Check, UserMinus, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
+import OaFormField from '@/components/OaFormField.vue'
+import OaModalCard from '@/components/OaModalCard.vue'
 import OaSearch from '@/components/OaSearch.vue'
 import {
   WHITELIST_CANDIDATES, WHITELIST_ROWS, addWhitelistEmployee, loadWhitelistRows,
@@ -136,7 +138,7 @@ onUnmounted(() => { busyId.value = ''; adding.value = false })
         白名单内员工无需提交工作汇报：不发每日未交提醒，月度结算重算时整行不出现在结算名单；仍可自愿提交，照常进入列表与通知。
       </p>
 
-      <section>
+      <OaModalCard>
         <div class="mb-2 text-[13px] font-semibold text-ink">
           加入白名单
         </div>
@@ -206,13 +208,17 @@ onUnmounted(() => { busyId.value = ''; adding.value = false })
         >
           输入关键字搜索在职员工，命中的员工可多选后统一加入白名单
         </p>
-        <div class="mt-2">
+        <OaFormField
+          label="加入原因（可选）"
+          hint="随加入操作留痕"
+          class="mt-2"
+        >
           <input
             v-model="reason"
             class="inp h-9 w-full text-[13px]"
-            placeholder="加入原因（可选，随加入操作留痕）"
+            placeholder="填写加入原因"
           >
-        </div>
+        </OaFormField>
         <div class="mt-2 flex justify-end">
           <button
             class="btn primary sm"
@@ -223,9 +229,9 @@ onUnmounted(() => { busyId.value = ''; adding.value = false })
             {{ adding ? '加入中…' : `加入白名单（${picked.length}）` }}
           </button>
         </div>
-      </section>
+      </OaModalCard>
 
-      <section>
+      <OaModalCard>
         <div class="mb-2 text-[13px] font-semibold text-ink">
           白名单成员（{{ WHITELIST_ROWS.length }}）
         </div>
@@ -259,7 +265,7 @@ onUnmounted(() => { busyId.value = ''; adding.value = false })
             </button>
           </div>
         </div>
-      </section>
+      </OaModalCard>
     </div>
     <template #footer>
       <div class="flex justify-end">

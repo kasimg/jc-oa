@@ -286,6 +286,9 @@ public class AttendanceFactory {
         return OaJsonb.write(idSnapshot(rawIds));
     }
 
+    /** 可自选班次 id 集 JSON (V486; 空集 = 全部工作班可选) */
+    public String selfShiftIdsJson(List<String> rawIds) { return OaJsonb.write(idSnapshot(rawIds)); }
+
     /** scope 快照列落值 (数字校验同 idSet, 出 JSON 字符串数组保 Jackson 稳定) */
     private List<String> idSnapshot(List<String> rawIds) {
         List<String> out = new ArrayList<>();

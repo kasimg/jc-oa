@@ -40,7 +40,7 @@ const panelEpoch = ref(0)
 /** 各签面板把手 (卡内钮行退役): 「新建X」钮住顶栏动作, 直调面板开窗 (照 recruitment 池签先例) */
 interface ShiftHandle { openCreate(): void }
 interface GroupHandle { openCreate(): void }
-interface ScheduleHandle { openCreatePlan(): void; canCreatePlan: boolean }
+interface ScheduleHandle { openCreatePlan(): void; canCreatePlan: boolean; openImport(): void; canImport: boolean }
 interface CardHandle { openPointCreate(): void; openWifiCreate(): void }
 interface HolidayHandle { openCreate(): void }
 const shiftTab = shallowRef<ShiftHandle | null>(null)
@@ -74,14 +74,22 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
     return [{ id: 'create-group', label: '新建考勤组', icon: Plus, primary: true, onClick: () => groupTab.value?.openCreate() }]
   }
   if (tab.value === 'schedule') {
-    return [{
-      id: 'create-plan',
-      label: '新建计划',
-      icon: Plus,
-      primary: true,
-      disabled: !scheduleTab.value?.canCreatePlan,
-      onClick: () => scheduleTab.value?.openCreatePlan(),
-    }]
+    return [
+      {
+        id: 'import-schedule',
+        label: '导入',
+        disabled: !scheduleTab.value?.canImport,
+        onClick: () => scheduleTab.value?.openImport(),
+      },
+      {
+        id: 'create-plan',
+        label: '新建计划',
+        icon: Plus,
+        primary: true,
+        disabled: !scheduleTab.value?.canCreatePlan,
+        onClick: () => scheduleTab.value?.openCreatePlan(),
+      },
+    ]
   }
   if (tab.value === 'card') {
     return [

@@ -68,6 +68,7 @@ describe('baseOperatingAttendance 数据层契约 (V453 ticket 02)', () => {
         departmentIds: [],
         employeeIds: [],
         cardPointIds: [],
+        selfShiftIds: [],
       }),
     ).rejects.toThrow('请先选择基地')
     await expect(
@@ -187,11 +188,9 @@ describe('baseOperatingAttendance 数据层契约 (V453 ticket 02)', () => {
 })
 
 describe('基地考勤视图接线与红线约束 (V453 ticket 02)', () => {
-  it('index.vue 同时支持 baseoperating.view 与 baseoperating.payroll 展示考勤管理标签且具备 tab 回落', () => {
-    expect(INDEX_VUE).toContain("PT['baseoperating.payroll']")
-    expect(INDEX_VUE).toContain("{ key: 'attendance', label: '考勤管理' }")
-    expect(INDEX_VUE).toContain('BaseAttendanceTab')
-    expect(INDEX_VUE).toContain(':can-write="canWriteAttendance"')
+  it('index.vue 已按 ADR-0031 收口为基地门户迁移引导页', () => {
+    expect(INDEX_VUE).toContain('BasePortalRedirectView')
+    expect(INDEX_VUE).toContain('<PageHeader')
   })
 
   it('BaseAttendanceTab 挂载 4 个子面板并遵循只读提示与空基地占位', () => {

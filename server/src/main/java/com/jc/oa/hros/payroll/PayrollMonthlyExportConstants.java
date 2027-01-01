@@ -57,9 +57,10 @@ public final class PayrollMonthlyExportConstants {
     public static final String EXPORT_ITEM_TEAM_PLANNING = "团队策划补贴";
     public static final String EXPORT_ITEM_PROJECT_REWARD = "项目奖励";
     public static final String EXPORT_ITEM_CERT_BONUS = "证书补贴";
-    /** Q 列候选项目名 (日报扣款 / 日报及迟到早退扣款 同槽异名, 并存时合计) */
+    /** Q 列候选项目名 (日报扣款 / 全勤奖扣除 同槽异名, 并存时合计; 旧名「日报及迟到早退扣款」兼容未改名区) */
     public static final String EXPORT_ITEM_DAILY_REPORT = "日报扣款";
-    public static final String EXPORT_ITEM_LATE_EARLY = "日报及迟到早退扣款";
+    public static final String EXPORT_ITEM_FULL_ATTEND_DEDUCT = "全勤奖扣除";
+    public static final String EXPORT_ITEM_LATE_EARLY_LEGACY = "日报及迟到早退扣款";
     /** 月报 confirm_status 已确认码值 (0 未确认 / 1 已确认) */
     public static final int EXPORT_ATT_CONFIRMED = 1;
     /** 考勤未确认点名名单连接符 */

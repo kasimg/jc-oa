@@ -16,6 +16,7 @@ import com.jc.oa.hros.attendance.mapper.AttendanceGroupMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceGroupMemberMapper;
 import com.jc.oa.hros.attendance.mapper.AttendanceScheduleMapper;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -52,6 +53,12 @@ class AttendanceGroupBatchLookupTest {
         AttendanceEmployeeRefMapper employeeRefMapper = mock(AttendanceEmployeeRefMapper.class);
         AttendanceApprovalRefMapper approvalRefMapper = mock(AttendanceApprovalRefMapper.class);
         AttendanceCalendarService calendarService = mock(AttendanceCalendarService.class);
+        AttendancePeriodService periodService = mock(AttendancePeriodService.class);
+        when(periodService.ofGroup(any(), any(YearMonth.class))).thenAnswer(inv -> {
+            YearMonth label = inv.getArgument(1);
+            return new AttendancePeriodService.PeriodWindow(label, label.atDay(1),
+                    label.atEndOfMonth(), false);
+        });
 
         when(employeeRefMapper.employeeBaseRows()).thenReturn(List.of(
                 new AttendanceEmployeeRefMapper.EmployeeBaseRow(1L, "甲", null, 1, 11L, LocalDate.of(2025, 1, 1)),
@@ -62,7 +69,8 @@ class AttendanceGroupBatchLookupTest {
         when(groupMapper.selectBatchIds(any())).thenReturn(List.of(group(100L, 1), group(200L, 2)));
 
         AttendanceReportCalendarQuery query = new AttendanceReportCalendarQuery(
-                memberMapper, groupMapper, scheduleMapper, employeeRefMapper, approvalRefMapper, calendarService);
+                memberMapper, groupMapper, scheduleMapper, employeeRefMapper, approvalRefMapper,
+                calendarService, periodService);
         List<AttendanceReportCalendarQuery.MemberRow> rows = query.members();
 
         assertThat(rows).hasSize(3);
@@ -79,13 +87,20 @@ class AttendanceGroupBatchLookupTest {
         AttendanceGroupMemberMapper memberMapper = mock(AttendanceGroupMemberMapper.class);
         AttendanceGroupMapper groupMapper = mock(AttendanceGroupMapper.class);
         AttendanceCalendarService calendarService = mock(AttendanceCalendarService.class);
+        AttendancePeriodService periodService = mock(AttendancePeriodService.class);
+        when(periodService.ofGroup(any(), any(YearMonth.class))).thenAnswer(inv -> {
+            YearMonth label = inv.getArgument(1);
+            return new AttendancePeriodService.PeriodWindow(label, label.atDay(1),
+                    label.atEndOfMonth(), false);
+        });
 
         when(memberMapper.selectList(any())).thenReturn(List.of(
                 member(1L, 100L), member(2L, 100L), member(3L, 200L)));
         when(groupMapper.selectBatchIds(any())).thenReturn(List.of(group(100L, 1), group(200L, 1)));
         when(calendarService.workShiftFor(any(), any(Long.class), any())).thenReturn(null);
 
-        AttendanceShouldDaysQuery query = new AttendanceShouldDaysQuery(memberMapper, groupMapper, calendarService);
+        AttendanceShouldDaysQuery query = new AttendanceShouldDaysQuery(
+                memberMapper, groupMapper, calendarService, periodService);
         LocalDate start = LocalDate.of(2026, 3, 1);
         List<AttendanceShouldDaysQuery.ShouldDaysRow> rows = query.shouldDaysOfMonth(start, start);
 

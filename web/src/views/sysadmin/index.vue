@@ -459,238 +459,240 @@ useTopbarActions(computed<TopbarActionItem[]>(() => {
 </script>
 
 <template>
-  <PageHeader title="系统管理" />
+  <div class="page-bounded">
+    <PageHeader title="系统管理" />
 
-  <OptionalPageTabs
-    :enabled="!hasSubTabsRail"
-    wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
-    :tabs="visibleTabs"
-    :active="active"
-    @select="active = $event"
-  >
-    <div
-      v-if="syncErr"
-      class="rounded-sm bg-warn-soft px-4 py-2.5 text-[12.5px] font-semibold text-warn"
+    <OptionalPageTabs
+      :enabled="!hasSubTabsRail"
+      wrapper-class="flex min-h-0 flex-1 flex-col gap-4"
+      :tabs="visibleTabs"
+      :active="active"
+      @select="active = $event"
     >
-      {{ syncErr }}
-    </div>
-
-    <SysAccountTab
-      v-show="active === 'accounts'"
-      @edit="openEdit"
-      @scope="openScope"
-      @base-scope="openBaseScope"
-      @toggle="askToggle"
-      @reset="openReset"
-    />
-
-    <div
-      v-if="active === 'roles'"
-      class="flex min-h-0 flex-col"
-    >
-      <!-- 角色签: 筛选归位左侧筛选栏 + 表头合并排序筛选 -->
-      <ListPane
-        v-model:search="roleKw"
-        v-model:col-filters="roleColFilters"
-        v-model:sort="roleSort"
-        v-model:page="rolePage"
-        v-model:page-size="rolePageSize"
-        header-filter
-        :search-enabled="!hasFilterRail"
-        :hide-top-bar="hasFilterRail"
-        search-placeholder="搜角色名称 / 标识…"
-        :cols="roleCols"
-        :rows="filteredRoles"
-        :facet-loader="roleFacetLoader"
-        :conflict-cols="roleConflictCols"
-        :filter-epoch="roleFilterEpoch"
-        :row-key="(r: SysRole) => r.code"
-        min-width="min-w-[940px]"
-        @reset="clearRoleFilters"
-        @act="onRoleAct"
+      <div
+        v-if="syncErr"
+        class="rounded-sm bg-warn-soft px-4 py-2.5 text-[12.5px] font-semibold text-warn"
       >
-        <template #cell-name="{ row }">
-          <div class="flex items-center gap-1.5">
-            <span class="font-semibold text-ink">{{ row.name }}</span>
-          </div>
-          <div class="text-[12px] text-ink-3">
-            {{ row.code }}
-          </div>
-        </template>
-        <template #cell-base="{ row }">
-          <div>{{ baseOf(row) ? baseLabel(baseOf(row)!) : row.base }}</div>
-          <div class="text-[12px] leading-[1.5] text-ink-3">
-            继承自「{{ baseOf(row)?.name || row.base }}」
-          </div>
-        </template>
-        <template #cell-inherit="{ row }">
-          <span
-            v-if="parentOf(row)"
-            class="font-semibold text-ink"
-          >继承自 {{ parentOf(row)!.name }}</span>
-          <span
-            v-else-if="childCount(row.code)"
-            class="text-ink-3"
-          >被 {{ childCount(row.code) }} 个角色继承</span>
-          <span
-            v-else
-            class="text-ink-3"
-          >—</span>
-        </template>
-      </ListPane>
-    </div>
-
-    <SysMenuTab v-else-if="active === 'menus'" />
-
-    <SysDictTab
-      v-else-if="active === 'dicts'"
-      ref="dictTab"
-    />
-
-    <SysChannelTab
-      v-else-if="active === 'channels'"
-      ref="channelTab"
-    />
-
-    <SysMsgTplTab v-else-if="active === 'msgtpls'" />
-
-    <SysAppsTab v-else-if="active === 'apps'" />
-
-    <SysCheckinSimTab v-else-if="active === 'checkinsim'" />
-
-    <SysJobTab v-else-if="active === 'jobs' && auth.hasPoint(PT['sysadmin.job'])" />
-
-    <SysPricingConfigTab v-else-if="active === 'pricing'" />
-  </OptionalPageTabs>
-
-  <SysAccountDrawer
-    :open="drawerOpen"
-    :account="editing"
-    @close="drawerOpen = false"
-    @saved="onSaved"
-  />
-
-  <SysUserDataScopeDrawer
-    v-model:open="scopeOpen"
-    :account="scopeTarget"
-  />
-
-  <BaseUserScopeDrawer
-    v-model:open="baseScopeOpen"
-    :account="baseScopeTarget"
-  />
-
-  <SysRoleModal
-    :open="roleModalOpen"
-    :role="editingRole"
-    @close="roleModalOpen = false"
-    @saved="onRoleSaved"
-  />
-
-  <SysPermPanel
-    :open="!!permRole"
-    :role="permRole"
-    @close="permRole = null"
-    @saved="onPermSaved"
-  />
-
-  <!-- 停用/启用确认 (F120, 照 SRC ConfirmBox :818-823): 危险动作多一句后果说明, 取消文案「再想想」 -->
-  <ConfirmBox
-    v-if="toggleTarget"
-    :title="`${toggleTarget.enabled ? '停用' : '启用'}账号 ${toggleTarget.user}？`"
-    :ok-text="toggleTarget.enabled ? '停用' : '启用'"
-    :consequence="toggleConsequence"
-    :busy="toggleBusy"
-    @close="toggleTarget = null"
-    @ok="doToggle"
-  >
-    <div
-      v-if="toggleErr"
-      class="mt-3 rounded-[9px] bg-down-soft px-4 py-2.5 text-[12.5px] font-semibold text-down"
-    >
-      {{ toggleErr }}
-    </div>
-  </ConfirmBox>
-
-  <!-- 重置密码 (K5: 自绘居中壳收编 Drawer, 单字段小表单走 sm; 对照 ref-sysadmin-reset-pw.png) -->
-  <Drawer
-    v-if="resetTarget"
-    :open="true"
-    module="system"
-    :title="`重置密码：${resetTarget.user}`"
-    size="sm"
-    :dirty="resetDirty"
-    :busy="resetBusy"
-    @close="resetTarget = null"
-  >
-    <template #subtitle>
-      {{ resetTarget.name || '—' }}
-    </template>
-
-    <OaModalCard>
-      <OaFormField
-        label="新密码"
-        required
-        span="full"
-        :error="resetErr"
-      >
-        <input
-          v-model="resetPw"
-          type="password"
-          class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
-          placeholder="至少 6 位"
-        >
-      </OaFormField>
-    </OaModalCard>
-
-    <OaModalCard
-      tone="accent"
-      body-class="flex gap-2.5 text-[12.5px] leading-[1.7] text-warn"
-    >
-      <AlertTriangle class="mt-0.5 h-[15px] w-[15px] shrink-0" />
-      <span>重置后该账号的旧密码立即失效，登录失败计数与锁定状态一并清零。 请通过可靠渠道把新密码交给本人。</span>
-    </OaModalCard>
-
-    <template
-      v-if="resetErr"
-      #footer-hint
-    >
-      <span class="text-[12px] font-semibold text-down">{{ resetErr }}</span>
-    </template>
-
-    <template #footer>
-      <div class="flex items-center justify-end gap-2">
-        <button
-          class="btn"
-          @click="resetTarget = null"
-        >
-          <X class="h-[15px] w-[15px]" /> 取消
-        </button>
-        <button
-          class="btn primary"
-          @click="doReset"
-        >
-          <KeyRound class="h-[15px] w-[15px]" /> 重置
-        </button>
+        {{ syncErr }}
       </div>
-    </template>
-  </Drawer>
 
-  <!-- 停用/删除角色确认 (SRC SysAdmin.vue:858-867 两 ConfirmBox, F121): 复用 F120 公共 ConfirmBox, 错误红条走 slot -->
-  <ConfirmBox
-    v-if="roleConfirm"
-    :title="roleConfirmTitle"
-    :ok-text="roleConfirmOkText"
-    :consequence="roleConfirmText"
-    :busy="roleConfirmBusy"
-    @close="roleConfirm = null"
-    @ok="runRoleConfirm"
-  >
-    <div
-      v-if="roleConfirmErr"
-      class="mt-3 rounded-[9px] bg-down-soft px-4 py-2.5 text-[12.5px] font-semibold text-down"
+      <SysAccountTab
+        v-show="active === 'accounts'"
+        @edit="openEdit"
+        @scope="openScope"
+        @base-scope="openBaseScope"
+        @toggle="askToggle"
+        @reset="openReset"
+      />
+
+      <div
+        v-if="active === 'roles'"
+        class="flex min-h-0 flex-col"
+      >
+        <!-- 角色签: 筛选归位左侧筛选栏 + 表头合并排序筛选 -->
+        <ListPane
+          v-model:search="roleKw"
+          v-model:col-filters="roleColFilters"
+          v-model:sort="roleSort"
+          v-model:page="rolePage"
+          v-model:page-size="rolePageSize"
+          header-filter
+          :search-enabled="!hasFilterRail"
+          :hide-top-bar="hasFilterRail"
+          search-placeholder="搜角色名称 / 标识…"
+          :cols="roleCols"
+          :rows="filteredRoles"
+          :facet-loader="roleFacetLoader"
+          :conflict-cols="roleConflictCols"
+          :filter-epoch="roleFilterEpoch"
+          :row-key="(r: SysRole) => r.code"
+          min-width="min-w-[940px]"
+          @reset="clearRoleFilters"
+          @act="onRoleAct"
+        >
+          <template #cell-name="{ row }">
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-ink">{{ row.name }}</span>
+            </div>
+            <div class="text-[12px] text-ink-3">
+              {{ row.code }}
+            </div>
+          </template>
+          <template #cell-base="{ row }">
+            <div>{{ baseOf(row) ? baseLabel(baseOf(row)!) : row.base }}</div>
+            <div class="text-[12px] leading-[1.5] text-ink-3">
+              继承自「{{ baseOf(row)?.name || row.base }}」
+            </div>
+          </template>
+          <template #cell-inherit="{ row }">
+            <span
+              v-if="parentOf(row)"
+              class="font-semibold text-ink"
+            >继承自 {{ parentOf(row)!.name }}</span>
+            <span
+              v-else-if="childCount(row.code)"
+              class="text-ink-3"
+            >被 {{ childCount(row.code) }} 个角色继承</span>
+            <span
+              v-else
+              class="text-ink-3"
+            >—</span>
+          </template>
+        </ListPane>
+      </div>
+
+      <SysMenuTab v-else-if="active === 'menus'" />
+
+      <SysDictTab
+        v-else-if="active === 'dicts'"
+        ref="dictTab"
+      />
+
+      <SysChannelTab
+        v-else-if="active === 'channels'"
+        ref="channelTab"
+      />
+
+      <SysMsgTplTab v-else-if="active === 'msgtpls'" />
+
+      <SysAppsTab v-else-if="active === 'apps'" />
+
+      <SysCheckinSimTab v-else-if="active === 'checkinsim'" />
+
+      <SysJobTab v-else-if="active === 'jobs' && auth.hasPoint(PT['sysadmin.job'])" />
+
+      <SysPricingConfigTab v-else-if="active === 'pricing'" />
+    </OptionalPageTabs>
+
+    <SysAccountDrawer
+      :open="drawerOpen"
+      :account="editing"
+      @close="drawerOpen = false"
+      @saved="onSaved"
+    />
+
+    <SysUserDataScopeDrawer
+      v-model:open="scopeOpen"
+      :account="scopeTarget"
+    />
+
+    <BaseUserScopeDrawer
+      v-model:open="baseScopeOpen"
+      :account="baseScopeTarget"
+    />
+
+    <SysRoleModal
+      :open="roleModalOpen"
+      :role="editingRole"
+      @close="roleModalOpen = false"
+      @saved="onRoleSaved"
+    />
+
+    <SysPermPanel
+      :open="!!permRole"
+      :role="permRole"
+      @close="permRole = null"
+      @saved="onPermSaved"
+    />
+
+    <!-- 停用/启用确认 (F120, 照 SRC ConfirmBox :818-823): 危险动作多一句后果说明, 取消文案「再想想」 -->
+    <ConfirmBox
+      v-if="toggleTarget"
+      :title="`${toggleTarget.enabled ? '停用' : '启用'}账号 ${toggleTarget.user}？`"
+      :ok-text="toggleTarget.enabled ? '停用' : '启用'"
+      :consequence="toggleConsequence"
+      :busy="toggleBusy"
+      @close="toggleTarget = null"
+      @ok="doToggle"
     >
-      {{ roleConfirmErr }}
-    </div>
-  </ConfirmBox>
+      <div
+        v-if="toggleErr"
+        class="mt-3 rounded-[9px] bg-down-soft px-4 py-2.5 text-[12.5px] font-semibold text-down"
+      >
+        {{ toggleErr }}
+      </div>
+    </ConfirmBox>
+
+    <!-- 重置密码 (K5: 自绘居中壳收编 Drawer, 单字段小表单走 sm; 对照 ref-sysadmin-reset-pw.png) -->
+    <Drawer
+      v-if="resetTarget"
+      :open="true"
+      module="system"
+      :title="`重置密码：${resetTarget.user}`"
+      size="sm"
+      :dirty="resetDirty"
+      :busy="resetBusy"
+      @close="resetTarget = null"
+    >
+      <template #subtitle>
+        {{ resetTarget.name || '—' }}
+      </template>
+
+      <OaModalCard>
+        <OaFormField
+          label="新密码"
+          required
+          span="full"
+          :error="resetErr"
+        >
+          <input
+            v-model="resetPw"
+            type="password"
+            class="inp h-9 w-full rounded-[9px] px-3 text-[13px]"
+            placeholder="至少 6 位"
+          >
+        </OaFormField>
+      </OaModalCard>
+
+      <OaModalCard
+        tone="accent"
+        body-class="flex gap-2.5 text-[12.5px] leading-[1.7] text-warn"
+      >
+        <AlertTriangle class="mt-0.5 h-[15px] w-[15px] shrink-0" />
+        <span>重置后该账号的旧密码立即失效，登录失败计数与锁定状态一并清零。 请通过可靠渠道把新密码交给本人。</span>
+      </OaModalCard>
+
+      <template
+        v-if="resetErr"
+        #footer-hint
+      >
+        <span class="text-[12px] font-semibold text-down">{{ resetErr }}</span>
+      </template>
+
+      <template #footer>
+        <div class="flex items-center justify-end gap-2">
+          <button
+            class="btn"
+            @click="resetTarget = null"
+          >
+            <X class="h-[15px] w-[15px]" /> 取消
+          </button>
+          <button
+            class="btn primary"
+            @click="doReset"
+          >
+            <KeyRound class="h-[15px] w-[15px]" /> 重置
+          </button>
+        </div>
+      </template>
+    </Drawer>
+
+    <!-- 停用/删除角色确认 (SRC SysAdmin.vue:858-867 两 ConfirmBox, F121): 复用 F120 公共 ConfirmBox, 错误红条走 slot -->
+    <ConfirmBox
+      v-if="roleConfirm"
+      :title="roleConfirmTitle"
+      :ok-text="roleConfirmOkText"
+      :consequence="roleConfirmText"
+      :busy="roleConfirmBusy"
+      @close="roleConfirm = null"
+      @ok="runRoleConfirm"
+    >
+      <div
+        v-if="roleConfirmErr"
+        class="mt-3 rounded-[9px] bg-down-soft px-4 py-2.5 text-[12.5px] font-semibold text-down"
+      >
+        {{ roleConfirmErr }}
+      </div>
+    </ConfirmBox>
+  </div>
 </template>
